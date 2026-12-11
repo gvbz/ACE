@@ -1992,6 +1992,19 @@ void UACEUIGameplayBinder::SanitizeFloatyPanelChrome()
 		}
 		Manager->SetElementVisibleByName(Page, false);
 	}
+	// Slumlord owns one translucent black DAT backdrop. Its Buy and
+	// Maintenance tabs inherit a second copy over exactly the same body.
+	for (const TCHAR* Name : {TEXT("HouseBuyPage"),TEXT("HouseMaintenancePage")})
+	{
+		const auto Page = Manager->FindElementByName(Name);
+		const auto Parent = Page ? Page->Parent.Pin() : nullptr;
+		if (Parent && Parent->ImageFileId == 0x06004CC2u && Page->ImageFileId == Parent->ImageFileId)
+		{
+			Page->ImageFileId = 0;
+			for (auto& State : Page->States)
+				if (State.Value.ImageFileId == Parent->ImageFileId) State.Value.ImageFileId = 0;
+		}
+	}
 	// Page bodies that re-paint the same slab as the floaty root (0x06004CC2) double-darken
 	// ("shadow over the interface areas" on Attributes/Titles/Options/Social tabs). Keep the
 	// root fill (inventory/skills rely on it); drop the redundant page copies. Inner list /
@@ -2267,6 +2280,7 @@ void UACEUIGameplayBinder::ToggleGameplayPanel(const FString& PageElementName, c
 
 void UACEUIGameplayBinder::HandleEscape()
 {
+	if (PlayerController && PlayerController->CloseClientHelp()) return;
 	if (PendingUseWithSourceGuid || (PlayerController && PlayerController->GetObjectCursorTargeting()))
 	{
 		CancelPendingUseWith();
@@ -2377,14 +2391,7 @@ void UACEUIGameplayBinder::PlayEmoteHotkey(uint32 MotionCommand, bool bHoldPose)
 		}
 	}
 	Client->SendSoulEmoteMotion(static_cast<int32>(MotionCommand));
-	APawn* Pawn = PlayerController ? PlayerController->GetPawn() : nullptr;
-	UACECharacterAppearanceComponent* App = Pawn
-		? Pawn->FindComponentByClass<UACECharacterAppearanceComponent>()
-		: nullptr;
-	if (App)
-	{
-		App->PlayActionMotion(static_cast<int32>(MotionCommand), 1.f, 0, bHoldPose);
-	}
+	if (PlayerController) PlayerController->PlayLocalEmoteMotion(MotionCommand, bHoldPose);
 }
 
 void UACEUIGameplayBinder::ApplyPanelTabChrome(const FString& TabElementName, bool bSelected)
@@ -3953,7 +3960,7 @@ void UACEUIGameplayBinder::ShowTransientInfo(const FString& Message)
 		}
 		if (UCanvasPanelSlot* InfoSlot = Cast<UCanvasPanelSlot>(TransientInfoBox->Slot))
 		{
-			InfoSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+			InfoSlot->SetAnchors(FAnchors(0.f, 0.f));
 			InfoSlot->SetAlignment(FVector2D(0.5f, 0.f));
 			InfoSlot->SetAutoSize(true);
 			Canvas->SetOverlayOrder(TransientInfoBox, Manager ? Manager->FindElementByName(TEXT("RootGameplay_SmartBox_Field")) : nullptr, 15000);
@@ -3983,8 +3990,11 @@ void UACEUIGameplayBinder::TickTransientInfo()
 	}
 	// Retail places the spewbox 20 pixels below the game view's top. Our movable
 	// vitals may occupy that space: keep the notices below overlapping meters.
-	float Top = 20.f * Scale.Y;
-	const float Center = Canvas->GetCachedGeometry().GetLocalSize().X * .5f;
+	const FVector2D LocalSize = Canvas->GetCachedGeometry().GetLocalSize();
+	const FIntPoint CanvasSize(FMath::FloorToInt(LocalSize.X), FMath::FloorToInt(LocalSize.Y));
+	const FIntRect View = Manager ? Manager->GetWorldViewRect(CanvasSize) : FIntRect(FIntPoint::ZeroValue, CanvasSize);
+	float Top = View.Min.Y + 20.f * Scale.Y;
+	const float Center = View.Min.X + View.Width() * .5f;
 	if (Manager)
 	{
 		for (const TCHAR* Name : {TEXT("RootGameplay_FloatyVitals_Field"), TEXT("RootGameplay_FloatySideVitals_Field")})
@@ -3999,7 +4009,7 @@ void UACEUIGameplayBinder::TickTransientInfo()
 		}
 	}
 	if (auto* Slot = Cast<UCanvasPanelSlot>(TransientInfoBox->Slot))
-		if (!Slot->GetPosition().Equals(FVector2D(0.f, Top))) Slot->SetPosition(FVector2D(0.f, Top));
+		if (!Slot->GetPosition().Equals(FVector2D(Center, Top))) Slot->SetPosition(FVector2D(Center, Top));
 	constexpr double HoldSeconds = 4.0;
 	constexpr double FadeSeconds = 1.0;
 	const double Now = FPlatformTime::Seconds();
@@ -4020,60 +4030,15 @@ void UACEUIGameplayBinder::FitCombatFloatyContentWidth(int32 ContentW)
 		return;
 	}
 	TSharedPtr<FACEUIElement> CombatRoot = Manager->FindElementByName(TEXT("RootGameplay_FloatyCombatPanel_Field"));
-	TSharedPtr<FACEUIElement> CombatPanel = Manager->FindElementUnder(
-		TEXT("RootGameplay_FloatyCombatPanel_Field"), TEXT("CombatPanel"));
-	if (!CombatRoot.IsValid())
-	{
-		return;
-	}
-	constexpr int32 Chrome = 10; // left+right borders
-	CombatRoot->Width = ContentW + Chrome;
-	if (CombatPanel.IsValid())
-	{
-		CombatPanel->Width = ContentW;
-		// Authored mid/right backgrounds target 800 — resize so the fill matches the gold frame.
-		if (TSharedPtr<FACEUIElement> Left = Manager->FindElementUnder(TEXT("CombatPanel"), TEXT("background_left")))
-		{
-			Left->Width = 10;
-			Left->X = 0;
-		}
-		constexpr int32 RightW = 100;
-		if (TSharedPtr<FACEUIElement> Mid = Manager->FindElementUnder(TEXT("CombatPanel"), TEXT("background_mid")))
-		{
-			Mid->X = 10;
-			Mid->Width = FMath::Max(1, ContentW - 10 - RightW);
-		}
-		if (TSharedPtr<FACEUIElement> Right = Manager->FindElementUnder(TEXT("CombatPanel"), TEXT("background_right")))
-		{
-			Right->X = FMath::Max(10, ContentW - RightW);
-			Right->Width = RightW;
-		}
-	}
-	for (const TCHAR* Border : {
-		TEXT("CombatPanelTopBorder"), TEXT("CombatPanelBottomBorder"),
-		TEXT("CombatPanelTopBorder_Locked"), TEXT("CombatPanelBottomBorder_Locked") })
-	{
-		if (TSharedPtr<FACEUIElement> El = Manager->FindElementUnder(
-			TEXT("RootGameplay_FloatyCombatPanel_Field"), Border))
-		{
-			El->Width = ContentW;
-		}
-	}
-	for (const TCHAR* Corner : {
-		TEXT("CombatPanelTopRightCorner"), TEXT("CombatPanelBottomRightCorner"),
-		TEXT("CombatPanelRightBorder"), TEXT("CombatPanelTopRightCorner_Locked"),
-		TEXT("CombatPanelBottomRightCorner_Locked"), TEXT("CombatPanelRightBorder_Locked") })
-	{
-		if (TSharedPtr<FACEUIElement> El = Manager->FindElementUnder(
-			TEXT("RootGameplay_FloatyCombatPanel_Field"), Corner))
-		{
-			El->X = ContentW + 5;
-		}
-	}
-	if (TSharedPtr<FACEUIElement> Spell = Manager->FindElementByName(TEXT("Spellcasting")))
-	{
-		Spell->Width = ContentW;
-	}
+	if (!CombatRoot) return;
+	constexpr int32 Chrome = 10;
+	const bool bSpellBar = CombatMode == static_cast<int32>(ACECombatMode::Magic);
+	if (!bSpellBar) CombatRoot->AuthoredWidth = ContentW + Chrome;
+	const int32 DesiredW = FMath::Clamp(CombatRoot->AuthoredWidth + CombatRoot->UserResizeW, CombatRoot->MinWidth, CombatRoot->MaxWidth);
+	if (CombatRoot->Width != DesiredW)
+		UACEUIElementManager::ApplyFloatyResizeLayout(CombatRoot);
+	if (!bSpellBar) return;
+	ContentW = CombatRoot->Width - Chrome;
 	if (TSharedPtr<FACEUIElement> Bg = Manager->FindElementUnder(TEXT("Spellcasting"), TEXT("SpellcastSlot_Background")))
 	{
 		Bg->Width = ContentW;
@@ -7160,15 +7125,7 @@ bool UACEUIGameplayBinder::TrySendChatFromEntry(const FString* OverrideText, int
 				{
 					if (MotionCmd == 0x13000084u) MotionCmd = 0x430000f0u; // PointState
 					Client->SendSoulEmoteMotion(static_cast<int32>(MotionCmd));
-					APawn* Pawn = PlayerController ? PlayerController->GetPawn() : nullptr;
-					UACECharacterAppearanceComponent* App = Pawn
-						? Pawn->FindComponentByClass<UACECharacterAppearanceComponent>()
-						: nullptr;
-					if (App)
-					{
-						// Hold the forward pose; sidestep/turn are independent in retail.
-						App->PlayActionMotion(static_cast<int32>(MotionCmd), 1.f, 0, true);
-					}
+					if (PlayerController) PlayerController->PlayLocalEmoteMotion(MotionCmd, true);
 					UE_LOG(LogTemp, Log, TEXT("ACE ChatPose: '%s' → cmd='%s' motion=0x%08X"),
 						*Emote, *CmdName, MotionCmd);
 				}
@@ -8924,29 +8881,13 @@ void UACEUIGameplayBinder::RefreshAttributeOverlays()
 	// Retail Footer_Text: XP to raise for the selected attribute + unassigned XP.
 	const bool bHasSel = SelectedAttributeRow >= 0 && SelectedAttributeRow < 9;
 	SyncStatFooterChrome();
-	int32 SelXpSpent = 0;
 	int64 SelXpToNext = 0;
 	int64 SelMaxSpend = 0;
 	bool bAttributeXpKnown = false;
 	if (bHasSel && Dat)
 	{
 		const FAttrRow& Sel = Rows[SelectedAttributeRow];
-		if (Sel.AttrId != 0)
-		{
-			SelXpSpent = LastVitals.GetAttributeXpSpent(Sel.AttrId);
-			bAttributeXpKnown = Dat->TryGetAttributeXpToNextRank(SelXpSpent, SelXpToNext, &SelMaxSpend);
-		}
-		else
-		{
-			switch (Sel.VitalId)
-			{
-			case 1: SelXpSpent = LastVitals.HealthXpSpent; break;
-			case 3: SelXpSpent = LastVitals.StaminaXpSpent; break;
-			case 5: SelXpSpent = LastVitals.ManaXpSpent; break;
-			default: break;
-			}
-			bAttributeXpKnown = Dat->TryGetVitalXpToNextRank(SelXpSpent, SelXpToNext, &SelMaxSpend);
-		}
+		bAttributeXpKnown = Dat->TryGetStatRaiseCost(LastVitals, Sel.AttrId, Sel.VitalId, SelXpToNext, &SelMaxSpend);
 	}
 	FString StatTitle = TEXT("Select an Attribute to Improve");
 	int32 Bonus = 0;
@@ -8989,8 +8930,8 @@ void UACEUIGameplayBinder::RefreshAttributeOverlays()
 	int64 XpTen = 0;
 	if (bHasSel && Dat)
 	{
-		if (Rows[SelectedAttributeRow].AttrId != 0) Dat->TryGetAttributeXpToNextRank(SelXpSpent, XpTen, nullptr, 10);
-		else Dat->TryGetVitalXpToNextRank(SelXpSpent, XpTen, nullptr, 10);
+		const FAttrRow& Sel = Rows[SelectedAttributeRow];
+		Dat->TryGetStatRaiseCost(LastVitals, Sel.AttrId, Sel.VitalId, XpTen, nullptr, 10);
 	}
 	const bool bCanRaise10 = bCanRaise && XpTen > 0 && LastVitals.AvailableExperience >= XpTen;
 	SyncRaiseButtonChrome(bCanRaise, bCanRaise10);
@@ -9403,15 +9344,7 @@ void UACEUIGameplayBinder::RefreshSkillOverlays()
 			{
 				bCanRaise1 = LastVitals.AvailableExperience >= XpToNext;
 				int64 XpTen = 0;
-				if (ActiveSkillTab == TEXT("SkillPage"))
-				{
-					for (const auto& S : LastVitals.Skills) if (S.SkillId == SelectedSkillId)
-						Dat->TryGetSkillXpToNextRank(S.AdvancementClass, S.XpSpent, XpTen, nullptr, 10);
-				}
-				else if (SelectedAttributeRow < 6)
-					Dat->TryGetAttributeXpToNextRank(LastVitals.GetAttributeXpSpent(SelectedAttributeRow == 2 ? 4 : SelectedAttributeRow == 3 ? 3 : SelectedAttributeRow + 1), XpTen, nullptr, 10);
-				else
-					Dat->TryGetVitalXpToNextRank(SelectedAttributeRow == 6 ? LastVitals.HealthXpSpent : SelectedAttributeRow == 7 ? LastVitals.StaminaXpSpent : LastVitals.ManaXpSpent, XpTen, nullptr, 10);
+				Dat->TryGetSkillXpToNextRank(Sel->AdvancementClass, Sel->XpSpent, XpTen, nullptr, 10);
 				bCanRaise10 = XpTen > 0 && LastVitals.AvailableExperience >= XpTen;
 			}
 		}
@@ -9693,25 +9626,8 @@ void UACEUIGameplayBinder::RaiseSelectedStat(int32 Multiplier)
 		{ 0, 1 }, { 0, 3 }, { 0, 5 },
 	};
 	const FAttrRow& Sel = Rows[SelectedAttributeRow];
-	int32 XpSpent = 0;
-	int64 XpToNext = 0;
-	int64 MaxSpend = 0;
-	if (Sel.AttrId != 0)
-	{
-		XpSpent = LastVitals.GetAttributeXpSpent(Sel.AttrId);
-		Dat->TryGetAttributeXpToNextRank(XpSpent, XpToNext, &MaxSpend, FMath::Max(1, Multiplier));
-	}
-	else
-	{
-		switch (Sel.VitalId)
-		{
-		case 1: XpSpent = LastVitals.HealthXpSpent; break;
-		case 3: XpSpent = LastVitals.StaminaXpSpent; break;
-		case 5: XpSpent = LastVitals.ManaXpSpent; break;
-		default: break;
-		}
-		Dat->TryGetVitalXpToNextRank(XpSpent, XpToNext, &MaxSpend, FMath::Max(1, Multiplier));
-	}
+	int64 XpToNext = 0, MaxSpend = 0;
+	Dat->TryGetStatRaiseCost(LastVitals, Sel.AttrId, Sel.VitalId, XpToNext, &MaxSpend, Multiplier);
 	if (LastVitals.AvailableExperience <= 0)
 	{
 		PostInventorySystemMessage(TEXT("You have no unassigned experience."));
@@ -9726,14 +9642,13 @@ void UACEUIGameplayBinder::RaiseSelectedStat(int32 Multiplier)
 	if (Multiplier > 0 && LastVitals.AvailableExperience < Wanted) return;
 	Wanted = FMath::Min3<int64>(Wanted, MaxSpend, LastVitals.AvailableExperience);
 	Wanted = FMath::Max<int64>(1, Wanted);
-	const int32 Spend = static_cast<int32>(FMath::Min<int64>(Wanted, MAX_int32));
 	if (Sel.AttrId != 0)
 	{
-		Client->SendRaiseAttribute(Sel.AttrId, Spend);
+		Client->SendRaiseAttribute(Sel.AttrId, Wanted);
 	}
 	else
 	{
-		Client->SendRaiseVital(Sel.VitalId, Spend);
+		Client->SendRaiseVital(Sel.VitalId, Wanted);
 	}
 }
 
@@ -9940,9 +9855,6 @@ void UACEUIGameplayBinder::RefreshSpellHotbarOverlays()
 	// horizontal drag size. Whole icons fit inside a continuously resized frame.
 	constexpr int32 DefaultWidth = 625;
 	CombatRoot->AuthoredWidth = DefaultWidth;
-	CombatRoot->MinWidth = 400;
-	CombatRoot->MaxWidth = FMath::Max(CombatRoot->MinWidth,
-		FMath::FloorToInt(Canvas->ViewportToLayout(Canvas->GetCachedGeometry().GetLocalSize()).X));
 	const int32 Width = FMath::Clamp(DefaultWidth + CombatRoot->UserResizeW, CombatRoot->MinWidth, CombatRoot->MaxWidth);
 	const int32 ContentW = Width - 10;
 	const int32 ScrollW = ContentW - BankX - GapAfterScroll - CastW - FramePadRight;
@@ -11466,7 +11378,9 @@ void UACEUIGameplayBinder::RefreshSelectionOverlay()
 		ScreenMax.Y = FMath::Max(ScreenMax.Y, WidgetPos.Y);
 		++Projected;
 	}
-    const FVector2D ViewSize=Canvas->GetCachedGeometry().GetLocalSize();
+    const FVector2D CanvasSize = Canvas->GetCachedGeometry().GetLocalSize();
+    const FIntRect WorldView = Manager->GetWorldViewRect(FIntPoint(FMath::FloorToInt(CanvasSize.X), FMath::FloorToInt(CanvasSize.Y)));
+    const FVector2D ViewOrigin(WorldView.Min), ViewSize(WorldView.Size());
     if (Projected<2 || ScreenMax.X<0 || ScreenMax.Y<0 || ScreenMin.X>=ViewSize.X || ScreenMin.Y>=ViewSize.Y)
     {
         HideSelectionMarkers();
@@ -11488,7 +11402,7 @@ void UACEUIGameplayBinder::RefreshSelectionOverlay()
                 SelectionDirectionArrow->SetVisibility(ESlateVisibility::HitTestInvisible);
                 if(auto* Slot=Cast<UCanvasPanelSlot>(SelectionDirectionArrow->Slot))
                 {
-                    Slot->SetAutoSize(false);Slot->SetSize(Size);Slot->SetPosition(ACERadarVisuals::EdgePosition(Direction,ViewSize,Size));
+                    Slot->SetAutoSize(false);Slot->SetSize(Size);Slot->SetPosition(ViewOrigin + ACERadarVisuals::EdgePosition(Direction,ViewSize,Size));
                     Canvas->SetOverlayOrder(SelectionDirectionArrow,nullptr,8500);
                 }
             }
@@ -11521,7 +11435,7 @@ void UACEUIGameplayBinder::RefreshSelectionOverlay()
 			BoxSlot->SetAnchors(FAnchors(0.f, 0.f));
 			BoxSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 			BoxSlot->SetAutoSize(false);
-			BoxSlot->SetPosition(FVector2D(CenterX, CenterY));
+			BoxSlot->SetPosition(ViewOrigin + FVector2D(CenterX, CenterY));
 			BoxSlot->SetSize(FVector2D(W, H));
 			Canvas->SetOverlayOrder(SelectionMarkerBox, Manager->FindElementByName(TEXT("RootGameplay_SmartBox_Field")), Z);
 		}

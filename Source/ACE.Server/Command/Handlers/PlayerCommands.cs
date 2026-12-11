@@ -31,6 +31,30 @@ namespace ACE.Server.Command.Handlers
             CommandHandlerHelper.WriteOutputInfo(session, $"Current world population: {PlayerManager.GetOnlineCount():N0}", ChatMessageType.Broadcast);
         }
 
+        [CommandHandler("myquest", AccessLevel.Player, CommandHandlerFlag.RequiresWorld,
+            "Check your recorded completions for one quest flag", "<questflag>")]
+        public static void HandleMyQuest(Session session, params string[] parameters)
+        {
+            var reply = GetQuestLookupReply(session.Player.QuestManager, PropertyManager.GetBool("quest_lookup_enabled").Item, parameters);
+            session.Network.EnqueueSend(new GameMessageSystemChat(reply, ChatMessageType.Broadcast));
+        }
+
+        internal static string GetQuestLookupReply(QuestManager quests, bool enabled, string[] parameters)
+        {
+            if (!enabled)
+                return "The command \"myquest\" is not currently enabled on this server.";
+
+            if (parameters.Length != 1 || string.IsNullOrWhiteSpace(parameters[0]))
+                return "Usage: /myquest <questflag>";
+
+            var flag = parameters[0].Trim();
+            var quest = quests.GetQuest(flag);
+            if (quest == null || quest.NumTimesCompleted <= 0)
+                return $"No completions recorded for {flag}.";
+
+            return $"{quest.QuestName} completed {quest.NumTimesCompleted} {(quest.NumTimesCompleted == 1 ? "time" : "times")}.";
+        }
+
         // quest info (uses GDLe formatting to match plugin expectations)
         [CommandHandler("myquests", AccessLevel.Player, CommandHandlerFlag.RequiresWorld, "Shows your quest log")]
         public static void HandleQuests(Session session, params string[] parameters)
@@ -88,7 +112,7 @@ namespace ACE.Server.Command.Handlers
             // ensure current multihouse owner
             if (!session.Player.IsMultiHouseOwner(false))
             {
-                log.Warn($"{session.Player.Name} tried to /house-select {houseIdx}, but they are not currently a multi-house owner!");
+                log.LogWarning("{Name} tried to /house-select {HouseIdx}, but they are not currently a multi-house owner!", session.Player.Name, houseIdx);
                 return;
             }
 
@@ -130,7 +154,7 @@ namespace ACE.Server.Command.Handlers
             var player = PlayerManager.FindByGuid(keepHouse.HouseOwner ?? 0, out bool isOnline);
             if (player == null)
             {
-                log.Error($"{session.Player.Name}.HandleHouseSelect({houseIdx}) - couldn't find HouseOwner {keepHouse.HouseOwner} for {keepHouse.Name} ({keepHouse.Guid})");
+                log.LogError("{PlayerName}.HandleHouseSelect({HouseIdx}) - couldn't find HouseOwner {HouseOwner} for {KeepHouseName} ({Guid})", session.Player.Name, houseIdx, keepHouse.HouseOwner, keepHouse.Name, keepHouse.Guid);
                 return;
             }
 

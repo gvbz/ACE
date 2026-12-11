@@ -19,6 +19,10 @@
 #include "Engine/GameInstance.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
+#if PLATFORM_ANDROID
+#include "Misc/CoreDelegates.h"
+#include "Mobile/ACEMobileSettings.h"
+#endif
 
 static TAutoConsoleVariable<int32> CVarACEFrameHitches(TEXT("ace.Performance.Hitches"),1,
 	TEXT("Log up to 20 slow gameplay frames per session, at least 10 seconds apart. No capture or GPU readback."));
@@ -42,6 +46,13 @@ void UACEClientSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	Collection.InitializeDependency<UACEDatSubsystem>();
 	Session = MakeShared<FACESession>();
+#if PLATFORM_ANDROID
+	if (UACEMobileSettings::IsEnabled())
+	{
+		FCoreDelegates::ApplicationWillEnterBackgroundDelegate.AddSP(Session.ToSharedRef(), &FACESession::EnterMobileBackground);
+		FCoreDelegates::ApplicationHasEnteredForegroundDelegate.AddSP(Session.ToSharedRef(), &FACESession::ResumeMobileSession);
+	}
+#endif
 
 	UIElementManager = NewObject<UACEUIElementManager>(this);
 	UIElementManager->Initialize();
@@ -242,6 +253,10 @@ void UACEClientSubsystem::Deinitialize()
 	if (Session)
 	{
 		// Best-effort CharacterLogOff before sockets close (PIE stop / map unload).
+#if PLATFORM_ANDROID
+		FCoreDelegates::ApplicationWillEnterBackgroundDelegate.RemoveAll(Session.Get());
+		FCoreDelegates::ApplicationHasEnteredForegroundDelegate.RemoveAll(Session.Get());
+#endif
 		Session->RequestLogOff();
 		Session->Disconnect();
 		Session.Reset();
@@ -385,8 +400,7 @@ FACEInventoryPickup UACEClientSubsystem::PlanInventoryPickup(int32 ItemGuid, int
 	auto HasRoom = [&](int32 Container)
 	{
 		const auto* Object = Objects.Find(Container);
-		if (!Object) return false;
-		const int32 Capacity = bPackItem ? Object->ContainersCapacity : Object->ItemsCapacity;
+		const int32 Capacity = ACEInventoryRules::SlotCapacity(Object, Container == Self, bPackItem);
 		if(Capacity==-1)return true;
 		const int32 Used=bPackItem ? Session->CountContainerSlots(Container,true,Exclude) : ItemCounts.FindRef(Container);
 		return Used < Capacity;
@@ -660,17 +674,17 @@ void UACEClientSubsystem::SendIdentifyObject(int32 ObjectGuid)
 	}
 }
 
-void UACEClientSubsystem::SendRaiseAttribute(int32 AttributeId, int32 XpAmount)
+void UACEClientSubsystem::SendRaiseAttribute(int32 AttributeId, int64 XpAmount)
 {
-	if (Session && AttributeId > 0 && XpAmount > 0)
+	if (Session && AttributeId > 0 && XpAmount > 0 && XpAmount <= MAX_uint32)
 	{
 		Session->SendRaiseAttribute(static_cast<uint32>(AttributeId), static_cast<uint32>(XpAmount));
 	}
 }
 
-void UACEClientSubsystem::SendRaiseVital(int32 VitalId, int32 XpAmount)
+void UACEClientSubsystem::SendRaiseVital(int32 VitalId, int64 XpAmount)
 {
-	if (Session && VitalId > 0 && XpAmount > 0)
+	if (Session && VitalId > 0 && XpAmount > 0 && XpAmount <= MAX_uint32)
 	{
 		Session->SendRaiseVital(static_cast<uint32>(VitalId), static_cast<uint32>(XpAmount));
 	}
@@ -1585,6 +1599,11 @@ int32 UACEClientSubsystem::GetGameDayNumber() const
 bool UACEClientSubsystem::GetWorldObject(int32 Guid, FACEWorldObject& OutObject) const
 {
 	return Session ? Session->GetWorldObject(Guid, OutObject) : false;
+}
+
+const FACEWorldObject* UACEClientSubsystem::FindWorldObject(int32 Guid) const
+{
+	return Session ? Session->GetWorldObjects().Find(Guid) : nullptr;
 }
 
 TArray<FACEWorldObject> UACEClientSubsystem::GetWorldObjects() const

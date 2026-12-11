@@ -9,6 +9,8 @@
 #include "Components/PointLightComponent.h"
 #include "ACEDatSubsystem.h"
 #include "ACEEffectLightSubsystem.h"
+#include "ACERuntimeOptions.h"
+#include "Misc/ConfigCacheIni.h"
 #include "ACEWorldEntityActor.h"
 #include "ACECharacterAppearanceComponent.h"
 #include "Camera/CameraActor.h"
@@ -88,6 +90,32 @@ bool FACECrowdWeaponLightingTest::RunTest(const FString&)
     TestTrue(TEXT("Real weapon crowd gets some illumination within eight light cap"), LuminousWeapons > 0 && LuminousWeapons <= 8);
     TestTrue(TEXT("Dense weapon illumination cannot multiply beyond overlap budget"), TotalIntensity <= 12.001f);
     TestTrue(TEXT("Pool allocation remains bounded"), Lights->GetAllocatedLightCount() <= 8);
+    // Toggle with the same live staff emitters so a stale pooled light is detectable.
+    {
+        const FString PreviousIni = GGameUserSettingsIni;
+        GGameUserSettingsIni = FPaths::ProjectSavedDir() / TEXT("Automation/ClassicWeaponLighting.ini");
+        FConfigFile Settings;
+        GConfig->SetFile(GGameUserSettingsIni,&Settings);
+        ON_SCOPE_EXIT { GGameUserSettingsIni=PreviousIni; ACERuntimeOptions::Apply(); };
+        ACERuntimeOptions::Set(TEXT("DynamicLightingQuality"),2);
+        ACERuntimeOptions::Set(TEXT("ClassicRendering"),1);
+        ACERuntimeOptions::Apply();
+        auto* StaffFX = Weapons[0]->ScriptComponent.Get();
+        for (auto* Weapon : Weapons) Weapon->ScriptComponent->TickParticleLights();
+        FACEDatAnimationHook On; On.Type=EACEAnimationHookType::SetLight; On.State=1;
+        StaffFX->ExecuteHook(On,1.f,0);
+        Lights->RefreshLights(.05f);
+        TestEqual(TEXT("Classic outdoors has no particle or authored wand point-light spill"),Lights->GetVisibleLightCount(),0);
+        TestTrue(TEXT("The equipped staff still has visible particles"),StaffFX->ActiveEmitters.ContainsByPredicate(
+            [](const auto& Emitter){return !Emitter.Particles.IsEmpty();}));
+        ACERuntimeOptions::ToggleClassicRendering();
+        Lights->RefreshLights(.05f);
+        TestNotNull(TEXT("Returning to enhanced restores the active wand's authored light"),Lights->FindScriptLight(StaffFX));
+        On.State=0; StaffFX->ExecuteHook(On,1.f,0);
+        StaffFX->TickParticleLights();
+        Lights->RefreshLights(.05f);
+        TestTrue(TEXT("Returning to enhanced restores inferred weapon illumination"),Lights->GetVisibleLightCount()>0);
+    }
     const double Start = FPlatformTime::Seconds();
     for (int32 Frame = 0; Frame < 128; ++Frame)
     {

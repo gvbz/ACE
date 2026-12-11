@@ -85,6 +85,12 @@ bool FACEDatMotionPlayer::FindCycleAnims(uint32 Command, TArray<FACEDatAnimData>
     return false;
 }
 
+bool FACEDatMotionPlayer::CycleBlocksModifiers(uint32 Command, uint32 Style) const
+{
+	const auto* Cycle = FindCycle(Command, Style);
+	return Cycle && Cycle->bBlocksModifiers;
+}
+
 bool FACEDatMotionPlayer::GetCycleVelocity(uint32 Command, uint32 Style, FVector& Out) const
 {
     if ((Command & 0x20000000u) != 0)

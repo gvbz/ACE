@@ -2,6 +2,8 @@
 #include "CoreMinimal.h"
 namespace ACERuntimeOptions
 {
+// Render::SetDegradeLevelInternal at neutral detail.
+inline constexpr int32 ClassicDynamicLightLimit = 7;
 struct FOption { const TCHAR* Key; const TCHAR* Label; float Default, Min, Max; };
 inline constexpr FOption Values[] = {
  {TEXT("MasterVolume"),TEXT("Master Volume"),1,0,1},
@@ -25,12 +27,18 @@ inline constexpr FOption Values[] = {
  {TEXT("CursorScale"),TEXT("Cursor size"),1,.5f,3},
  {TEXT("ObjectGlow"),TEXT("Custom object highlighting"),1,0,1},
  {TEXT("UniformDungeonLighting"),TEXT("Uniform dungeon lighting"),0,0,1},
+ {TEXT("LegionsGround"),TEXT("AC2 ground textures"),0,0,1},
+ {TEXT("LegionsGrass"),TEXT("AC2 grass textures"),0,0,1},
+ {TEXT("LegionsGroundCover"),TEXT("AC2 interactive grass"),0,0,1},
+ {TEXT("LegionsBoulders"),TEXT("AC2 boulder textures"),0,0,1},
+ {TEXT("LegionsTrees"),TEXT("AC2 tree models"),0,0,1},
  {TEXT("LegionsSky"),TEXT("Use imported AC2 sky"),0,0,1},
  {TEXT("PersonalFogColor"),TEXT("Fog Colors by Weather"),0,0,1}, // personal: fog-color
  {TEXT("PersonalFogColorSaturation"),TEXT("Fog Color Saturation"),.35f,0,1.5f}, // personal: fog-color
  {TEXT("ConstrainUIWindows"),TEXT("Keep UI windows on screen"),1,0,1},
  {TEXT("DynamicLightingQuality"),TEXT("Dynamic lights"),2,0,2},
  {TEXT("CameraAlignToSlope"),TEXT("Align camera to slope"),1,0,1},
+ {TEXT("ClassicRendering"),TEXT("Classic rendering"),0,0,1},
  {TEXT("ClassicMovement"),TEXT("Classic movement"),0,0,1},
  {TEXT("StationaryMissileAttacks"),TEXT("Stand still to shoot"),0,0,1},
  {TEXT("EffectLightLimit"),TEXT("Effect light limit"),8,0,64},
@@ -53,6 +61,9 @@ ACECLIENT_API int32 DynamicLightingQuality();
 ACECLIENT_API bool UniformDungeonLighting();
 ACECLIENT_API bool LegionsSky();
 ACECLIENT_API bool ClassicMovement();
+ACECLIENT_API bool ClassicRendering();
+ACECLIENT_API int32 LandscapeDrawRadius();
+ACECLIENT_API void ToggleClassicRendering();
 ACECLIENT_API bool StationaryMissileAttacks();
 ACECLIENT_API float SoundGain(bool bAmbient);
 /** Retail EnumIDMap 25000012; actual glyph atlases from the user's DAT on every platform. */

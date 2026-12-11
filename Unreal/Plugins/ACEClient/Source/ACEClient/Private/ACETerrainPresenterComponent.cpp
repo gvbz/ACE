@@ -1,5 +1,7 @@
 #include "ACETerrainPresenterComponent.h"
 #include "ACEProfiling.h"
+#include "Sky/ACELegionsGroundCover.h"
+#include "Sky/ACELegionsEnvironment.h"
 #include "ACEClientSubsystem.h"
 #include "ACEDatSubsystem.h"
 #include "ACELandblockActor.h"
@@ -487,7 +489,7 @@ UACETerrainPresenterComponent::UACETerrainPresenterComponent()
 	LandblockClass = AACELandblockActor::StaticClass();
 	TerrainChunkClass = AACETerrainChunkActor::StaticClass();
 	EnvCellClass = AACEEnvCellActor::StaticClass();
-	LoadRadius = ACEStreamingBudget::TerrainRadius(FMath::RoundToInt(ACERuntimeOptions::Get(TEXT("LandscapeRadius"))));
+	LoadRadius = ACEStreamingBudget::TerrainRadius(ACERuntimeOptions::LandscapeDrawRadius());
 	UnloadRadius = ACEStreamingBudget::TerrainRadius(LoadRadius+1);
 	FullDetailRadius = 1; // get_block_orient Chebyshev ≤ 1 → side_cell_count 8.
 	StagedLoadRadius = 0;
@@ -1078,7 +1080,7 @@ void UACETerrainPresenterComponent::RestoreProceduralStreamingAfterLogin(int32 I
 		return;
 	}
 	bWcBakedTerrainMode = false;
-	LoadRadius = ACEStreamingBudget::TerrainRadius(InLoadRadius==5 ? FMath::RoundToInt(ACERuntimeOptions::Get(TEXT("LandscapeRadius"))) : InLoadRadius);
+	LoadRadius = ACEStreamingBudget::TerrainRadius(InLoadRadius==5 ? ACERuntimeOptions::LandscapeDrawRadius() : InLoadRadius);
 	UnloadRadius = FMath::Max(LoadRadius, ACEStreamingBudget::TerrainRadius(FMath::Max(LoadRadius+1,InUnloadRadius)));
 	if (StagedLoadRadius > LoadRadius)
 	{
@@ -1089,12 +1091,12 @@ void UACETerrainPresenterComponent::RestoreProceduralStreamingAfterLogin(int32 I
 		LoadRadius, StagedLoadRadius);
 }
 
-void UACETerrainPresenterComponent::ApplyLandscapeDrawRadius(int32 Radius)
+void UACETerrainPresenterComponent::ApplyLandscapeDrawRadius(int32 Radius, bool bRefreshScenery)
 {
 	// Login backgrounds and baked terrain have separate residency policies.
 	if (LoadRadius<=0 || bWcBakedTerrainMode) return;
 	const int32 Wanted=ACEStreamingBudget::TerrainRadius(FMath::Clamp(Radius,5,25));
-	if (Wanted==LoadRadius) return;
+	if (Wanted==LoadRadius && !bRefreshScenery) return;
 	LoadRadius=Wanted;
 	UnloadRadius=FMath::Max(Wanted,ACEStreamingBudget::TerrainRadius(Wanted+1));
 	StagedLoadRadius=FMath::Min(StagedLoadRadius,LoadRadius);
@@ -1255,6 +1257,36 @@ void UACETerrainPresenterComponent::TickComponent(
 			if (UACEDatSubsystem* Dat = GI->GetSubsystem<UACEDatSubsystem>())
 			{
 				UpdateCameraVisibility();
+				GrassTickTime += DeltaTime;
+				if (GrassTickTime >= 1.f/30)
+				{
+					const FACEPosition Position = GetPresentationPosition();
+					if (bHasKnownCell && Position.IsValid() && !IsIndoorCellId(Position.CellId) && !Dat->IsInPortalSpace()
+						&& !Dat->IsLightweightStreaming() && !ACELegionsSky::ActiveEnvironment()->GrassCards.Mips.IsEmpty())
+					{
+						if (!LegionsGrass) LegionsGrass = MakeShared<FACELegionsGroundCover>();
+						FVector Feet = Position.ToUnrealLocation(WorldScale), Viewer = Feet;
+						float Radius = .35f*WorldScale, Height = 1.8f*WorldScale;
+						if (auto* PC = World->GetFirstPlayerController())
+						{
+							if (APawn* Pawn = PC->GetPawn())
+								if (auto* Capsule = Cast<UCapsuleComponent>(Pawn->GetRootComponent()))
+								{
+									Radius = Capsule->GetScaledCapsuleRadius();
+									Height = Capsule->GetScaledCapsuleHalfHeight()*2.f;
+									Feet = Capsule->GetComponentLocation()-FVector(0,0,Height*.5f);
+								}
+							Viewer = PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Feet;
+						}
+						LegionsGrass->Update(*Dat,*GetOwner(),Feet,Radius,Height,Viewer,WorldScale,GrassTickTime);
+					}
+					else if (LegionsGrass)
+					{
+						LegionsGrass->Clear();
+						LegionsGrass.Reset();
+					}
+					GrassTickTime = 0;
+				}
 				if (Dat->IsInPortalSpace() && Dat->IsWorldStreamingAllowed()
 					&& !Dat->IsLightweightStreaming() && bHasKnownCell && !bLastSyncComplete)
 					SyncAroundCell(LastKnownCellId);
@@ -1281,33 +1313,15 @@ void UACETerrainPresenterComponent::EnsureAmbientScripts()
 	AmbientScripts->InitializeForEnvironment(WorldScale);
 }
 
-void UACETerrainPresenterComponent::RebuildAmbientSchedule(uint32 CellId)
+void UACETerrainPresenterComponent::RebuildAmbientSchedule(uint32 CellId, const FACEDatAmbientSTBDesc& Stb)
 {
 	AmbientSlots.Reset();
-	AmbientStbKey = 0;
-	// Cell 0 = pre-enter-world / unknown; never build landblock-0 STB (login leak).
-	if (CellId == 0 || IsIndoorCell(CellId))
-	{
-		return;
-	}
-	UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
-	UACEDatSubsystem* Dat = GI ? GI->GetSubsystem<UACEDatSubsystem>() : nullptr;
-	if (!Dat)
-	{
-		return;
-	}
-	const FACEDatAmbientSTBDesc* Stb = nullptr;
-	if (!Dat->TryResolveAmbientSTBForCell(CellId, Stb) || !Stb)
-	{
-		return;
-	}
-	AmbientStbKey = (Stb->SoundTableId << 8) ^ static_cast<uint32>(Stb->Sounds.Num());
 	const double Now = FPlatformTime::Seconds();
-	AmbientSlots.Reserve(Stb->Sounds.Num());
-	for (const FACEDatAmbientSoundDesc& Amb : Stb->Sounds)
+	AmbientSlots.Reserve(Stb.Sounds.Num());
+	for (const FACEDatAmbientSoundDesc& Amb : Stb.Sounds)
 	{
 		FAmbientSlot Slot;
-		Slot.SoundTableId = Stb->SoundTableId;
+		Slot.SoundTableId = Stb.SoundTableId;
 		Slot.SoundType = Amb.SoundType;
 		Slot.Volume = Amb.Volume;
 		Slot.BaseChance = Amb.BaseChance;
@@ -1319,7 +1333,7 @@ void UACETerrainPresenterComponent::RebuildAmbientSchedule(uint32 CellId)
 		AmbientSlots.Add(Slot);
 	}
 	UE_LOG(LogTemp, Log, TEXT("ACE Ambient: cell=0x%08X table=0x%08X slots=%d"),
-		CellId, Stb->SoundTableId, AmbientSlots.Num());
+		CellId, Stb.SoundTableId, AmbientSlots.Num());
 }
 
 void UACETerrainPresenterComponent::TickAmbientSounds(float DeltaTime)
@@ -1339,7 +1353,7 @@ void UACETerrainPresenterComponent::TickAmbientSounds(float DeltaTime)
 		if (AmbientSlots.Num() > 0 || (AmbientScripts && AmbientScripts->IsComponentTickEnabled()))
 		{
 			AmbientSlots.Reset();
-			AmbientStbKey = 0;
+			AmbientStbIndex = INDEX_NONE;
 			if (AmbientScripts)
 			{
 				AmbientScripts->StopAllSounds();
@@ -1379,7 +1393,8 @@ void UACETerrainPresenterComponent::TickAmbientSounds(float DeltaTime)
 	if (const auto* PC=GetWorld()->GetFirstPlayerController(); PC && PC->GetPawn())
 		PlayerUe=PC->GetPawn()->GetActorLocation();
 	AmbientReachCountdown-=DeltaTime;
-	if (Dat && (AmbientListenerCell!=LastKnownCellId || AmbientReachCountdown<=0))
+	const bool bCheckSource = Dat && (AmbientListenerCell != LastKnownCellId || AmbientReachCountdown <= 0);
+	if (bCheckSource)
 	{
 		AmbientReachCountdown=.2f;
 		AmbientListenerCell=LastKnownCellId;
@@ -1404,13 +1419,14 @@ void UACETerrainPresenterComponent::TickAmbientSounds(float DeltaTime)
 	AmbientScripts->SetEnvironmentSoundGain(AmbientCurrentGain);
 	AmbientScripts->SetComponentTickEnabled(true);
 	const FACEDatAmbientSTBDesc* Stb=nullptr;
-	if (AmbientOutdoorCell && Dat && Dat->TryResolveAmbientSTBForCell(AmbientOutdoorCell,Stb) && Stb)
+	int32 StbIndex = INDEX_NONE;
+	if (bCheckSource && AmbientOutdoorCell && Dat->TryResolveAmbientSTBForCell(AmbientOutdoorCell, Stb, &StbIndex))
 	{
-		const uint32 NewKey=(Stb->SoundTableId<<8)^uint32(Stb->Sounds.Num());
-		if (NewKey!=AmbientStbKey || AmbientSlots.IsEmpty())
+		if (StbIndex != AmbientStbIndex)
 		{
 			AmbientScripts->StopAllSounds(.75f);
-			RebuildAmbientSchedule(AmbientOutdoorCell);
+			RebuildAmbientSchedule(AmbientOutdoorCell, *Stb);
+			AmbientStbIndex = StbIndex;
 		}
 	}
 	// Keep existing voices alive through the doorway. New voices originate near
@@ -1484,6 +1500,7 @@ void UACETerrainPresenterComponent::EndPlay(const EEndPlayReason::Type EndPlayRe
 
 void UACETerrainPresenterComponent::ClearLandblocks()
 {
+	if (LegionsGrass) LegionsGrass->Clear();
 	for (auto& Pair : Spawned)
 	{
 		if (Pair.Value)
@@ -1963,7 +1980,8 @@ void UACETerrainPresenterComponent::ApplyLandblockDetailLevels(int32 CenterX, in
 		Actor->SetTerrainLod(PolySize, TransDir);
 		// Keep scenery one ring ahead of detailed terrain. Otherwise crossing a
 		// landblock boundary creates an entire visible town/forest in one frame.
-		Actor->SetFullResDetail(FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) <= 2);
+		// CLandBlock only instantiates scenery at the full eight-cell resolution.
+		Actor->SetFullResDetail(PolySize <= (ACERuntimeOptions::ClassicRendering() ? 1 : 2));
 	};
 	for (const auto& Pair : Spawned)
 	{
@@ -2092,7 +2110,7 @@ void UACETerrainPresenterComponent::SyncAroundCell(uint32 CellId)
 
 	const int32 EffectiveLoadRadius = FMath::Clamp(StagedLoadRadius, 0, FMath::Max(0, LoadRadius));
 	// While staging, do not keep a wider hysteresis ring than we are allowed to show.
-	const int32 EffectiveUnloadRadius = (StagedLoadRadius < LoadRadius)
+	const int32 EffectiveUnloadRadius = (ACERuntimeOptions::ClassicRendering() || StagedLoadRadius < LoadRadius)
 		? EffectiveLoadRadius
 		: FMath::Max(LoadRadius, UnloadRadius);
 	const int32 ChunkSize = FMath::Clamp(TerrainChunkSize, 1, 16);
@@ -2472,8 +2490,7 @@ void UACETerrainPresenterComponent::SyncAroundCell(uint32 CellId)
 		int32 TransDir = 0;
 		FACELandblockMeshBuilder::GetBlockOrient(
 			((LB >> 24) & 0xFF) - CenterX, ((LB >> 16) & 0xFF) - CenterY, PolySize, TransDir);
-		const bool bPreloadScenery = FMath::Max(FMath::Abs(int32((uint32(LB) >> 24) & 0xFF) - CenterX),
-			FMath::Abs(int32((uint32(LB) >> 16) & 0xFF) - CenterY)) <= 2;
+		const bool bPreloadScenery = PolySize <= (ACERuntimeOptions::ClassicRendering() ? 1 : 2);
 		if (Actor && Actor->LoadLandblock(LB, WorldScale, bPreloadScenery, PolySize, TransDir))
 		{
 			if (bWcBakedTerrainMode)

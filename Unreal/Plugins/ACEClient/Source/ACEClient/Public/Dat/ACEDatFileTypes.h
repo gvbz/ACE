@@ -454,6 +454,7 @@ struct FACEDatMotionData
 	FVector3f Velocity = FVector3f::ZeroVector;
 	FVector3f Omega = FVector3f::ZeroVector;
 	bool bHasVelocity = false;
+	bool bBlocksModifiers = false;
 	TArray<FACEDatAnimData> Anims;
 };
 

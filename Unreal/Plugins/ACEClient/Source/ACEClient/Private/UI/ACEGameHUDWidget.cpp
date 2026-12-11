@@ -1841,8 +1841,7 @@ void UACEGameHUDWidget::OnQuestsClicked() { SetPanelPage(EACEHudPanelPage::Quest
 void UACEGameHUDWidget::OnOptionsClicked() { SetPanelPage(EACEHudPanelPage::Options); }
 void UACEGameHUDWidget::OnHelpClicked()
 {
-	AppendChatLine(TEXT("Help: use the toolbar icons for Character, Spellbook, Map, Inventory, and Options."), ChatSystemColor);
-	SetPanelPage(EACEHudPanelPage::Options);
+	if (auto* PC = Cast<AACEPlayerController>(GetOwningPlayer())) PC->OpenClientHelp();
 }
 
 void UACEGameHUDWidget::ShowIndicatorPanel(int32 IndicatorIndex)
@@ -2165,32 +2164,15 @@ void UACEGameHUDWidget::RefreshAttributePanel()
 	if (AttrSelectedName) { AttrSelectedName->SetText(FText::FromString(Sel.Name)); }
 	if (AttrSelectedHint) { AttrSelectedHint->SetText(FText::FromString(Sel.Hover)); }
 
-	int32 XpSpent = 0;
-	int64 XpToNext = 0;
-	int64 MaxSpend = 0;
-	if (Sel.AttributeId != 0)
-	{
-		XpSpent = LastVitals.GetAttributeXpSpent(Sel.AttributeId);
-		if (Dat) { Dat->TryGetAttributeXpToNextRank(XpSpent, XpToNext, &MaxSpend); }
-	}
-	else
-	{
-		switch (Sel.VitalId)
-		{
-		case 1: XpSpent = LastVitals.HealthXpSpent; break;
-		case 3: XpSpent = LastVitals.StaminaXpSpent; break;
-		case 5: XpSpent = LastVitals.ManaXpSpent; break;
-		default: break;
-		}
-		if (Dat) { Dat->TryGetVitalXpToNextRank(XpSpent, XpToNext, &MaxSpend); }
-	}
+	int64 XpToNext = 0, MaxSpend = 0;
+	const bool bKnown = Dat && Dat->TryGetStatRaiseCost(LastVitals, Sel.AttributeId, Sel.VitalId, XpToNext, &MaxSpend);
 	const int64 CanSpend = FMath::Min<int64>(LastVitals.AvailableExperience, MaxSpend);
 	if (AttrRaiseXpText)
 	{
 		AttrRaiseXpText->SetText(FText::FromString(
 			XpToNext > 0
-				? FString::Printf(TEXT("XP to raise: %d"), XpToNext)
-				: TEXT("Fully raised")));
+				? FString::Printf(TEXT("XP to raise: %lld"), XpToNext)
+				: bKnown ? TEXT("Infinite") : TEXT("—")));
 	}
 	if (AttrUnassignedXpText)
 	{
@@ -2213,7 +2195,11 @@ void UACEGameHUDWidget::RefreshAttributePanel()
 			Pieces[PieceIdx].VirtualRect.Z = FMath::Max(1.f, MeterW);
 		}
 	}
-	(void)CanSpend;
+	int64 TenCost = 0;
+	if (Dat) Dat->TryGetStatRaiseCost(LastVitals, Sel.AttributeId, Sel.VitalId, TenCost, nullptr, 10);
+	if (AttrRaise1Button) AttrRaise1Button->SetIsEnabled(XpToNext > 0 && CanSpend >= XpToNext);
+	if (AttrRaise10Button) AttrRaise10Button->SetIsEnabled(XpToNext > 0 && TenCost > 0 && CanSpend >= TenCost);
+	if (AttrRaiseAllButton) AttrRaiseAllButton->SetIsEnabled(XpToNext > 0 && CanSpend > 0);
 }
 
 void UACEGameHUDWidget::SelectAttributeRow(int32 RowIndex)
@@ -2230,25 +2216,8 @@ void UACEGameHUDWidget::RaiseSelectedAttribute(int32 Multiplier)
 	}
 	SelectedAttributeRow = FMath::Clamp(SelectedAttributeRow, 0, 8);
 	const FAttrRowDef& Sel = AttrRows[SelectedAttributeRow];
-	int32 XpSpent = 0;
-	int64 XpToNext = 0;
-	int64 MaxSpend = 0;
-	if (Sel.AttributeId != 0)
-	{
-		XpSpent = LastVitals.GetAttributeXpSpent(Sel.AttributeId);
-		Dat->TryGetAttributeXpToNextRank(XpSpent, XpToNext, &MaxSpend, FMath::Max(1, Multiplier));
-	}
-	else
-	{
-		switch (Sel.VitalId)
-		{
-		case 1: XpSpent = LastVitals.HealthXpSpent; break;
-		case 3: XpSpent = LastVitals.StaminaXpSpent; break;
-		case 5: XpSpent = LastVitals.ManaXpSpent; break;
-		default: break;
-		}
-		Dat->TryGetVitalXpToNextRank(XpSpent, XpToNext, &MaxSpend, FMath::Max(1, Multiplier));
-	}
+	int64 XpToNext = 0, MaxSpend = 0;
+	Dat->TryGetStatRaiseCost(LastVitals, Sel.AttributeId, Sel.VitalId, XpToNext, &MaxSpend, Multiplier);
 	if (XpToNext <= 0 || MaxSpend <= 0 || LastVitals.AvailableExperience <= 0)
 	{
 		return;
@@ -2269,11 +2238,11 @@ void UACEGameHUDWidget::RaiseSelectedAttribute(int32 Multiplier)
 	Wanted = FMath::Max<int64>(1, Wanted);
 	if (Sel.AttributeId != 0)
 	{
-		Client->SendRaiseAttribute(Sel.AttributeId, static_cast<int32>(FMath::Min<int64>(Wanted, MAX_int32)));
+		Client->SendRaiseAttribute(Sel.AttributeId, Wanted);
 	}
 	else
 	{
-		Client->SendRaiseVital(Sel.VitalId, static_cast<int32>(FMath::Min<int64>(Wanted, MAX_int32)));
+		Client->SendRaiseVital(Sel.VitalId, Wanted);
 	}
 }
 
@@ -3148,6 +3117,10 @@ void UACEGameHUDWidget::RefreshRaiseFooter()
 
 	if (CharSheetTab == EACECharSheetTab::Skills)
 	{
+		// The skill and attribute pages reuse these controls.
+		if (AttrRaise1Button) AttrRaise1Button->SetIsEnabled(true);
+		if (AttrRaise10Button) AttrRaise10Button->SetIsEnabled(true);
+		if (AttrRaiseAllButton) AttrRaiseAllButton->SetIsEnabled(true);
 		const FACESkillInfo* Sel = nullptr;
 		for (const FACESkillInfo& Sk : LastVitals.Skills)
 		{

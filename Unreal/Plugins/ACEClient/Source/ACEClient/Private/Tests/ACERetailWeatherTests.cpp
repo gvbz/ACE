@@ -23,6 +23,7 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/ScopeExit.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Scalability.h"
 #include "HAL/IConsoleManager.h"
 #include "ShaderCompiler.h"
@@ -34,6 +35,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACERetailWeatherTest, "ACE.RetailParity.Weathe
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FACERetailWeatherTest::RunTest(const FString& Parameters)
 {
+    const FString PreviousIni=GGameUserSettingsIni;
+    GGameUserSettingsIni=FPaths::ProjectSavedDir()/TEXT("Automation/RetailWeatherPreferences.ini");
+    FConfigFile Settings;
+    GConfig->SetFile(GGameUserSettingsIni,&Settings);
+    ACERuntimeOptions::Apply();
+    ON_SCOPE_EXIT { GGameUserSettingsIni=PreviousIni; ACERuntimeOptions::Apply(); };
     const auto SavedQuality=Scalability::GetQualityLevels();
     auto Quality=SavedQuality; Quality.SetFromSingleQualityLevel(3);
     Scalability::SetQualityLevels(Quality);
@@ -536,6 +543,14 @@ bool FACERetailWeatherTest::RunTest(const FString& Parameters)
         FACEDatSkyTimeOfDay A, B;
         A.MinWorldFog=0; A.MaxWorldFog=1000; A.WorldFogColor=0xFF204060;
         B.MinWorldFog=20; B.MaxWorldFog=1400; B.WorldFogColor=0xFF6080A0;
+        Sky->FogClampLandblocks=1.f;
+        ACERuntimeOptions::ToggleClassicRendering();
+        Sky->UpdateFog(A,B,.5f);
+        TestEqual(TEXT("Classic fog bypasses the one-block enhanced fog cap"), Scalar(TEXT("FogEnd")), 120000.f);
+        TestEqual(TEXT("Classic preserves the authored near distance"), Scalar(TEXT("FogStart")), 1000.f);
+        ACERuntimeOptions::ToggleClassicRendering();
+        Sky->UpdateFog(A,B,.5f);
+        TestEqual(TEXT("Enhanced fog cap returns on toggle"), Scalar(TEXT("FogEnd")), 19200.f);
         Sky->FogClampLandblocks=0;
         Dat->SetIndoorEnvironment(true);
         Sky->UpdateFog(A,B,.5f);

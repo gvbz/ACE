@@ -1,6 +1,7 @@
 #include "Mods/ACEPluginSubsystem.h"
 #include "Mods/ACEPluginDesktop.h"
 #include "Mods/ACEPluginCatalog.h"
+#include "Mods/ACEPluginFiles.h"
 #include "Mods/ACEPluginPresentation.h"
 #include "Mods/ACEPluginCastMotion.h"
 #include "ACEPluginVM.h"
@@ -45,10 +46,7 @@ namespace
     { FString Text; if (O) FJsonSerializer::Serialize(O.ToSharedRef(), TJsonWriterFactory<TCHAR, TPrettyJsonPrintPolicy<TCHAR>>::Create(&Text)); return Text; }
     bool Write(const FString& Path, const TSharedPtr<FJsonObject>& O)
     {
-        IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
-        const FString Temp = Path + TEXT(".tmp");
-        return FFileHelper::SaveStringToFile(Encode(O), *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
-            && IFileManager::Get().Move(*Path, *Temp, true, true);
+        return ACEPluginFiles::SaveUtf8(Path, Encode(O));
     }
     FString String(const TSharedPtr<FJsonObject>& O, const TCHAR* Key, const FString& Default = FString())
     { FString V; return O && O->TryGetStringField(Key, V) ? V : Default; }
@@ -311,6 +309,7 @@ void UACEPluginSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     if(!GIsAutomationTesting)LegacyRestore=ACEPluginCatalog::FLegacyRestore::Prepare(*this);
     Settings = Read(UserDirectory() / TEXT("settings.json"));
     if (!Settings) Settings = MakeShared<FJsonObject>();
+    Settings->TryGetBoolField(TEXT("ucm.reduce_logging"), bReduceUCMLogging);
     UCMLog.Load(UserDirectory()/TEXT("ucm-log.json"));
     Discover();
     Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UACEPluginSubsystem::Tick), .5f);
@@ -670,9 +669,8 @@ bool UACEPluginSubsystem::Start(const FString& Id)
     }
     else for(const auto& Other:Plugins) if(Other->Running&&!Other->LocalService&&!Other->Companion) Stop(Other->Id,TEXT("Another plugin started"));
     FString Source, Error;
-    const FString Path = P->Directory / TEXT("main.lua");
-    if (IFileManager::Get().FileSize(*Path) > 256 * 1024 || !FFileHelper::LoadFileToString(Source, *Path))
-    { P->Status = TEXT("Cannot read main.lua (maximum 256 KiB)"); LogUCMEvent(*P,P->Status,EACEUCMLogLevel::Error);return false; }
+    if (!ACEPluginFiles::LoadMainLua(P->Directory, Source, Error))
+    { P->Status = Error; LogUCMEvent(*P,P->Status,EACEUCMLogLevel::Error);return false; }
     if(P->Api>=2 && !InitializePluginState(*P))return false;
     const uint32 SourceHash=GetTypeHash(Source);
     const uint32 ProfileHash=P->Profile->HasField(TEXT("vt_meta"))?GetTypeHash(Encode(P->Profile)):0;
@@ -1662,7 +1660,7 @@ void UACEPluginSubsystem::TickIdleEquipmentMana()
                     // Stopped API 2 plugins opt into the stock recharge service,
                     // not arbitrary author callbacks executing after Stop.
                     if(P->Api>=2)IdleManaFailed=!IdleManaVM->Load(TEXT("return function(s,p) return builtinpolicy(s,p) end"),Error,TEXT("ucm"));
-                    else if(!FFileHelper::LoadFileToString(Source,*(P->Directory/TEXT("main.lua")))||!IdleManaVM->Load(Source,Error))IdleManaFailed=true;
+                    else if(!ACEPluginFiles::LoadMainLua(P->Directory,Source,Error)||!IdleManaVM->Load(Source,Error))IdleManaFailed=true;
                 }
                 if(!IdleManaFailed&&P->CombatTransitionIntent)UpdateCombatTransition(*P);
                 else if(!IdleManaFailed&&!InventoryInteractionPending())
@@ -1693,7 +1691,7 @@ bool UACEPluginSubsystem::Tick(float)
     ACE_PROFILE_SCOPE(Plugins);
     if(LegacyRestore)LegacyRestore->Tick(*this);
     TickLocalServices();
-    if(FPlatformTime::Seconds()>=NextUCMLogSave){NextUCMLogSave=FPlatformTime::Seconds()+10;FlushUCMLog();}
+    if(UCMLog.Dirty && !bReduceUCMLogging && FPlatformTime::Seconds() >= NextUCMLogSave) FlushUCMLog();
     UpdateWorldRendering();
     // VT cLogic.SchedulePoke wakes on cast completion instead of waiting for
     // the idle poll. Keep expensive presentation/background scans at their

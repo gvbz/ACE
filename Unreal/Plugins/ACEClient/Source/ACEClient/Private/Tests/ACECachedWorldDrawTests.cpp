@@ -109,6 +109,23 @@ bool FACECachedWorldDrawTest::RunTest(const FString&)
         Mesh->SetMeshSectionVisible(0, true); Compare(TEXT("Restored section"), true);
         TArray<FVector> Smaller = Vertices; for (auto& V : Smaller) { V.Y*=.5f; V.Z*=.5f; }
         Mesh->UpdateMeshSection(0, Smaller, {}, {}, {}, {}); Compare(TEXT("Vertex edit"), true);
+        Mesh->SetWorldTransform(FTransform::Identity);
+        Mesh->bShareRigidPartGeometry = true;
+        Mesh->CreateMeshSection(1, Vertices, {0,2,1,0,3,2,0,1,2,0,2,3}, {}, {}, {}, {}, false);
+        Mesh->SetMaterial(1, Material);
+        Mesh->SetDistanceLevels({{0,5,10,1,0,1}, {5,16,20,1,1,1}, {16,100,200,1,2,0}}, 1.f);
+        Compare(TEXT("Rigid part near LOD"), true);
+        Capture->SetWorldLocation(FVector(-58,0,0));
+        Compare(TEXT("Rigid part second LOD"), true);
+        Capture->SetWorldLocation(FVector(-80,0,0));
+        Compare(TEXT("Rigid part empty last LOD"), false);
+        Mesh->SetForceHighestDetail(true);
+        Compare(TEXT("Forced detail on distant part"), true);
+        Mesh->SetForceHighestDetail(false);
+        Capture->SetWorldLocation(FVector::ZeroVector);
+        Mesh->SetDistanceLevels({}, 100.f);
+        Mesh->ClearMeshSection(1);
+        Mesh->bShareRigidPartGeometry = false;
         Mesh->ClearMeshSection(0); Compare(TEXT("Cleared"), false);
     }
     // Portal admission must take effect immediately: old hardware occlusion
@@ -331,9 +348,11 @@ bool FACEMobileShadowTest::RunTest(const FString&)
     int32 GroundShadow=0, PreservedShadow=0;
     for(int32 I=0;I<HiddenWith.Num();++I)
     {
-        // Exclude the visible character itself: its self-shadow is necessarily
-        // absent once hidden. Compare the same ground pixels in both captures.
-        const bool Ground=FMath::Abs(int32(Without[I].R)-HiddenWithout[I].R)<5
+        // The unshadowed receiver is white. The dark, dithered sky can also
+        // differ by 13 red levels between captures without receiving a shadow.
+        // Exclude it and the character itself from the ground silhouette.
+        const bool Ground=FMath::Min3(HiddenWithout[I].R,HiddenWithout[I].G,HiddenWithout[I].B)>64
+            && FMath::Abs(int32(Without[I].R)-HiddenWithout[I].R)<5
             && FMath::Abs(int32(Without[I].G)-HiddenWithout[I].G)<5
             && FMath::Abs(int32(Without[I].B)-HiddenWithout[I].B)<5;
         if(Ground && int32(Without[I].R)-With[I].R>12)

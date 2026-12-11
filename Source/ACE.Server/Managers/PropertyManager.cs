@@ -138,7 +138,7 @@ namespace ACE.Server.Managers
             if (CachedBooleanSettings.ContainsKey(key))
                 CachedBooleanSettings[key].ModifyDescription(description);
             else
-                log.Warn($"Attempted to modify {key} which did not exist in the BOOL cache.");
+                log.LogWarning("Attempted to modify {Key} which did not exist in the BOOL cache.", key);
         }
 
         /// <summary>
@@ -188,7 +188,7 @@ namespace ACE.Server.Managers
             if (CachedLongSettings.ContainsKey(key))
                 CachedLongSettings[key].ModifyDescription(description);
             else
-                log.Warn($"Attempted to modify {key} which did not exist in the LONG cache.");
+                log.LogWarning("Attempted to modify {Key} which did not exist in the LONG cache.", key);
         }
 
         /// <summary>
@@ -252,7 +252,7 @@ namespace ACE.Server.Managers
             if (CachedDoubleSettings.ContainsKey(key))
                 CachedDoubleSettings[key].ModifyDescription(description);
             else
-                log.Warn($"Attempted to modify the description of {key} which did not exist in the DOUBLE cache.");
+                log.LogWarning("Attempted to modify the description of {Key} which did not exist in the DOUBLE cache.", key);
         }
 
         /// <summary>
@@ -302,7 +302,7 @@ namespace ACE.Server.Managers
             if (CachedStringSettings.ContainsKey(key))
                 CachedStringSettings[key].ModifyDescription(description);
             else
-                log.Warn($"Attempted to modify {key} which did not exist in the STRING cache.");
+                log.LogWarning("Attempted to modify {Key} which did not exist in the STRING cache.", key);
         }
 
 
@@ -382,7 +382,7 @@ namespace ACE.Server.Managers
             // next, we need to fetch all of the variables from the DB and compare them quickly.
             LoadPropertiesFromDB();
 
-            log.DebugFormat("PropertyManager DoWork took {0:N0} ms", (DateTime.UtcNow - startTime).TotalMilliseconds);
+            log.LogDebug("PropertyManager DoWork took {TotalMilliseconds:N0} ms", (DateTime.UtcNow - startTime).TotalMilliseconds);
         }
         public static string ListProperties()
         {
@@ -583,6 +583,7 @@ namespace ACE.Server.Managers
                 ("pk_server_safe_training_academy", new Property<bool>(false, "set this to TRUE to disable pk fighting in training academy and time to exit starter town safely")),
                 ("pkl_server", new Property<bool>(false, "set this to TRUE for pink servers")),
                 ("quest_info_enabled", new Property<bool>(false, "toggles the /myquests player command")),
+                ("quest_lookup_enabled", new Property<bool>(false, "Allows players to check one of their own quest flags with /myquest <questflag>.")),
                 ("rares_real_time", new Property<bool>(true, "allow for second chance roll based on an rng seeded timestamp for a rare on rare eligible kills that do not generate a rare, rares_max_seconds_between defines maximum seconds before second chance kicks in")),
                 ("rares_real_time_v2", new Property<bool>(false, "chances for a rare to be generated on rare eligible kills are modified by the last time one was found per each player, rares_max_days_between defines maximum days before guaranteed rare generation")),
                 ("runrate_add_hooks", new Property<bool>(false, "if TRUE, adds some runrate hooks that were missing from retail (exhaustion done, raise skill/attribute")),

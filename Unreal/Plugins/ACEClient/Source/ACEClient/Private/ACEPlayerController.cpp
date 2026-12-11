@@ -161,6 +161,23 @@ AACEPlayerController::AACEPlayerController()
 	bShowMouseCursor = true;
 }
 
+void AACEPlayerController::PlayLocalEmoteMotion(uint32 Motion, bool bHoldPose)
+{
+	if (ACERuntimeOptions::ClassicMovement() && (Motion & 0x40000000u))
+	{
+		// CommandInterpreter::AddCommand replaces the forward substate and
+		// cancels autorun. Only a fresh forward command may replace this pose.
+		EmoteForwardSequence = ++MovementKeySequence;
+		bAutoRun = false;
+		PreviousManualForward = 0.f;
+		// The substate packet has zero modifiers. Reapply any permitted held inputs.
+		bForceMovementResend |= RightSent != 0.f || TurnSent != 0.f;
+	}
+	if (APawn* Possessed = GetPawn())
+		if (auto* App = Possessed->FindComponentByClass<UACECharacterAppearanceComponent>())
+			App->PlayActionMotion(Motion, 1.f, 0, bHoldPose && Motion != ACEMotion::Ready);
+}
+
 void AACEPlayerController::UpdateKeyboardAutoRun(float& Forward, bool bToggleDown)
 {
 	// Retail cancels autorun on a NEW forward/backward command. Releasing the
@@ -314,6 +331,8 @@ void AACEPlayerController::EnsureDatIntroCanvas()
 
 void AACEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	UpdateDesktopWorldView(false);
+	CloseClientHelp();
 	UpdateObjectHighlights(false);
 	KeyboardRouter.Reset();
 	DesktopDisplay.Reset();
@@ -934,6 +953,7 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 	if (IsLocalController())
 	{
 		int32 Width=0,Height=0; GetViewportSize(Width,Height);
+		UpdateDesktopWorldView(!bVR && !bMobile);
 		const auto* Viewport=GetWorld()?GetWorld()->GetGameViewport():nullptr;
 		const auto Window=Viewport?Viewport->GetWindow():TSharedPtr<SWindow>();
 		ACERuntimeOptions::ApplyDesktopUIScale(FIntPoint(Width,Height),bVR || bMobile,
@@ -945,8 +965,8 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 	if (PortalWorldRevealElapsed >= 0.f && PlayerCameraManager)
 	{
 		PortalWorldRevealElapsed += FMath::Max(0.f, DeltaTime);
-		int32 W = 1280, H = 720; GetViewportSize(W, H);
-		const float Aspect = static_cast<float>(W) / FMath::Max(1, H);
+		const FIntRect View = GetWorldViewPixels();
+		const float Aspect = static_cast<float>(View.Width()) / FMath::Max(1, View.Height());
 		PlayerCameraManager->SetFOV(ACERetailPortalAnimation::StretchFov(
 			ACECameraRetail::HorizontalFovDegrees(Aspect, GetCameraFieldOfViewDegrees()), Aspect, PortalWorldRevealElapsed, true));
 		if (PortalWorldRevealElapsed < 1.f) return;
@@ -1004,6 +1024,7 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 				SetDesktopInterfaceHidden(!bDesktopInterfaceHidden);
 			if (DatGameplayBinder && !IsDesktopInterfaceHidden())
 			{
+				PollClientUtilityKeys();
 				DatGameplayBinder->PollInterfaceKeyboardActions(this);
 				if (ACEInputBindings::Pressed(this, EKeys::Escape)) DatGameplayBinder->HandleEscape();
 			}
@@ -1015,6 +1036,7 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 	}
 	if (!Client || Client->GetSessionState() != EACESessionState::InWorld)
 	{
+		CloseClientHelp();
 		if (APawn* P = GetPawn())
 			if (auto* App = P->FindComponentByClass<UACECharacterAppearanceComponent>()) App->ResetWalkingMotion();
 		UpdateObjectHighlights(false);
@@ -1088,9 +1110,14 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 		SetDesktopInterfaceHidden(!bDesktopInterfaceHidden);
 	float F = 0.f, R = 0.f, T = 0.f;
 	const uint64 MovementGeneration = FMath::Max(MovementSuppressionSequence, ReadingMovementSequence);
-	F = ACEInputBindings::MovementAxis(this,EKeys::W,EKeys::S,MovementKeyPressOrder,FKey(),FKey(),MovementGeneration);
+	if (EmoteForwardSequence && (!ACERuntimeOptions::ClassicMovement() ||
+		(!bMouseForwardActive && !ACEInputBindings::Down(this, EKeys::W) && !ACEInputBindings::Down(this, EKeys::S))))
+		EmoteForwardSequence = 0;
+	const uint64 PoseGeneration = ACERuntimeOptions::ClassicMovement() ? EmoteForwardSequence : 0;
+	F = ACEInputBindings::MovementAxis(this,EKeys::W,EKeys::S,MovementKeyPressOrder,FKey(),FKey(),FMath::Max(MovementGeneration, PoseGeneration));
 	R = ACEInputBindings::MovementAxis(this,EKeys::E,EKeys::Q,MovementKeyPressOrder,FKey(),FKey(),MovementGeneration);
-	if (bMouseForwardActive && !bChatFocused) F = 1.f;
+	if (bMouseForwardActive && !bChatFocused && (!PoseGeneration ||
+		FMath::Max(MovementKeyPressOrder.FindRef(EKeys::LeftMouseButton), MovementKeyPressOrder.FindRef(EKeys::RightMouseButton)) > PoseGeneration)) F = 1.f;
 	// Retail mouse turning temporarily converts turn commands into sidesteps.
 	const bool bMouseFacing = bMouseLookActive && (bInstantMouseLookHeld || bMouseLookToggled || (IsUseMouseTurning() && IsInputKeyDown(EKeys::RightMouseButton)));
 	const float TurnKeys=ACEInputBindings::MovementAxis(this,EKeys::D,EKeys::A,MovementKeyPressOrder,FKey(),FKey(),MovementGeneration);
@@ -1141,6 +1168,7 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 		// A movement press and an attack hotkey can arrive in the same frame.
 		if (bJumpAirborne || !FMath::IsNearlyZero(F) || !FMath::IsNearlyZero(R))
 			Client->GetSession()->SetLocalMissileTravel(true);
+        PollClientUtilityKeys();
         if(DatGameplayBinder) DatGameplayBinder->PollKeyboardActions(this);
         else if(GameHUDWidget)for(int32 Slot=0;Slot<9;++Slot)
             if(ACEInputBindings::Pressed(this,ACEInputBindings::Shortcut(Slot)))GameHUDWidget->ActivateHotbarSlot(Slot);
@@ -1207,6 +1235,7 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 		else if (ACEInputBindings::Pressed(this, EKeys::Apostrophe)) CycleNearbyTarget(true, 1);
 	}
 
+	if (ACERuntimeOptions::ClassicMovement() && PoseGeneration != EmoteForwardSequence) F = 0.f;
 	if (!bChatFocused && ACEInputBindings::Down(this, ACEInputBindings::Action(TEXT("Stop"))))
 	{
 		F=R=T=0.f; bAutoRun=false;
@@ -1275,6 +1304,11 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 			// Never coerce negative/zero → 0.6 — that made Use fire early and fail server-side.
 			const float UseRadiusAc = bServerMoveToActive ? ServerMoveToDistance : Target.UseRadius;
 			const float UseRadiusCm = UseRadiusAc * WorldScale;
+			if (ServerApproachMotion.IsSet())
+			{
+				ServerApproachMotion->UpdateMoveToGait(CylinderDistCm / WorldScale);
+				bRunning = ServerApproachMotion->bRunning;
+			}
 			// Match server IsWithinUseRadiusOf (cylinder gap ≤ UseRadius). No DistCm shortcut.
 
 			// MoveToManager::HandleMoveToPosition checks full 3D displacement, after arrival.
@@ -1588,6 +1622,12 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
         }
     }
 
+	bool bPoseBlocksModifiers = false;
+	if (GetPawn() && ACERuntimeOptions::ClassicMovement())
+		if (const auto* App = GetPawn()->FindComponentByClass<UACECharacterAppearanceComponent>())
+			bPoseBlocksModifiers = App->EmoteBlocksMovementModifiers();
+	if (bPoseBlocksModifiers) R = T = 0.f;
+
 	if (!bVR && GetPawn())
 		if (auto* App=GetPawn()->FindComponentByClass<UACECharacterAppearanceComponent>(); App && App->IsMovementLockedByAction())
 		{ F=0.f; R=0.f; }
@@ -1617,7 +1657,7 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
     PendingMouseTurnDegrees = 0.f;
     // Explicit keyboard turning takes precedence over camera-follow steering.
 	// Automatic approach supplies F too; its heading belongs to the target, not the camera.
-	if (!bServerMoveToActive && !bPluginDrivingMovement && bMouseFacing && FMath::IsNearlyZero(T) && GetPawn())
+	if (!bPoseBlocksModifiers && !bServerMoveToActive && !bPluginDrivingMovement && bMouseFacing && FMath::IsNearlyZero(T) && GetPawn())
     {
         if (auto* Boom = GetPawn()->FindComponentByClass<USpringArmComponent>())
             PendingMouseTurnDegrees = ACECameraRetail::FollowTurnDegrees(Boom->GetRelativeRotation().Yaw,
@@ -1674,7 +1714,8 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 	// Drive walk/run anim on the local player's appearance from the same axes we send to the server.
 	FTransform WalkingRootDelta = FTransform::Identity;
 	float WalkingCycleSeconds = DeltaTime;
-	bool bClassicCastBlocksForward = false;
+	bool bClassicMotionBlocksForward = false;
+	bool bEmoteBlocksSidestepCycle = false;
 	bool bWalkingTransitionThisFrame = false, bWalkingTransitionPending = false;
 	if (APawn* PossessedPawn = GetPawn())
 	{
@@ -1738,8 +1779,14 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 			// Report the requested raw movement to the server, but don't predict
 			// a walk/run cycle underneath an unfinished action. Retail sidestep
 			// and turn are independent modifiers and keep their full frame time.
-			bClassicCastBlocksForward = ACERuntimeOptions::ClassicMovement() && App->HasPendingCastForwardMotion();
-			if (bClassicCastBlocksForward || (!bVR && App->HasPendingCombatForwardMotion())) WalkingCycleSeconds = 0.f;
+			bClassicMotionBlocksForward = ACERuntimeOptions::ClassicMovement()
+				&& (App->HasPendingCastForwardMotion() || App->HasPendingEmoteForwardMotion());
+			// A sidestep from Ready uses a cyclic animation with position frames.
+			// A one-shot social action must finish before those frames can advance.
+			// Sidestepping alongside a forward cycle uses an additive modifier.
+			bEmoteBlocksSidestepCycle = bClassicMotionBlocksForward && App->IsPlayingSocialAction()
+				&& FMath::IsNearlyZero(F) && !ACEMotion::IsHeldPoseSubstate(Client->GetSession()->GetCurrentForwardCommand());
+			if (bClassicMotionBlocksForward || (!bVR && App->HasPendingCombatForwardMotion())) WalkingCycleSeconds = 0.f;
 		}
 	}
 
@@ -1753,7 +1800,27 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 	// Keep local prediction while Use approach is active, and for the full jump arc
 	// (otherwise SoftReconcile snaps idle airborne poses back to the ground).
 	// The network send threshold must not discard small local mouse turns.
-	bLocalPredicting = bMoving || !FMath::IsNearlyZero(PendingMouseTurnDegrees)
+	FVector StickyTargetLocation;
+	float StickyRadiiCm = 0.f;
+	if (ServerStickyTargetGuid)
+	{
+		const auto Session = Client->GetSession();
+		const auto* Target = Session ? Session->GetWorldObjects().Find(ServerStickyTargetGuid) : nullptr;
+		if (!Target || !Target->bHasPosition || bJumpAirborne || bVR)
+			ServerStickyTargetGuid = 0;
+		else
+		{
+			StickyTargetLocation = Target->Position.ToUnrealLocation(WorldScale);
+			float RadiusAc, HeightAc;
+			GetTargetSetupSizeAc(*Target, RadiusAc, HeightAc);
+			StickyRadiiCm = (PlayerSetupRadiusAc * GetLocalCreatureScale() + RadiusAc) * WorldScale;
+			if (auto* Mode = GetWorld()->GetAuthGameMode())
+				if (auto* Presenter = Mode->FindComponentByClass<UACEWorldPresenterComponent>())
+					if (auto* Actor = Presenter->FindEntityActor(ServerStickyTargetGuid))
+						StickyTargetLocation = Actor->GetActorLocation();
+		}
+	}
+	bLocalPredicting = ServerStickyTargetGuid != 0 || bMoving || !FMath::IsNearlyZero(PendingMouseTurnDegrees)
 		|| bServerMoveToActive || bServerTurnActive || bJumpAirborne || bJumpCharging || bWalkingTransitionThisFrame || !LandingWorldAceVelocity.IsNearlyZero() || LandingRootTrack.IsActive()
 		|| (bVR && !VR->IsMovementBlocked());
 	const bool bChanged =
@@ -1776,7 +1843,7 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 	// leave a held axis whose release could be swallowed by this use freeze.
 	const bool bFreezeMoveToState = !bManualKeys && !bMouseTurnSend && !bMouseTurnSent && !bJumpAirborne && !bJumpCharging
 		&& !bManualMovementCommandSent
-		&& (bServerMoveToActive || bServerTurnActive || ReadingMovementSequence || bAwaitingUseDone || ApproachUseSendCount > 0 || Client->IsUseBusy());
+		&& (ServerStickyTargetGuid != 0 || bServerMoveToActive || bServerTurnActive || ReadingMovementSequence || bAwaitingUseDone || ApproachUseSendCount > 0 || Client->IsUseBusy());
 
 	if (bFreezeMoveToState)
 	{
@@ -1869,6 +1936,13 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 		const float Distance=(Travel.Size()+WalkingRootDelta.GetTranslation().Size())*GetLocalCreatureScale()*WorldScale;
 		MovementSteps=FMath::Max(1,FMath::CeilToInt(Distance/FMath::Max(1.f,GetPlayerCollisionBody().Radii[0])));
 	}
+	if (ServerStickyTargetGuid)
+	{
+		const FVector ToTarget = StickyTargetLocation - PredictedPose.ToUnrealLocation(WorldScale);
+		const FVector Offset = ACERetailUseRange::StickyOffset(ToTarget, StickyRadiiCm, Client->GetRunRate(),
+			FMath::Min(MovementFrameTime, ServerStickySeconds), WorldScale);
+		MovementSteps = FMath::Max(MovementSteps, FMath::CeilToInt(Offset.Size() / FMath::Max(1.f, GetPlayerCollisionBody().Radii[0])));
+	}
 	DeltaTime = MovementFrameTime / MovementSteps;
 	// Residency can change between substeps, but the world cannot stream new
 	// components in the middle of this synchronous movement loop. Reuse the
@@ -1953,7 +2027,8 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 				const float GroundScale = GetLocalCreatureScale();
 				// Backward motion remains WalkForward played negatively, even
 				// with Run held (CMotionInterp::apply_run_to_command).
-				const float ForwardSpeed = (F<0.f ? Client->GetLocomotionSpeed(false)
+				const float ForwardSpeed = bServerMoveToActive && ServerApproachMotion.IsSet()
+					? ServerApproachMotion->ForwardUnitsPerSecond * GroundScale : (F<0.f ? Client->GetLocomotionSpeed(false)
 					* (bRunning?Client->GetRunRate():1.f) : Client->GetLocomotionSpeed(bRunning)) * GroundScale;
 				const float SideSpeed = Client->GetSidestepSpeed(bRunning) * GroundScale;
 				// ACE MotionInterp: WalkBackwards → WalkForward with speed *= -0.65.
@@ -1966,7 +2041,7 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 				// Entry/exit position frames replace forward cycle displacement;
 				// strafe remains an immediate additive modifier in retail.
 				Pred.Location += Pred.GetAceForwardInAcSpace() * LocalVelocity.Y * (WalkingCycleSeconds / MovementSteps)
-					+ Pred.GetAceRightInAcSpace() * LocalVelocity.X * DeltaTime;
+					+ Pred.GetAceRightInAcSpace() * LocalVelocity.X * (bEmoteBlocksSidestepCycle ? 0.f : DeltaTime);
 				Pred.NormalizeOutdoorLandblock();
 			}
 			if (bWalkingTransitionThisFrame && !bJumpAirborne)
@@ -2011,6 +2086,18 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 				Pred.NormalizeOutdoorLandblock();
 			}
 
+			if (ServerStickyTargetGuid)
+			{
+				const FVector From = (bHavePredictedPose ? PredictedPose : Pred).ToUnrealLocation(WorldScale);
+				const FVector To = StickyTargetLocation - From;
+				const FVector Offset = ACERetailUseRange::StickyOffset(To, StickyRadiiCm, Client->GetRunRate(),
+					FMath::Min(DeltaTime, ServerStickySeconds), WorldScale);
+				Pred.SetLocationFromUnreal(FVector(From.X + Offset.X, From.Y + Offset.Y, Pred.ToUnrealLocation(WorldScale).Z), WorldScale);
+				if (To.SizeSquared2D() > SMALL_NUMBER)
+					Pred.SetAceFacingFromUnrealDir2D(To.GetSafeNormal2D());
+				ServerStickySeconds -= DeltaTime;
+				if (ServerStickySeconds <= 0.f) ServerStickyTargetGuid = 0;
+			}
 			if (bLocalPredicting)
 			{
 				bHavePredictedPose = true;
@@ -3650,12 +3737,13 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 					bLocalPredicting = true;
 					bHavePredictedPose = true;
 					JumpAirborneSeconds = 0.f;
-					const float FallForward = bClassicCastBlocksForward ? 0.f : F;
+					const float FallForward = bClassicMotionBlocksForward ? 0.f : F;
+					const float FallRight = bEmoteBlocksSidestepCycle ? 0.f : R;
 					JumpWorldAceVelocity = Pred.GetAceForwardInAcSpace() * FallForward
 						* (F < 0.f ? .65f : 1.f) * Client->GetLocomotionSpeed(bRunning)
-						+ Pred.GetAceRightInAcSpace() * R * Client->GetSidestepSpeed(bRunning);
+						+ Pred.GetAceRightInAcSpace() * FallRight * Client->GetSidestepSpeed(bRunning);
 					if (bUniformVRMovement)
-						JumpWorldAceVelocity = Pred.GetAcQuat().RotateVector(ACEVRLocomotion::JumpVelocity(FallForward, R, bRunning, Client->GetRunRate()));
+						JumpWorldAceVelocity = Pred.GetAcQuat().RotateVector(ACEVRLocomotion::JumpVelocity(FallForward, FallRight, bRunning, Client->GetRunRate()));
 					JumpWorldAceVelocity.Z = -9.8f * DeltaTime;
 					GroundZ = Desired.Z - .5f * 9.8f * WorldScale * DeltaTime * DeltaTime;
 					bForceMovementResend = true;
@@ -3851,13 +3939,73 @@ float AACEPlayerController::GetCameraFieldOfViewDegrees() const
 		: ACERuntimeOptions::Get(TEXT("FieldOfViewDegrees"));
 }
 
+void AACEPlayerController::UpdateDesktopWorldView(bool bDesktop)
+{
+	ULocalPlayer* Local = GetLocalPlayer();
+	if (!Local || !Local->ViewportClient) return;
+	auto& Layouts = Local->ViewportClient->SplitscreenInfo;
+	if (!Layouts.IsValidIndex(ESplitScreenType::None) || Layouts[ESplitScreenType::None].PlayerData.IsEmpty()) return;
+	auto& Layout = Layouts[ESplitScreenType::None].PlayerData[0];
+	const bool bGameplay = bDesktop && DatGameplayBinder && Client && Client->GetSessionState() == EACESessionState::InWorld
+		&& GetGameInstance() && GetGameInstance()->GetNumLocalPlayers() == 1;
+	UACEUIElementManager* Manager = Client ? Client->GetUIElementManager() : nullptr;
+	if (Manager) Manager->SetDesktopWorldViewEnabled(bGameplay);
+	if (bGameplay && Manager && DatCanvasWidget && DatCanvasWidget->IsInViewport() && DatCanvasWidget->IsVisible())
+	{
+		const FVector2D LocalSize = DatCanvasWidget->GetCachedGeometry().GetLocalSize();
+		const FIntPoint Size(FMath::FloorToInt(LocalSize.X), FMath::FloorToInt(LocalSize.Y));
+		if (Size.GetMin() > 0)
+		{
+			const FIntRect Rect = Manager->GetWorldViewRect(Size);
+			if (Rect.Size() != Size)
+			{
+				// RedrawViewports calls LayoutPlayers before every draw. Update the
+				// single-player layout it reads so rendering and input use the same rect.
+				const FPerPlayerSplitscreenData Next(float(Rect.Width()) / Size.X, float(Rect.Height()) / Size.Y,
+					float(Rect.Min.X) / Size.X, float(Rect.Min.Y) / Size.Y);
+				if (!bWorldViewInset) PreviousSinglePlayerLayout = Layout;
+				bWorldViewInset = true;
+				if (Layout.OriginX != Next.OriginX || Layout.OriginY != Next.OriginY
+					|| Layout.SizeX != Next.SizeX || Layout.SizeY != Next.SizeY)
+				{
+					Layout = Next;
+					Local->ViewportClient->LayoutPlayers();
+				}
+				return;
+			}
+		}
+	}
+	if (bWorldViewInset)
+	{
+		Layout = PreviousSinglePlayerLayout;
+		Local->ViewportClient->LayoutPlayers();
+		bWorldViewInset = false;
+	}
+}
+
+FIntRect AACEPlayerController::GetWorldViewPixels() const
+{
+	int32 W = 0, H = 0;
+	GetViewportSize(W, H);
+	if (const ULocalPlayer* Local = GetLocalPlayer(); bWorldViewInset && Local)
+	{
+		const FIntPoint Min(FMath::TruncToInt(Local->Origin.X * W), FMath::TruncToInt(Local->Origin.Y * H));
+		return FIntRect(Min, Min + FIntPoint(FMath::TruncToInt(Local->Size.X * W), FMath::TruncToInt(Local->Size.Y * H)));
+	}
+	return FIntRect(0, 0, W, H);
+}
+
+bool AACEPlayerController::IsInWorldView(float X, float Y) const
+{
+	return !bWorldViewInset || GetWorldViewPixels().Contains(FIntPoint(FMath::FloorToInt(X), FMath::FloorToInt(Y)));
+}
+
 void AACEPlayerController::ApplyRetailCameraFov()
 {
 	APawn* P = GetPawn();
 	UCameraComponent* Cam = P ? P->FindComponentByClass<UCameraComponent>() : nullptr;
-	int32 SizeX = 0, SizeY = 0;
-	GetViewportSize(SizeX, SizeY);
-	ACECameraRetail::ApplyFovToCamera(Cam, SizeX, SizeY, GetCameraFieldOfViewDegrees(), bCameraMapMode);
+	const FIntRect View = GetWorldViewPixels();
+	ACECameraRetail::ApplyFovToCamera(Cam, View.Width(), View.Height(), GetCameraFieldOfViewDegrees(), bCameraMapMode);
 }
 
 void AACEPlayerController::ApplyRetailCameraPivot(USpringArmComponent* Boom, UCapsuleComponent* Capsule) const
@@ -4083,11 +4231,10 @@ void AACEPlayerController::SetMouseLookActive(bool bActive)
 		{
 			HoverTooltipWidget->SetVisibility(ESlateVisibility::Collapsed);
 		}
-		int32 SizeX = 0, SizeY = 0;
-		GetViewportSize(SizeX, SizeY);
-		if (bEntering && SizeX > 0 && SizeY > 0)
+		const FIntRect View = GetWorldViewPixels();
+		if (bEntering && !View.IsEmpty())
 		{
-			SetMouseLocation(SizeX / 2, SizeY / 2);
+			SetMouseLocation(View.Min.X + View.Width() / 2, View.Min.Y + View.Height() / 2);
 		}
 	}
 	else
@@ -4156,7 +4303,8 @@ void AACEPlayerController::UpdateMouseLook(float DeltaTime, USpringArmComponent*
     const bool bInputFocused = (DatGameplayBinder && DatGameplayBinder->IsChatEntryFocused())
         || (GameHUDWidget && GameHUDWidget->IsChatEntryFocused()) || ACEInputBindings::IsEditing() || ACEInputBindings::IsTextEntryFocused();
     const bool bWasInstant = bInstantMouseLookHeld;
-    bInstantMouseLookHeld = !bInputFocused && ACEInputBindings::Down(this,ACEInputBindings::Action(TEXT("CameraInstantMouseLook")));
+    bInstantMouseLookHeld = !bInputFocused && (ACEInputBindings::Down(this,ACEInputBindings::Action(TEXT("CameraInstantMouseLook")))
+        || ACEInputBindings::Down(this,ACEInputBindings::Action(TEXT("CameraActivateAlternateMode"))));
     const bool bRightDown = IsInputKeyDown(EKeys::RightMouseButton) || bInstantMouseLookHeld;
     const bool bLeftDown = IsInputKeyDown(EKeys::LeftMouseButton);
     float MX = 0.f, MY = 0.f;
@@ -4276,10 +4424,14 @@ void AACEPlayerController::UpdateOrbitCamera(float DeltaTime)
 
 	UpdateMouseLook(DeltaTime, Boom);
 
-	const float bOrbitLeft = ACEInputBindings::Value(this, EKeys::NumPadFour);
-	const float bOrbitRight = ACEInputBindings::Value(this, EKeys::NumPadSix);
-	const float bOrbitUp = ACEInputBindings::Value(this, EKeys::NumPadEight);
-	const float bOrbitDown = ACEInputBindings::Value(this, EKeys::NumPadTwo);
+	const float bOrbitLeft = FMath::Max(ACEInputBindings::Value(this, EKeys::NumPadFour),
+		ACEInputBindings::Value(this, ACEInputBindings::Action(TEXT("Alternate.CameraRotateLeft"))));
+	const float bOrbitRight = FMath::Max(ACEInputBindings::Value(this, EKeys::NumPadSix),
+		ACEInputBindings::Value(this, ACEInputBindings::Action(TEXT("Alternate.CameraRotateRight"))));
+	const float bOrbitUp = FMath::Max(ACEInputBindings::Value(this, EKeys::NumPadEight),
+		ACEInputBindings::Value(this, ACEInputBindings::Action(TEXT("Alternate.CameraRotateUp"))));
+	const float bOrbitDown = FMath::Max(ACEInputBindings::Value(this, EKeys::NumPadTwo),
+		ACEInputBindings::Value(this, ACEInputBindings::Action(TEXT("Alternate.CameraRotateDown"))));
 	const float OrbitStep = ACECameraRetail::NumpadOrbitDegreesPerSecond * DeltaTime
 		* ACERuntimeOptions::Get(TEXT("CameraAdjustment"));
 	const float PitchStep = bCameraLookDown
@@ -4628,6 +4780,12 @@ void AACEPlayerController::ReleaseJump(float Forward, float Right)
 		return;
 	}
 
+	// Jump velocity uses the interpreted sidestep. The release callback can
+	// see a held key even when the current pose rejected its modifier.
+	if (Right != 0.f && ACERuntimeOptions::ClassicMovement() && GetPawn())
+		if (const auto* App = GetPawn()->FindComponentByClass<UACECharacterAppearanceComponent>(); App && App->EmoteBlocksMovementModifiers())
+			Right = 0.f;
+
 	// Standing jump: no aim → vertical only. W/S/Q/E at release with run (no Shift) uses
 	// run-scale forward jump — retail standing charge + W is a full forward jump, not walk/shift.
 	const bool bStandingAim = bStandingJumpLocked
@@ -4734,11 +4892,20 @@ void AACEPlayerController::ShowGameHUD()
 	if (bUseDatDrivenHud)
 	{
 		if (!Client) return; // Wait for initialization; never substitute the development HUD.
+		const bool bVR = IsVRActive(), bMobile = IsMobileActive();
+		if (auto* Manager = Client->GetUIElementManager())
+			Manager->SetDesktopWorldViewEnabled(!bVR && !bMobile);
+		auto AttachCanvas = [&]()
+		{
+			if (bVR || DatCanvasWidget->IsInViewport()) return;
+			if (bMobile) DatCanvasWidget->AddToPlayerScreen(9000);
+			else DatCanvasWidget->AddToViewport(100);
+		};
 		// Portal transit retains the HUD. Reinitializing its binder here resets
 		// the selected panel, inventory position, and chat buffers.
 		if (DatCanvasWidget && DatGameplayBinder)
 		{
-			if (!IsVRActive() && !DatCanvasWidget->IsInViewport()) DatCanvasWidget->AddToPlayerScreen(9000);
+			AttachCanvas();
 			DatCanvasWidget->SetVisibility(IsDesktopInterfaceHidden() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 			EnsureRetailMouseCursor();
 			return;
@@ -4766,6 +4933,9 @@ void AACEPlayerController::ShowGameHUD()
 		}
 		if (bDatHudReady)
 		{
+			// Character selection may already host this canvas in the local player's
+			// layer. Gameplay HUD windows need the entire desktop around the 3D view.
+			if (!bVR && !bMobile && DatCanvasWidget->IsInViewport()) DatCanvasWidget->RemoveFromParent();
 			DatCanvasWidget->TakeWidget();
 			if (!DatGameplayBinder)
 			{
@@ -4776,10 +4946,7 @@ void AACEPlayerController::ShowGameHUD()
 				DatGameplayBinder->Initialize(Client, Client->GetUIElementManager(), DatCanvasWidget, this);
 				DatCanvasWidget->SetGameplayBinder(DatGameplayBinder);
 			}
-			if (!IsVRActive() && !DatCanvasWidget->IsInViewport())
-			{
-				DatCanvasWidget->AddToPlayerScreen(9000);
-			}
+			AttachCanvas();
 			DatCanvasWidget->SetVisibility(IsDesktopInterfaceHidden() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 			if (GameHUDWidget)
 			{
@@ -5002,6 +5169,7 @@ void AACEPlayerController::HideGameHUD()
 
 void AACEPlayerController::DestroyGameHUD()
 {
+	UpdateDesktopWorldView(false);
 	bDesktopInterfaceHidden=false;
 	DestroyCharacterSelectUI();
 	if (DatGameplayBinder)
@@ -5498,8 +5666,8 @@ bool AACEPlayerController::TickLogOffTransition()
 		{
 			if (Elapsed < 2.f)
 			{
-				int32 W=1280,H=720; GetViewportSize(W,H);
-				const float Aspect=float(W)/FMath::Max(1,H);
+				const FIntRect View = GetWorldViewPixels();
+				const float Aspect = float(View.Width()) / FMath::Max(1, View.Height());
 				PlayerCameraManager->SetFOV(ACERetailPortalAnimation::StretchFov(
 					ACECameraRetail::HorizontalFovDegrees(Aspect,GetCameraFieldOfViewDegrees()),Aspect,Elapsed-1.f,true));
 			}
@@ -5516,8 +5684,8 @@ bool AACEPlayerController::TickLogOffTransition()
 	}
 	if (PlayerCameraManager && !bVR)
 	{
-		int32 W=1280,H=720; GetViewportSize(W,H);
-		const float Aspect=float(W)/FMath::Max(1,H);
+		const FIntRect View = GetWorldViewPixels();
+		const float Aspect = float(View.Width()) / FMath::Max(1, View.Height());
 		PlayerCameraManager->SetFOV(ACERetailPortalAnimation::StretchFov(
 			ACECameraRetail::HorizontalFovDegrees(Aspect,GetCameraFieldOfViewDegrees()),Aspect,Elapsed,false));
 	}
@@ -5758,8 +5926,7 @@ bool AACEPlayerController::FindWorldEntryPlacement(FVector& OutCapsuleCenter, EW
 	// Portal/login coordinates are authoritative, and the server suppresses
 	// creature contacts while materializing. A mob at the exit must neither
 	// become our floor nor make valid architecture look like an unsafe landing.
-	// Exclude only nearby creature bodies for this placement query; normal
-	// movement immediately resumes their authored collision and escape rules.
+	// Normal movement resumes creature collision and escape rules after reveal.
 	const float Limit = 4.f * WorldScale;
 	TArray<FOverlapResult> Nearby;
 	const auto Shape = Body.WithClearance(0.f,.5f);
@@ -5795,7 +5962,15 @@ bool AACEPlayerController::FindWorldEntryPlacement(FVector& OutCapsuleCenter, EW
 		for (const FOverlapResult& Overlap : Nearby)
 		{
 			const UPrimitiveComponent* Component=Overlap.GetComponent();
-			if (Component && Component->ComponentTags.Contains(TEXT("ACECreatureBody")))
+			if (!Component) continue;
+			// A surface interior can sit just under the land or water sheet.
+			// Match movement's cell partition for both floor and body queries.
+			// Keep land under open-bottom rooms, and never exclude the entire
+			// landblock actor: its scenery and building shells still block.
+			if (Component->ComponentHasTag(TEXT("ACECreatureBody"))
+				|| (Component->ComponentHasTag(TEXT("ACEOutdoorTerrain")) && Dat
+					&& ACECellTransit::IsIndoorCell(Pose.CellId)
+					&& !ACECellTransit::UsesOutdoorGround(*Dat, Pose.CellId, CandidateFeet, WorldScale)))
 				Params.AddIgnoredComponent(Component);
 		}
 		FHitResult Floor;
@@ -7377,26 +7552,11 @@ float AACEPlayerController::GetStepDownHeightCm() const
 	return StepAc * WorldScale;
 }
 
-float AACEPlayerController::GetUseCylinderDistanceCm(
-	const FACEWorldObject& Target, const FVector& SelfOriginCm, const FVector& TargetOriginCm) const
+void AACEPlayerController::GetTargetSetupSizeAc(const FACEWorldObject& Target, float& TargetRadiusAc, float& TargetHeightAc) const
 {
-	// Match retail MoveToManager::GetCurrentDistance and server
-	// WorldObject.GetCylinderDistance, using the authored Setup dimensions.
-	float SelfScale = 1.f;
-	if (Client)
-	{
-		FACEWorldObject Self;
-		if (Client->GetWorldObject(Client->GetPlayerGuid(), Self))
-		{
-			SelfScale = Self.Scale > KINDA_SMALL_NUMBER ? Self.Scale : 1.f;
-		}
-	}
-	const float SelfRadiusAc = FMath::Max(0.f, PlayerSetupRadiusAc * SelfScale);
-	const float SelfHeightAc = FMath::Max(0.f, PlayerSetupHeightAc * SelfScale);
-
 	const float TargetScale = Target.Scale > KINDA_SMALL_NUMBER ? Target.Scale : 1.f;
-	float TargetRadiusAc = 0.25f;
-	float TargetHeightAc = 0.f;
+	TargetRadiusAc = 0.25f;
+	TargetHeightAc = 0.f;
 	if (Target.SetupId != 0)
 	{
 		if (UGameInstance* GI = GetGameInstance())
@@ -7413,6 +7573,19 @@ float AACEPlayerController::GetUseCylinderDistanceCm(
 			}
 		}
 	}
+}
+
+float AACEPlayerController::GetUseCylinderDistanceCm(
+	const FACEWorldObject& Target, const FVector& SelfOriginCm, const FVector& TargetOriginCm) const
+{
+	// Match retail MoveToManager::GetCurrentDistance and server
+	// WorldObject.GetCylinderDistance, using the authored Setup dimensions.
+	const float SelfScale = GetLocalCreatureScale();
+	const float SelfRadiusAc = FMath::Max(0.f, PlayerSetupRadiusAc * SelfScale);
+	const float SelfHeightAc = FMath::Max(0.f, PlayerSetupHeightAc * SelfScale);
+
+	float TargetRadiusAc, TargetHeightAc;
+	GetTargetSetupSizeAc(Target, TargetRadiusAc, TargetHeightAc);
 
 	return ACERetailUseRange::CylinderDistance(SelfOriginCm, SelfRadiusAc * WorldScale, SelfHeightAc * WorldScale,
 		TargetOriginCm, TargetRadiusAc * WorldScale, TargetHeightAc * WorldScale);
@@ -7564,6 +7737,9 @@ void AACEPlayerController::HandleVitalsUpdated(const FACEPlayerVitals& /*Vitals*
 
 void AACEPlayerController::ClearServerMoveTo()
 {
+	ServerStickyTargetGuid = 0;
+	ServerStickySeconds = 0.f;
+	ServerApproachMotion.Reset();
 	ReadingMovementSequence = 0;
 	bServerMoveToActive = false;
 	bServerTurnActive = false;
@@ -7657,6 +7833,8 @@ void AACEPlayerController::BeginUseApproach(int32 TargetGuid, float DistanceAc, 
 	{
 		return;
 	}
+	ServerApproachMotion.Reset();
+	ServerStickyTargetGuid = 0;
 	bManualMovementCommandSent = false; // The use approach now owns the pending stop.
 	// The interaction takes over the previous mouse turn. Its delayed half-
 	// second release must not become a new MoveToState after Use/Give: ACE treats
@@ -7929,6 +8107,7 @@ void AACEPlayerController::InteractWithObject(int32 ObjectGuid)
 
 void AACEPlayerController::ReclaimManualMovement()
 {
+	ServerStickyTargetGuid = 0;
 	// Retail CommandInterpreter::TakeControlFromServer stops the server's
 	// forward substate and reapplies ALL held command lists, including turn
 	// and sidestep. Comparing axes alone misses a cast arriving while those
@@ -7995,6 +8174,7 @@ void AACEPlayerController::BeginServerMoveTo(const FACEObjectMotionState& Motion
 	if (bServerMoveToActive && ServerMoveToTargetGuid == Motion.MoveToTargetGuid)
 	{
 		// Repeated server MoveTo updates must not restart Turning after the straight run begins.
+		ServerApproachMotion = Motion;
 		ServerMoveToDistance = Motion.MoveToDistance;
 		ServerMoveToSpeed = FMath::Max(0.f, Motion.MoveToSpeed);
 		ServerMoveToFailDistance = Motion.MoveToFailDistance;
@@ -8008,6 +8188,7 @@ void AACEPlayerController::BeginServerMoveTo(const FACEObjectMotionState& Motion
 	const bool bFire = bKeepMoveOnly ? false : (bResendUseWhenInRange || bKeepPickup);
 	// MoveToDistance can be negative (portal overlap UseRadius) — pass through unchanged.
 	BeginUseApproach(Motion.MoveToTargetGuid, Motion.MoveToDistance, bKeepPickup, bFire, ApproachPickupAmount);
+	ServerApproachMotion = Motion;
 	bServerControlledMotion = true;
 	ServerMoveToSpeed = FMath::Max(0.f, Motion.MoveToSpeed);
 	ServerMoveToFailDistance = Motion.MoveToFailDistance;
@@ -8091,6 +8272,13 @@ void AACEPlayerController::HandleMotionUpdate(int32 ObjectGuid, const FACEObject
 			ClearServerMoveTo();
 		}
 	}
+
+	// MovementManager unpacks the sticky target after the interpreted swing.
+	// It drives the possessed body's collision and reported feet just as it does an observer's.
+	if (Motion.StickyTargetGuid && bApproachMoveOnly) ClearServerMoveTo();
+	ServerStickyTargetGuid = IsVRActive() ? 0 : Motion.StickyTargetGuid;
+	ServerStickySeconds = ServerStickyTargetGuid ? 1.f : 0.f;
+	if (ServerStickyTargetGuid) bServerControlledMotion = true;
 
 	// Server CurrentStyle / cast-attack Commands apply to the local pawn appearance too.
 	// Ignore transient NonCombat from SwitchCombatStyles while CombatMode is still armed —
@@ -8220,8 +8408,9 @@ void AACEPlayerController::EnsureHoverTooltipWidget()
 	{
 		return;
 	}
-	// Above login (9999) and any other Slate chrome so the blurb is never buried.
-	HoverTooltipWidget->AddToPlayerScreen(10050);
+	// Desktop tooltips share the full-window coordinate space of the DAT HUD.
+	if (IsMobileActive() || IsVRActive()) HoverTooltipWidget->AddToPlayerScreen(10050);
+	else HoverTooltipWidget->AddToViewport(110);
 	HoverTooltipWidget->SetVisibility(ESlateVisibility::Collapsed);
 }
 
@@ -8354,9 +8543,10 @@ bool AACEPlayerController::GetWorldPointerPosition(float& X, float& Y) const
 		USlateBlueprintLibrary::AbsoluteToViewport(this, FSlateApplication::Get().GetCursorPos(), Pixels, Local);
 		Viewport->GetViewportSize(Size);
 		X=Pixels.X; Y=Pixels.Y;
-		return X>=0 && Y>=0 && X<Size.X && Y<Size.Y;
+		return X>=0 && Y>=0 && X<Size.X && Y<Size.Y && IsInWorldView(X, Y);
 	}
-	return !(DatGameplayBinder && DatGameplayBinder->IsInventoryDragActive()) && GetMousePosition(X,Y);
+	return !(DatGameplayBinder && DatGameplayBinder->IsInventoryDragActive()) && GetMousePosition(X,Y)
+		&& IsInWorldView(X, Y);
 }
 
 AACEWorldEntityActor* AACEPlayerController::PickWorldPointer(bool& bHitSelf) const
@@ -8385,7 +8575,7 @@ void AACEPlayerController::UpdateObjectHighlights(bool bEnabled, bool bDesktop)
 	AACEWorldEntityActor* Hover=nullptr;
 	UACECharacterAppearanceComponent* PlayerAppearance=nullptr;
 	if (bEnabled && Client && Client->GetSessionState()==EACESessionState::InWorld
-		&& ACERuntimeOptions::Get(TEXT("ObjectGlow"))>.5f)
+		&& !ACERuntimeOptions::ClassicRendering() && ACERuntimeOptions::Get(TEXT("ObjectGlow"))>.5f)
 	{
 		const int32 SelectedGuid=Client->GetSelectedObject().Guid;
 		if (SelectedGuid && SelectedGuid==Client->GetPlayerGuid())
@@ -8624,7 +8814,8 @@ void AACEPlayerController::IdentifyAtScreenPosition(float MouseX, float MouseY)
 		return;
 	}
 	FVector WorldOrigin, WorldDir;
-	if (!DeprojectScreenPositionToWorld(MouseX, MouseY, WorldOrigin, WorldDir))
+	if (!IsInWorldView(MouseX, MouseY)
+		|| !DeprojectScreenPositionToWorld(MouseX, MouseY, WorldOrigin, WorldDir))
 	{
 		return;
 	}
@@ -8770,7 +8961,8 @@ AACEWorldEntityActor* AACEPlayerController::PickWorldEntityAtScreenPosition(floa
 {
 	if (IsVRActive()) { FVector Impact; return GetPawn()->FindComponentByClass<UACEVRComponent>()->AimTarget(Impact); }
 	FVector WorldOrigin, WorldDir;
-	if (!DeprojectScreenPositionToWorld(ScreenX, ScreenY, WorldOrigin, WorldDir))
+	if (!IsInWorldView(ScreenX, ScreenY)
+		|| !DeprojectScreenPositionToWorld(ScreenX, ScreenY, WorldOrigin, WorldDir))
 	{
 		return nullptr;
 	}

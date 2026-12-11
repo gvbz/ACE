@@ -459,6 +459,7 @@ bool FACEPortalDropTest::RunTest(const FString&)
         {TEXT("Fort Tethana town-network arrival"),0x2681001D,FVector(77.7,108.1,240),false},
         // Same real outdoor geometry, with a server-authored drop above it.
         {TEXT("Fort Tethana elevated arrival"),0x2681001D,FVector(77.7,108.1,260),true},
+        {TEXT("Coral Tunnels exit to Aerlinthe Island"),0xB8E80103,FVector(175.8,132.1,-1.8),false},
         {TEXT("Aerlinthe Reservoir"),0x02EE03D2,FVector(80,-110,6),true},
         {TEXT("Aerlinthe Lower Reservoir"),0x02ED01B5,FVector(70,-30,-72),true}
     };
@@ -522,7 +523,10 @@ bool FACEPortalDropTest::RunTest(const FString&)
         Terrain->LastKnownCellId=Pose.CellId;Terrain->bHasKnownCell=true;
         Dat->SetWorldStreamingAllowed(true);Dat->SetInPortalSpace(true);
         const bool Indoor=ACECellTransit::IsIndoorCell(Pose.CellId);
-        if(Indoor)
+        // Stream surface rooms alongside their landblock. A room-only fixture
+        // misses the outdoor sheet crossing the player's head at the island exit.
+        const bool SurfaceRoom=Indoor && Terrain->NeedsExteriorTerrain(Pose.CellId);
+        if(Indoor && !SurfaceRoom)
         {
             TArray<int32> Ordered;TSet<int32> Needed;Terrain->CollectNeededEnvCells(Ordered,Needed);
             const FVector Origin=FACEPosition::AceVectorToUnreal(FVector((Arrival.Cell>>24)*192,((Arrival.Cell>>16)&255)*192,0),100);
@@ -545,10 +549,11 @@ bool FACEPortalDropTest::RunTest(const FString&)
         do
         {
             ++GFrameCounter;FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread);
+            if(SurfaceRoom) Terrain->SyncEnvCells();
             Terrain->UpdateBuildingVisibility();
             for(const auto& Pair:Terrain->SpawnedEnvCells) Pair.Value->Tick(.016f);
             for(const auto& Pair:Terrain->Spawned) Pair.Value->Tick(.016f);
-            if(PC->IsWorldEntryGeometryReady()) break;
+            if(PC->IsWorldEntryGeometryReady() && (!SurfaceRoom || Terrain->IsEnvCellSyncComplete())) break;
             FPlatformProcess::Sleep(.002f);
         } while(FPlatformTime::Seconds()<Deadline);
         TestTrue(FString::Printf(TEXT("%s destination collision finishes loading"),Arrival.Name),PC->IsWorldEntryGeometryReady());
@@ -556,6 +561,11 @@ bool FACEPortalDropTest::RunTest(const FString&)
         FHitResult Floor;FCollisionQueryParams Q(SCENE_QUERY_STAT(PortalDropFloor),false,Pawn);
         const bool HasFloor=F.World->LineTraceSingleByChannel(Floor,Feet,Feet-FVector(0,0,20000),ECC_Pawn,Q);
         AddInfo(FString::Printf(TEXT("%s floor=%d drop=%.2f AC cells=%d"),Arrival.Name,HasFloor,(Feet.Z-Floor.Location.Z)/100,Terrain->SpawnedEnvCells.Num()));
+        if(SurfaceRoom)
+        {
+            TestTrue(TEXT("Surface room finishes streaming alongside the landscape"),Terrain->IsEnvCellSyncComplete());
+            TestTrue(TEXT("The resident room supplies the destination floor"),HasFloor && Cast<AACEEnvCellActor>(Floor.GetActor()));
+        }
         FVector Placement;AACEPlayerController::EWorldEntryPlacement State;
         uint32 PlacementCell=0;
         TestTrue(FString::Printf(TEXT("%s has a valid placement"),Arrival.Name),PC->FindWorldEntryPlacement(Placement,&State,&PlacementCell));
@@ -602,6 +612,12 @@ bool FACEPortalDropTest::RunTest(const FString&)
         TestEqual(TEXT("Arrival reports the resolved room to the server"),uint32(Session->GetPlayerPosition().CellId),PlacementCell);
         if(!Arrival.Airborne)
         {
+            if(SurfaceRoom)
+            {
+                for(int32 Frame=0;Frame<15;++Frame) PC->PlayerTick(1.f/90.f);
+                TestTrue(TEXT("Arrival remains on the indoor floor below the landscape"),Pawn->GetActorLocation().Equals(Placement,2.f));
+                TestEqual(TEXT("Arrival stays in the server's room after reveal"),uint32(Session->GetPlayerPosition().CellId),Arrival.Cell);
+            }
             if(Arrival.Water)
             {
                 for(int32 Frame=0;Frame<15;++Frame)PC->PlayerTick(1.f/90.f);

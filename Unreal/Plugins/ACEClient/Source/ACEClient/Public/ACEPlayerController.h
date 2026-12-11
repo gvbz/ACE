@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "Engine/ViewportSplitScreen.h"
 #include "ACETypes.h"
 #include "ACELandingMotion.h"
 #include "ACECollisionBody.h"
@@ -223,9 +224,11 @@ public:
 
 	/** Retail manual combat entry: clear held commands and send the stop before the action. */
 	void PrepareManualCombat(bool bFinishJump = false);
+	void PlayLocalEmoteMotion(uint32 Motion, bool bHoldPose);
 	bool IsJumpAirborne() const { return bJumpAirborne; }
 
 	/** Exact server Position.CylinderDistance using Setup radius/height (returns edge distance in cm). */
+	void GetTargetSetupSizeAc(const FACEWorldObject& Target, float& RadiusAc, float& HeightAc) const;
 	float GetUseCylinderDistanceCm(const FACEWorldObject& Target, const FVector& SelfOriginCm,
 		const FVector& TargetOriginCm) const;
 
@@ -249,10 +252,14 @@ public:
 	int32 GetObjectCursorTargeting() const { return ObjectCursorTargetMode; }
 
 public:
+    void OpenClientHelp();
+    bool CloseClientHelp();
+    void PollClientUtilityKeys();
     class UACEUIGameplayBinder* GetActionDeckBinder() const { return DatGameplayBinder; }
     friend class FACEActionDeckTest;
     friend class FACERetailCursorTest;
 protected:
+	TSharedPtr<SWidget> ClientHelpPanel;
 	bool bDesktopInterfaceHidden = false;
 	UPROPERTY()
 	TObjectPtr<UACELoginWidget> LoginWidget = nullptr;
@@ -322,6 +329,7 @@ protected:
 	float ForwardAxis = 0.f;
 	TMap<FKey,uint64> MovementKeyPressOrder;
 	uint64 MovementSuppressionSequence = 0;
+	uint64 EmoteForwardSequence = 0;
 	// Held input predating server Reading must not reclaim control every frame.
 	uint64 ReadingMovementSequence = 0;
 	uint64 MovementKeySequence = 0;
@@ -390,6 +398,9 @@ protected:
 	int32 ServerMoveToTargetGuid = 0;
 	float ServerMoveToDistance = 0.6f;
 	float ServerMoveToSpeed = 1.f;
+	int32 ServerStickyTargetGuid = 0;
+	float ServerStickySeconds = 0.f;
+	TOptional<FACEObjectMotionState> ServerApproachMotion;
 	/** MoveTo FailDistance in AC units (melee charge default 15). 0 = no local fail check. */
 	float ServerMoveToFailDistance = 0.f;
 	FACEPosition ApproachStartPose;
@@ -488,6 +499,11 @@ protected:
 	FVector CameraSlopeLastPosition = FVector::ZeroVector;
 	bool bHaveCameraSlopePosition = false;
 	void ApplyRetailCameraFov();
+	void UpdateDesktopWorldView(bool bDesktop);
+	FIntRect GetWorldViewPixels() const;
+	bool IsInWorldView(float X, float Y) const;
+	bool bWorldViewInset = false;
+	FPerPlayerSplitscreenData PreviousSinglePlayerLayout;
 	void ApplyRetailCameraPivot(USpringArmComponent* Boom, UCapsuleComponent* Capsule) const;
 	void ApplyCameraOffset(USpringArmComponent* Boom, float OffsetYAc, float OffsetZAc, float PitchDegrees, bool bKeepYaw);
 	void SetCameraInHead(USpringArmComponent* Boom, bool bInHead);

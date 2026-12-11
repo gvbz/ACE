@@ -2,6 +2,7 @@
 #include "Misc/AutomationTest.h"
 #include "ACETestDatDirectory.h"
 #include "ACEDatSubsystem.h"
+#include "Dat/ACEDxtUtil.h"
 #include "Dat/ACELandblockMeshBuilder.h"
 #include "Dat/ACEPCodeTileCache.h"
 #include "Dat/ACELandTextureMipProvider.h"
@@ -17,6 +18,31 @@
 #include "TextureResource.h"
 #include "Misc/Compression.h"
 #include "Compression/lz4.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACEDxt1PaletteTest, "ACE.Graphics.Dxt1Palette",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FACEDxt1PaletteTest::RunTest(const FString&)
+{
+    // The two endpoint orders select four opaque colors or three colors and transparency.
+    const FColor Four[] = {FColor::Red, FColor::Blue, FColor(170,0,85), FColor(85,0,170)};
+    const FColor Three[] = {FColor::Blue, FColor::Red, FColor(127,0,127), FColor(0,0,0,0)};
+    TArray<uint8> Blocks;
+    for (int32 Row = 0; Row < 2; ++Row)
+    {
+        Blocks.Append({0,0xf8,0x1f,0, 0xe4,0x39,0x4e,0x93});
+        Blocks.Append({0x1f,0,0,0xf8, 0xe4,0x39,0x4e,0x93});
+    }
+    TArray<uint8> Pixels;
+    ACEDxtUtil::DecompressDxt1(Blocks, 7, 5, Pixels);
+    if (!TestEqual(TEXT("Partial blocks stop at image bounds"), Pixels.Num(), 7*5*4)) return false;
+    for (int32 Y = 0; Y < 5; ++Y)
+        for (int32 X = 0; X < 7; ++X)
+        {
+            const auto* P = Pixels.GetData() + 4*(Y*7 + X);
+            TestEqual(TEXT("RGBA selector and interpolation"), FColor(P[0],P[1],P[2],P[3]), (X < 4 ? Four : Three)[(X+Y)%4]);
+        }
+    return !HasAnyErrors();
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACETerrainCompressionCostTest,"ACE.Performance.TerrainCompression",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -71,7 +97,7 @@ bool FACELandscapeTextureFidelityTest::RunTest(const FString& Parameters)
 	for (int32 Y = 0; Y < 512; ++Y)
 		for (int32 X = 0; X < 512; ++X)
 			Surface.Pixels[Y * 512 + X] = FColor(X & 255, Y & 255, (X + Y) & 255, 255);
-	Builder.TerrainSurfCache.Add(0, Surface);
+	Builder.TerrainSurfCache.Add(0, MakeShared<FACEDatDecodedSurface, ESPMode::ThreadSafe>(Surface));
 	Builder.TerrainTilingCache.Add(0, 2);
 	TArray<FColor> Pixels;
 	int32 Width = 0, Height = 0;
@@ -114,7 +140,8 @@ bool FACELandscapeTextureFidelityTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Both platform limits preserve the authored height"), Texture->GetSizeY(), 1024);
 		TestEqual(TEXT("Landscape GPU format is uncompressed BGRA8"), Texture->GetPixelFormat(), PF_B8G8R8A8);
 		TestEqual(TEXT("Full mip chain remains for stable distant terrain"), Texture->GetNumMips(), 11);
-		TestEqual(TEXT("Terrain retains trilinear filtering"), Texture->Filter.GetValue(), TF_Trilinear);
+		TestEqual(TEXT("Terrain uses the platform's World sampler"), Texture->Filter.GetValue(), TF_Default);
+		TestEqual(TEXT("Terrain belongs to the World texture group"), Texture->LODGroup.GetValue(), TEXTUREGROUP_World);
 		for (const auto& Mip : Texture->GetPlatformData()->Mips)
 			TestEqual(TEXT("GPU upload does not retain a duplicate CPU mip chain"),Mip.BulkData.GetBulkDataSize(),int64(0));
 		auto* Provider=Texture->GetAssetUserData<UACELandTextureMipProvider>();

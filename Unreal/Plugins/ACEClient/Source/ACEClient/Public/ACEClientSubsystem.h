@@ -345,11 +345,11 @@ public:
 
 	/** Spend AvailableExperience on Strength..Self (AttributeId 1..6). */
 	UFUNCTION(BlueprintCallable, Category = "ACE")
-	void SendRaiseAttribute(int32 AttributeId, int32 XpAmount);
+	void SendRaiseAttribute(int32 AttributeId, int64 XpAmount);
 
 	/** Spend AvailableExperience on Health/Stamina/Mana (VitalId 1/3/5). */
 	UFUNCTION(BlueprintCallable, Category = "ACE")
-	void SendRaiseVital(int32 VitalId, int32 XpAmount);
+	void SendRaiseVital(int32 VitalId, int64 XpAmount);
 
 	/** Spend AvailableExperience on a trained/specialized skill. */
 	UFUNCTION(BlueprintCallable, Category = "ACE")
@@ -741,6 +741,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "ACE")
 	bool GetWorldObject(int32 Guid, FACEWorldObject& OutObject) const;
+
+	/** Borrow a session record for an immediate game-thread read. Invalidated by session or object-map changes. */
+	const FACEWorldObject* FindWorldObject(int32 Guid) const;
 
 	UFUNCTION(BlueprintPure, Category = "ACE")
 	TArray<FACEWorldObject> GetWorldObjects() const;

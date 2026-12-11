@@ -6,7 +6,7 @@ the [public Lua API](PublicAPI.md), [companion guide](Companions.md) or
 
 ## Manage plugins
 
-At login, open **Accounts → Plugin Manager** to install official and community plugins.
+On the login screen, select **Plugin Manager** on the main bar to install official and community plugins.
 New players start with an empty plugin list. On an upgrade from the bundled client,
 the account screen restores the former official packages from GitHub. Keep the client
 online during the first visit. It retries interrupted downloads on later visits.
@@ -226,7 +226,11 @@ to travel there.
 Open **UCM Log** from the bar, Micro, the Log tab or `/acueucm log`. The latest
 1,000 local events include the active route and waypoint when relevant.
 **Problems only** filters warnings and errors, and **Copy log** copies the
-visible history. The bounded log persists in `Saved/ClientPlugins/ucm-log.json`.
+visible history. By default, UCM saves history in `Saved/ClientPlugins/ucm-log.json`.
+Turn on **Reduce logging** to pause automatic log saves and keep only new warnings
+and errors in memory. **Clear history** clears the current UCM history and its saved
+copy when writable. **Clean log files** removes archived client logs. It also removes
+UCM temporary log files older than 24 hours and reports the space recovered.
 
 ## Install a Lua plugin
 

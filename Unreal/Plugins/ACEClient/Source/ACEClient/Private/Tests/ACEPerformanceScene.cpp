@@ -1,11 +1,14 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "ACEClientSubsystem.h"
+#include "ACECharacterCreation.h"
 #include "ACEDatSubsystem.h"
 #include "ACEPlayerController.h"
 #include "ACESession.h"
 #include "ACEPlaySessionRedirect.h"
 #include "ACERenderAudit.h"
 #include "ACEFrameDiagnostics.h"
+#include "ACERuntimeOptions.h"
+#include "Sky/ACELegionsEnvironment.h"
 #include "Mods/ACEPluginSubsystem.h"
 #include "ACETerrainPresenterComponent.h"
 #include "Dat/ACEEnvCellMeshBuilder.h"
@@ -18,6 +21,7 @@
 #include "UI/ACEUIGameplayBinder.h"
 #include "GameFramework/PlayerInput.h"
 #include "Camera/CameraActor.h"
+#include "ACECameraRetail.h"
 #include "Camera/CameraComponent.h"
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
@@ -37,6 +41,8 @@
 #include "UObject/UObjectIterator.h"
 #include "HAL/PlatformMemory.h"
 #include "RHI.h"
+#include "DynamicRHI.h"
+#include "RenderTimer.h"
 #include "Scalability.h"
 
 // Retail ACE weenie 43592; the model/effect inputs are shared by the rendered
@@ -82,15 +88,53 @@ public:
   }
   const FString Scene=Args.Num()?Args[0]:TEXT("outdoor");
   const bool bCaulTower=Scene==TEXT("caul-tower");
-  if(Scene!=TEXT("outdoor") && Scene!=TEXT("indoor") && Scene!=TEXT("effects") && Scene!=TEXT("caul") && !bCaulTower && Scene!=TEXT("swarm") && Scene!=TEXT("wasps") && Scene!=TEXT("frozen") && Scene!=TEXT("frozen-tuskers") && Scene!=TEXT("glenden") && Scene!=TEXT("facility"))return;
+  const bool bSawatoGrove = Scene == TEXT("sawato-grove");
+  if(!bSawatoGrove && Scene!=TEXT("outdoor") && Scene!=TEXT("indoor") && Scene!=TEXT("effects") && Scene!=TEXT("caul") && !bCaulTower && Scene!=TEXT("swarm") && Scene!=TEXT("wasps") && Scene!=TEXT("frozen") && Scene!=TEXT("frozen-tuskers") && Scene!=TEXT("glenden") && Scene!=TEXT("facility"))return;
   UE_LOG(LogTemp,Display,TEXT("ACE PerfScene preparing %s"),*Scene);
   // The login path intentionally defers cell DAT indexing. This offline setup
   // phase is outside the timed sample and needs both databases immediately.
   if(!Dat->LoadDatDirectory(Dat->GetDatDirectory()))return;
+  TArray<FACEObjDesc> Outfits;
+  if (Scene == TEXT("outdoor") && FParse::Param(FCommandLine::Get(), TEXT("ACEPerfOutdoorEquipment")))
+  {
+   FACECharacterCreation Clothing;
+   FString Error;
+   if (!Dat->GetPortalDat() || !Clothing.Load(*Dat->GetPortalDat(), Error))
+   { UE_LOG(LogTemp,Error,TEXT("Yaraq equipment fixture cannot load clothing: %s"),*Error); return; }
+   TArray<uint32> Colors;
+   FACEObjDesc Probe;
+   Clothing.ApplyClothing(0x10000188,0x02000001,0,0,Probe,&Colors);
+   if (Colors.IsEmpty()) { UE_LOG(LogTemp,Error,TEXT("Celdon dye choices missing")); return; }
+   for (int32 I=0; I<32; ++I)
+   {
+    auto& Outfit=Outfits.AddDefaulted_GetRef();
+    Outfit.PaletteBaseId=0x0400007E;
+    const uint32 Setup=(I%2) ? 0x0200004E : 0x02000001;
+    for (uint32 Table : {0x10000188u,0x10000187u,0x10000184u,0x10000183u})
+     if (!Clothing.ApplyClothing(Table,Setup,Colors[I%Colors.Num()],(I+.5)/32.,Outfit))
+     { UE_LOG(LogTemp,Error,TEXT("Celdon table %08X failed for setup %08X"),Table,Setup); return; }
+    if (I%4>=2 && !Clothing.ApplyClothing(0x100007E2,Setup,61,1.,Outfit))
+    { UE_LOG(LogTemp,Error,TEXT("Yaraq over-robe failed for setup %08X"),Setup); return; }
+   }
+  }
   auto Run=MakeShared<FACEPerformanceScene>();Run->World=World;Run->Scene=Scene;
+  Run->bCompareTreeArt = Scene == TEXT("outdoor") && FParse::Param(FCommandLine::Get(), TEXT("ACEPerfCompareTrees"));
+  Run->bOriginalTrees = (ACELegionsSky::ActiveEnvironment()->Enabled & ACELegionsSky::Trees) != 0;
   Run->bControlResolution=FParse::Value(FCommandLine::Get(),TEXT("ACEPerfResolution="),Run->PerfResolution)
    || FParse::Param(FCommandLine::Get(),TEXT("ACEPerfCleanView"));
   FACEPosition Spawn;Spawn.CellId=0x7D640001;Spawn.Location=FVector(100,100,0);
+  const bool bYaraqBind = Scene == TEXT("outdoor") && FParse::Param(FCommandLine::Get(),TEXT("ACEPerfYaraqBind"));
+  if (bYaraqBind)
+  {
+   Spawn.CellId=0x7D64000C; Spawn.Location=FVector(31.632507,89.995195,12.006);
+   Spawn.RotationW=.988919f; Spawn.RotationXYZ=FVector(0,0,-.148453);
+  }
+  // Look through the authored grove from the Sawato outdoor artwork survey.
+  if (bSawatoGrove)
+  {
+   Spawn.CellId = 0xC95B0001;
+   Spawn.Location = FVector(65, 56, 0);
+  }
   // Dense authored ambient particles at the landblock captured on Quest.
   if(Scene==TEXT("caul"))Spawn.CellId=0x09050001;
   if(bCaulTower)
@@ -180,18 +224,33 @@ public:
   FACEWorldObject Self;Self.Guid=Session->PlayerGuid;Self.Name=TEXT("Offline performance fixture");
   Self.SetupId=0x02000001;Self.MotionTableId=0x09000001;Self.ItemType=ACEItemType::Creature;
   Self.bIsPlayer=true;Self.bIsSelf=true;Self.bHasPosition=true;Self.Position=Spawn;
+  if (bYaraqBind && Outfits.IsValidIndex(2)) Self.Appearance=Outfits[2];
   Session->WorldObjects.Add(Self.Guid,Self);
-  Session->ApplyServerTime(39755.0*7620.0-3600.0+3810.0,FPlatformTime::Seconds(),TEXT("offline performance fixture"));
+  // The Yaraq reference was taken at 15:37 EST on 2026-12-06. Use ACE's
+  // standard server epoch for its forecast as well as its time-of-day keys.
+  const int32 SkyDay = bYaraqBind ? 40775 : 39755;
+  float DayFraction = bYaraqBind ? .724f : .5f;
+  FParse::Value(FCommandLine::Get(), TEXT("ACEPerfDayFraction="), DayFraction);
+  Session->ApplyServerTime(SkyDay*7620.0-3600.0 + 7620.0*FMath::Clamp(DayFraction,0.f,1.f),FPlatformTime::Seconds(),TEXT("offline performance fixture"));
   Session->SetState(EACESessionState::InWorld);
   ACEPlaySessionRedirect::GPendingWcTravelMapAfterLogin.Empty();
   PC->bUseEnterWorldLoadScreen=false;
   Client->OnEnteredWorld.Broadcast(Self.Guid,Spawn);
+  if (bYaraqBind && !Outfits.IsEmpty())
+  {
+   FACEWorldObject Staff; Staff.Guid=0x7101FFFE; Staff.Name=TEXT("Acid Staff");
+   Staff.SetupId=0x020003CE; Staff.ItemType=ACEItemType::Caster;
+   Staff.ParentGuid=Staff.WielderId=Self.Guid; Staff.ParentLocation=1; Staff.PlacementId=1;
+   Session->WorldObjects.Add(Staff.Guid,Staff); Client->OnObjectCreated.Broadcast(Staff);
+  }
   // A static camera benchmark has no walking input. Keep the reported cell
   // while the asynchronous dungeon loads instead of predicting a fall in it.
   if(Scene==TEXT("wasps") || Scene==TEXT("glenden") || Scene==TEXT("facility"))PC->bSyncPossessedPawn=false;
-  int32 Count=(Scene==TEXT("frozen") || Scene==TEXT("facility") || bCaulTower)?0:Scene==TEXT("frozen-tuskers")?12:Scene==TEXT("swarm")?64:(Scene==TEXT("indoor") || Scene==TEXT("glenden"))?8:32;
+  int32 Count=(bSawatoGrove || Scene==TEXT("frozen") || Scene==TEXT("facility") || bCaulTower)?0:Scene==TEXT("frozen-tuskers")?12:Scene==TEXT("swarm")?64:(Scene==TEXT("indoor") || Scene==TEXT("glenden"))?8:32;
   FString CaulPolicy;
   if(bCaulTower)FParse::Value(FCommandLine::Get(),TEXT("ACEPerfCaulUCM="),CaulPolicy);
+  if (Scene == TEXT("outdoor") && FParse::Value(FCommandLine::Get(), TEXT("ACEPerfOutdoorCrowd="), Count))
+   Count = FMath::Clamp(Count, 0, 32);
   if(bCaulTower && (!CaulPolicy.IsEmpty() || FParse::Param(FCommandLine::Get(),TEXT("ACEPerfCaulCrowd"))))Count=112;
   Run->bCrowdMotion=FParse::Param(FCommandLine::Get(),TEXT("ACEPerfCrowdMotion"));
   if(Scene==TEXT("wasps") || (Scene==TEXT("glenden") && Run->bCrowdMotion))
@@ -211,6 +270,12 @@ public:
   for(int32 I=0;I<Count;++I)
   {
    FACEWorldObject NPC=Self;NPC.Guid+=I+1;NPC.bIsSelf=false;NPC.bIsPlayer=false;
+   if (Outfits.IsValidIndex(I))
+   {
+    NPC.bIsPlayer=true;
+    NPC.SetupId=(I%2) ? 0x0200004E : 0x02000001;
+    NPC.Appearance=Outfits[I];
+   }
    NPC.Position.Location+=FVector(3+(I%8)*1.4,(I/8-1.5)*1.4,0);
    if(bCaulTower)
    {
@@ -253,6 +318,13 @@ public:
     NPC.Position.NormalizeOutdoorLandblock();
    }
    Session->WorldObjects.Add(NPC.Guid,NPC);Client->OnObjectCreated.Broadcast(NPC);
+   if (Outfits.IsValidIndex(I) && I%2==0)
+   {
+    FACEWorldObject Staff; Staff.Guid=0x71010000+I; Staff.Name=TEXT("Acid Staff");
+    Staff.SetupId=0x020003CE; Staff.ItemType=ACEItemType::Caster;
+    Staff.ParentGuid=Staff.WielderId=NPC.Guid; Staff.ParentLocation=1; Staff.PlacementId=1;
+    Session->WorldObjects.Add(Staff.Guid,Staff); Client->OnObjectCreated.Broadcast(Staff);
+   }
    if(Scene==TEXT("frozen-tuskers"))Run->SnowCreatures.Add(NPC);
   }
   if(!CaulPolicy.IsEmpty())
@@ -317,7 +389,7 @@ public:
   const bool Interior=Scene==TEXT("indoor") || Scene==TEXT("glenden") || Scene==TEXT("swarm") || Scene==TEXT("wasps") || Scene==TEXT("facility");
   FVector Eye=Interior ? Center+Forward*100+FVector(0,0,170)
    : Center-Forward*900+FVector(0,0,600);
-  const FVector LookAt=Center+Forward*800+FVector(0,0,100);
+  FVector LookAt=Center+Forward*800+FVector(0,0,100);
   if(!Interior)
   {
    // Caul is steep enough that a fixed backward offset can put the camera
@@ -328,17 +400,28 @@ public:
     if(Dat->SampleOutdoorGroundZ(P.X,P.Y,100,GroundZ)) Eye.Z=FMath::Max(Eye.Z,GroundZ+600.f);
    }
   }
+  if (bSawatoGrove)
+  {
+   Eye = Center + FVector(0, 0, 1900);
+   LookAt = Center + FACEPosition::AceVectorToUnreal(FVector(42, -4, 31 - Spawn.Location.Z), 100);
+  }
+  if (bYaraqBind)
+  {
+   const FVector Facing = Spawn.GetAceForwardVector();
+   Eye = Center - Facing*205 + FVector(0,0,191);
+   LookAt = Eye + Facing*1000 - FVector(0,0,296);
+  }
   Run->Camera->SetActorLocation(Eye);
   Run->CameraOrigin=Eye;
   Run->Camera->SetActorRotation(Interior ? Forward.Rotation()
    : (LookAt-Eye).Rotation());
-  Run->Camera->GetCameraComponent()->SetFieldOfView(90);
+  Run->Camera->GetCameraComponent()->SetFieldOfView(bYaraqBind ? ACECameraRetail::HorizontalFovDegrees(16.f/9.f) : 90.f);
   Run->Camera->GetCameraComponent()->bConstrainAspectRatio=false;
   PC->SetViewTarget(Run->Camera.Get());
   Run->StartTime=FPlatformTime::Seconds();
   FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Run](float){return Run->Tick();}));
   UE_LOG(LogTemp,Display,TEXT("ACE PerfScene %s: %d synthetic NPCs, 45-second warmup, %.0f-second sample."),*Scene,Count,
-   Run->CastingSeconds>0?Run->CastingSeconds:Run->Wasps.IsEmpty()?30.f:60.f);
+   Run->CastingSeconds>0?Run->CastingSeconds:Run->Wasps.IsEmpty()?(Run->bCompareTreeArt?15.f:30.f):60.f);
  }
 private:
  void LogResources(const TCHAR* Phase) const
@@ -370,6 +453,13 @@ private:
  double SampleStartTime=0;
  uint64 PreviousFrame=uint64(-1);
  TArray<double> Frames;
+ double SamplePrimitives = 0, SampleDraws = 0;
+ double SampleGameMs = 0, SampleRenderMs = 0, SampleRHIMs = 0, SampleGPUMs = 0;
+ int32 GPUTimedFrames = 0;
+ bool bRequestedGPUProfile = false;
+ bool bCompareTreeArt = false, bOriginalTrees = false;
+ int32 TreePass = 0;
+ double ResumeSampleTime = 0;
  TArray<FACEWorldObject> SnowCreatures;
  int32 SnowPhase=0;
  TArray<FACEWorldObject> Wasps;
@@ -631,7 +721,11 @@ private:
  }
  bool Tick()
  {
-  if(!World.IsValid() || !Camera.IsValid())return false;
+  if (!World.IsValid() || !Camera.IsValid())
+  {
+   if (bCompareTreeArt && TreePass == 1) ACELegionsSky::RefreshEnvironment();
+   return false;
+  }
   // Slate/loading pumps may tick the core ticker more than once per frame.
   if(PreviousFrame==GFrameCounter)return true;
   PreviousFrame=GFrameCounter;
@@ -736,7 +830,12 @@ private:
    }
    return true;
   }
-  if(!bSampling && Elapsed>=45)
+  if (!bRequestedGPUProfile && Elapsed >= 39 && FParse::Param(FCommandLine::Get(), TEXT("ACEPerfProfileGPU")))
+  {
+   bRequestedGPUProfile = true;
+   GEngine->Exec(World.Get(), TEXT("ProfileGPU"));
+  }
+  if(!bSampling && Elapsed>=45 && Now >= ResumeSampleTime)
   {
    bSampling=true;SampleStartTime=Now;
    if(!FTraceAuxiliary::IsConnected() && !FParse::Param(FCommandLine::Get(),TEXT("ACEPerfNoTrace")))
@@ -763,9 +862,19 @@ private:
     CrowdFrames[Block].Add(Ms);
    }
    Frames.Add(Ms);
+   SamplePrimitives += GNumPrimitivesDrawnRHI[0];
+   SampleDraws += GNumDrawCallsRHI[0];
+   SampleGameMs += FPlatformTime::ToMilliseconds(GGameThreadTime);
+   SampleRenderMs += FPlatformTime::ToMilliseconds(GRenderThreadTime);
+   SampleRHIMs += FPlatformTime::ToMilliseconds(GRHIThreadTime);
+   if (const uint32 Cycles = GDynamicRHI ? RHIGetGPUFrameCycles() : 0)
+   {
+    SampleGPUMs += FPlatformTime::ToMilliseconds(Cycles);
+    ++GPUTimedFrames;
+   }
    if(!Wasps.IsEmpty())WaspFrames[WaspPhase].Add(Ms);
   }
-  if(!bSampling || Now-SampleStartTime<(CastingSeconds>0?CastingSeconds:Wasps.IsEmpty()?30:60))return true;
+  if(!bSampling || Now-SampleStartTime<(CastingSeconds>0?CastingSeconds:Wasps.IsEmpty()?(bCompareTreeArt?15:30):60))return true;
   if(bPlayerMotion)
   {
    SetMovementKeys(Cast<AACEPlayerController>(PC),{});
@@ -785,6 +894,11 @@ private:
   FVector2D Size;GEngine->GameViewport->GetViewportSize(Size);
   const FString Summary=FString::Printf(TEXT("{\"scene\":\"%s\",\"synthetic\":true,\"width\":%.0f,\"height\":%.0f,\"frames\":%d,\"mean_ms\":%.3f,\"p50_ms\":%.3f,\"p95_ms\":%.3f,\"p99_ms\":%.3f,\"mean_fps\":%.2f}"),
    *Scene,Size.X,Size.Y,Frames.Num(),Total/Frames.Num(),Percentile(.5),Percentile(.95),Percentile(.99),1000*Frames.Num()/Total);
+  UE_LOG(LogTemp, Display, TEXT("ACE PerfScene mean RHI work: %.0f primitives, %.0f draws per frame"),
+   SamplePrimitives / Frames.Num(), SampleDraws / Frames.Num());
+  UE_LOG(LogTemp, Display, TEXT("ACE PerfScene mean thread times: game %.2f ms, render %.2f ms, RHI %.2f ms, GPU %.2f ms (%d GPU samples)"),
+   SampleGameMs / Frames.Num(), SampleRenderMs / Frames.Num(), SampleRHIMs / Frames.Num(),
+   SampleGPUMs / FMath::Max(1, GPUTimedFrames), GPUTimedFrames);
   FFileHelper::SaveStringToFile(Summary,*(Directory/TEXT("summary.json")));
   if(LagLink)
   {
@@ -819,12 +933,33 @@ private:
    Comparison+=TEXT("]");FFileHelper::SaveStringToFile(Comparison,*(Directory/TEXT("crowd-comparison.json")));
   }
   UE_LOG(LogTemp,Display,TEXT("ACE PerfScene result %s"),*Summary);
+  if (bCompareTreeArt)
+  {
+   const bool bShowingTrees = (ACELegionsSky::ActiveEnvironment()->Enabled & ACELegionsSky::Trees) != 0;
+   const FString Label = FString::Printf(TEXT("trees-%d-%s"), TreePass + 1, bShowingTrees ? TEXT("ac2") : TEXT("ac1"));
+   FFileHelper::SaveStringToFile(Summary, *(Directory / (Label + TEXT(".json"))));
+   UE_LOG(LogTemp, Display, TEXT("ACE PerfScene %s %s"), *Label, *Summary);
+   if (++TreePass < 3)
+   {
+    // Swap the artwork in the same loaded town and keep the player's saved choice.
+    const float Saved = ACERuntimeOptions::Get(TEXT("LegionsTrees"));
+    ACERuntimeOptions::Set(TEXT("LegionsTrees"), (TreePass == 1 ? !bOriginalTrees : bOriginalTrees) ? 1.f : 0.f);
+    ACELegionsSky::RefreshEnvironment();
+    ACERuntimeOptions::Set(TEXT("LegionsTrees"), Saved);
+    Frames.Reset();
+    SamplePrimitives = SampleDraws = SampleGameMs = SampleRenderMs = SampleRHIMs = SampleGPUMs = 0;
+    GPUTimedFrames = 0;
+    bSampling = false;
+    ResumeSampleTime = FPlatformTime::Seconds() + 20;
+    return true;
+   }
+  }
   if(FParse::Param(FCommandLine::Get(),TEXT("ACEPerfQuit")))GEngine->Exec(World.Get(),TEXT("Quit"));
   return false;
  }
 };
 static FAutoConsoleCommandWithWorldAndArgs GACEPerfScene(TEXT("ace.PerfScene"),
- TEXT("Disconnected development benchmark: outdoor, indoor, glenden (dungeon camera sweep), facility (Hub stairs/room replay), effects, caul, caul-tower (stationary at 0909000B; -ACEPerfCaulCrowd adds 80 creatures and 32 corpses; -ACEPerfCaulUCM=baseline or optimized includes the crowd and stationary UCM workload), swarm, wasps (idle/cast/stop/death), frozen or frozen-tuskers (spawn/death/corpse cycles). Writes Saved/Performance after 75 seconds (wasps: 105). -ACEPerfCleanView hides HUD; -ACEPerfResolution=WxH overrides 1920x1080. Wasps: -ACEPerfPlayerMotion exercises keyboard movement/jumps, -ACEPerfWaspCount=32 (1-128), -ACEPerfVolleyInterval=3 (.5-3 seconds), -ACEPerfVolleyWasps limits each staggered volley, -ACEPerfCastingSeconds runs sustained casts instead of phases. -ACEPerfCombatChat floods combat messages; -ACEPerfConfigPanel opens Options."),
+ TEXT("Disconnected development benchmark: outdoor, sawato-grove (authored trees), indoor, glenden (dungeon camera sweep), facility (Hub stairs/room replay), effects, caul, caul-tower (stationary at 0909000B; -ACEPerfCaulCrowd adds 80 creatures and 32 corpses; -ACEPerfCaulUCM=baseline or optimized includes the crowd and stationary UCM workload), swarm, wasps (idle/cast/stop/death), frozen or frozen-tuskers (spawn/death/corpse cycles). Writes Saved/Performance after 75 seconds (wasps: 105). -ACEPerfOutdoorCrowd=0..32 controls the Yaraq crowd; -ACEPerfOutdoorEquipment adds dyed Celdon, over-robes and held staves; -ACEPerfCompareTrees measures both tree sets and the original again in the same town; -ACEPerfProfileGPU captures the warmed render passes. -ACEPerfCleanView hides HUD; -ACEPerfResolution=WxH overrides 1920x1080. Wasps: -ACEPerfPlayerMotion exercises keyboard movement/jumps, -ACEPerfWaspCount=32 (1-128), -ACEPerfVolleyInterval=3 (.5-3 seconds), -ACEPerfVolleyWasps limits each staggered volley, -ACEPerfCastingSeconds runs sustained casts instead of phases. -ACEPerfCombatChat floods combat messages; -ACEPerfConfigPanel opens Options."),
  FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FACEPerformanceScene::Start));
 #endif
 

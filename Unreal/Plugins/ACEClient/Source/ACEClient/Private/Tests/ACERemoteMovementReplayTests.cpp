@@ -48,6 +48,95 @@ bool FACERemoteMovementReplayTest::RunTest(const FString&)
   O.PhysicsState=ACEPhysicsState::Gravity;O.bHasPosition=true;O.Position=P;
   auto* A=World->SpawnActor<AACEWorldEntityActor>();A->InitializeFromObject(O,100,false);return A;
  };
+ // Two observers can be at different predicted frames on entering a room.
+ // A grounded F748's sampled velocity must not carry either runner past the stop.
+ for (bool StopFirst : {false,true})
+ {
+  auto* Observer=Spawn();
+  FACEObjectMotionState Run;Run.bMoving=Run.bRunning=true;Run.Forward=1;Run.ForwardCommand=7;
+  Run.AnimPlayRate=1;Run.ForwardUnitsPerSecond=4;Observer->ApplyMotionState(Run);
+  for (int32 I=0;I<(StopFirst?30:12);++I) Observer->Tick(1.f/60.f);
+  FACEObjectMotionState Idle;Idle.ForwardCommand=3;
+  if (StopFirst) Observer->ApplyMotionState(Idle);
+  FACEPosition Stop=P;Stop.Location.Y+=4;Stop.bHasVelocity=true;Stop.Velocity=FVector(0,5,.25);
+  Observer->ApplyACEPosition(Stop);
+  TestFalse(TEXT("Grounded position sample does not start ballistic movement"),Observer->bHavePhysicsVelocity);
+  if (!StopFirst) Observer->ApplyMotionState(Idle);
+  for(int32 I=0;I<180;++I) Observer->Tick(1.f/60.f);
+  TestTrue(TEXT("Both delivery orders settle at the same indoor stop"),
+   FVector::Dist2D(Observer->GetActorLocation(),Stop.ToUnrealLocation(100))<=5.1);
+  Observer->Destroy();
+ }
+ // A follow route can alternate Run and Ready faster than the body can play
+ // a single stride. Reproduce an observer receiving those autonomous commands
+ // before its next ground position, then watching the idle player in the hall.
+ for (int32 FPS : {30, 144})
+ {
+  auto* Follower = Spawn();
+  FACEWorldObject Object;
+  Object.Guid = 0x70004201;
+  Object.SetupId = 0x02000001;
+  Object.MotionTableId = 0x09000001;
+  Object.ItemType = ACEItemType::Creature;
+  Object.bIsPlayer = Object.bHasPosition = true;
+  Object.Position = P;
+  Follower->MotionTableId = Object.MotionTableId;
+  TestTrue(TEXT("Follower builds the retail player body"), Follower->ApplyDatAppearanceFromObject(Object));
+  Follower->Appearance->SetPreviewCapture(true);
+  FACESession Observer;
+  Observer.WorldObjects.Add(Object.Guid, Object);
+  Observer.OnMotionUpdate.AddLambda([&](int32, const FACEObjectMotionState& Motion) { Follower->ApplyMotionState(Motion); });
+  Observer.OnPositionUpdate.AddLambda([&](int32, const FACEPosition& Position) { Follower->ApplyACEPosition(Position); });
+  uint16 MovementSequence = 0;
+  auto SendMotion = [&](uint16 ForwardCommand)
+  {
+   FACEBinaryWriter W;
+   W.WriteUInt32(Object.Guid); W.WriteUInt16(0); W.WriteUInt16(++MovementSequence);
+   W.WriteUInt16(0); W.WriteUInt8(1); W.Align();
+   W.WriteUInt8(0); W.WriteUInt8(0); W.WriteUInt16(0x3d);
+   W.WriteUInt32(3); W.WriteUInt16(0x3d); W.WriteUInt16(ForwardCommand);
+   FACEBinaryReader Reader(W.GetData());
+   Observer.HandleUpdateMotion(Reader);
+  };
+  for (int32 Edge = 0; Edge < 16; ++Edge)
+  {
+   SendMotion(Edge % 2 == 0 ? 7 : 3);
+   Follower->Tick(1.f / FPS);
+  }
+  TestTrue(TEXT("Follow input retains at most the unfinished run entry and exit"), Follower->RemoteWalkingMotion.Pending.Num() <= 2);
+  FACEPosition Stop = P;
+  Stop.Location.Y += 2;
+  FACEBinaryWriter W;
+  W.WriteUInt32(Object.Guid); W.WriteUInt32(0x74); W.WriteUInt32(Stop.CellId);
+  W.WriteFloat(Stop.Location.X); W.WriteFloat(Stop.Location.Y); W.WriteFloat(Stop.Location.Z); W.WriteFloat(1);
+  W.WriteUInt16(0); W.WriteUInt16(1); W.WriteUInt16(0); W.WriteUInt16(0);
+  FACEBinaryReader Reader(W.GetData());
+  Observer.HandleUpdatePosition(Reader);
+  const FVector Destination = Stop.ToUnrealLocation(100);
+  const double FurthestAllowedY = FMath::Max(Follower->GetActorLocation().Y, Destination.Y) + 5.1;
+  bool PlayedTransition = false;
+  double FurthestY = Follower->GetActorLocation().Y;
+  for (int32 Frame = 0; Frame < 5 * FPS; ++Frame)
+  {
+   Follower->Tick(1.f / FPS);
+   Follower->Appearance->TickComponent(1.f / FPS, LEVELTICK_All, nullptr);
+   const auto& Link = Follower->RemoteWalkingMotion.Display;
+   PlayedTransition |= !Link.Clips.IsEmpty() && Link.Root.Time > Link.PreviousTime;
+   FurthestY = FMath::Max(FurthestY, Follower->GetActorLocation().Y);
+  }
+  TestTrue(TEXT("Stop transition still plays on the rendered body"), PlayedTransition);
+  TestTrue(TEXT("The follower never runs past the confirmed stop"), FurthestY <= FurthestAllowedY);
+  const double DriftCm = FVector::Dist2D(Follower->GetActorLocation(), Destination);
+  AddInfo(FString::Printf(TEXT("Hallway follow stop at %d FPS: %.2f cm from final server position"), FPS, DriftCm));
+  TestTrue(TEXT("Idle follower settles at the final server position"), DriftCm <= 5.1);
+  const FVector Rest = Follower->GetActorLocation();
+  for (int32 Frame = 0; Frame < FPS; ++Frame) Follower->Tick(1.f / FPS);
+  TestTrue(TEXT("Idle follower stays at rest"), Follower->GetActorLocation().Equals(Rest, .01));
+  SendMotion(7);
+  for (int32 Frame = 0; Frame < FPS / 8; ++Frame) Follower->Tick(1.f / FPS);
+  TestTrue(TEXT("The next run moves the feet during its entry animation"), Follower->GetActorLocation().Y > Rest.Y + 1.);
+  Follower->Destroy();
+ }
   auto ReadRoot=[&](uint32 Id,float Speed,float FrameRate=30.f,bool Loop=false)
   {
    TArray<uint8> Bytes;Dat->GetPortalDat()->ReadFile(Id,Bytes);
@@ -575,6 +664,65 @@ bool FACERemoteMovementReplayTest::RunTest(const FString&)
   TestTrue(TEXT("ACE death root rotation matches"),A->GetActorQuat().Equals(Facing*FACEPosition::AceQuatToUnreal(RootRotation),.00001));
   AddInfo(Label);A->Destroy();
  }
+ // Two grounded samples can be delivered in one network pump around a corner.
+ // Check the rendered body against each leg, including the heading at that leg.
+ for (int FPS : {30, 144})
+ {
+  auto* A = Spawn();
+  A->bClampToGround = false;
+  FACEPosition Corner = P;
+  Corner.Location.Y += 2;
+  Corner.SetAceFacingFromUnrealDir2D(FVector::YAxisVector);
+  FACEPosition End = Corner;
+  End.Location.X += 2;
+  End.SetAceFacingFromUnrealDir2D(-FVector::XAxisVector);
+  const FVector Start = A->GetActorLocation();
+  A->ApplyACEPosition(Corner);
+  A->ApplyACEPosition(End);
+  A->Tick(1.f/FPS);
+  TestTrue(TEXT("Batched updates start along the first leg with its heading"),
+   A->GetActorLocation().Y > Start.Y && FMath::Abs(A->GetActorLocation().X-Start.X) < .01
+   && A->GetActorQuat().Equals(Corner.ToUnrealQuat(), .0001));
+  for (int I=0; I<FPS; ++I) A->Tick(1.f/FPS);
+  TestTrue(TEXT("Batched updates finish at the second server frame"),
+   A->GetActorLocation().Equals(End.ToUnrealLocation(100), 5) && A->GetActorQuat().Equals(End.ToUnrealQuat(), .0001));
+  FACEPosition Far = End;
+  Far.Location.X += 25; // Beyond retail's 20m indoor blip threshold.
+  A->ApplyACEPosition(Far);
+  A->Tick(1.f/FPS);
+  TestTrue(TEXT("Discontinuous indoor sample resynchronizes on the next physics step"),
+   A->GetActorLocation().Equals(Far.ToUnrealLocation(100), .05));
+  A->ApplyACEPosition(End);
+  A->ApplyACEPosition(Corner);
+  FACEPosition Teleport = P;
+  ++Teleport.TeleportSequence;
+  A->ApplyACEPosition(Teleport);
+  for (int I=0; I<FPS; ++I) A->Tick(1.f/FPS);
+  TestTrue(TEXT("Teleport discards the entire previous correction path"),
+   A->GetActorLocation().Equals(P.ToUnrealLocation(100),.05));
+  A->Destroy();
+ }
+ // Interleaved appearance/physics work must not replay cached feet, yaw or a jump impulse.
+ {
+  FACEWorldObject O;
+  O.Guid = 0x70001116; O.bIsPlayer = true; O.ItemType = ACEItemType::Creature;
+  O.bHasServerPhysicsDescription = O.bHasPhysicsTimestamps = O.bHasPosition = true;
+  O.Position = P;
+  auto* A = World->SpawnActor<AACEWorldEntityActor>();
+  A->bClampToGround = false;
+  A->InitializeFromObject(O,100,false);
+  FACEPosition Moved = P;
+  Moved.Location.Y += 3; Moved.TeleportSequence = 1;
+  Moved.SetAceFacingFromUnrealDir2D(FVector::XAxisVector);
+  A->ApplyACEPosition(Moved);
+  O.bHasVelocity = true; O.Velocity.Z = 3;
+  A->InitializeFromObject(O,100,false);
+  A->Tick(1.f/60);
+  TestTrue(TEXT("Delayed descriptor cannot rewind or relaunch an existing player"),
+   A->GetActorLocation().Equals(Moved.ToUnrealLocation(100),.01) && A->GetActorQuat().Equals(Moved.ToUnrealQuat(),.0001)
+   && !A->bHavePhysicsVelocity);
+  A->Destroy();
+ }
  // Retail InterpolationManager::adjust_offset replaces the cycle's displacement
  // with a bounded step to the received position. It does not extrapolate that
  // destination while exponentially blending a second, displayed body toward it.
@@ -777,6 +925,16 @@ bool FACERemoteMovementReplayTest::RunTest(const FString&)
   A->ApplyPhysicsVelocity(FVector::ZeroVector);
   for(int I=0;I<FPS;++I)A->ApplyRemoteVRRoot(JumpPose,Dt);
   TestTrue(TEXT("Newer ground state cannot pull a buffered VR jump onto the floor"),A->GetActorLocation().Z-Origin.Z>99);
+  A->Destroy();
+
+  // A constraint can consume the entire translation before the collision sweep.
+  // Retail still fails that correction after five steps without progress.
+  A=Spawn(); FACEPosition Constrained=P; Constrained.Location.Y+=2;
+  A->ApplyACEPosition(Constrained); A->bRemoteConstrained=true; A->RemoteConstraintTravelAc=A->RemoteConstraintMaxAc;
+  for(int I=0;I<4;++I) A->Tick(Dt);
+  TestTrue(TEXT("A constrained correction gets its five-frame progress window"),FVector::Dist2D(A->GetActorLocation(),Origin)<1);
+  A->Tick(Dt);
+  TestTrue(TEXT("A fully consumed correction recovers even with no wall hit"),FVector::Dist2D(A->GetActorLocation(),Constrained.ToUnrealLocation(100))<1);
   A->Destroy();
 
   // Ordinary correction is still physics movement in retail. Test the visible

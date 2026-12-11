@@ -39,6 +39,7 @@ class ACECLIENT_API AACESkyDomeActor : public AActor
 	friend class FACEMobileShadowTest;
 	friend class FACELowEndVideoSettingsTest;
 	friend class FACELegionsSkyTest;
+	friend class FACEYaraqArtworkTest;
 
 public:
 	AACESkyDomeActor();
@@ -220,6 +221,7 @@ protected:
 	int32 BuiltDayNumber = -1;
 	int32 BuiltSkyMeshFormat = 0;
 	bool bBuilt = false;
+	bool bBuiltClassic = false;
 	bool bWeatherEnabled = true;
 	float RetryAccumulator = 0.f;
 	float FogUpdateAccumulator = 0.f;

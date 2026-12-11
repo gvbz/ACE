@@ -1,4 +1,6 @@
 #include "ACELandblockActor.h"
+#include "ACERuntimeOptions.h"
+#include "Sky/ACELegionsEnvironment.h"
 #include "ACEDatSubsystem.h"
 #include "ACEClientSubsystem.h"
 #include "ACERegionSceneryActor.h"
@@ -604,14 +606,10 @@ void AACELandblockActor::SetFullResDetail(bool bFull)
 
 void AACELandblockActor::SetTerrainLod(int32 PolySize, int32 TransDir)
 {
-	const int32 UsePoly = (PolySize == 2 || PolySize == 4 || PolySize == 8) ? PolySize : 1;
+	const int32 UsePoly = ACERuntimeOptions::ClassicRendering() && (PolySize == 2 || PolySize == 4 || PolySize == 8) ? PolySize : 1;
 	const int32 UseDir = (UsePoly > 1) ? TransDir : 0;
-	if (TerrainMesh && TerrainMesh->GetNumSections() > 0)
+	if (TerrainMesh && TerrainMesh->GetNumSections() > 0 && AppliedPolySize == UsePoly && AppliedTransDir == UseDir)
 	{
-		// Runtime terrain keeps the complete heightfield and uses texture mipmaps.
-		// Moving between distance rings must not rebuild/cook an unchanged mesh.
-		AppliedPolySize = UsePoly;
-		AppliedTransDir = UseDir;
 		return;
 	}
 	if (TerrainMesh && TerrainMesh->bHiddenInGame && TerrainMesh->GetNumSections() == 0)
@@ -1507,7 +1505,7 @@ bool AACELandblockActor::LoadLandblock(int32 InLandblockId, float InWorldScale, 
 	}
 
 	UACEDatSubsystem* Dat = GI->GetSubsystem<UACEDatSubsystem>();
-	const int32 UsePoly = (PolySize == 2 || PolySize == 4 || PolySize == 8) ? PolySize : 1;
+	const int32 UsePoly = ACERuntimeOptions::ClassicRendering() && (PolySize == 2 || PolySize == 4 || PolySize == 8) ? PolySize : 1;
 	const int32 UseDir = (UsePoly > 1) ? TransDir : 0;
 	if (!Dat || !Dat->ApplyLandblockToProceduralMesh(TerrainMesh, LandblockId, WorldScale, UsePoly, UseDir))
 	{
@@ -1531,6 +1529,24 @@ bool AACELandblockActor::LoadLandblock(int32 InLandblockId, float InWorldScale, 
 		QueueScenery(Dat);
 	}
 	return true;
+}
+
+void AACELandblockActor::RefreshImportedScenery(UACEDatSubsystem& Dat)
+{
+	for (const auto& Pair : SceneryHisms)
+	{
+		const uint32 Id = uint32(Pair.Key >> 32);
+		if (!Pair.Value || !ACELegionsSky::IsMappedScenery(Id)) continue;
+		const int32 Placement = int32(Pair.Key & 0x7fffffffu);
+		const bool Collision = (Pair.Key & 0x80000000u) != 0;
+		Dat.GetOrBuildSetupMeshShared(Id,WorldScale,Placement);
+		if (auto* Mesh = Dat.GetOrCreateSetupStaticMesh(Id,WorldScale,Collision,Placement,false,false,true))
+		{
+			Pair.Value->EmptyOverrideMaterials();
+			Pair.Value->SetStaticMesh(Mesh);
+			Dat.BindSetupStaticMeshMaterials(Pair.Value,Id,WorldScale,Collision,Placement,false,false,true);
+		}
+	}
 }
 
 bool AACELandblockActor::ReapplyOutdoorTerrain()

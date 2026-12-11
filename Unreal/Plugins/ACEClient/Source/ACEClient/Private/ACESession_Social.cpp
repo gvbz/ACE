@@ -361,8 +361,8 @@ bool FACESession::ReadAllegianceData(FACEBinaryReader& Reader, FACEAllegianceMem
 		return false;
 	}
 	Out.Guid = static_cast<int32>(Reader.ReadUInt32());
-	Out.CPCached = static_cast<int32>(Reader.ReadUInt32());
-	Out.CPTithed = static_cast<int32>(Reader.ReadUInt32());
+	Out.CPCached = Reader.ReadUInt32();
+	Out.CPTithed = Reader.ReadUInt32();
 	const uint32 Bitfield = Reader.ReadUInt32();
 	if (!Reader.CanRead(4))
 	{

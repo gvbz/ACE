@@ -327,6 +327,11 @@ public:
     TSharedRef<SWidget> MakeUCMLogPanel();
     const FACEUCMLog& GetUCMLog() const { return UCMLog; }
     void ClearUCMLog();
+    void CleanLogFiles();
+    bool bCleaningLogFiles = false;
+    FString LogCleanupStatus;
+    bool IsUCMLoggingReduced() const { return bReduceUCMLogging; }
+    void SetUCMLoggingReduced(bool bReduced);
     FString UCMLogSaveError;
     TSharedRef<SWidget> MakeWaypointPanel(bool bMap=false, bool bArrowOnly=false, bool bShowTitle=true);
     TSharedRef<SWidget> MakeWaypointArrowPreview();
@@ -540,8 +545,9 @@ private:
     uint32 FollowMovementTeleport=0;
     bool bFollowMovementOverflow=false;
     FACEUCMLog UCMLog;
+    bool bReduceUCMLogging = false;
     double NextUCMLogSave = 0;
-    void FlushUCMLog();
+    void FlushUCMLog(bool bExplicitClear = false);
     void LogUCMEvent(const FACEClientPlugin& Plugin, const FString& Message,
         EACEUCMLogLevel Level = EACEUCMLogLevel::Info, const TSharedPtr<FJsonObject>& Intent = nullptr);
     void LogUCMIntent(FACEClientPlugin& Plugin, const TSharedPtr<FJsonObject>& Intent);

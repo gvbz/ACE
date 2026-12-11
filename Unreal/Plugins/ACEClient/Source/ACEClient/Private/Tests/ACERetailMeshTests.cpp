@@ -6,6 +6,9 @@
 #include "Dat/ACEPortalViewMask.h"
 #include "Dat/ACEDatDatabase.h"
 #include "ACEDatSubsystem.h"
+#include "ACERuntimeOptions.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/ScopeExit.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
@@ -217,6 +220,11 @@ bool FACERetailMeshApplicationTest::RunTest(const FString& Parameters)
     const auto* Hill=Dat->GetOrBuildLandblockMesh(HillBlock,100);
     if (TestNotNull(TEXT("Hillside terrain fixture loads"),Hill))
     {
+        const FString PreviousIni=GGameUserSettingsIni;
+        GGameUserSettingsIni=FPaths::ProjectSavedDir()/TEXT("Automation/ClassicTerrainRings.ini");
+        FConfigFile Settings; GConfig->SetFile(GGameUserSettingsIni,&Settings);
+        ON_SCOPE_EXIT { GGameUserSettingsIni=PreviousIni; ACERuntimeOptions::Apply(); };
+        ACERuntimeOptions::Set(TEXT("ClassicRendering"),0); ACERuntimeOptions::Apply();
         TArray<FVector> NearVertices;
         TArray<uint32> NearIndices;
         for (int32 PolySize : {1,2,4,8})
@@ -233,6 +241,19 @@ bool FACERetailMeshApplicationTest::RunTest(const FString& Parameters)
             else TestTrue(TEXT("Distant ground retains the same elevations and diagonals under scenery"),Vertices==NearVertices && Indices==NearIndices);
         }
         TestTrue(TEXT("Hillside comparison includes real terrain vertices"),!NearVertices.IsEmpty());
+        ACERuntimeOptions::ToggleClassicRendering();
+        for (int32 Stride : {1,2,4,8})
+        {
+            TestTrue(TEXT("Apply classic landscape ring"),Dat->ApplyLandblockToProceduralMesh(Proc,HillBlock,100,Stride,0));
+            int32 VisibleIndices=0;
+            for (int32 I=0;I<Proc->GetNumSections();++I)
+                if (const auto* Section=Proc->GetProcMeshSection(I); Section && Section->bSectionVisible)
+                    VisibleIndices+=Section->ProcIndexBuffer.Num();
+            TestEqual(TEXT("Classic visible grid matches retail ring resolution"),VisibleIndices,6*(8/Stride)*(8/Stride));
+            FTriMeshCollisionData Collision;
+            Proc->GetPhysicsTriMeshData(&Collision,false);
+            TestEqual(TEXT("Collision uses the full DAT terrain at every distance"),Collision.Indices.Num(),128);
+        }
     }
     GameInstance->OnWorldChanged(World, nullptr);
     GEngine->DestroyWorldContext(World);

@@ -3,8 +3,8 @@
 API 2 exposes native gameplay data, actions and UI to Lua plugins. API 1
 manifests remain supported.
 
-Players can browse, install and update registered Lua plugins from **Accounts →
-Plugin Manager** before logging in. Developers register a public GitHub repository
+Players can browse, install and update registered Lua plugins from **Plugin Manager**
+on the login screen’s main bar. Developers register a public GitHub repository
 once and publish subsequent versions as release assets in that repository.
 The [community catalog and packaging guide](https://github.com/Thwargle/ACUnrealPlugins)
 includes the registration format and publisher tools.
@@ -39,6 +39,7 @@ controls this preference. Request `plugins` in `snapshot_fields` to read
 each discovered ID's `{enabled, running}` state. The host preference is not
 exposed as a Lua setter; `host.plugin_limit` in the catalog describes its schema.
 
+The `main.lua` entry point can be up to 512 KiB (524,288 bytes) of UTF-8 source.
 Write `return function(snapshot, profile) ... end`. Return an intent and any
 supported structured output in one table, or `nil` for no change. Omitted
 presentation fields retain their current values. An explicit empty UI or marker
@@ -78,6 +79,10 @@ since an absent bool 68 means components are required.
 advertises them in `CoinValue`. Alternate currencies use the live physical or
 server-managed balance with pending purchase reservations. `pyreals` counts
 carried coins separately. Confirm purchases through inventory receipts.
+Each `vendor_stock` row includes `room`, the quantity a fresh stack can receive.
+`vendor_free_slots` counts ordinary free slots across carried packs and
+`vendor_coin_stack` gives the pyreal stack capacity. A partial sale needs
+one additional slot for the split before the vendor can pay out.
 
 ## Plugin title and toolbar icon
 

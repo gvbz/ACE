@@ -18,12 +18,18 @@ Android clients. Start here for a Windows editor build. See the [source build gu
 4. Press **Play**, connect to a server, and enter the world. For PC VR, use
    `Launch-VR.ps1`.
 
-## Optional AC2 sky
+Click **Apply** in the in-game Options panel whenever you want to refresh the interface, including when your settings are already saved.
+
+## Optional AC2 artwork
 
 In **Graphics Options**, browse to your Legions `portal.dat` or paste its path.
-Select **Import**, then **Use imported AC2 sky**. The import uses adjacent
-`highres.dat` textures when available and saves to `Saved/Skies/Legions.sky`.
-The AC1 clock and weather determine timing for both sky options.
+Select **Import** and choose the sky, ground textures, grass textures, interactive grass, tree models and boulder textures independently.
+Ground includes cobblestone roads and matching rock, dirt, sand, snow, ice, moss and lava textures. Unmatched surfaces keep their AC1 artwork.
+Interactive grass uses Legions' meadow clumps at their authored size. Blades bend underfoot on grassy terrain.
+The tree option fits Legions broadleaves, conifers, palms, bare trees and small cut stumps to matching AC1 scenery across Dereth.
+Boulders keep their original shapes and collision. Outdoor changes refresh in game. The sky follows AC1 time and weather.
+
+On startup, the client refreshes existing imports when it finds the matching DATs. If it cannot locate an older installation, import its `portal.dat` once in **Graphics Options** to save the folder for future updates. The importer uses the adjacent `highres.dat` when available and saves the artwork to `Saved/Skies/Legions.sky`.
 
 For controlled comparisons, the [admin sky preview mod](../Source/Mods/LocalSkyPreview/README.md)
 provides `/weather`, `/time set` and `/timelapse [multiplier]`.

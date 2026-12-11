@@ -48,7 +48,7 @@ namespace
 bool SavedFarTerrainCheck(const FString& Key)
 {
  // Legacy profiles used a zero radius to disable terrain.
- return Key == PersonalFarTerrain::OptionKey ? PersonalFarTerrain::IsOn() : ACERuntimeOptions::Get(*Key) > .5f;
+ return Key == PersonalFarTerrain::OptionKey ? PersonalFarTerrain::IsConfigured() : ACERuntimeOptions::Get(*Key) > .5f;
 }
 }
 
@@ -166,12 +166,6 @@ TSharedRef<SWidget> UACEVideoSettingsWidget::RebuildWidget()
  UniformDungeonLighting->SetWidgetStyle(RoundToggle); UniformDungeonLighting->SetContent(Label(TEXT("Uniform dungeon lighting"))); Box->AddChild(Fixed(UniformDungeonLighting,272,20));
  UniformDungeonLighting->OnCheckStateChanged.AddDynamic(this,&UACEVideoSettingsWidget::ChangeUniformDungeonLighting);
  UACEHoverTooltipWidget::SetWidgetTooltip(UniformDungeonLighting,FText::FromString(TEXT("Light enclosed dungeon rooms, objects, and characters evenly. Turn off for torchlight and shadows. Changes apply and save immediately.")));
- LegionsSky=WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(),TEXT("LegionsSky"));
- LegionsSky->SetWidgetStyle(RoundToggle);
- LegionsSky->SetContent(Label(TEXT("Use imported AC2 sky")));
- UACEHoverTooltipWidget::SetWidgetTooltip(LegionsSky,FText::FromString(TEXT("Show the Legions sky outdoors with AC1 weather and sun and moon positions for your server’s time of day.")));
- Box->AddChild(Fixed(LegionsSky,272,20));
- LegionsSky->OnCheckStateChanged.AddDynamic(this,&UACEVideoSettingsWidget::ChangeLegionsSky);
  LegionsDirectory=WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(),TEXT("LegionsDatPath"));
  const FLinearColor Bronze(.37f,.23f,.085f), Gold(.78f,.53f,.16f);
  const FSlateRoundedBoxBrush Field(FLinearColor(.018f,.014f,.01f),1.f,Bronze,1.f);
@@ -181,7 +175,7 @@ TSharedRef<SWidget> UACEVideoSettingsWidget::RebuildWidget()
   .SetBackgroundImageNormal(Field).SetBackgroundImageHovered(Focus).SetBackgroundImageFocused(Focus)
   .SetForegroundColor(FLinearColor::White).SetFocusedForegroundColor(FLinearColor::White).SetPadding(FMargin(5,2));
  LegionsDirectory->SetWidgetStyle(PathStyle);
- LegionsDirectory->SetHintText(FText::FromString(TEXT("Legions folder or portal.dat")));
+ LegionsDirectory->SetHintText(FText::FromString(TEXT("AC2 folder or portal.dat")));
  auto* ImportRow=WidgetTree->ConstructWidget<UHorizontalBox>();
  auto* PathSlot=ImportRow->AddChildToHorizontalBox(LegionsDirectory);
  PathSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -204,6 +198,27 @@ TSharedRef<SWidget> UACEVideoSettingsWidget::RebuildWidget()
  LegionsImport->OnClicked.AddDynamic(this,&UACEVideoSettingsWidget::ImportLegionsSky);
  Box->AddChild(Fixed(ImportRow,272,22));
  LegionsStatus=Label(TEXT("")); LegionsStatus->SetAutoWrapText(true); Box->AddChild(LegionsStatus);
+ LegionsSky=WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(),TEXT("LegionsSky"));
+ LegionsSky->SetWidgetStyle(RoundToggle);
+ LegionsSky->SetContent(Label(TEXT("Use imported AC2 sky")));
+ UACEHoverTooltipWidget::SetWidgetTooltip(LegionsSky,FText::FromString(TEXT("Show the imported AC2 sky outdoors with AC1 weather and sun and moon positions for your server’s time of day.")));
+ Box->AddChild(Fixed(LegionsSky,272,20));
+ LegionsSky->OnCheckStateChanged.AddDynamic(this,&UACEVideoSettingsWidget::ChangeLegionsSky);
+ auto ArtworkToggle=[&](const TCHAR* Key,const TCHAR* Caption,const TCHAR* Hint)
+ {
+  auto* Toggle=WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(),FName(Key));
+  Toggle->SetWidgetStyle(RoundToggle);
+  Toggle->SetContent(Label(Caption));
+  UACEHoverTooltipWidget::SetWidgetTooltip(Toggle,FText::FromString(Hint));
+  Box->AddChild(Fixed(Toggle,272,20));
+  Toggle->OnCheckStateChanged.AddDynamic(this,&UACEVideoSettingsWidget::ChangeLegionsEnvironment);
+  LegionsEnvironmentChecks.Add(Key,Toggle);
+ };
+ ArtworkToggle(TEXT("LegionsGround"),TEXT("AC2 ground textures"),TEXT("Use matching AC2 ground and road textures. Other surfaces keep their AC1 artwork."));
+ ArtworkToggle(TEXT("LegionsGrass"),TEXT("AC2 grass textures"),TEXT("Use imported AC2 grass on grassy terrain."));
+ ArtworkToggle(TEXT("LegionsGroundCover"),TEXT("AC2 interactive grass"),TEXT("Draw grass tufts outdoors that bend as you walk through them."));
+ ArtworkToggle(TEXT("LegionsBoulders"),TEXT("AC2 boulder textures"),TEXT("Use imported AC2 stone textures on matching outdoor boulders."));
+ ArtworkToggle(TEXT("LegionsTrees"),TEXT("AC2 tree models"),TEXT("Replace supported outdoor tree models and their bark and leaves."));
  { auto* Check=WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(),TEXT("PersonalFogColor")); Check->SetWidgetStyle(RoundToggle); Check->SetContent(Label(TEXT("Fog Colors by Weather"))); UACEHoverTooltipWidget::SetWidgetTooltip(Check,FText::FromString(TEXT("Changes the sunrise and sunset fog colors with the weather. Needs the imported AC2 sky."))); Box->AddChild(Fixed(Check,272,20)); FarTerrainChecks.Add(TEXT("PersonalFogColor"),Check); } // personal: fog-color
  { AddValue(TEXT("PersonalFogColorSaturation")); auto* V=ValueSliders[TEXT("PersonalFogColorSaturation")].Get(); V->SetStepSize(.05f); UACEHoverTooltipWidget::SetWidgetTooltip(V,FText::FromString(TEXT("How strong the sunrise and sunset fog colors are. Needs Fog Colors by Weather."))); Box->AddChild(Fixed(UPersonalSliderLabel::Make(WidgetTree,V,Label(TEXT(""),7),TEXT(""),2),250,14)); } // personal: fog-color
  ShowFrameRate=WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(),TEXT("ShowFrameRate"));
@@ -288,7 +303,7 @@ TSharedRef<SWidget> UACEVideoSettingsWidget::RebuildWidget()
  Section(TEXT("Input Options"));
  ClassicMovement=WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(),TEXT("ClassicMovement"));
  ClassicMovement->SetWidgetStyle(RoundToggle); ClassicMovement->SetContent(Label(TEXT("Classic movement"))); Box->AddChild(Fixed(ClassicMovement,272,20));
- UACEHoverTooltipWidget::SetWidgetTooltip(ClassicMovement,FText::FromString(TEXT("Use retail spellcasting movement. Forward and backward travel waits for the casting animation. You can strafe, turn, and jump when the gesture permits.")));
+ UACEHoverTooltipWidget::SetWidgetTooltip(ClassicMovement,FText::FromString(TEXT("Use retail movement during spells and emotes. Walking waits for the animation. Each pose determines whether you can sidestep, turn, or jump.")));
  StationaryMissileAttacks=WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(),TEXT("StationaryMissileAttacks"));
  StationaryMissileAttacks->SetWidgetStyle(RoundToggle); StationaryMissileAttacks->SetContent(Label(TEXT("Stand still to shoot"))); Box->AddChild(Fixed(StationaryMissileAttacks,272,20));
  UACEHoverTooltipWidget::SetWidgetTooltip(StationaryMissileAttacks,FText::FromString(TEXT("Stop walking, running or strafing and land before firing a missile weapon. You can turn to aim.")));
@@ -405,12 +420,7 @@ void UACEVideoSettingsWidget::ResetVideo()
  CursorScaleLabel->SetText(FText::FromString(FString::Printf(TEXT("%d%%"),FMath::RoundToInt(CursorScale->GetValue()*100.f))));
  ObjectGlow->SetIsChecked(ACERuntimeOptions::Get(TEXT("ObjectGlow"))>.5f);
  UniformDungeonLighting->SetIsChecked(ACERuntimeOptions::Get(TEXT("UniformDungeonLighting"))>.5f);
- bool NeedsWeather=false;
- const bool HasSky=ACELegionsSky::HasCache(&NeedsWeather);
- if (NeedsWeather && LegionsImport->GetIsEnabled())
-  LegionsStatus->SetText(FText::FromString(TEXT("Reimport your Legions DAT to add storm skies and lighting.")));
- LegionsSky->SetIsEnabled(HasSky);
- LegionsSky->SetIsChecked(HasSky && ACERuntimeOptions::LegionsSky());
+ RefreshLegionsOptions();
  ConstrainUIWindows->SetIsChecked(ACERuntimeOptions::Get(TEXT("ConstrainUIWindows"))>.5f);
  RefreshFrameRateOption();
  ChatFontFace->SetSelectedIndex(FMath::RoundToInt(ACERuntimeOptions::Get(TEXT("ChatFontFace"))));
@@ -591,9 +601,43 @@ void UACEVideoSettingsWidget::ChangeUniformDungeonLighting(bool bEnabled)
 
 void UACEVideoSettingsWidget::ChangeLegionsSky(bool bEnabled)
 {
- if (LoadingSettings || bEnabled==ACERuntimeOptions::LegionsSky()) return;
+ if (LoadingSettings || bEnabled==(ACERuntimeOptions::Get(TEXT("LegionsSky")) > .5f)) return;
  ACERuntimeOptions::Set(TEXT("LegionsSky"),bEnabled ? 1.f : 0.f);
  ACERuntimeOptions::Apply();
+}
+
+void UACEVideoSettingsWidget::RefreshLegionsOptions()
+{
+ TGuardValue<bool> Guard(LoadingSettings,true);
+ bool HasEnvironment=false, HasCards=false, HasDerethTrees=false, HasGroundDetail=false, HasBoulders=false;
+ const bool HasSky=ACELegionsSky::HasCache(nullptr,&HasEnvironment,&HasCards,&HasDerethTrees,&HasGroundDetail,&HasBoulders);
+ LegionsSky->SetIsEnabled(HasSky);
+ LegionsSky->SetIsChecked(HasSky && (ACERuntimeOptions::Get(TEXT("LegionsSky")) > .5f));
+ for (const auto& Choice : LegionsEnvironmentChecks)
+ {
+  const bool Available=Choice.Key==TEXT("LegionsGroundCover") ? HasCards : Choice.Key==TEXT("LegionsBoulders") ? HasBoulders : HasEnvironment;
+  Choice.Value->SetIsEnabled(Available);
+  Choice.Value->SetIsChecked(Available && ACERuntimeOptions::Get(*Choice.Key)>.5f);
+ }
+ if (HasEnvironment && !HasCards)
+  LegionsStatus->SetText(FText::FromString(TEXT("This import has no interactive grass.")));
+ else if (HasEnvironment && !HasDerethTrees)
+  LegionsStatus->SetText(FText::FromString(TEXT("This import includes a limited set of tree models.")));
+ else if (HasDerethTrees && !HasGroundDetail)
+  LegionsStatus->SetText(FText::FromString(TEXT("This import has no ground detail layer.")));
+ else if (HasGroundDetail && !HasBoulders)
+  LegionsStatus->SetText(FText::FromString(TEXT("This import has no matching boulder textures.")));
+ else if (HasSky && !HasEnvironment)
+  LegionsStatus->SetText(FText::FromString(TEXT("This import contains sky artwork only.")));
+}
+
+void UACEVideoSettingsWidget::ChangeLegionsEnvironment(bool)
+{
+ if (LoadingSettings) return;
+ for (const auto& Choice : LegionsEnvironmentChecks)
+  if (Choice.Value->GetIsEnabled()) ACERuntimeOptions::Set(*Choice.Key,Choice.Value->IsChecked()?1.f:0.f);
+ ACERuntimeOptions::Apply();
+ LegionsStatus->SetText(FText::FromString(TEXT("Outdoor artwork updated.")));
 }
 
 void UACEVideoSettingsWidget::BrowseLegionsDat()
@@ -606,8 +650,8 @@ void UACEVideoSettingsWidget::BrowseLegionsDat()
  {
   DWORD Options=0; Dialog->GetOptions(&Options);
   Dialog->SetOptions(Options|FOS_FORCEFILESYSTEM|FOS_FILEMUSTEXIST|FOS_NOCHANGEDIR);
-  const COMDLG_FILTERSPEC Filter{L"Legions portal.dat",L"portal.dat"};
-  Dialog->SetFileTypes(1,&Filter); Dialog->SetTitle(L"Select your AC2 Legions portal.dat");
+  const COMDLG_FILTERSPEC Filter{L"AC2 portal.dat",L"portal.dat"};
+  Dialog->SetFileTypes(1,&Filter); Dialog->SetTitle(L"Select your AC2 portal.dat");
   Result=Dialog->Show(static_cast<HWND>(const_cast<void*>(FSlateApplication::Get().FindBestParentWindowHandleForDialogs(GetCachedWidget()))));
   IShellItem* Item=nullptr;
   if (SUCCEEDED(Result)) Result=Dialog->GetResult(&Item);
@@ -654,7 +698,7 @@ void UACEVideoSettingsWidget::ImportLegionsSky()
  LegionsImport->SetIsEnabled(false);
  LegionsDirectory->SetIsEnabled(false);
  if (LegionsBrowse) LegionsBrowse->SetIsEnabled(false);
- LegionsStatus->SetText(FText::FromString(TEXT("Importing sky from your AC2 DATs…")));
+ LegionsStatus->SetText(FText::FromString(TEXT("Importing artwork from your AC2 DATs…")));
  const FString Destination=ACELegionsSky::CachePath();
  Async(EAsyncExecution::ThreadPool,[Weak=TWeakObjectPtr<UACEVideoSettingsWidget>(this),Input,Destination]()
  {
@@ -662,17 +706,18 @@ void UACEVideoSettingsWidget::ImportLegionsSky()
   const bool Ok=ACELegionsSky::Import(Input,Destination,Error);
   AsyncTask(ENamedThreads::GameThread,[Weak,Ok,Error=MoveTemp(Error)]() mutable
   {
+   if (Ok) ACERuntimeOptions::Apply();
    if (auto* Widget=Weak.Get())
    {
     Widget->LegionsImport->SetIsEnabled(true);
     Widget->LegionsDirectory->SetIsEnabled(true);
     if (Widget->LegionsBrowse) Widget->LegionsBrowse->SetIsEnabled(true);
-    if (Ok) Error=ACERuntimeOptions::LegionsSky() ? TEXT("Imported. The AC2 sky is enabled.") : TEXT("Imported. Select “Use imported AC2 sky” to enable it.");
-    Widget->LegionsStatus->SetText(FText::FromString(Error));
+    Widget->LegionsStatus->SetText(FText::FromString(Ok ? TEXT("Imported. Choose the artwork to use.") : Error));
     if (Ok)
     {
-     Widget->LegionsSky->SetIsEnabled(true);
-     Widget->LegionsSky->SetIsChecked(ACERuntimeOptions::LegionsSky());
+     Widget->RefreshLegionsOptions();
+     if (!Widget->LegionsEnvironmentChecks.FindChecked(TEXT("LegionsTrees"))->GetIsEnabled())
+      Widget->LegionsStatus->SetText(FText::FromString(TEXT("Sky imported. These DATs lack supported outdoor artwork.")));
     }
    }
   });
@@ -737,6 +782,8 @@ void UACEVideoSettingsWidget::DefaultsVideo()
  ObjectGlow->SetIsChecked(true); ChangeObjectGlow(true);
  UniformDungeonLighting->SetIsChecked(false); ChangeUniformDungeonLighting(false);
  LegionsSky->SetIsChecked(false); ChangeLegionsSky(false);
+ for (auto& Choice : LegionsEnvironmentChecks) Choice.Value->SetIsChecked(false);
+ ChangeLegionsEnvironment(false);
  ConstrainUIWindows->SetIsChecked(true);
  ShowFrameRate->SetIsChecked(false);
  ChatFontFace->SetSelectedIndex(2); ChatFontSize->SetSelectedIndex(1);

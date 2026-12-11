@@ -942,7 +942,7 @@ namespace ACEDatUnpack
 		Out = FACEDatMotionData();
 		bool bOk = true;
 		const uint8 NumAnims = Cur.ReadU8(bOk);
-		Cur.ReadU8(bOk); // Bitfield
+		Out.bBlocksModifiers = (Cur.ReadU8(bOk) & 1) != 0;
 		const uint8 Flags = Cur.ReadU8(bOk);
 		Cur.AlignBoundary();
 		Out.Anims.SetNum(NumAnims);

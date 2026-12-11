@@ -398,6 +398,32 @@ bool FACERetailNetworkTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("Already buffered encrypted packets are also discarded before CRC"),CrcFailures,0);
         TestEqual(TEXT("Missing encrypted data still drains in order"),Duplicates.LastReceivedPacketSequence,4u);
     }
+    {
+        // More than one old 256-key window can be in flight. The original key
+        // still authenticates each delayed datagram exactly once.
+        FACESession Delayed;
+        Delayed.IssacServer=MakeUnique<FACECryptoSystem>(1234);
+        FACEIsaac Keys(1234);
+        TArray<TArray<uint8>> Packets;
+        for (uint32 Seq=2;Seq<=322;++Seq)
+        {
+            const auto Flags=EACEPacketHeaderFlags::EncryptedChecksum;
+            FACEBinaryWriter W; W.WriteUInt32(Seq); W.WriteUInt32(uint32(Flags));
+            W.WriteUInt32(FACESession::HeaderHash32(Seq,Flags,0,0,0,1)+Keys.Next());
+            W.WriteUInt16(0); W.WriteUInt16(0); W.WriteUInt16(0); W.WriteUInt16(1);
+            Packets.Add(W.GetData());
+        }
+        auto Bad=Packets.Last(); Bad[8]^=1;
+        const uint32 OriginalKey=Delayed.IssacServer->CurrentKey;
+        Deliver(Delayed,Bad);
+        TestEqual(TEXT("Damaged tail cannot move the checksum stream"),Delayed.IssacServer->CurrentKey,OriginalKey);
+        Deliver(Delayed,Packets.Last());
+        TestEqual(TEXT("Valid server traffic beyond 256 missing packets is accepted"),Delayed.HighestServerSequence,322u);
+        Delayed.SendPacketFeedback(FPlatformTime::Seconds());
+        TestEqual(TEXT("Retail limits a single NAK to 114 missing sequences"),Delayed.RequestedS2CPackets.Num(),114);
+        for (int I=0;I<Packets.Num()-1;++I) Deliver(Delayed,Packets[I]);
+        TestEqual(TEXT("Every original checksum key is still available to close the burst"),Delayed.LastReceivedPacketSequence,322u);
+    }
     // Retail orders WOrderHdr events per owner, not UDP packets. In particular,
     // event 2 can arrive complete before the last fragment of event 1.
     {
@@ -530,12 +556,12 @@ bool FACERetailNetworkTest::RunTest(const FString& Parameters)
     FACESession SingleGap;
     Deliver(SingleGap,P3);
     const double RetryTime=FPlatformTime::Seconds()+2;
-    SingleGap.RequestMissingS2CPackets(RetryTime);
-    TestEqual(TEXT("One missing packet triggers recovery without additional traffic"),SingleGap.LastRequestForRetransmitTime,RetryTime);
-    SingleGap.RequestMissingS2CPackets(RetryTime+.5);
-    TestEqual(TEXT("Recovery requests are rate limited"),SingleGap.LastRequestForRetransmitTime,RetryTime);
-    SingleGap.RequestMissingS2CPackets(RetryTime+2);
-    TestEqual(TEXT("A lost recovery request is retried even on an idle connection"),SingleGap.LastRequestForRetransmitTime,RetryTime+2);
+    SingleGap.SendPacketFeedback(RetryTime);
+    TestEqual(TEXT("One missing packet triggers recovery without additional traffic"),SingleGap.LastPacketFeedbackAt,RetryTime);
+    SingleGap.SendPacketFeedback(RetryTime+.5);
+    TestEqual(TEXT("Recovery requests are rate limited"),SingleGap.LastPacketFeedbackAt,RetryTime);
+    SingleGap.SendPacketFeedback(RetryTime+.61);
+    TestEqual(TEXT("A lost recovery request is retried even on an idle connection"),SingleGap.LastPacketFeedbackAt,RetryTime+.61);
     TestEqual(TEXT("Recovery never advances ACK past a hole"),SingleGap.LastReceivedPacketSequence,1u);
     Deliver(SingleGap,P2);
     TestEqual(TEXT("Retransmission releases queued world updates"),SingleGap.ServerName,FString(TEXT("Between fragments")));
@@ -547,7 +573,7 @@ bool FACERetailNetworkTest::RunTest(const FString& Parameters)
     };
     FACESession Unrecoverable;
     Deliver(Unrecoverable,P3);
-    Unrecoverable.RequestMissingS2CPackets(RetryTime);
+    Unrecoverable.SendPacketFeedback(RetryTime);
     auto Rejection=RejectPacket(4,2), BadRejection=Rejection; BadRejection[8]^=1;
     Deliver(Unrecoverable,BadRejection);
     TestEqual(TEXT("Bad CRC cannot authorize skipping a missing packet"),Unrecoverable.LastReceivedPacketSequence,1u);
@@ -557,7 +583,7 @@ bool FACERetailNetworkTest::RunTest(const FString& Parameters)
     Deliver(Unrecoverable,Rejection);
     TestEqual(TEXT("Server rejection releases later gameplay instead of freezing the stream"),Unrecoverable.ServerName,FString(TEXT("Between fragments")));
     TestEqual(TEXT("Rejection itself participates in packet ordering"),Unrecoverable.LastReceivedPacketSequence,4u);
-    TestTrue(TEXT("Rejected holes are acknowledged and recovery bookkeeping is cleared"),Unrecoverable.bNeedAck && Unrecoverable.RequestedS2CPackets.IsEmpty() && Unrecoverable.RejectedS2CPackets.IsEmpty());
+    TestTrue(TEXT("Rejected holes are acknowledged and recovery bookkeeping is cleared"),Unrecoverable.HighestServerSequence == Unrecoverable.LastReceivedPacketSequence && Unrecoverable.RequestedS2CPackets.IsEmpty() && Unrecoverable.RejectedS2CPackets.IsEmpty());
     Deliver(Unrecoverable,P2);
     TestEqual(TEXT("Late missing packet cannot resurrect stale gameplay"),Unrecoverable.PartialFragments.Num(),0);
 
@@ -568,7 +594,7 @@ bool FACERetailNetworkTest::RunTest(const FString& Parameters)
     FACESession MultipleGaps;
     Deliver(MultipleGaps,P3);
     Deliver(MultipleGaps,Packet(5,EACEPacketHeaderFlags::BlobFragments,Fragment(3,1,0,NameMessage(TEXT("After both gaps")))));
-    MultipleGaps.RequestMissingS2CPackets(RetryTime);
+    MultipleGaps.SendPacketFeedback(RetryTime);
     Deliver(MultipleGaps,RejectPacket(6,4));
     TestEqual(TEXT("Rejecting a later hole does not skip an earlier missing packet"),MultipleGaps.LastReceivedPacketSequence,1u);
     Deliver(MultipleGaps,P4); // Actual data wins over the pending rejection.
@@ -580,7 +606,7 @@ bool FACERetailNetworkTest::RunTest(const FString& Parameters)
     FACESession SkipLater;
     Deliver(SkipLater,P3);
     Deliver(SkipLater,Packet(5,EACEPacketHeaderFlags::None,{}));
-    SkipLater.RequestMissingS2CPackets(RetryTime);
+    SkipLater.SendPacketFeedback(RetryTime);
     Deliver(SkipLater,RejectPacket(6,4));
     Deliver(SkipLater,P2);
     TestEqual(TEXT("A confirmed later hole is skipped after its earlier hole arrives"),SkipLater.LastReceivedPacketSequence,6u);
@@ -710,6 +736,67 @@ bool FACERetailNetworkTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Standalone encrypted NAK does not block incoming gameplay ordering"),Sender.LastReceivedPacketSequence,1u);
     TestTrue(TEXT("Standalone encrypted NAK cannot enter the reorder queue"),Sender.OutOfOrderS2CPackets.IsEmpty());
 
+    {
+        // A burst of unanswered client actions must retain the very first datagram for a later NAK.
+        FACESession Burst;
+        Burst.IssacClient=MakeUnique<FACEIsaac>(456);
+        Burst.IssacServer=MakeUnique<FACECryptoSystem>(789);
+        Burst.State=EACESessionState::InWorld;
+        Burst.SocketC2S=Sockets->CreateSocket(NAME_DGram,TEXT("Resend history"),false);
+        Burst.ServerC2SAddr=Sender.ServerC2SAddr;
+        for (uint32 Seq=2;Seq<=715;++Seq)
+            Burst.CacheOutboundPacket(Seq, EACEPacketHeaderFlags::EncryptedChecksum, 0, 0, {});
+        Burst.NextPacketSequence=716;
+        TestEqual(TEXT("A full v170 send cache does not discard outstanding gameplay"),Burst.CachedC2SPackets.Num(),714);
+        FACEBinaryWriter Ask; Ask.WriteUInt32(1); Ask.WriteUInt32(2);
+        Deliver(Burst,Packet(1,EACEPacketHeaderFlags::RequestRetransmit,Ask.GetData()));
+        const auto Resend=ReceiveWire();
+        if (Resend.Num()>=20)
+        {
+            FACEBinaryReader R(Resend);
+            TestEqual(TEXT("Oldest client packet is still retransmitted"),R.ReadUInt32(),2u);
+            TestTrue(TEXT("Server receives a resend for the old packet"),EnumHasAnyFlags(EACEPacketHeaderFlags(R.ReadUInt32()),EACEPacketHeaderFlags::Retransmission));
+        }
+        FACEBinaryWriter Ack; Ack.WriteUInt32(715);
+        const auto TailHint=Packet(2,EACEPacketHeaderFlags::AckSequence,Ack.GetData());
+        auto Broken=TailHint; Broken[8]^=1;
+        Burst.LastValidControlAt=0;
+        Deliver(Burst,Broken);
+        TestEqual(TEXT("Bad control checksum cannot extend liveness"),Burst.LastValidControlAt,0.);
+        Deliver(Burst,TailHint);
+        TestTrue(TEXT("Validated clear feedback extends connection liveness"),Burst.LastValidControlAt>0.);
+        TestEqual(TEXT("Cumulative ACK prunes only older packets"),Burst.CachedC2SPackets.Num(),1);
+        TestTrue(TEXT("ACK boundary remains available"),Burst.CachedC2SPackets.Contains(715));
+        TestTrue(TEXT("No world packet has arrived beyond the missing tail"),Burst.OutOfOrderS2CPackets.IsEmpty());
+        Burst.SendPacketFeedback(RetryTime);
+        const auto Request=ReceiveWire();
+        if (Request.Num()>=28)
+        {
+            FACEBinaryReader R(Request);
+            TestEqual(TEXT("NAK repeats the last sent sequence"),R.ReadUInt32(),715u);
+            TestEqual(TEXT("NAK uses the clear retail header"),R.ReadUInt32(),uint32(EACEPacketHeaderFlags::RequestRetransmit));
+            R.Skip(12); TestEqual(TEXT("One missing tail packet"),R.ReadUInt32(),1u);
+            TestEqual(TEXT("Reused server sequence reveals the missing tail"),R.ReadUInt32(),2u);
+        }
+        Deliver(Burst,P2);
+        Burst.SendPacketFeedback(RetryTime+2.01);
+        Burst.SendPacketFeedback(RetryTime+4.02); // no new data, first acknowledgment may be lost
+        for (int I=0;I<2;++I)
+        {
+            const auto Feedback=ReceiveWire();
+            if (Feedback.Num()==24)
+            {
+                FACEBinaryReader R(Feedback);
+                TestEqual(TEXT("Idle ACK repeats last sent sequence"),R.ReadUInt32(),715u);
+                TestEqual(TEXT("Standalone ACK has the retail clear checksum flag"),R.ReadUInt32(),uint32(EACEPacketHeaderFlags::AckSequence));
+                R.Skip(12); TestEqual(TEXT("Recovered tail is acknowledged"),R.ReadUInt32(),2u);
+            }
+            else AddError(TEXT("Expected a 24-byte standalone ACK"));
+        }
+        TestEqual(TEXT("Standalone ACKs preserve cached gameplay and the next sequence"),Burst.NextPacketSequence,716u);
+        TestEqual(TEXT("ACK cannot replace the cached reliable datagram"),uint32(Burst.CachedC2SPackets[715].Flags),uint32(EACEPacketHeaderFlags::EncryptedChecksum));
+        Burst.State=EACESessionState::Disconnected; // no teardown datagram on shared test listener
+    }
     FACEBinaryWriter EchoBody; EchoBody.WriteFloat(42.f);
     const float PingToken=Sender.RecordEchoRequest(FPlatformTime::Seconds()-.25);
     EchoBody.WriteFloat(PingToken); EchoBody.WriteFloat(0.f);
@@ -735,6 +822,38 @@ bool FACERetailNetworkTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Draining reordered gameplay does not repeat an echo reply"),Sender.NextPacketSequence,AfterEcho);
     TestEqual(TEXT("Gameplay ordering catches up normally"),Sender.LastReceivedPacketSequence,3u);
 
+    {
+        // Two clients share the server endpoint but own separate UDP sockets.
+        // A valid receipt queued on the timeout frame must win over reconnecting.
+        TArray<TUniquePtr<FACESession>> Clients;
+        TSet<int32> Ports;
+        for (int I=0;I<2;++I)
+        {
+            auto Client=MakeUnique<FACESession>();
+            Client->Creds.Host=TEXT("127.0.0.1"); Client->Creds.Port=Address->GetPort();
+            if (!TestTrue(TEXT("Second-client fixture opens its own UDP ports"),Client->CreateSockets())) return false;
+            Ports.Add(Client->SocketC2S->GetPortNo()); Ports.Add(Client->SocketS2C->GetPortNo());
+            Client->State=EACESessionState::InWorld;
+            Client->IssacServer=MakeUnique<FACECryptoSystem>(789);
+            Client->LastTransportTickAt=FPlatformTime::Seconds();
+            Client->LastServerPacketAt=Client->LastTransportTickAt-(I ? 0. : 141.);
+            auto Dest=Address->Clone(); Dest->SetPort(Client->SocketS2C->GetPortNo());
+            FACEBinaryWriter A; A.WriteUInt32(1);
+            const auto Feedback=Packet(I ? 1 : 2,EACEPacketHeaderFlags::AckSequence,A.GetData());
+            int32 Sent=0;
+            TestTrue(TEXT("Server sends the receipt to that client's port"),Receiver->SendTo(Feedback.GetData(),Feedback.Num(),Sent,*Dest) && Sent==Feedback.Num());
+            Clients.Add(MoveTemp(Client));
+        }
+        TestEqual(TEXT("Two simultaneous clients have four distinct local UDP ports"),Ports.Num(),4);
+        for (auto& Client : Clients)
+        {
+            Client->Tick(.016f);
+            TestTrue(TEXT("Valid receipt before deadline check keeps both clients in world"),Client->State==EACESessionState::InWorld);
+            TestTrue(TEXT("Each network pump saw valid server feedback"),Client->LastValidControlAt>0.);
+        }
+        TestEqual(TEXT("Only the affected client sees the missing tail"),Clients[0]->HighestServerSequence,2u);
+        TestEqual(TEXT("The other client's transport proceeds independently"),Clients[1]->HighestServerSequence,1u);
+    }
     Sender.State=EACESessionState::InWorld; Sender.PlayerGuid=123;
     Sender.IssacClient=MakeUnique<FACEIsaac>(123);
     FACEWorldObject Self=Remote; Self.PhysicsTimestamps[ACEPhysicsTimeStamp::ServerControl]=5;

@@ -13,6 +13,7 @@ class UACEScriptComponent;
 class AACELandblockActor;
 class AACEEnvCellActor;
 class AACETerrainChunkActor;
+struct FACEDatAmbientSTBDesc;
 class UProceduralMeshComponent;
 
 /**
@@ -24,6 +25,7 @@ UCLASS(ClassGroup = (ACE), meta = (BlueprintSpawnableComponent))
 class ACECLIENT_API UACETerrainPresenterComponent : public UActorComponent
 {
 	GENERATED_BODY()
+	friend class FACEYaraqArtworkTest;
 	friend class FACESpawnSupportTest;
 	friend class FACEStreamingRetryBudgetTest;
 	friend class FACERetailInteriorStreamingTest;
@@ -61,6 +63,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ACE")
 	float WorldScale = 100.f;
+private:
+	TSharedPtr<class FACELegionsGroundCover> LegionsGrass;
+	float GrassTickTime = 0.f;
+public:
 
 	/**
 	 * Chebyshev radius of landblocks to keep loaded around the player.
@@ -194,7 +200,7 @@ public:
 	/** Re-enable procedural landblock streaming after login hold (non-WC maps only). */
 	void RestoreProceduralStreamingAfterLogin(int32 InLoadRadius = 5, int32 InUnloadRadius = 6);
 	/** Change residency through the existing staged loader; keep mobile memory limits. */
-	void ApplyLandscapeDrawRadius(int32 Radius);
+	void ApplyLandscapeDrawRadius(int32 Radius, bool bRefreshScenery = false);
 
 	/** Retail get_block_orient full-res radius, clamped to the current LoadRadius. */
 	int32 GetFullDetailRadius() const { return FMath::Clamp(FullDetailRadius, 0, FMath::Max(0, LoadRadius)); }
@@ -268,7 +274,7 @@ protected:
 	void ClearOutdoorPortalDepthApertures();
 	void EnsureAmbientScripts();
 	void TickAmbientSounds(float DeltaTime);
-	void RebuildAmbientSchedule(uint32 CellId);
+	void RebuildAmbientSchedule(uint32 CellId, const FACEDatAmbientSTBDesc& Stb);
 
 	UPROPERTY()
 	TObjectPtr<UACEClientSubsystem> Client;
@@ -290,7 +296,7 @@ protected:
 		double NextPlaySeconds = 0.0;
 	};
 	TArray<FAmbientSlot> AmbientSlots;
-	uint32 AmbientStbKey = 0;
+	int32 AmbientStbIndex = INDEX_NONE;
 	uint32 AmbientListenerCell = 0;
 	uint32 AmbientOutdoorCell = 0;
 	FVector AmbientSourcePosition = FVector::ZeroVector;

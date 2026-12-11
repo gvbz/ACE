@@ -301,6 +301,8 @@ public:
 	/** Retail logoff presentation starts 3 seconds after requesting (23 for PK/PKLite). */
 	double GetLogOffPortalStartTime() const { return LogOffPortalStartTime; }
 	void Tick(float DeltaSeconds);
+	void EnterMobileBackground();
+	void ResumeMobileSession();
 	/** Retail CObjectMaint grace period outside cell/PVS interest, independent of the camera. */
 	void MaintainWorldObjectVisibility(double Now, TFunctionRef<bool(int32)> IsCellInPVS);
 	const TArray<FACEConfirmation>& GetConfirmations() const { return Confirmations; }
@@ -725,6 +727,7 @@ public:
 	bool SupportsUniformVRMovement() const { return bLocalVRFeedback && (VRCapabilities & 262144u) != 0; }
 	double LastVRPoseSent = -100.;
 	bool SendVRPose(FACEVRPose Pose);
+	void EndVRPoseStream();
 	bool SupportsVRDrops() const { return (VRCapabilities & 1024u) != 0; }
 	bool SendVRDrop(uint32 Cell, int32 Item, int32 SplitAmount, const FVector& OriginAc);
 	bool GetVRPose(int32 Guid, FACEVRPose& Pose) const;
@@ -787,6 +790,7 @@ private:
 		uint16 Count = 0;
 		uint16 Queue = 0;
 		TMap<uint16, TArray<uint8>> Parts;
+		double FirstReceivedAt = 0.;
 		int32 Bytes = 0;
 	};
 	struct FEphemeralMessage
@@ -804,7 +808,7 @@ private:
 	void HandleDatagram(const uint8* Data, int32 Size, bool bFromS2CSocket);
 
 	void HandleConnectRequest(FACEBinaryReader& Body);
-	void HandleGameMessage(const TArray<uint8>& MessageBytes);
+	void HandleGameMessage(const TArray<uint8>& MessageBytes, double ReceivedAt = FPlatformTime::Seconds());
 	void HandleCharacterList(FACEBinaryReader& Reader);
 	friend class FACECharacterManagementTest;
 	bool BuildCharacterMutation(int32 CharacterId, bool bRestore, TArray<uint8>& Payload) const;
@@ -821,6 +825,9 @@ private:
 	void HandleUpdatePosition(FACEBinaryReader& Reader);
 	void HandlePositionQuality(FACEBinaryReader& Reader, bool bPublic);
 	void HandleUpdateMotion(FACEBinaryReader& Reader);
+	static bool DecodeMotionBody(FACEBinaryReader& Reader, const FACEPosition* Origin, bool bLocalPlayer,
+		uint16& ActionStamp, bool& bHaveActionStamp, FACEObjectMotionState& Motion);
+	void ApplyReceivedMotion(int32 Guid, FACEObjectMotionState& Motion, uint16 ActionStamp, bool bHaveActionStamp);
 	void HandleVectorUpdate(FACEBinaryReader& Reader);
 	void HandleSetState(FACEBinaryReader& Reader);
 	void HandlePlayerCreate(FACEBinaryReader& Reader);
@@ -848,8 +855,8 @@ private:
 	void ReplayObjectPhysicsEvents(int32 Guid);
 	void HandleSound(FACEBinaryReader& Reader);
 	void HandlePlayerTeleport(FACEBinaryReader& Reader);
-	void ApplyVRWorldSnapshot(FACEBinaryReader& Reader);
-	void HandleVRPose(FACEBinaryReader& Reader);
+	bool ApplyVRWorldSnapshot(FACEBinaryReader& Reader, uint32 TrailerBytes);
+	void HandleVRPose(FACEBinaryReader& Reader, double ReceivedAt);
 	void SendVRSubscriptions();
 	void HandleHealthFeedback(FACEBinaryReader& Reader);
 	void HandleVRRecovery(FACEBinaryReader& Reader);
@@ -862,7 +869,7 @@ private:
 	void HandleSoulEmote(FACEBinaryReader& Reader);
 	void HandleTurbineChat(FACEBinaryReader& Reader);
 	void HandleSetTurbineChatChannels(FACEBinaryReader& Reader);
-	void HandleGameEvent(FACEBinaryReader& Reader);
+	void HandleGameEvent(FACEBinaryReader& Reader, double ReceivedAt = FPlatformTime::Seconds());
 	void HandleCombatVictimNotification(FACEBinaryReader& Reader);
 	void HandleCombatKillerNotification(FACEBinaryReader& Reader);
 	void HandleCombatAttackerNotification(FACEBinaryReader& Reader);
@@ -1069,7 +1076,6 @@ private:
 	void SendGameAction(uint32 ActionType, const TArray<uint8>& ActionPayload, uint16 Queue);
 	void SendRawPacket(EACEPacketHeaderFlags Flags, const TArray<uint8>& Body, const TArray<TArray<uint8>>& Fragments, bool bToS2CPort, bool bEncrypted, uint16 HeaderId);
 	uint16 PacketIntervalAt(double Now) const;
-	void SendAckIfNeeded();
 	void SendEchoResponse(float ClientTime);
 	/** Cleartext C2S NAK — retail PacketHeaderFlags.RequestRetransmit (no EncryptedChecksum). */
 	void SendRequestRetransmit(const TArray<uint32>& MissingSequences);
@@ -1080,14 +1086,16 @@ private:
 	void DrainOutOfOrderS2C(double FrameStartedAt = 0.0);
 	double NetworkDispatchAge(double Now) const;
 	double NetworkPumpBudgetSeconds(bool bSocketBacklog) const;
-	void RequestMissingS2CPackets(double Now);
-	void ProcessReceivedFragment(const FReceivedFragment& Fragment);
+	void SendPacketFeedback(double Now, bool bLowData = false);
+	void TickEcho(float DeltaSeconds, double Now, bool bLowData);
+	void ProcessReceivedFragment(const FReceivedFragment& Fragment, double ReceivedAt = FPlatformTime::Seconds());
 	void ResetReceivedMessages();
 	void RemovePartialMessage(uint64 BlobId);
 	void ExpireEphemeralMessages(double Now);
-	void ReceiveGameMessage(const TArray<uint8>& Message);
+	void ReceiveGameMessage(const TArray<uint8>& Message, double ReceivedAt = FPlatformTime::Seconds());
 	bool AcceptPropertyStamp(const TArray<uint8>& Message);
 	void QueueReadyGameEvents(int32 Owner);
+	void ForgetObjectEventOrder(int32 Owner);
 	void DispatchReadyGameEvent();
 
 	static uint32 HeaderHash32(uint32 Sequence, EACEPacketHeaderFlags Flags, uint16 Id, uint16 Time, uint16 Size, uint16 Iteration);
@@ -1116,7 +1124,10 @@ private:
 	TArray<FACEServerPopup> ServerPopups;
 	uint64 NextServerPopupId = 0;
 	double LastServerPacketAt = 0.0;
-	double LastServerDatagramAt = 0.0;
+	double LastServerDatagramAt = 0.0, LastValidControlAt = 0.0, LastTransportTickAt = 0.0;
+	struct FBackgroundHeartbeat;
+	TUniquePtr<FBackgroundHeartbeat> BackgroundHeartbeat;
+	double MobileResumeGraceUntil = 0.0;
 	double LastReceivePortKeepaliveAt = 0.0;
 	// Mobile networks can expire the inbound UDP mapping after only 60 seconds.
 	double ReceivePortKeepaliveInterval = PLATFORM_ANDROID ? 20.0 : 110.0;
@@ -1124,8 +1135,13 @@ private:
 	void MaintainReceivePort(double Now);
 #if WITH_DEV_AUTOMATION_TESTS
 	friend class FACEReceiveKeepaliveTest;
+	friend class FACEMobileSessionResumeTest;
+	friend class FACEMobileLowDataTest;
 #endif
 	double LoginRequestAt = 0.0;
+	bool bCanRetryLogoutLogin = false;
+	double LogoutLoginRetryAt = 0.;
+	void ReconnectToCharacterSelect();
 	double PacketTimeOrigin = 0.0;
 	bool HasConnectionTimedOut(double Now) const;
 	bool bRecoverLostConnection = false;
@@ -1171,8 +1187,10 @@ private:
 	uint32 NextGameActionSequence = 1;
 	/** Contiguous S2C cursor (server PacketSequence first data is typically 2). */
 	uint32 LastReceivedPacketSequence = 1;
-	float AckTimer = 0.f;
-	double LastRequestForRetransmitTime = 0.0;
+	uint32 HighestServerSequence = 1, LastPeerAck = 1;
+	double LastPacketFeedbackAt = 0.0, LastGapLogAt = 0.0;
+	uint32 LastAcknowledgedServerSequence = 0;
+	uint32 GapRequests = 0, RetransmitsSent = 0, RetransmitsUnavailable = 0;
 	TMap<uint32, FCachedC2SPacket> CachedC2SPackets;
 	TMap<uint32, FPendingS2CPacket> OutOfOrderS2CPackets;
 	TQueue<uint32> PendingS2CDispatch;
@@ -1203,6 +1221,7 @@ private:
 	TSet<uint32> RejectedS2CPackets;
 	float AutoPosTimer = 0.f;
 	void TickPositionReporting(float DeltaSeconds);
+	bool HasPositionReportChanged() const;
 	FACEPosition LastReportedPosition;
 	bool bHaveReportedPosition = false;
 	bool bLastReportedContact = true;
@@ -1212,7 +1231,6 @@ private:
 	float ConnectResponseRetryTimer = 0.f;
 	float CharacterListWaitTimer = 0.f;
 	int32 ConnectResponseRetriesSent = 0;
-	bool bNeedAck = false;
 	bool bEnteredWorldSent = false;
 	int32 PendingEnterCharacterId = 0;
 	bool bLoginCompleteSent = false;
@@ -1225,10 +1243,10 @@ private:
 	/** True after RequestLogOff until CharacterList returns us to character select. */
 	bool bLogOffPending = false;
 	double LogOffPortalStartTime = 0.;
-	/** Force Disconnect if the server never answers CharacterLogOff. */
-	float LogOffTimeout = 0.f;
-	/** Retransmit CharacterLogOff while waiting (UDP loss). */
-	float LogOffRetransmitTimer = 0.f;
+	/** Reconnect for a fresh roster if the current session never supplies one. */
+	double LogOffDeadline = 0.;
+	/** Next request retry, cleared when the server confirms character logoff. */
+	double NextLogOffRetryAt = 0.;
 
 	TArray<FACECharacterInfo> Characters;
 	int32 PreferredCharacterId = 0;

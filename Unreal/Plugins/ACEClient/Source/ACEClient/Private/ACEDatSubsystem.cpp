@@ -1,4 +1,6 @@
 #include "ACEDatSubsystem.h"
+#include "Sky/ACELegionsEnvironment.h"
+#include "Sky/ACELegionsTreeFit.h"
 #include "ACERuntimeOptions.h"
 #include "Sky/ACELegionsSkyRenderer.h"
 #include "ACEProfiling.h"
@@ -48,12 +50,14 @@ UACEUIResourceResolver* UACEDatSubsystem::GetUiResources()
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/StaticMesh.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "LandscapeProxy.h"
 #include "LandscapeComponent.h"
 #include "EngineUtils.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "MeshDescription.h"
 #include "StaticMeshAttributes.h"
+#include "StaticMeshResources.h"
 #include "TextureResource.h"
 #include "Misc/Paths.h"
 #include "Misc/PackageName.h"
@@ -81,6 +85,8 @@ UACEUIResourceResolver* UACEDatSubsystem::GetUiResources()
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
+#include "Materials/MaterialExpressionObjectPositionWS.h"
+#include "Materials/MaterialExpressionObjectRadius.h"
 #include "Materials/MaterialExpressionPixelNormalWS.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionVertexInterpolator.h"
@@ -98,7 +104,6 @@ UACEUIResourceResolver* UACEDatSubsystem::GetUiResources()
 #include "Materials/MaterialExpressionPower.h"
 #include "Materials/MaterialExpressionLinearInterpolate.h"
 #include "Materials/MaterialExpressionOneMinus.h"
-#include "Materials/MaterialExpressionSceneTexture.h"
 #include "Materials/MaterialExpressionSceneDepth.h"
 #include "Materials/MaterialExpression.h"
 #include "MaterialDomain.h"
@@ -128,6 +133,8 @@ namespace
 	{
 		Opaque,
 		Masked,
+		WorldObjectOpaque,
+		WorldObjectMasked,
 		Translucent,
 		Additive,
 		// Solid-color sky/celestial surfaces: no texture; emissive + opacity come from the
@@ -137,7 +144,8 @@ namespace
 		/** Day-dome backdrop — opaque unlit (avoids full-screen translucent overdraw). */
 		VertexColorOpaque,
 		LegionsSkyAlpha,
-		LegionsSkyAdd
+		LegionsSkyAdd,
+		LegionsGrass
 	};
 
 	template<typename SurfaceType> bool IsDatPortalFillSurface(const SurfaceType& Decoded)
@@ -179,6 +187,18 @@ namespace
 			// material and terrain also needs the portal visibility collection.
 			auto& Offset = Collection->VectorParameters.AddDefaulted_GetRef();
 			Offset.ParameterName = TEXT("CloudOffset"); Offset.DefaultValue = FLinearColor::Transparent;
+		}
+		// Append to the existing collection so the fog and portal materials keep their parameter IDs.
+		if (!Collection->GetParameterId(TEXT("ClassicOverworld")).IsValid())
+		{
+			Collection->ScalarParameters.AddDefaulted_GetRef().ParameterName = TEXT("ClassicOverworld");
+			for (FName Name : {FName(TEXT("ClassicSunVector")), FName(TEXT("ClassicSunColor")),
+				FName(TEXT("ClassicLandAmbient")), FName(TEXT("ClassicObjectAmbient"))})
+			{
+				auto& Parameter = Collection->VectorParameters.AddDefaulted_GetRef();
+				Parameter.ParameterName = Name;
+				Parameter.DefaultValue = FLinearColor::Transparent;
+			}
 			Collection->PostEditChange();
 		}
 #else
@@ -256,6 +276,86 @@ namespace
 	 * Translucent/Additive keep OpacityMul. Diffuse/Emissive/UVOffset params exist on all
 	 * so script hooks can set them; color multiplies only apply where needed.
 	 */
+		UMaterialExpressionCollectionParameter* WorldParameter(UMaterial* Mat, FName Name)
+		{
+			auto* Param = NewObject<UMaterialExpressionCollectionParameter>(Mat);
+			Param->Collection = RuntimeFogCollection();
+			Param->ParameterName = Name;
+			Param->ParameterId = Param->Collection->GetParameterId(Name);
+			Mat->GetEditorOnlyData()->ExpressionCollection.AddExpression(Param);
+			return Param;
+		}
+
+		void ConnectInput(UMaterialExpressionCustom* Node, FName Name, UMaterialExpression* Source)
+		{
+			auto& Input = Node->Inputs.AddDefaulted_GetRef();
+			Input.InputName = Name;
+			Input.Input.Connect(0, Source);
+		}
+
+		// CLandBlockStruct::calc_lighting and the D3D sunlight set clamp at vertices, before
+		// interpolation. Lighting and fog modulate the display-encoded DAT color.
+		void WireClassicSunlight(UMaterial* Mat, UMaterialExpression* Albedo, bool bLand,
+			UMaterialExpression*& Emissive, UMaterialExpression*& Base,
+			UMaterialExpression* Diffuse = nullptr, UMaterialExpression* Luminosity = nullptr,
+			bool bCanMoveIndoors = false)
+		{
+			auto& Graph = Mat->GetEditorOnlyData()->ExpressionCollection;
+			UMaterialExpression* Enabled = WorldParameter(Mat, TEXT("ClassicOverworld"));
+			if (bCanMoveIndoors)
+			{
+				auto* Outside = NewObject<UMaterialExpressionScalarParameter>(Mat);
+				Outside->ParameterName = TEXT("ReceivesOutdoorLight");
+				Outside->DefaultValue = 1.f;
+				auto* Active = NewObject<UMaterialExpressionMultiply>(Mat);
+				Active->A.Expression = Enabled;
+				Active->B.Expression = Outside;
+				Graph.AddExpression(Outside);
+				Graph.AddExpression(Active);
+				Enabled = Active;
+			}
+			auto* Normal = NewObject<UMaterialExpressionVertexNormalWS>(Mat);
+			auto* Light = NewObject<UMaterialExpressionCustom>(Mat);
+			Light->Description = TEXT("Retail outdoor vertex lighting");
+			Light->OutputType = CMOT_Float3;
+			Light->Inputs.Reset();
+			ConnectInput(Light, TEXT("Enabled"), Enabled);
+			ConnectInput(Light, TEXT("N"), Normal);
+			ConnectInput(Light, TEXT("Sun"), WorldParameter(Mat,TEXT("ClassicSunVector")));
+			ConnectInput(Light, TEXT("Color"), WorldParameter(Mat,TEXT("ClassicSunColor")));
+			ConnectInput(Light, TEXT("Ambient"), WorldParameter(Mat,bLand ? TEXT("ClassicLandAmbient") : TEXT("ClassicObjectAmbient")));
+			if (Diffuse) ConnectInput(Light,TEXT("D"),Diffuse);
+			if (Luminosity) ConnectInput(Light,TEXT("L"),Luminosity);
+			// The X reflection can reverse a cached land tile's triangle normal. A heightfield
+			// always faces upward. Preserve the authored orientation on objects and roofs.
+			Light->Code = FString::Printf(TEXT("[branch] if (Enabled < .5) return 0; float3 normal = normalize(%s); return saturate(Ambient.rgb + %s + %s * Color.rgb * max(0, dot(normal,Sun.rgb)));"),
+				bLand ? TEXT("N.z < 0 ? -N : N") : TEXT("N"), Luminosity ? TEXT("L") : TEXT("0"), Diffuse ? TEXT("D") : TEXT("1"));
+			auto* Interpolated = NewObject<UMaterialExpressionVertexInterpolator>(Mat);
+			Interpolated->Input.Expression = Light;
+			auto* Surface = NewObject<UMaterialExpressionCustom>(Mat);
+			Surface->Description = TEXT("Retail outdoor texture modulation");
+			Surface->OutputType = CMOT_Float3;
+			Surface->Inputs.Reset();
+			ConnectInput(Surface,TEXT("Enabled"),Enabled);
+			ConnectInput(Surface,TEXT("Enhanced"),Emissive);
+			ConnectInput(Surface,TEXT("Albedo"),Albedo);
+			ConnectInput(Surface,TEXT("Light"),Interpolated);
+			Surface->Code = TEXT(R"(
+				[branch] if (Enabled < .5) return Enhanced;
+				float3 rgb = lerp(Albedo*12.92,1.055*pow(max(Albedo,0),1./2.4)-.055,step(.0031308,Albedo)) * Light;
+				return lerp(rgb/12.92,pow((rgb+.055)/1.055,2.4),step(.04045,rgb));
+			)");
+			auto* EnhancedOnly = NewObject<UMaterialExpressionOneMinus>(Mat);
+			EnhancedOnly->Input.Expression = Enabled;
+			auto* LitBase = NewObject<UMaterialExpressionMultiply>(Mat);
+			LitBase->A.Expression = Base;
+			LitBase->B.Expression = EnhancedOnly;
+			for (UMaterialExpression* Node : TArray<UMaterialExpression*>{Normal,Light,Interpolated,Surface,EnhancedOnly,LitBase})
+				Graph.AddExpression(Node);
+			Emissive = Surface;
+			Base = LitBase;
+		}
+
 		void WireRetailDistanceFog(UMaterial* Mat, UMaterialEditorOnlyData* EditorOnly,
 			UMaterialExpression* EmissiveIn, int32 EmissiveInOutput,
 			UMaterialExpression* BaseIn, int32 BaseInOutput)
@@ -359,6 +459,29 @@ namespace
 			EmisFog->Alpha.Expression = Factor;
 			EmisFog->MaterialExpressionEditorX = 1580;
 			EmisFog->MaterialExpressionEditorY = 0;
+			auto* VertexFog = NewObject<UMaterialExpressionVertexInterpolator>(Mat);
+			VertexFog->Input.Expression = Sat;
+			auto* ClassicBlend = NewObject<UMaterialExpressionCustom>(Mat);
+			ClassicBlend->Description = TEXT("Retail vertex range fog in display RGB");
+			ClassicBlend->OutputType = CMOT_Float3;
+			ClassicBlend->Inputs.Reset();
+			ConnectInput(ClassicBlend, TEXT("Classic"), WorldParameter(Mat,TEXT("ClassicOverworld")));
+			ConnectInput(ClassicBlend, TEXT("Enhanced"), EmisFog);
+			ConnectInput(ClassicBlend, TEXT("Surface"), EmissiveIn);
+			ClassicBlend->Inputs.Last().Input.Connect(EmissiveInOutput, EmissiveIn);
+			ConnectInput(ClassicBlend, TEXT("Tint"), FogColor);
+			ConnectInput(ClassicBlend, TEXT("Factor"), VertexFog);
+			ClassicBlend->Code = TEXT(R"(
+				[branch] if (Classic < .5) return Enhanced;
+				if (Factor <= 0) return Surface;
+				if (Factor >= 1) return Tint.rgb;
+				float3 a = lerp(Surface*12.92,1.055*pow(max(Surface,0),1./2.4)-.055,step(.0031308,Surface));
+				float3 b = lerp(Tint.rgb*12.92,1.055*pow(max(Tint.rgb,0),1./2.4)-.055,step(.0031308,Tint.rgb));
+				float3 rgb = lerp(a,b,Factor);
+				return lerp(rgb/12.92,pow((rgb+.055)/1.055,2.4),step(.04045,rgb));
+			)");
+			EditorOnly->ExpressionCollection.AddExpression(VertexFog);
+			EditorOnly->ExpressionCollection.AddExpression(ClassicBlend);
 
 			EditorOnly->ExpressionCollection.AddExpression(WorldPos);
 			EditorOnly->ExpressionCollection.AddExpression(CamPos);
@@ -377,7 +500,7 @@ namespace
 			EditorOnly->ExpressionCollection.AddExpression(Sat);
 			EditorOnly->ExpressionCollection.AddExpression(Factor);
 			EditorOnly->ExpressionCollection.AddExpression(EmisFog);
-			EditorOnly->EmissiveColor.Expression = EmisFog;
+			EditorOnly->EmissiveColor.Expression = ClassicBlend;
 
 			if (BaseIn)
 			{
@@ -408,6 +531,10 @@ namespace
 		// PIE / SurfaceUnpack flush nulls the UPROPERTY but leaves the transient
 		// UMaterial. NewObject with the same name then fails → callers fall back
 		// (opaque day-dome → translucent × A=0 → black sky).
+		const bool bWorldObject = Kind == EACEAceMaterialKind::WorldObjectOpaque || Kind == EACEAceMaterialKind::WorldObjectMasked;
+		if (bWorldObject) Kind = Kind == EACEAceMaterialKind::WorldObjectOpaque ? EACEAceMaterialKind::Opaque : EACEAceMaterialKind::Masked;
+		const bool bLegionsGrass = Kind == EACEAceMaterialKind::LegionsGrass;
+		if (bLegionsGrass) Kind=EACEAceMaterialKind::Masked;
 		const bool bLegionsSky=Kind==EACEAceMaterialKind::LegionsSkyAlpha || Kind==EACEAceMaterialKind::LegionsSkyAdd;
 		if (bLegionsSky)
 		{
@@ -759,6 +886,7 @@ namespace
 			EmissiveMul->MaterialExpressionEditorY = 0;
 			EditorOnly->ExpressionCollection.AddExpression(EmissiveMul);
 			EditorOnly->EmissiveColor.Expression = EmissiveMul;
+			UMaterialExpressionScalarParameter* AuthoredLuminosity = nullptr;
             if (bLitWorld && !bStaticVertexLighting)
             {
                 auto* Tint = NewObject<UMaterialExpressionVectorParameter>(Mat);
@@ -766,6 +894,7 @@ namespace
                 // Authored surface emission is independent of changing world ambient.
                 // Small lamps must remain luminous at night without making their glass additive.
                 auto* Luminosity = NewObject<UMaterialExpressionScalarParameter>(Mat);
+				AuthoredLuminosity = Luminosity;
                 Luminosity->ParameterName = TEXT("AuthoredLuminosity"); Luminosity->DefaultValue = 0.f;
                 auto* Fill = NewObject<UMaterialExpressionCustom>(Mat);
                 Fill->OutputType = CMOT_Float3;
@@ -779,8 +908,41 @@ namespace
                 EditorOnly->ExpressionCollection.AddExpression(Fill);
                 EmissiveMul->B.Expression=Fill;
             }
+			UMaterialExpression* Albedo = Sample;
 			if (bStaticVertexLighting)
 			{
+				// Retail's room detail pass uses DESTCOLOR / INVSRCALPHA in the
+				// display encoding of the DAT. Keep mask alpha on the original sample.
+				auto* Detail = NewObject<UMaterialExpressionTextureObjectParameter>(Mat);
+				Detail->ParameterName = TEXT("RoomDetailTexture");
+				Detail->Texture = Sample->Texture;
+				Detail->SamplerType = SAMPLERTYPE_Color;
+				auto* Tiling = NewObject<UMaterialExpressionScalarParameter>(Mat);
+				Tiling->ParameterName = TEXT("RoomDetailTiling");
+				Tiling->DefaultValue = 0.f;
+				auto* Combine = NewObject<UMaterialExpressionCustom>(Mat);
+				Combine->OutputType = CMOT_Float3;
+				Combine->Description = TEXT("Retail room detail");
+				Combine->Code = TEXT(R"(
+					[branch] if (Tiles <= 0) return Base;
+					float4 detail = Texture2DSample(Image, ImageSampler, UV * Tiles);
+					float3 baseRGB = lerp(Base*12.92,1.055*pow(max(Base,0),1./2.4)-.055,step(.0031308,Base));
+					float3 grain = lerp(detail.rgb*12.92,1.055*pow(max(detail.rgb,0),1./2.4)-.055,step(.0031308,detail.rgb));
+					float3 rgb = saturate(baseRGB * (1 + grain - detail.a));
+					return lerp(rgb/12.92,pow((rgb+.055)/1.055,2.4),step(.04045,rgb));
+				)");
+				for (auto Pair : {TPair<const TCHAR*, UMaterialExpression*>(TEXT("Base"), Sample),
+					{TEXT("Image"), Detail}, {TEXT("UV"), TexCoord}, {TEXT("Tiles"), Tiling}})
+				{
+					auto& Pin = Combine->Inputs.AddDefaulted_GetRef();
+					Pin.InputName = Pair.Key;
+					Pin.Input.Connect(0, Pair.Value);
+				}
+				EditorOnly->ExpressionCollection.AddExpression(Detail);
+				EditorOnly->ExpressionCollection.AddExpression(Tiling);
+				EditorOnly->ExpressionCollection.AddExpression(Combine);
+				Albedo = Combine;
+				EmissiveMul->A.Expression = Albedo;
 				auto* VC = NewObject<UMaterialExpressionVertexColor>(Mat);
 				auto* Ambient = NewObject<UMaterialExpressionVectorParameter>(Mat);
 				Ambient->ParameterName = TEXT("InteriorAmbient");
@@ -816,7 +978,7 @@ namespace
 				EditorOnly->ExpressionCollection.AddExpression(Light);
 				EmissiveMul->B.Expression = Light;
 			}
-			UMaterialExpression* BaseSrc = Sample;
+			UMaterialExpression* BaseSrc = Albedo;
 			int32 BaseSrcOut = 0;
 			if (bLitWorld)
 			{
@@ -827,7 +989,7 @@ namespace
 				LitFrac->MaterialExpressionEditorX = -150;
 				LitFrac->MaterialExpressionEditorY = 160;
 				UMaterialExpressionMultiply* BaseMul = NewObject<UMaterialExpressionMultiply>(Mat);
-				BaseMul->A.Expression = Sample;
+				BaseMul->A.Expression = Albedo;
 				BaseMul->A.OutputIndex = 0;
 				BaseMul->B.Expression = LitFrac;
 				BaseMul->MaterialExpressionEditorX = 20;
@@ -858,6 +1020,89 @@ namespace
 			}
 			EditorOnly->BaseColor.Expression = BaseSrc;
 			EditorOnly->BaseColor.OutputIndex = BaseSrcOut;
+			UMaterialExpression* FogEmissive = EmissiveMul;
+			if (bWorldObject)
+			{
+				auto* Enabled = NewObject<UMaterialExpressionScalarParameter>(Mat);
+				Enabled->ParameterName = TEXT("ClassicObjectLighting");
+				auto* Lights = NewObject<UMaterialExpressionTextureObjectParameter>(Mat);
+				Lights->ParameterName = TEXT("ClassicObjectLights");
+				Lights->SamplerType = SAMPLERTYPE_LinearColor;
+				Lights->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ACE/RuntimeMaterials/T_ACEPortalViewsDefault.T_ACEPortalViewsDefault"));
+				auto* Position = NewObject<UMaterialExpressionWorldPosition>(Mat);
+				auto* Center = NewObject<UMaterialExpressionObjectPositionWS>(Mat);
+				auto* Radius = NewObject<UMaterialExpressionObjectRadius>(Mat);
+				auto* Normal = NewObject<UMaterialExpressionVertexNormalWS>(Mat);
+				auto* VertexLight = NewObject<UMaterialExpressionCustom>(Mat);
+				VertexLight->Description = TEXT("D3D9 object lighting");
+				VertexLight->OutputType = CMOT_Float3;
+				VertexLight->Code = FString::Printf(TEXT(R"(
+					[branch] if (Enabled < 0.5) return 0;
+					float3 illum = Ambient + Luminosity;
+					float3 normal = normalize(N);
+					int active = 0;
+					[loop] for (int i = 0; i < %d && active < 8; ++i) {
+						float4 light = Lights.Load(int3(0,i,0));
+						if (light.w <= 0) break;
+						float3 offset = light.xyz - Center;
+						float reach = light.w + Radius;
+						if (dot(offset, offset) > reach * reach) continue;
+						++active;
+						float3 delta = light.xyz - P;
+						float d2 = dot(delta,delta);
+						if (d2 > light.w * light.w) continue;
+						float3 color = Lights.Load(int3(1,i,0)).rgb;
+						illum += color * Diffuse * max(0,dot(normal,delta)) / max(d2,0.0001);
+					}
+					return saturate(illum);
+				)"), UACEDatSubsystem::ClassicLightRows - 1);
+				auto Connect = [](UMaterialExpressionCustom* Node, const TCHAR* Name, UMaterialExpression* Source)
+				{
+					auto& Pin = Node->Inputs.AddDefaulted_GetRef();
+					Pin.InputName = Name;
+					Pin.Input.Connect(0, Source);
+				};
+				VertexLight->Inputs.Reset();
+				Connect(VertexLight, TEXT("Enabled"), Enabled);
+				Connect(VertexLight, TEXT("Lights"), Lights);
+				Connect(VertexLight, TEXT("P"), Position);
+				Connect(VertexLight, TEXT("Center"), Center);
+				Connect(VertexLight, TEXT("Radius"), Radius);
+				Connect(VertexLight, TEXT("N"), Normal);
+				Connect(VertexLight, TEXT("Ambient"), EmissiveStrength);
+				auto* AuthoredDiffuse = NewObject<UMaterialExpressionScalarParameter>(Mat);
+				AuthoredDiffuse->ParameterName = TEXT("AuthoredDiffuse");
+				AuthoredDiffuse->DefaultValue = 1.f;
+				Connect(VertexLight, TEXT("Diffuse"), AuthoredDiffuse);
+				Connect(VertexLight, TEXT("Luminosity"), AuthoredLuminosity);
+				auto* Interpolated = NewObject<UMaterialExpressionVertexInterpolator>(Mat);
+				Interpolated->Input.Expression = VertexLight;
+				auto* Color = NewObject<UMaterialExpressionCustom>(Mat);
+				Color->Description = TEXT("Modulate retail texture in display RGB");
+				Color->OutputType = CMOT_Float3;
+				Color->Code = TEXT(R"(
+					[branch] if (Enabled < 0.5) return Enhanced;
+					float3 rgb = lerp(Base*12.92,1.055*pow(max(Base,0),1./2.4)-.055,step(.0031308,Base)) * Illum;
+					return lerp(rgb/12.92,pow((rgb+.055)/1.055,2.4),step(.04045,rgb));
+				)");
+				Color->Inputs.Reset();
+				Connect(Color, TEXT("Enabled"), Enabled);
+				Connect(Color, TEXT("Enhanced"), EmissiveMul);
+				Connect(Color, TEXT("Base"), Sample);
+				Connect(Color, TEXT("Illum"), Interpolated);
+				auto* EnhancedFraction = NewObject<UMaterialExpressionOneMinus>(Mat);
+				EnhancedFraction->Input.Expression = Enabled;
+				auto* EnhancedBase = NewObject<UMaterialExpressionMultiply>(Mat);
+				EnhancedBase->A.Expression = BaseSrc;
+				EnhancedBase->B.Expression = EnhancedFraction;
+				for (UMaterialExpression* Expression : TArray<UMaterialExpression*>{Enabled,Lights,Position,Center,Radius,Normal,VertexLight,AuthoredDiffuse,Interpolated,Color,EnhancedFraction,EnhancedBase})
+					EditorOnly->ExpressionCollection.AddExpression(Expression);
+				FogEmissive = Color;
+				BaseSrc = EnhancedBase;
+				WireClassicSunlight(Mat, Albedo, false, FogEmissive, BaseSrc, AuthoredDiffuse, AuthoredLuminosity, true);
+				EditorOnly->EmissiveColor.Expression = FogEmissive;
+				EditorOnly->BaseColor.Expression = BaseSrc;
+			}
 			if (bExaminationLighting)
 			{
 				// CreatureMode ambient .3; gmCG3DView distant light 2 at (.3,1.9,.65).
@@ -877,7 +1122,7 @@ namespace
 			}
 			if (!bDisableFog)
 			{
-				WireRetailDistanceFog(Mat, EditorOnly, EmissiveMul, 0, BaseSrc, BaseSrcOut);
+				WireRetailDistanceFog(Mat, EditorOnly, FogEmissive, 0, BaseSrc, BaseSrcOut);
 			}
 			if (Kind == EACEAceMaterialKind::Masked)
 			{
@@ -1047,7 +1292,7 @@ namespace
             }
 		}
 
-		if (Kind == EACEAceMaterialKind::Opaque || Kind == EACEAceMaterialKind::Masked)
+		if (!bLegionsGrass && (Kind == EACEAceMaterialKind::Opaque || Kind == EACEAceMaterialKind::Masked))
 		{
 			// Per-primitive PixelDepthOffset (CustomPrimitiveData.0). EnvCell outdoor peeks
 			// push interiors behind Setup shells; default 0 leaves characters/furniture alone.
@@ -1126,6 +1371,54 @@ namespace
 				EditorOnly->Opacity.Expression=Cutout; EditorOnly->Opacity.OutputIndex=0;
 			}
 		}
+		if (bLegionsGrass)
+		{
+			auto VectorParam=[&](FName Param)
+			{
+				auto* P=NewObject<UMaterialExpressionVectorParameter>(Mat);
+				P->ParameterName=Param; P->DefaultValue=FLinearColor::Transparent;
+				EditorOnly->ExpressionCollection.AddExpression(P);
+				return P;
+			};
+			auto* View=VectorParam(TEXT("GrassView"));
+			auto* Contact=VectorParam(TEXT("GrassContact"));
+			auto* Trail=VectorParam(TEXT("GrassTrail"));
+			auto* Birth=NewObject<UMaterialExpressionScalarParameter>(Mat);
+			Birth->ParameterName=TEXT("GrassPatchBirth"); Birth->bUseCustomPrimitiveData=true; Birth->PrimitiveDataIndex=0;
+			auto* Weights=NewObject<UMaterialExpressionTextureCoordinate>(Mat);
+			Weights->CoordinateIndex=1;
+			auto* Pos=NewObject<UMaterialExpressionWorldPosition>(Mat);
+			Pos->WorldPositionShaderOffset=WPT_ExcludeAllShaderOffsets;
+			auto* Mask=NewObject<UMaterialExpressionCustom>(Mat);
+			auto* Bend=NewObject<UMaterialExpressionCustom>(Mat);
+			auto Input=[](UMaterialExpressionCustom* Node,FName Name,UMaterialExpression* Expr,int Output=0)
+			{
+				auto& Pin=Node->Inputs.AddDefaulted_GetRef();
+				Pin.InputName=Name; Pin.Input.Connect(Output,Expr);
+			};
+			Input(Mask,TEXT("World"),Pos); Input(Mask,TEXT("Viewer"),View,5); Input(Mask,TEXT("Birth"),Birth);
+			Input(Mask,TEXT("A"),Sample,4);
+			// Depth-writing coverage preserves the DAT's fractional alpha. A stable
+			// world-space threshold keeps camera pans from reshuffling the blades.
+			Mask->OutputType=CMOT_Float1;
+			Mask->Code=TEXT("float m=distance(World.xy,Viewer.xy)/max(Viewer.w,1); ")
+				TEXT("float a=A*(1-smoothstep(152,160,m))*smoothstep(0,.45,Viewer.z-Birth); ")
+				TEXT("uint3 p=uint3(int3(floor(World*.5))); uint h=p.x*73856093u^p.y*19349663u^p.z*83492791u; ")
+				TEXT("h^=h>>16; h*=2246822519u; h^=h>>13; return step((float(h&65535u)+.5)/65536.,a);");
+			Input(Bend,TEXT("World"),Pos); Input(Bend,TEXT("W"),Weights);
+			Input(Bend,TEXT("Body"),Contact,5); Input(Bend,TEXT("Tail"),Trail,5);
+			Bend->OutputType=CMOT_Float3;
+			Bend->Code=TEXT("if (any(abs(World.xy-Body.xy)>abs(Body.xy-Tail.xy)+Body.w)) return float3(0,0,0); ")
+				TEXT("float3 path=Body.xyz-Tail.xyz; float t=saturate(dot(World.xy-Tail.xy,path.xy)/max(dot(path.xy,path.xy),1)); ")
+				TEXT("float3 d=World-(Tail.xyz+path*t); float r=length(d.xy); float radius=max(Body.w,1); ")
+				TEXT("float a=(1-smoothstep(.15*radius,radius,r))*smoothstep(-25,0,d.z)*(1-smoothstep(Tail.w,Tail.w+60,d.z)); ")
+				TEXT("float2 dir=r>1 ? d.xy/r : normalize(path.xy+float2(.01,.01)); ")
+				TEXT("return float3(dir,-.2)*min(W.y*.85,75)*W.x*W.x*a;");
+			for (UMaterialExpression* Expr : TArray<UMaterialExpression*>{Birth,Weights,Pos,Mask,Bend})
+				EditorOnly->ExpressionCollection.AddExpression(Expr);
+			EditorOnly->OpacityMask.Connect(0,Mask);
+			EditorOnly->WorldPositionOffset.Connect(0,Bend);
+		}
 		Mat->PreEditChange(nullptr);
 		Mat->UpdateCachedExpressionData();
 		Mat->PostEditChange();
@@ -1203,6 +1496,18 @@ void UACEDatSubsystem::SetFarSceneryFadeRadius(UWorld* World, float RadiusCm, bo
 				Instance->SetVectorParameterValue(TEXT("FarSceneryLimits"), FLinearColor(FMath::Max(RadiusCm, 0.f), bEnabled ? 1.f : 0.f, Anchor.X, Anchor.Y));
 }
 
+static UMaterialInterface* LegionsLeafMaterialParent()
+{
+	return CreateAceOverlayMaterial(TEXT("M_ACELegionsLeaves_v1"), EACEAceMaterialKind::Masked,
+		false, false, false, false, /*bTwoSided*/true, /*bWorldLit*/true);
+}
+
+static UMaterialInterface* LegionsGrassMaterialParent()
+{
+	return CreateAceOverlayMaterial(TEXT("M_ACELegionsGrass_v1"), EACEAceMaterialKind::LegionsGrass,
+		false, false, false, false, true, true);
+}
+
 TArray<UMaterialInterface*> UACEDatSubsystem::GetRuntimeMaterialParents()
 {
 	TArray<UMaterialInterface*> Parents = {
@@ -1211,12 +1516,12 @@ TArray<UMaterialInterface*> UACEDatSubsystem::GetRuntimeMaterialParents()
 		EnsureAceBuildingShellMaterialBase(), EnsureAceUnlitMaskedMaterialBase(), EnsureAceOutdoorLitMaterialBase(),
 		EnsureAceOutdoorLitMaskedMaterialBase(), EnsureAceUnlitTranslucentMaterialBase(), EnsureAceUnlitAdditiveMaterialBase(),
 		EnsureFarSceneryMaterialBase(0), EnsureFarSceneryMaterialBase(1), EnsureFarSceneryMaterialBase(2),
-		EnsureFarSceneryMaterialBase(3), EnsureFarSceneryMaterialBase(4),
+		EnsureFarSceneryMaterialBase(3), EnsureFarSceneryMaterialBase(4), EnsureFarSceneryMaterialBase(5),
 		EnsureAceParticleTranslucentMaterialBase(), EnsureAceParticleAdditiveMaterialBase(),
 		EnsureAceBatchedParticleMaterialBase(false), EnsureAceBatchedParticleMaterialBase(true),
 		EnsureAceSkyTranslucentMaterialBase(), EnsureAceSkyTranslucentWrapMaterialBase(), EnsureAceSkyOpaqueMaterialBase(),
 		EnsureAceSkyAdditiveMaterialBase(), EnsureAceSkyVertexColorMaterialBase(), EnsureAceSkyColorFillMaterialBase(),
-		FACELegionsSkyRenderer::MaterialParent(false), FACELegionsSkyRenderer::MaterialParent(true),
+		FACELegionsSkyRenderer::MaterialParent(false), FACELegionsSkyRenderer::MaterialParent(true), LegionsGrassMaterialParent(), LegionsLeafMaterialParent(),
 		EnsureAceWeatherTranslucentMaterialBase(), EnsureAceWeatherAdditiveMaterialBase(), GetVRComfortMaterial(),
 		UACEVRWidgetComponent::GetFilteredMaterial(),
 		ACEVRPointerVisuals::GetMaterial(false), ACEVRPointerVisuals::GetMaterial(true)
@@ -1289,6 +1594,10 @@ bool UACEDatSubsystem::PrepareRuntimeMaterials()
 void UACEDatSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	ACELegionsSky::RefreshEnvironment();
+	const auto InitialArtwork = ACELegionsSky::ActiveEnvironment();
+	LoadedTerrainArtwork = InitialArtwork->TerrainCacheKey(1);
+	LoadedSceneryArtwork = InitialArtwork->SceneryCacheKey();
 	DisplayView = CreateACEDisplayView(GetGameInstance());
 	PrepareRuntimeMaterials();
 #if PLATFORM_ANDROID || PLATFORM_LINUX || PLATFORM_MAC
@@ -1299,6 +1608,14 @@ void UACEDatSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	FACELoginSettings LoginSettings;
 	if (ACELoginSettings::Load(LoginSettings) && !LoginSettings.DatDirectory.IsEmpty())
 		DatDirectory = LoginSettings.DatDirectory;
+	if (!IsRunningCommandlet() && !GIsAutomationTesting && ACELegionsSky::HasCache())
+	{
+		Async(EAsyncExecution::ThreadPool, [Path=ACELegionsSky::CachePath(), Retail=DatDirectory]()
+		{
+			if (ACELegionsSky::RefreshImport(Path, Retail))
+				AsyncTask(ENamedThreads::GameThread, [] { ACELegionsSky::RefreshEnvironment(); });
+		});
+	}
 	if (bAutoLoadOnInitialize)
 	{
 		BeginBackgroundLoad();
@@ -1409,7 +1726,9 @@ void UACEDatSubsystem::LogLandTextureMemory(const TCHAR* Phase) const
 
 void UACEDatSubsystem::ClearLoadedState()
 {
+	LegionsBlendOverlays.Reset();
 	bPendingDiskCacheMaintenance = false;
+	if (CancelArtworkBake) CancelArtworkBake->Store(true);
 	// Invalidate in-flight landblock workers, then wait so they release DAT handles.
 	++LandblockBuildGeneration;
 	PendingLandblockBuilds.Reset();
@@ -1488,6 +1807,7 @@ void UACEDatSubsystem::ClearLoadedState()
 	FarSceneryMaterials.Reset();
 	FarSceneryFixedMaterials.Reset();
 	WorldLightingInstances.Reset();
+	ImportedSceneryMaterials.Reset();
 	InteriorObjectMaterialBases.Reset();
 	StaticMeshMaterialCache.Reset();
 	ResetSurfaceMaterialCache(BuildingShellMaterialCache,1);
@@ -1510,6 +1830,11 @@ void UACEDatSubsystem::ClearLoadedState()
 	MotionPlayer.Reset();
 	Builder.Reset();
 	LandBuilder.Reset();
+	ClassicObjectLights = nullptr;
+	LastClassicLightRecords.Reset();
+	RoomDetailTexture = nullptr;
+	RoomDetailTiling = 0.f;
+	bTriedRoomDetail = false;
 	EnvCellBuilder.Reset();
 	LandAtlas.Reset();
 	LandGpuMaterialBase = nullptr;
@@ -1520,6 +1845,7 @@ void UACEDatSubsystem::ClearLoadedState()
 	CellDat.Reset();
 	TexturedMaterialBase = nullptr;
 	LandMaterialBase = nullptr;
+
 	BuildingShellMaterialBase = nullptr;
 	bLandLookOutClip = false;
 
@@ -1866,6 +2192,7 @@ bool UACEDatSubsystem::EnsureLoaded()
 			LiveResolvedMaterials.Reset();
 			TexturedMaterialBase = nullptr;
 			LandMaterialBase = nullptr;
+
 			LandLookOutMaterialBase = nullptr;
 			BuildingShellMaterialBase = nullptr;
 			PortalStencilWriterMaterial = nullptr;
@@ -2204,14 +2531,16 @@ UMaterialInterface* UACEDatSubsystem::EnsureAceUnlitTexturedMaterialBase()
 UMaterialInterface* UACEDatSubsystem::EnsureAceLandMaterialBase()
 {
 	// PDO / material graph bumps without a full landmesh wipe.
-	static constexpr int32 LandMatGraphVersion = 43;
+	static constexpr int32 LandMatGraphVersion = 45;
 	static int32 AppliedLandMatGraphVersion = 0;
 	if (AppliedLandMatGraphVersion != LandMatGraphVersion)
 	{
 		AppliedLandMatGraphVersion = LandMatGraphVersion;
 		LandMaterialBase = nullptr;
+
 		LandMaterialCache.Reset();
 	}
+	const TCHAR* Name = TEXT("M_ACELandLit_v45");
 	if (LandMaterialBase)
 	{
 		return LandMaterialBase;
@@ -2220,7 +2549,7 @@ UMaterialInterface* UACEDatSubsystem::EnsureAceLandMaterialBase()
 #if WITH_EDITORONLY_DATA
 	// The aperture mask must run in the depth pass too. Clipping only BaseColor
 	// on an opaque material leaves invisible terrain depth occluding interiors.
-	UMaterial* Mat = NewObject<UMaterial>(GetTransientPackage(), TEXT("M_ACELandLit_v43"), RF_Public | RF_Transient);
+	UMaterial* Mat = NewObject<UMaterial>(GetTransientPackage(), Name, RF_Public | RF_Transient);
 	if (!Mat)
 	{
 		return nullptr;
@@ -2299,6 +2628,34 @@ UMaterialInterface* UACEDatSubsystem::EnsureAceLandMaterialBase()
 	LandBaseMul->MaterialExpressionEditorY = 80;
 	EditorOnly->ExpressionCollection.AddExpression(LandLitFrac);
 	EditorOnly->ExpressionCollection.AddExpression(LandBaseMul);
+	auto* CellUV = NewObject<UMaterialExpressionTextureCoordinate>(Mat);
+	auto* RegionUV = NewObject<UMaterialExpressionTextureCoordinate>(Mat);
+	RegionUV->CoordinateIndex = 1;
+	auto* RegionTile = NewObject<UMaterialExpressionScalarParameter>(Mat);
+	RegionTile->ParameterName = TEXT("UseRegionTerrainUV");
+	// Complex palettes still share a sheet with one copy of the AC1 transition mask per cell.
+	// Keep the filtered footprint inside its mask at a tile edge, including at oblique angles.
+	auto* MaskCellUVSize = NewObject<UMaterialExpressionVectorParameter>(Mat);
+	MaskCellUVSize->DefaultValue = FLinearColor::Transparent;
+	MaskCellUVSize->ParameterName = TEXT("MaskCellUVSize");
+	auto* MaskUV = NewObject<UMaterialExpressionCustom>(Mat);
+	MaskUV->OutputType = CMOT_Float2;
+	for (const auto& Pin : TArray<TPair<FName, UMaterialExpression*>>{{TEXT("Region"),RegionUV},
+		{TEXT("Cell"),CellUV},{TEXT("CellScale"),MaskCellUVSize}})
+	{
+		auto& In = MaskUV->Inputs.AddDefaulted_GetRef();
+		In.InputName = Pin.Key;
+		In.Input.Connect(0, Pin.Value);
+	}
+	MaskUV->Code = TEXT("float2 inset=min(0.49, CellScale.y + 0.5*(abs(ddx(Cell))+abs(ddy(Cell)))); ")
+		TEXT("return Region + CellScale.x*(clamp(Cell,inset,1-inset)-Cell);");
+	auto* TerrainUV = NewObject<UMaterialExpressionLinearInterpolate>(Mat);
+	TerrainUV->A.Connect(0,CellUV);
+	TerrainUV->B.Connect(0,MaskUV);
+	TerrainUV->Alpha.Connect(0,RegionTile);
+	Sample->Coordinates.Connect(0,TerrainUV);
+	for (UMaterialExpression* Expr : TArray<UMaterialExpression*>{CellUV,RegionUV,RegionTile,MaskCellUVSize,MaskUV,TerrainUV})
+		EditorOnly->ExpressionCollection.AddExpression(Expr);
 	UMaterialExpressionWorldPosition* LandWorldPos = NewObject<UMaterialExpressionWorldPosition>(Mat);
 	// AC2 SurfaceDesc modulates terrain before fog, including its ambient term.
 	// One moving map across every tile. The stock sky skips the texture fetch.
@@ -2322,10 +2679,66 @@ UMaterialInterface* UACEDatSubsystem::EnsureAceLandMaterialBase()
 	};
 	Input(TEXT("Land"),Sample); Input(TEXT("Position"),LandWorldPos); Input(TEXT("Motion"),Motion,5);
 	Input(TEXT("Offset"),CloudOffset); Input(TEXT("Mask"),Mask);
+	auto* Detail = NewObject<UMaterialExpressionTextureObjectParameter>(Mat);
+	Detail->ParameterName = TEXT("LegionsGroundDetail");
+	Detail->Texture = Sample->Texture;
+	auto* DetailScale = NewObject<UMaterialExpressionScalarParameter>(Mat);
+	DetailScale->ParameterName = TEXT("GroundDetailScale");
+	auto* DetailMean = NewObject<UMaterialExpressionScalarParameter>(Mat);
+	DetailMean->ParameterName = TEXT("GroundDetailMean");
+	DetailMean->DefaultValue = .5f;
+	Input(TEXT("Detail"),Detail); Input(TEXT("DetailScale"),DetailScale); Input(TEXT("DetailMean"),DetailMean);
+	auto* Overlay = NewObject<UMaterialExpressionTextureObjectParameter>(Mat);
+	Overlay->ParameterName = TEXT("TerrainOverlay");
+	Overlay->Texture = Sample->Texture;
+	auto* OverlayRepeat = NewObject<UMaterialExpressionScalarParameter>(Mat);
+	OverlayRepeat->ParameterName = TEXT("TerrainOverlayRepeat");
+	Input(TEXT("Overlay"),Overlay); Input(TEXT("OverlayRepeat"),OverlayRepeat);
+	EditorOnly->ExpressionCollection.AddExpression(Overlay);
+	EditorOnly->ExpressionCollection.AddExpression(OverlayRepeat);
+	Input(TEXT("TileUV"),RegionUV); Input(TEXT("Coverage"),Sample,4);
+	for (UMaterialExpression* Expr : TArray<UMaterialExpression*>{Detail,DetailScale,DetailMean})
+		EditorOnly->ExpressionCollection.AddExpression(Expr);
 	// Motion.a follows the cloud sheet's rendered opacity, including its native
 	// visibility window. Clear skies bypass the mask, and thinning clouds fade
 	// the same shadow uniformly across near and far terrain.
-	Shaded->Code = TEXT("[branch] if (Motion.x <= 0 || Motion.a <= 0) return Land; float2 uv=Position.xy*Motion.x+Offset.xy; return Land*lerp(1.0,Texture2DSample(Mask,MaskSampler,uv).rgb,saturate(Motion.a));");
+	// The microscopic relief is sampled independently of the diffuse repeat
+	// and road masks. Its own mip chain filters away at grazing angles.
+	Input(TEXT("CellUV"),CellUV);
+	auto* Repeats = NewObject<UMaterialExpressionVectorParameter>(Mat);
+	Repeats->ParameterName = TEXT("TerrainLayerRepeats");
+	Repeats->DefaultValue = FLinearColor::Transparent;
+	EditorOnly->ExpressionCollection.AddExpression(Repeats);
+	Input(TEXT("Repeats"), Repeats, 5);
+	auto* RoadRepeat = NewObject<UMaterialExpressionScalarParameter>(Mat);
+	RoadRepeat->ParameterName = TEXT("RoadRepeat");
+	EditorOnly->ExpressionCollection.AddExpression(RoadRepeat);
+	Input(TEXT("RoadRepeat"), RoadRepeat);
+
+	FString LayerCode = TEXT("float3 ground=Land; float detailWeight=Coverage; [branch] if (Repeats.x!=0) { ");
+	const TCHAR* Scales[] = {TEXT("Repeats.x"),TEXT("Repeats.y"),TEXT("Repeats.z"),TEXT("Repeats.w"),TEXT("RoadRepeat")};
+	const TCHAR* Weights[] = {TEXT("1"),TEXT("Land.r"),TEXT("Land.g"),TEXT("Land.b"),TEXT("Coverage")};
+	for (int32 I = 0; I < UE_ARRAY_COUNT(Scales); ++I)
+	{
+		const FString LayerName = FString::Printf(TEXT("TerrainLayer%d"), I);
+		auto* Layer = NewObject<UMaterialExpressionTextureObjectParameter>(Mat);
+		Layer->ParameterName = FName(*LayerName);
+		Layer->Texture = Sample->Texture;
+		EditorOnly->ExpressionCollection.AddExpression(Layer);
+		Input(Layer->ParameterName, Layer);
+		LayerCode += FString::Printf(TEXT("[branch] if (%s!=0) { float r=%s; ")
+			TEXT("float2 uv=r>0 ? TileUV : CellUV; uv=float2(-uv.x,uv.y)*abs(r); ")
+			TEXT("ground=lerp(ground,Texture2DSample(%s,%sSampler,uv).rgb,%s); ")
+			TEXT("detailWeight=lerp(detailWeight,%s,%s); } "), Scales[I], Scales[I], *LayerName, *LayerName, Weights[I], I == 4 ? TEXT("0") : TEXT("float(r>0)"), Weights[I]);
+	}
+	Shaded->Code = LayerCode + TEXT("} ")
+		TEXT("[branch] if(OverlayRepeat>0) ground=lerp(Land,Texture2DSample(Overlay,OverlaySampler,float2(-TileUV.x,TileUV.y)*OverlayRepeat).rgb,Coverage); ")
+		TEXT("[branch] if (DetailScale>0) { float2 uv=float2(-TileUV.x,TileUV.y)*DetailScale; ")
+		TEXT("float grain=Texture2DSample(Detail,DetailSampler,uv).a; ")
+		TEXT("float footprint=max(length(ddx(uv)),length(ddy(uv))); ")
+		TEXT("ground*=1.0+1.6*(grain-DetailMean)*detailWeight*(1.0-smoothstep(.05,.25,footprint)); } ")
+		TEXT("[branch] if (Motion.x <= 0 || Motion.a <= 0) return ground; ")
+		TEXT("float2 uv=Position.xy*Motion.x+Offset.xy; return ground*lerp(1.0,Texture2DSample(Mask,MaskSampler,uv).rgb,saturate(Motion.a));");
 	auto* SkyTint = NewObject<UMaterialExpressionVectorParameter>(Mat);
 	SkyTint->ParameterName = TEXT("LandSkyTint");
 	SkyTint->DefaultValue = FLinearColor::White;
@@ -2494,12 +2907,15 @@ UMaterialInterface* UACEDatSubsystem::EnsureAceLandMaterialBase()
 	InteriorClip->MaterialExpressionEditorX = -100;
 	InteriorClip->MaterialExpressionEditorY = 420;
 	UMaterialExpressionMultiply* LandEmisClipped = NewObject<UMaterialExpressionMultiply>(Mat);
-	LandEmisClipped->A.Expression = Emis;
+	UMaterialExpression* LandEmissive = Emis;
+	UMaterialExpression* LandBase = LandBaseMul;
+	WireClassicSunlight(Mat, Shaded, true, LandEmissive, LandBase);
+	LandEmisClipped->A.Expression = LandEmissive;
 	LandEmisClipped->B.Expression = InteriorClip;
 	LandEmisClipped->MaterialExpressionEditorX = 80;
 	LandEmisClipped->MaterialExpressionEditorY = 0;
 	UMaterialExpressionMultiply* LandBaseClipped = NewObject<UMaterialExpressionMultiply>(Mat);
-	LandBaseClipped->A.Expression = LandBaseMul;
+	LandBaseClipped->A.Expression = LandBase;
 	LandBaseClipped->B.Expression = InteriorClip;
 	LandBaseClipped->MaterialExpressionEditorX = 80;
 	LandBaseClipped->MaterialExpressionEditorY = 160;
@@ -2528,30 +2944,9 @@ UMaterialInterface* UACEDatSubsystem::EnsureAceLandMaterialBase()
 	EditorOnly->Roughness.Expression = Rough;
 	EditorOnly->Specular.Expression = Spec;
 	EditorOnly->Metallic.Expression = Metal;
-	// Outdoor water is a textured land polygon with no separate bottom mesh.
-	// Draw the texture at the authored surface but depth-test objects down to
-	// the wading bed. Keep the normal doorway bias on both dry and wet terrain.
-	auto* Depths = NewObject<UMaterialExpressionVectorParameter>(Mat);
-	Depths->ParameterName = TEXT("WaterBedDepthCm");
-	Depths->DefaultValue = FLinearColor::Transparent;
-	auto* TexCoords = NewObject<UMaterialExpressionTextureCoordinate>(Mat);
-	auto* View = NewObject<UMaterialExpressionCameraVectorWS>(Mat);
-	auto* WaterBias = NewObject<UMaterialExpressionCustom>(Mat);
-	WaterBias->OutputType = CMOT_Float1;
-	WaterBias->Code = TEXT("float d = UV.y >= .5 ? (UV.x >= .5 ? D.r : D.g) : (UV.x >= .5 ? NW : D.b); ")
-		TEXT("return Bias + d / max(.05f, ViewDir.z);");
-	auto BedInput = [WaterBias](const TCHAR* Name, UMaterialExpression* Expression, int32 Output = 0)
-	{
-		FCustomInput In; In.InputName = Name; In.Input.Expression = Expression; In.Input.OutputIndex = Output;
-		WaterBias->Inputs.Add(In);
-	};
-	BedInput(TEXT("D"), Depths); BedInput(TEXT("NW"), Depths, 4); // vector parameter outputs RGB and separate A
-	BedInput(TEXT("UV"), TexCoords); BedInput(TEXT("ViewDir"), View); BedInput(TEXT("Bias"), DepthBias);
-	EditorOnly->ExpressionCollection.AddExpression(Depths);
-	EditorOnly->ExpressionCollection.AddExpression(TexCoords);
-	EditorOnly->ExpressionCollection.AddExpression(View);
-	EditorOnly->ExpressionCollection.AddExpression(WaterBias);
-	EditorOnly->PixelDepthOffset.Expression = WaterBias;
+	// The DAT polygon is the visible surface. Its movement depth belongs to
+	// collision and targeting; the surface itself always writes its true depth.
+	EditorOnly->PixelDepthOffset.Expression = DepthBias;
 	WireRetailDistanceFog(Mat, EditorOnly, LandEmisClipped, 0, LandBaseClipped, 0);
 
 	Mat->PreEditChange(nullptr);
@@ -2562,10 +2957,10 @@ UMaterialInterface* UACEDatSubsystem::EnsureAceLandMaterialBase()
 	Mat->ForceRecompileForRendering();
 #endif
 	LandMaterialBase = Mat;
-	UE_LOG(LogTemp, Log, TEXT("ACEDat: created Lit land material v43"));
+	UE_LOG(LogTemp, Log, TEXT("ACEDat: created %s"), Name);
 	return LandMaterialBase;
 #else
-	LandMaterialBase = LoadCookedAceMaterial(TEXT("M_ACELandLit_v43"));
+	LandMaterialBase = LoadCookedAceMaterial(Name);
 	return LandMaterialBase;
 #endif
 }
@@ -2881,7 +3276,17 @@ UMaterialInterface* UACEDatSubsystem::EnsureAceBuildingShellMaterialBase()
 	EditorOnly->Specular.Expression = Spec;
 	EditorOnly->Metallic.Expression = Metal;
 	EditorOnly->OpacityMask.Expression = DoorClip;
-	WireRetailDistanceFog(Mat, EditorOnly, Emis, 0, ShellBaseMul, 0);
+	auto* ShellDiffuse = NewObject<UMaterialExpressionScalarParameter>(Mat);
+	ShellDiffuse->ParameterName = TEXT("AuthoredDiffuse");
+	ShellDiffuse->DefaultValue = 1.f;
+	auto* ShellLuminosity = NewObject<UMaterialExpressionScalarParameter>(Mat);
+	ShellLuminosity->ParameterName = TEXT("AuthoredLuminosity");
+	EditorOnly->ExpressionCollection.AddExpression(ShellDiffuse);
+	EditorOnly->ExpressionCollection.AddExpression(ShellLuminosity);
+	UMaterialExpression* ShellEmissive = Emis;
+	UMaterialExpression* ShellBase = ShellBaseMul;
+	WireClassicSunlight(Mat, Sample, false, ShellEmissive, ShellBase, ShellDiffuse, ShellLuminosity);
+	WireRetailDistanceFog(Mat, EditorOnly, ShellEmissive, 0, ShellBase, 0);
 
 	Mat->PreEditChange(nullptr);
 	Mat->PostEditChange();
@@ -2917,7 +3322,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateBuildingShellMaterial(uint32 Su
 	}
 
 	FACEDatDecodedSurface Decoded;
-	const bool bResolved = TextureResolver->ResolveSurface(SurfaceId, Decoded);
+	const bool bResolved = TextureResolver->ResolveSurfaceWithAppearance(SurfaceId, INDEX_NONE, nullptr, Decoded, 0, ACERuntimeOptions::ClassicRendering());
 	if (bResolved && (Decoded.bFullyTransparent || Decoded.bAdditive))
 	{
 		// Windows / portal fills stay on the non-clip path (already holes or translucent).
@@ -2972,6 +3377,11 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateBuildingShellMaterial(uint32 Su
 	MID->SetTextureParameterValue(TEXT("SlateUI"), Tex);
 	MID->SetTextureParameterValue(TEXT("Texture"), Tex);
 	MID->SetScalarParameterValue(TEXT("EmissiveStrength"), SceneryEmissiveScale);
+	if (bResolved)
+	{
+		MID->SetScalarParameterValue(TEXT("AuthoredDiffuse"), Decoded.Diffuse);
+		MID->SetScalarParameterValue(TEXT("AuthoredLuminosity"), Decoded.Luminosity);
+	}
 	MID->SetVectorParameterValue(TEXT("WorldAmbientTint"),WorldAmbientTint);
 	ApplyDistanceFogToMid(MID);
 	BuildingShellMaterialCache.Add(CacheKey, MID);
@@ -3225,7 +3635,7 @@ UMaterialInterface* UACEDatSubsystem::EnsureAceOutdoorLitMaterialBase()
 		return OutdoorLitMaterialBase;
 	}
 	OutdoorLitMaterialBase = CreateAceOverlayMaterial(
-		TEXT("M_ACEOutdoorLit_v3"), EACEAceMaterialKind::Opaque,
+		TEXT("M_ACEOutdoorLit_v3"), EACEAceMaterialKind::WorldObjectOpaque,
 		/*bDisableFog*/ false, /*bDisableDepthTest*/ false, /*bForceUvWrap*/ false,
 		/*bEmissiveTimesOpacity*/ false, /*bTwoSided*/ false, /*bWorldLit*/ true);
 	if (OutdoorLitMaterialBase)
@@ -3243,7 +3653,7 @@ UMaterialInterface* UACEDatSubsystem::EnsureAceOutdoorLitMaskedMaterialBase()
 		return OutdoorLitMaskedMaterialBase;
 	}
 	OutdoorLitMaskedMaterialBase = CreateAceOverlayMaterial(
-		TEXT("M_ACEOutdoorLitMasked_v3"), EACEAceMaterialKind::Masked,
+		TEXT("M_ACEOutdoorLitMasked_v3"), EACEAceMaterialKind::WorldObjectMasked,
 		/*bDisableFog*/ false, /*bDisableDepthTest*/ false, /*bForceUvWrap*/ false,
 		/*bEmissiveTimesOpacity*/ false, /*bTwoSided*/ false, /*bWorldLit*/ true);
 	if (OutdoorLitMaskedMaterialBase)
@@ -3594,7 +4004,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateTexturedMaterial(uint32 Surface
 	if (auto* Cached=FindSurfaceMaterial(TexturedMaterialCache,0,CacheKey)) return Cached;
 
 	FACEDatDecodedSurface Decoded;
-	const bool bResolved = TextureResolver->ResolveSurface(SurfaceId, Decoded);
+	const bool bResolved = TextureResolver->ResolveSurfaceWithAppearance(SurfaceId, INDEX_NONE, nullptr, Decoded, 0, ACERuntimeOptions::ClassicRendering());
 	if (bResolved && IsDatPortalFillSurface(Decoded))
 	{
 		// Fully transparent ClipMap/solid portal anchors must not create MIDs that fall back
@@ -3694,6 +4104,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateTexturedMaterial(uint32 Surface
 	MID->SetScalarParameterValue(TEXT("OpacityMul"), 1.f);
 	MID->SetScalarParameterValue(TEXT("DiffuseStrength"), 1.f);
 	MID->SetScalarParameterValue(TEXT("AuthoredLuminosity"), FMath::Clamp(Decoded.Luminosity,0.f,1.f));
+	MID->SetScalarParameterValue(TEXT("AuthoredDiffuse"), Decoded.Diffuse);
 	MID->SetScalarParameterValue(TEXT("EmissiveStrength"), 1.f);
 	MID->SetVectorParameterValue(TEXT("UVOffset"), FLinearColor(0.f, 0.f, 0.f, 0.f));
 	ApplyDistanceFogToMid(MID);
@@ -3730,6 +4141,8 @@ static constexpr float DungeonAmbient = .14f;
 
 static float DungeonFill()
 {
+	// CellManager::ChangePosition uses a white 0.2 ambient for enclosed rooms.
+	if (ACERuntimeOptions::ClassicRendering()) return .2f;
 	return ACERuntimeOptions::UniformDungeonLighting() ? 1.f : DungeonAmbient;
 }
 
@@ -3741,18 +4154,92 @@ static void ApplyDungeonSurfaceLighting(UMaterialInstanceDynamic* Material, floa
 	Material->SetScalarParameterValue(TEXT("EmissiveStrength"), ACERuntimeOptions::UniformDungeonLighting() ? 1.f : Luminosity);
 }
 
+void UACEDatSubsystem::ApplyRoomDetail(UMaterialInstanceDynamic* Material)
+{
+	const bool Classic = ACERuntimeOptions::ClassicRendering();
+	if (Classic && !bTriedRoomDetail && LandBuilder && TextureResolver)
+	{
+		bTriedRoomDetail = true;
+		const auto* Detail = LandBuilder->GetRoomDetailDescriptor();
+		FACEDatDecodedSurface Image;
+		if (Detail && Detail->DetailTexTiling && TextureResolver->DecodeSurfaceTexture(Detail->DetailTexGID, Image, true))
+		{
+			RoomDetailTexture = FACEDatTextureResolver::CreateTransientRgbaWithMips(Image.Width, Image.Height,
+				Image.Pixels, false, TA_Wrap, TA_Wrap, false, false, 0, TF_Trilinear);
+			if (RoomDetailTexture) RoomDetailTiling = Detail->DetailTexTiling;
+		}
+	}
+	if (Classic && RoomDetailTexture) Material->SetTextureParameterValue(TEXT("RoomDetailTexture"), RoomDetailTexture);
+	Material->SetScalarParameterValue(TEXT("RoomDetailTiling"), Classic ? RoomDetailTiling : 0.f);
+}
+
+void UACEDatSubsystem::SetClassicObjectLighting(UMaterialInstanceDynamic* Material, bool bEnclosed)
+{
+	const bool Active = bEnclosed && ACERuntimeOptions::ClassicRendering();
+	if (Active && !ClassicObjectLights)
+	{
+		ClassicObjectLights = UTexture2D::CreateTransient(2, ClassicLightRows, PF_A32B32G32R32F);
+		if (ClassicObjectLights)
+		{
+			ClassicObjectLights->SRGB = false;
+			ClassicObjectLights->NeverStream = true;
+			ClassicObjectLights->Filter = TF_Nearest;
+			auto& Mip = ClassicObjectLights->GetPlatformData()->Mips[0];
+			void* Data = Mip.BulkData.Lock(LOCK_READ_WRITE);
+			FMemory::Memzero(Data, Mip.BulkData.GetBulkDataSize());
+			Mip.BulkData.Unlock();
+			ClassicObjectLights->UpdateResource();
+		}
+	}
+	if (Active && ClassicObjectLights)
+		Material->SetTextureParameterValue(TEXT("ClassicObjectLights"), ClassicObjectLights);
+	Material->SetScalarParameterValue(TEXT("ClassicObjectLighting"), Active && ClassicObjectLights ? 1.f : 0.f);
+}
+
+void UACEDatSubsystem::UpdateClassicObjectLights(TConstArrayView<FVector4f> Records)
+{
+	check(Records.Num() % 2 == 0 && Records.Num() <= 2 * (ClassicLightRows - 1));
+	if (!ClassicObjectLights || !ClassicObjectLights->GetResource()) return;
+	if (LastClassicLightRecords.Num() == Records.Num() && (Records.IsEmpty() ||
+		FMemory::Memcmp(LastClassicLightRecords.GetData(), Records.GetData(), Records.Num() * sizeof(FVector4f)) == 0)) return;
+	LastClassicLightRecords = Records;
+	// One zero-range record terminates the shader loop, even when all previous lights disappear.
+	const uint32 Pitch = 2 * sizeof(FVector4f);
+	const uint32 Rows = Records.Num() / 2 + 1;
+	uint8* Copy = static_cast<uint8*>(FMemory::MallocZeroed(Rows * Pitch));
+	if (!Records.IsEmpty()) FMemory::Memcpy(Copy, Records.GetData(), Records.Num() * sizeof(FVector4f));
+	auto* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, 2, Rows);
+	ClassicObjectLights->UpdateTextureRegions(0, 1, Region, Pitch, sizeof(FVector4f), Copy,
+		[](uint8* Pixels, const FUpdateTextureRegion2D* Regions) { FMemory::Free(Pixels); delete Regions; });
+}
+
 void UACEDatSubsystem::RefreshDungeonLighting()
 {
+	if (!ACERuntimeOptions::ClassicRendering())
+		if (auto* World = GetWorld())
+			if (auto* Instance = World->GetParameterCollectionInstance(RuntimeFogCollection()))
+				Instance->SetScalarParameterValue(TEXT("ClassicOverworld"),0.f);
 	// The weak records include materials still in a loaded room after cache trimming.
 	for (const auto& Pair : SurfaceMaterials)
-		if ((Pair.Key >> 32) == 3 && (Pair.Key & 0x80000000u))
-			if (auto* Mid=Pair.Value.Material.Get()) ApplyDungeonSurfaceLighting(Mid, Pair.Value.Luminosity);
+		if ((Pair.Key >> 32) == 3)
+			if (auto* Mid=Pair.Value.Material.Get())
+			{
+				ApplyRoomDetail(Mid);
+				if (Pair.Key & 0x80000000u) ApplyDungeonSurfaceLighting(Mid, Pair.Value.Luminosity);
+			}
 	for (const auto& Pair : DungeonObjectMaterials)
 		if (auto* Mid=Cast<UMaterialInstanceDynamic>(Pair.Value.Get()))
+		{
 			Mid->SetScalarParameterValue(TEXT("EmissiveStrength"), DungeonFill());
+			SetClassicObjectLighting(Mid, true);
+		}
 	for (const auto& Pair : WorldLightingInstances)
 		if (Pair.Value == EObjectLightEnvironment::Dungeon)
-			if (auto* Mid=Pair.Key.Get()) Mid->SetScalarParameterValue(TEXT("EmissiveStrength"), DungeonFill());
+			if (auto* Mid=Pair.Key.Get())
+			{
+				Mid->SetScalarParameterValue(TEXT("EmissiveStrength"), DungeonFill());
+				SetClassicObjectLighting(Mid, true);
+			}
 }
 
 UMaterialInterface* UACEDatSubsystem::GetOrCreateEnvCellMaterial(uint32 SurfaceId, bool bWrapTexture, bool bEnclosed)
@@ -3772,6 +4259,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateEnvCellMaterial(uint32 SurfaceI
 	if (!Base) return nullptr;
 	auto* MID = UMaterialInstanceDynamic::Create(Base, this);
 	MID->SetTextureParameterValue(TEXT("ACETexture"), Source->K2_GetTextureParameterValue(TEXT("ACETexture")));
+	ApplyRoomDetail(MID);
 	const float Luminosity = FMath::Clamp(Surface.Luminosity,0.f,1.f);
 	if (bEnclosed) ApplyDungeonSurfaceLighting(MID, Luminosity);
 	else
@@ -3800,7 +4288,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateOutdoorLitMaterial(uint32 Surfa
 	if (auto* Cached=FindSurfaceMaterial(OutdoorLitMaterialCache,2,CacheKey)) return Cached;
 
 	FACEDatDecodedSurface Decoded;
-	const bool bResolved = TextureResolver->ResolveSurface(SurfaceId, Decoded);
+	const bool bResolved = TextureResolver->ResolveSurfaceWithAppearance(SurfaceId, INDEX_NONE, nullptr, Decoded, 0, ACERuntimeOptions::ClassicRendering());
 	if (bResolved && IsDatPortalFillSurface(Decoded))
 	{
 		return nullptr;
@@ -3880,6 +4368,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateOutdoorLitMaterial(uint32 Surfa
 	MID->SetScalarParameterValue(TEXT("OpacityMul"), 1.f);
 	MID->SetScalarParameterValue(TEXT("DiffuseStrength"), 1.f);
 	MID->SetScalarParameterValue(TEXT("AuthoredLuminosity"), FMath::Clamp(Decoded.Luminosity,0.f,1.f));
+	MID->SetScalarParameterValue(TEXT("AuthoredDiffuse"), Decoded.Diffuse);
 	MID->SetScalarParameterValue(TEXT("EmissiveStrength"), SceneryEmissiveScale);
 	MID->SetVectorParameterValue(TEXT("WorldAmbientTint"),WorldAmbientTint);
 	MID->SetVectorParameterValue(TEXT("UVOffset"), FLinearColor(0.f, 0.f, 0.f, 0.f));
@@ -3924,7 +4413,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateParticleMaterial(uint32 Surface
 	if (auto* Cached=FindSurfaceMaterial(ParticleMaterialCache,4,SurfaceId)) return Cached;
 
 	FACEDatDecodedSurface Decoded;
-	const bool bResolved = TextureResolver->ResolveSurface(SurfaceId, Decoded);
+	const bool bResolved = TextureResolver->ResolveSurfaceWithAppearance(SurfaceId, INDEX_NONE, nullptr, Decoded, 0, ACERuntimeOptions::ClassicRendering());
 	if (!bResolved || Decoded.bFullyTransparent)
 	{
 		return nullptr;
@@ -3971,6 +4460,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateParticleMaterial(uint32 Surface
             /*MaxMipLevels*/ 4, /*Filter*/ TF_Bilinear))
 		{
 			SpriteTex->Rename(nullptr, this);
+			TextureResolver->BindWorldTextureSource(*SpriteTex, Decoded, true, INDEX_NONE, nullptr, 0, true);
 			Tex = SpriteTex;
 		}
 	}
@@ -4119,7 +4609,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateResolvedMaterial(
 	}
 	FACEDatDecodedSurface Decoded;
 	const FACEObjDesc* AppearancePtr = bSurfaceOverrides ? &Appearance : nullptr;
-	if (!TextureResolver->ResolveSurfaceWithAppearance(SurfaceId, PartIndex, AppearancePtr, Decoded, PartPaletteId))
+	if (!TextureResolver->ResolveSurfaceWithAppearance(SurfaceId, PartIndex, AppearancePtr, Decoded, PartPaletteId, ACERuntimeOptions::ClassicRendering()))
 	{
 		return GetOrCreateTexturedMaterial(SurfaceId);
 	}
@@ -4163,6 +4653,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateResolvedMaterial(
 			return GetVertexColorMaterial();
 		}
 		Tex->Rename(nullptr, this);
+		TextureResolver->BindWorldTextureSource(*Tex, Decoded, Decoded.bUsesAlpha || bObjectUsesAlpha, PartIndex, AppearancePtr, PartPaletteId);
 	}
 	ResolvedTextureCache.Add(Key, Tex);
 	LiveResolvedTextures.Add(Key, Tex);
@@ -4214,6 +4705,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateResolvedMaterial(
 	}
 	MID->SetScalarParameterValue(TEXT("EmissiveStrength"), Emis);
 	MID->SetScalarParameterValue(TEXT("AuthoredLuminosity"), Decoded.Luminosity);
+	MID->SetScalarParameterValue(TEXT("AuthoredDiffuse"), Decoded.Diffuse);
 	MID->SetVectorParameterValue(TEXT("UVOffset"), FLinearColor(0.f, 0.f, 0.f, 0.f));
 	ApplyDistanceFogToMid(MID);
 	ResolvedMaterialCache.Add(Key, MID);
@@ -4259,6 +4751,8 @@ void UACEDatSubsystem::UpdateWorldObjectLighting(UMaterialInstanceDynamic* Mater
 {
 	if (!Material) return;
 	const float Fill = bInterior ? (bEnclosed ? DungeonFill() : 1.f) : SceneryEmissiveScale;
+	SetClassicObjectLighting(Material, bInterior && bEnclosed);
+	Material->SetScalarParameterValue(TEXT("ReceivesOutdoorLight"), bInterior ? 0.f : 1.f);
 	Material->SetScalarParameterValue(TEXT("EmissiveStrength"), Fill);
 	Material->SetVectorParameterValue(TEXT("WorldAmbientTint"), bInterior ? FLinearColor::White : WorldAmbientTint);
 	WorldLightingInstances.Add(Material, !bInterior ? EObjectLightEnvironment::Outdoors :
@@ -4278,7 +4772,8 @@ UMaterialInterface* UACEDatSubsystem::EnsureFarSceneryMaterialBase(uint8 Kind)
 	}
 	UMaterialInterface* Source = Kind == 2 ? EnsureAceBuildingShellMaterialBase()
 		: Kind == 1 ? EnsureAceOutdoorLitMaskedMaterialBase() : EnsureAceOutdoorLitMaterialBase();
-	if (Kind >= 3)
+	if (Kind == 5) Source = LegionsLeafMaterialParent();
+	if (Kind == 3 || Kind == 4)
 		Source = CreateAceOverlayMaterial(Kind == 4 ? TEXT("M_ACEEnvCellMasked_v3") : TEXT("M_ACEEnvCell_v3"),
 			Kind == 4 ? EACEAceMaterialKind::Masked : EACEAceMaterialKind::Opaque,
 			false, false, false, false, false, true, false, false, true);
@@ -4379,6 +4874,7 @@ UMaterialInterface* UACEDatSubsystem::GetFarSceneryMaterial(UMaterialInterface* 
 	if (Original == EnsureAceBuildingShellMaterialBase()->GetMaterial()) Kind = 2;
 	else if (Original == EnsureAceOutdoorLitMaskedMaterialBase()->GetMaterial()) Kind = 1;
 	else if (Original == EnsureAceOutdoorLitMaterialBase()->GetMaterial()) Kind = 0;
+	else if (Original->GetName() == TEXT("M_ACELegionsLeaves_v1")) Kind = 5;
 	else if (Original->GetName() == TEXT("M_ACEEnvCell_v3")) Kind = 3;
 	else if (Original->GetName() == TEXT("M_ACEEnvCellMasked_v3")) Kind = 4;
 	else return Source; // Authored translucent/additive/portal surfaces retain their own blend.
@@ -4387,7 +4883,7 @@ UMaterialInterface* UACEDatSubsystem::GetFarSceneryMaterial(UMaterialInterface* 
 	auto* Material = UMaterialInstanceDynamic::Create(Base, this);
 	Material->CopyMaterialUniformParameters(Source);
 	Cache.Add(Source, Material);
-	if (Kind < 3 && !bPreserveLighting)
+	if ((Kind < 3 || Kind == 5) && !bPreserveLighting)
 	{
 		ApplyDistanceFogToMid(Material);
 		WorldLightingInstances.Add(Material, EObjectLightEnvironment::Outdoors);
@@ -4415,6 +4911,12 @@ UMaterialInterface* UACEDatSubsystem::GetWorldObjectMaterial(UMaterialInterface*
 	auto* Material = UMaterialInstanceDynamic::Create(Base, this);
 	Material->CopyMaterialUniformParameters(Source);
 	Material->SetScalarParameterValue(TEXT("EmissiveStrength"), SceneryEmissiveScale);
+	// The unlit source MID stores authored coefficients outside its own shader graph.
+	float Diffuse, Luminosity;
+	if (Source->GetScalarParameterValue(TEXT("AuthoredDiffuse"), Diffuse))
+		Material->SetScalarParameterValue(TEXT("AuthoredDiffuse"), Diffuse);
+	if (Source->GetScalarParameterValue(TEXT("AuthoredLuminosity"), Luminosity))
+		Material->SetScalarParameterValue(TEXT("AuthoredLuminosity"), Luminosity);
 	Material->SetVectorParameterValue(TEXT("WorldAmbientTint"), WorldAmbientTint);
 	ApplyDistanceFogToMid(Material);
 	WorldObjectMaterials.Add(Source, Material);
@@ -4451,6 +4953,8 @@ UMaterialInterface* UACEDatSubsystem::GetDungeonObjectMaterial(UMaterialInterfac
 	auto* Material=UMaterialInstanceDynamic::Create(Lit->GetMaterial(),this);
 	Material->CopyMaterialUniformParameters(Lit);
 	Material->SetScalarParameterValue(TEXT("EmissiveStrength"),DungeonFill());
+	SetClassicObjectLighting(Material, true);
+	Material->SetScalarParameterValue(TEXT("ReceivesOutdoorLight"), 0.f);
 	Material->SetVectorParameterValue(TEXT("WorldAmbientTint"),FLinearColor::White);
 	Material->SetScalarParameterValue(TEXT("FogAmount"),0.f);
 	DungeonObjectMaterials.Add(Source,Material);
@@ -4490,7 +4994,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateLandMaterial(uint32 PCode, cons
 			if (!Copy->PrepareUploadMips()) return nullptr;
 			SharedBlend=Copy;
 		}
-		Tex = UACELandTextureMipProvider::CreateTexture(this,MoveTemp(SharedBlend));
+		Tex = UACELandTextureMipProvider::CreateTexture(this,SharedBlend);
 		if (!Tex)
 		{
 			return nullptr;
@@ -4499,7 +5003,6 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateLandMaterial(uint32 PCode, cons
 		LandTextureCache.Add(PCode, Tex);
 	}
 
-	// Always opaque outdoor land. Look-out CustomStencil MIDs render black — never bake them.
 	UMaterialInterface* LandBase = EnsureAceLandMaterialBase();
 	if (!LandBase)
 	{
@@ -4515,7 +5018,7 @@ UMaterialInterface* UACEDatSubsystem::GetOrCreateLandMaterial(uint32 PCode, cons
 	MID->SetTextureParameterValue(TEXT("Texture"), Tex);
 	MID->SetTextureParameterValue(TEXT("ACETexture"), Tex);
 	MID->SetScalarParameterValue(TEXT("LandDepthBias"), 0.f);
-	MID->SetVectorParameterValue(TEXT("WaterBedDepthCm"), FACELandblockMeshBuilder::GetWaterDepthsAc(PCode) * 100.f);
+	ApplyLegionsGroundMaterial(MID,PCode,SharedBlend.Get());
 	ApplyDistanceFogToMid(MID);
 	ApplyOutdoorPortalLandClipToMid(MID);
 	ApplyLandInteriorClipToMid(MID);
@@ -4691,6 +5194,120 @@ void UACEDatSubsystem::OnSetupBuildComplete(uint32 SetupId, float WorldScale, ui
 	PumpSetupBuildQueue();
 }
 
+void UACEDatSubsystem::ApplyLegionsGroundMaterial(UMaterialInstanceDynamic* Material, uint32 PCode, const FACETerrainBlend* Blend)
+{
+	const bool RegionTile = Blend && Blend->CellsAcross > 1;
+	const auto Art = ACELegionsSky::ActiveEnvironment();
+	if (BlendOverlayCrc != Art->ContentCrc)
+	{
+		LegionsBlendOverlays.Reset();
+		BlendOverlayCrc = Art->ContentCrc;
+	}
+	auto SurfaceTexture = [&](uint32 Id) -> UTexture2D*
+	{
+		auto& Texture = LegionsBlendOverlays.FindOrAdd(Id);
+		if (Texture) return Texture;
+		if (const auto* Levels = Art->Surfaces.Find(Id); Levels && !Levels->IsEmpty())
+		{
+			ACELegionsSky::FImage Image;
+			Image.Width = (*Levels)[0].Width;
+			Image.Height = (*Levels)[0].Height;
+			for (const auto& Level : *Levels)
+				Image.Mips.AddDefaulted_GetRef().Append(reinterpret_cast<const uint8*>(Level.Pixels.GetData()), Level.Pixels.Num() * sizeof(FColor));
+			Texture = ACELegionsSky::CreateImportedTexture(Image, TF_Default);
+		}
+		else if (TextureResolver && (Id >> 24) == 5)
+		{
+			FACEDatDecodedSurface Native;
+			if (TextureResolver->DecodeSurfaceTexture(Id, Native))
+				Texture = FACEDatTextureResolver::CreateTransientRgbaWithMips(Native.Width, Native.Height,
+					Native.Pixels, false, TA_Wrap, TA_Wrap, false, false, 0, TF_Default, false);
+		}
+		return Texture;
+	};
+	float OverlayRepeat = 0.f;
+	if (Blend && Blend->OverlaySurfaceId)
+	{
+		const uint32 Id = Blend->OverlaySurfaceId;
+		if (auto* Texture = SurfaceTexture(Id))
+		{
+			Material->SetTextureParameterValue(TEXT("TerrainOverlay"), Texture);
+			OverlayRepeat = Art->TerrainCellsAcross * FACELandblockMeshBuilder::CellSize / Art->TerrainRepeatMetres(Id);
+		}
+	}
+	const bool Layered = Blend && Blend->IsLayerMask();
+	float Repeats[5] = {};
+	if (Layered)
+	{
+		for (int32 I = 0; I < UE_ARRAY_COUNT(Blend->Layers); ++I)
+		{
+			const auto& Layer = Blend->Layers[I];
+			if (Layer.SurfaceId)
+				if (auto* Texture = SurfaceTexture(Layer.SurfaceId))
+				{
+					Material->SetTextureParameterValue(FName(*FString::Printf(TEXT("TerrainLayer%d"), I)), Texture);
+					Repeats[I] = Layer.Repeat;
+				}
+		}
+	}
+	Material->SetVectorParameterValue(TEXT("TerrainLayerRepeats"), FLinearColor(Repeats[0], Repeats[1], Repeats[2], Repeats[3]));
+	Material->SetScalarParameterValue(TEXT("RoadRepeat"), Repeats[4]);
+	Material->SetScalarParameterValue(TEXT("TerrainOverlayRepeat"),OverlayRepeat);
+	Material->SetScalarParameterValue(TEXT("UseRegionTerrainUV"),RegionTile ? 1.f : 0.f);
+	Material->SetVectorParameterValue(TEXT("MaskCellUVSize"), RegionTile && Art->UniformTerrainRepeats(PCode) == 1.f
+		? FLinearColor(1.f / Blend->CellsAcross, float(Blend->CellsAcross) / Blend->Width, 0, 0) : FLinearColor::Transparent);
+	float DetailScale = 0.f;
+	if ((RegionTile || Layered || OverlayRepeat > 0.f) && !Art->GroundDetail.Mips.IsEmpty())
+	{
+		if (!LegionsGroundDetailTexture || GroundDetailCrc != Art->ContentCrc)
+		{
+			LegionsGroundDetailTexture = ACELegionsSky::CreateImportedTexture(Art->GroundDetail, TF_Default);
+			GroundDetailCrc = Art->ContentCrc;
+		}
+		if (LegionsGroundDetailTexture)
+		{
+			Material->SetTextureParameterValue(TEXT("LegionsGroundDetail"),LegionsGroundDetailTexture);
+			Material->SetScalarParameterValue(TEXT("GroundDetailMean"),Art->DetailMean);
+			const float RegionMetres = Art->TerrainCellsAcross * FACELandblockMeshBuilder::CellSize;
+			DetailScale = RegionMetres / (Art->DetailRepeatMetres * Art->UniformTerrainRepeats(PCode));
+		}
+	}
+	Material->SetScalarParameterValue(TEXT("GroundDetailScale"),DetailScale);
+}
+
+UMaterialInstanceDynamic* UACEDatSubsystem::GetImportedSceneryMaterial(uint32 Id, bool bMasked)
+{
+	const auto Art = ACELegionsSky::ActiveEnvironment();
+	if (SceneryMaterialCrc != Art->ContentCrc)
+	{
+		ImportedSceneryMaterials.Reset();
+		SceneryMaterialCrc = Art->ContentCrc;
+	}
+	const uint32 MaterialKey = Id | (bMasked ? 0x80000000u : 0u);
+	if (auto* Existing = ImportedSceneryMaterials.FindRef(MaterialKey).Get()) return Existing;
+	const auto* Image = Id == 0x40000008 ? &Art->GrassCards : Art->SceneryTextures.Find(Id);
+	auto* Base = Id == 0x40000008 ? LegionsGrassMaterialParent()
+		: bMasked ? LegionsLeafMaterialParent() : EnsureAceOutdoorLitMaterialBase();
+	if (!Image || Image->Mips.IsEmpty() || !Base) return nullptr;
+	auto* Texture = ACELegionsSky::CreateImportedTexture(*Image);
+	if (!Texture) return nullptr;
+	if (ACELegionsSky::IsBoulderTexture(Id))
+	{
+		Texture->AddressX = TA_Mirror;
+		Texture->RefreshSamplerStates();
+	}
+	auto* Material = UMaterialInstanceDynamic::Create(Base, this);
+	Material->SetTextureParameterValue(TEXT("ACETexture"), Texture);
+	Material->SetScalarParameterValue(TEXT("OpacityMul"), 1.f);
+	Material->SetScalarParameterValue(TEXT("DiffuseStrength"), 1.f);
+	Material->SetScalarParameterValue(TEXT("EmissiveStrength"), SceneryEmissiveScale);
+	Material->SetVectorParameterValue(TEXT("WorldAmbientTint"), WorldAmbientTint);
+	ApplyDistanceFogToMid(Material);
+	WorldLightingInstances.Add(Material, EObjectLightEnvironment::Outdoors);
+	ImportedSceneryMaterials.Add(MaterialKey, Material);
+	return Material;
+}
+
 UStaticMesh* UACEDatSubsystem::GetOrCreateSetupStaticMesh(uint32 SetupId, float WorldScale, bool bEnableCollision, int32 PlacementId, bool bParticleGfx, bool bStencilHoleClip, bool bOutdoorLit, bool bPhysicsCollisionOnly)
 {
 	// Finalize cache format invalidation before taking pointers into SetupMeshCache.
@@ -4727,8 +5344,21 @@ UStaticMesh* UACEDatSubsystem::GetOrCreateSetupStaticMesh(uint32 SetupId, float 
 		bool bCollisionOnly = false;
 	};
 	TArray<FFlatSection> Flat;
+	TIndirectArray<FMeshDescription> TreeMeshes;
+	TArray<UMaterialInterface*> SlotMats;
+	const auto& Artwork = ACELegionsSky::ActiveEnvironment();
+	const bool bOutdoorScenery = bOutdoorLit && !bPhysicsCollisionOnly && !bParticleGfx && !bStencilHoleClip;
+	if (const auto* Tree = bOutdoorScenery ? Artwork->FindTree(SetupId) : nullptr)
+	{
+		for (const auto& Section : Tree->Sections)
+			SlotMats.Add(GetImportedSceneryMaterial(Section.Texture, Section.Masked));
+		if (SlotMats.Contains(nullptr) || !ACELegionsSky::BuildTreeRenderLevels(*Built, *Tree, TreeMeshes))
+			SlotMats.Reset();
+	}
 
-	for (const FACEBuiltSetupPart& Part : Built->Parts)
+	const TConstArrayView<FACEBuiltSetupPart> NativeParts = TreeMeshes.IsEmpty()
+		? MakeArrayView(Built->Parts) : TConstArrayView<FACEBuiltSetupPart>();
+	for (const FACEBuiltSetupPart& Part : NativeParts)
 	{
 		const FTransform& Bind = Part.BindTransform;
 		for (const FACEBuiltMeshSection& Sec : Part.Sections)
@@ -4837,15 +5467,36 @@ UStaticMesh* UACEDatSubsystem::GetOrCreateSetupStaticMesh(uint32 SetupId, float 
 			}
 		}
 	}
-	if (Flat.Num() == 0)
+	if (Flat.IsEmpty() && TreeMeshes.IsEmpty())
 	{
 		return nullptr;
 	}
 
-	// When PhysicsPolygons exist, drop soft-alpha draw tris from the complex body by
-	// excluding non-colliding sections from the collision-enabled mesh description.
-	// Keep them in the visual mesh: BuildFromMeshDescriptions uses one desc, so instead
-	// include all sections but mark collision-only materials as fully translucent after.
+	const uint32 StoneId = bOutdoorScenery ? Artwork->BoulderTexture(SetupId) : 0;
+	UMaterialInterface* Stone = StoneId ? GetImportedSceneryMaterial(StoneId, false) : nullptr;
+	if (Stone)
+	{
+		FBox Bounds(ForceInit);
+		for (const auto& Section : Flat)
+			for (const FVector& P : Section.Verts) Bounds += P;
+		const FVector Center = Bounds.GetCenter();
+		const FVector Extent = Bounds.GetExtent().ComponentMax(FVector(UE_SMALL_NUMBER));
+		for (FFlatSection& Section : Flat)
+		{
+			Section.Mat = Stone;
+			Section.UVs.SetNumUninitialized(Section.Verts.Num());
+			for (int32 I = 0; I < Section.Verts.Num(); ++I)
+			{
+				// The two mirrored repeats meet on the same texel at each meridian.
+				const FVector P = (Section.Verts[I] - Center) / Extent;
+				const double U = 1. + FMath::Atan2(P.Y, P.X) / UE_DOUBLE_PI;
+				Section.UVs[I] = FVector2D(U, FMath::Atan2(P.Size2D(), P.Z) / UE_DOUBLE_PI);
+			}
+		}
+	}
+
+	// Native AC1 sections keep their per-corner attributes. The collision body uses
+	// the separately built AC1 physics mesh even when the draw mesh is an AC2 tree.
 	FMeshDescription MeshDesc;
 	FStaticMeshAttributes Attributes(MeshDesc);
 	Attributes.Register();
@@ -4856,7 +5507,6 @@ UStaticMesh* UACEDatSubsystem::GetOrCreateSetupStaticMesh(uint32 SetupId, float 
 	TPolygonGroupAttributesRef<FName> MaterialSlotNames = Attributes.GetPolygonGroupMaterialSlotNames();
 	UVs.SetNumChannels(1);
 
-	TArray<UMaterialInterface*> SlotMats;
 	SlotMats.Reserve(Flat.Num());
 
 	for (const FFlatSection& Sec : Flat)
@@ -4884,12 +5534,17 @@ UStaticMesh* UACEDatSubsystem::GetOrCreateSetupStaticMesh(uint32 SetupId, float 
 			{
 				continue;
 			}
+			// Unwrap across the longitude seam before the GPU interpolates UVs.
+			const bool WrapStone = Stone && FMath::Max3(Sec.UVs[I0].X,Sec.UVs[I1].X,Sec.UVs[I2].X)
+				- FMath::Min3(Sec.UVs[I0].X,Sec.UVs[I1].X,Sec.UVs[I2].X) > 1.;
 			TArray<FVertexInstanceID, TInlineAllocator<3>> CornerIds;
 			auto AddCorner = [&](int32 Idx)
 			{
 				const FVertexInstanceID Inst = MeshDesc.CreateVertexInstance(VertMap[Idx]);
 				Normals[Inst] = Sec.Norms.IsValidIndex(Idx) ? FVector3f(Sec.Norms[Idx]) : FVector3f::UpVector;
-				UVs.Set(Inst, 0, Sec.UVs.IsValidIndex(Idx) ? FVector2f(Sec.UVs[Idx]) : FVector2f::ZeroVector);
+				FVector2f UV = Sec.UVs.IsValidIndex(Idx) ? FVector2f(Sec.UVs[Idx]) : FVector2f::ZeroVector;
+				if (WrapStone && UV.X < 1.f) UV.X += 2.f;
+				UVs.Set(Inst, 0, UV);
 				CornerIds.Add(Inst);
 			};
 			AddCorner(I0);
@@ -4926,15 +5581,34 @@ UStaticMesh* UACEDatSubsystem::GetOrCreateSetupStaticMesh(uint32 SetupId, float 
 	}
 
 	TArray<const FMeshDescription*> Descs;
-	Descs.Add(&MeshDesc);
+	if (TreeMeshes.IsEmpty())
+	{
+		Descs.Add(&MeshDesc);
+	}
+	else
+	{
+		for (const FMeshDescription& Level : TreeMeshes) Descs.Add(&Level);
+	}
 	UStaticMesh::FBuildMeshDescriptionsParams Params;
 	Params.bBuildSimpleCollision = false;
 	Params.bFastBuild = true;
 	Params.bAllowCpuAccess = bEnableCollision && !bParticleGfx;
 	Params.bMarkPackageDirty = false;
-	// Editor builds require source models even for transient fast-built meshes.
-	Params.bCommitMeshDescription = true;
+	// Imported trees are transient. Keep the editor source model count for LOD queries
+	// without copying and serializing every level a second time on the game thread.
+	Params.bCommitMeshDescription = TreeMeshes.IsEmpty();
+#if WITH_EDITOR
+	if (!TreeMeshes.IsEmpty()) StaticMesh->SetNumSourceModels(Descs.Num());
+#endif
 	StaticMesh->BuildFromMeshDescriptions(Descs, Params);
+	if (TreeMeshes.Num() > 1)
+	{
+		// Projected tree diameter as a fraction of the screen. Keep the authored crown
+		// nearby; reserve the coarsest silhouette for small trees in the distance.
+		auto& Sizes = StaticMesh->GetRenderData()->ScreenSize;
+		Sizes[1].Default = TreeMeshes.Num() == 2 ? .08f : .16f;
+		if (TreeMeshes.Num() > 2) Sizes[2].Default = .045f;
+	}
 
 	StaticMesh->CalculateExtendedBounds();
 	if (StaticMesh->GetBounds().SphereRadius < 40.f)
@@ -5036,6 +5710,14 @@ void UACEDatSubsystem::BindSetupStaticMeshMaterials(UStaticMeshComponent* Comp, 
 		bPhysicsCollisionOnly);
 	const TArray<TObjectPtr<UMaterialInterface>>* Slots = SetupStaticMeshSlotMaterials.Find(CacheKey);
 	UStaticMesh* Mesh = Comp->GetStaticMesh();
+	if (bOutdoorLit && Mesh && ACELegionsSky::IsMappedTree(SetupId))
+	{
+		// Scenery is already batched by species and landblock. Per-instance GPU LOD
+		// selection submits every level for each small batch. Use one screen-size
+		// choice per component, including when an existing batch changes artwork.
+		if (auto* Instances = Cast<UInstancedStaticMeshComponent>(Comp))
+			Instances->bUseGpuLodSelection = Mesh->GetNumLODs() == 1;
+	}
 	const int32 Num = Mesh ? Mesh->GetNumSections(0) : (Slots ? Slots->Num() : Comp->GetNumMaterials());
 	for (int32 Si = 0; Si < Num; ++Si)
 	{
@@ -5260,6 +5942,7 @@ bool UACEDatSubsystem::ApplySetupToProceduralMeshInternal(UProceduralMeshCompone
 		return false;
 	}
 
+	UProceduralMeshComponent::FScopedSectionUpdate SectionUpdate(*ProcMesh);
 	ProcMesh->ClearAllMeshSections();
 	if (!IsValid(ProcMesh))
 	{
@@ -5305,25 +5988,14 @@ bool UACEDatSubsystem::ApplySetupToProceduralMeshInternal(UProceduralMeshCompone
 				{
 					continue;
 				}
-				TArray<FVector> Verts;
-				TArray<FVector> Norms;
-				TransformSection(Sec, Bind, Verts, Norms);
-				TArray<int32> Tris = Sec.Triangles;
-
-				if (Tris.Num() < 3)
+				if (Sec.Triangles.Num() < 3)
 				{
 					continue;
 				}
-				ProcMesh->CreateMeshSection_LinearColor(
-					SectionIndex,
-					Verts,
-					Tris,
-					Norms,
-					Sec.UVs,
-					Sec.VertexColors,
-					TArray<FProcMeshTangent>(),
-					/*bCreateCollision*/ true);
-				ProcMesh->SetMeshSectionVisible(SectionIndex, false);
+				TArray<FVector> Verts;
+				Verts.Reserve(Sec.Vertices.Num());
+				for (const FVector& Vertex : Sec.Vertices) Verts.Add(Bind.TransformPosition(Vertex));
+				ProcMesh->CreateCollisionSection(SectionIndex, Verts, Sec.Triangles, Sec.UVs);
 				SectionMaterials.Add(nullptr);
 				++CollisionSections;
 				++PhysicsCollisionSections;
@@ -5350,8 +6022,6 @@ bool UACEDatSubsystem::ApplySetupToProceduralMeshInternal(UProceduralMeshCompone
 			TArray<FVector> Verts;
 			TArray<FVector> Norms;
 			TransformSection(Sec, Bind, Verts, Norms);
-			TArray<int32> DrawTris = Sec.Triangles;
-
 
 			// Preserve authored mesh dimensions. Emitter scale is a multiplier, not
 			// a target bounding-box size (normalizing cubes also shrank wand particles).
@@ -5436,22 +6106,14 @@ bool UACEDatSubsystem::ApplySetupToProceduralMeshInternal(UProceduralMeshCompone
 			{
 				return false;
 			}
-			TArray<FLinearColor> Colors = Sec.VertexColors;
-			if (Colors.Num() != Verts.Num())
-			{
-				Colors.SetNum(Verts.Num());
-				for (FLinearColor& C : Colors)
-				{
-					C = FLinearColor::White;
-				}
-			}
+			// The component supplies white when no matching vertex-color array is present.
 			ProcMesh->CreateMeshSection_LinearColor(
 				SectionIndex,
 				Verts,
-				DrawTris,
+				Sec.Triangles,
 				Norms,
 				Sec.UVs,
-				Colors,
+				Sec.VertexColors,
 				TArray<FProcMeshTangent>(),
 				/*bCreateCollision*/ false);
 			SectionMaterials.Add(Mat);
@@ -5474,6 +6136,7 @@ bool UACEDatSubsystem::ApplySetupToProceduralMeshInternal(UProceduralMeshCompone
 			ProcMesh->SetMaterial(i, Mat);
 		}
 	}
+	SectionUpdate.Finish();
 	if (bEnableCollision)
 	{
 		ProcMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
@@ -5549,9 +6212,9 @@ bool UACEDatSubsystem::ApplySetupParts(const TArray<UProceduralMeshComponent*>& 
 		{
 			continue;
 		}
+		UProceduralMeshComponent::FScopedSectionUpdate SectionUpdate(*Proc);
 		Proc->ClearAllMeshSections();
 		Proc->SetViewFacing(Part.DrawMode, Part.SortCenter);
-		Proc->ComponentTags.RemoveAll([](FName Tag) { return Tag.ToString().StartsWith(TEXT("ACEPhysicsSection_")); });
 		Proc->bUseComplexAsSimpleCollision = bEnableCollision;
 		Proc->bUseAsyncCooking = false;
 		int32 SectionIndex = 0;
@@ -5574,17 +6237,7 @@ bool UACEDatSubsystem::ApplySetupParts(const TArray<UProceduralMeshComponent*>& 
 				{
 					continue;
 				}
-				Proc->CreateMeshSection_LinearColor(
-					SectionIndex,
-					Sec.Vertices,
-					Sec.Triangles,
-					Sec.Normals,
-					Sec.UVs,
-					Sec.VertexColors,
-					TArray<FProcMeshTangent>(),
-					/*bCreateCollision*/ true);
-				Proc->SetMeshSectionVisible(SectionIndex, false);
-				Proc->ComponentTags.Add(FName(*FString::Printf(TEXT("ACEPhysicsSection_%d"), SectionIndex)));
+				Proc->CreateCollisionSection(SectionIndex, Sec.Vertices, Sec.Triangles, Sec.UVs);
 				SectionMaterials.Add(nullptr);
 				++SectionIndex;
 				continue;
@@ -5659,6 +6312,7 @@ bool UACEDatSubsystem::ApplySetupParts(const TArray<UProceduralMeshComponent*>& 
 				Proc->SetMaterial(i, SectionMaterials[i]);
 			}
 		}
+		SectionUpdate.Finish();
 		if (bEnableCollision && SectionIndex > 0)
 		{
 			Proc->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
@@ -5677,6 +6331,16 @@ bool UACEDatSubsystem::ApplySetupParts(const TArray<UProceduralMeshComponent*>& 
 		Proc->SetVisibility(SectionIndex > 0);
 	}
 	return PartCount > 0;
+}
+
+const FACEBuiltLandblockMesh* UACEDatSubsystem::FindOrReadLandblockSamples(uint32 LandblockId, FACEBuiltLandblockMesh& Scratch)
+{
+	if (const auto* Resident = FindLandblockMesh(LandblockId))
+	{
+		return Resident;
+	}
+	// Audio, placement and building grade queries need the DAT grid even before a render bake finishes.
+	return LandBuilder && LandBuilder->ReadLandblockSamples(LandblockId, Scratch) ? &Scratch : nullptr;
 }
 
 const FACEBuiltLandblockMesh* UACEDatSubsystem::GetOrBuildLandblockMesh(uint32 LandblockId, float WorldScale)
@@ -5875,6 +6539,7 @@ void UACEDatSubsystem::PumpLandblockBuildQueue()
 
 		const int32 Generation = LandblockBuildGeneration;
 		const uint64 Fingerprint = ComputeDatFingerprint();
+		const auto Artwork = ACELegionsSky::ActiveEnvironment();
 		const auto BlendCache = LandBuilder->GetBlendCache();
 		const FString CachePath = ACELandblockMeshCache::MakeCacheFilePath(Job.LandblockId, Job.WorldScale, Fingerprint);
 
@@ -5889,7 +6554,7 @@ void UACEDatSubsystem::PumpLandblockBuildQueue()
 		ActiveLandblockBuilds.Increment();
 		FThreadSafeCounter* ActiveCounter = &ActiveLandblockBuilds;
 		AsyncTask(ENamedThreads::AnyBackgroundThreadNormalTask,
-			[WeakThis, Job, Generation, Fingerprint, CachePath, PortalPtr, HighResPtr, CellPtr, AtlasPtr, ActiveCounter, BlendCache]()
+			[WeakThis, Job, Generation, Fingerprint, CachePath, PortalPtr, HighResPtr, CellPtr, AtlasPtr, ActiveCounter, BlendCache, Artwork]()
 			{
 				TSharedPtr<FACEBuiltLandblockMesh> Built = MakeShared<FACEBuiltLandblockMesh>();
 				bool bOk = false;
@@ -5901,7 +6566,7 @@ void UACEDatSubsystem::PumpLandblockBuildQueue()
 					if (PortalPtr && CellPtr)
 					{
 						FACEDatTextureResolver WorkerTextures(PortalPtr, HighResPtr);
-						FACELandblockMeshBuilder WorkerBuilder(PortalPtr, CellPtr, &WorkerTextures, BlendCache);
+						FACELandblockMeshBuilder WorkerBuilder(PortalPtr, CellPtr, &WorkerTextures, BlendCache, Artwork);
 						WorkerBuilder.SetCacheFingerprint(Fingerprint);
 						WorkerBuilder.SetLandSurfaceAtlas(AtlasPtr);
 						WorkerBuilder.HydrateSectionBakes(*Built, Fingerprint);
@@ -5911,7 +6576,7 @@ void UACEDatSubsystem::PumpLandblockBuildQueue()
 				else if (PortalPtr && CellPtr)
 				{
 					FACEDatTextureResolver WorkerTextures(PortalPtr, HighResPtr);
-					FACELandblockMeshBuilder WorkerBuilder(PortalPtr, CellPtr, &WorkerTextures, BlendCache);
+					FACELandblockMeshBuilder WorkerBuilder(PortalPtr, CellPtr, &WorkerTextures, BlendCache, Artwork);
 					WorkerBuilder.SetCacheFingerprint(Fingerprint);
 					WorkerBuilder.SetLandSurfaceAtlas(AtlasPtr);
 					if (WorkerBuilder.BuildLandblock(Job.LandblockId, Job.WorldScale, *Built))
@@ -5967,6 +6632,75 @@ void UACEDatSubsystem::OnLandblockBuildComplete(uint32 LandblockId, float WorldS
 	PumpLandblockBuildQueue();
 }
 
+void UACEDatSubsystem::RefreshResidentTerrainArtwork()
+{
+	// Keep the heightfield, building collision and portal masks in place while the
+	// existing material instances receive new pixels. Streaming workers pin their selection.
+	if (CancelArtworkBake) CancelArtworkBake->Store(true);
+	++LandblockBuildGeneration;
+	PendingLandblockBuilds.Reset();
+	PendingLandblockIds.Reset();
+	CancelledLandblockIds.Reset();
+	FailedLandblockMeshIds.Reset();
+	auto Art = ACELegionsSky::ActiveEnvironment();
+	LandBuilder = MakeUnique<FACELandblockMeshBuilder>(PortalDat.Get(),CellDat.Get(),TextureResolver.Get(),nullptr,Art);
+	TSet<uint32> Codes;
+	for (const auto& Pair : LandMaterialCache)
+		if (Pair.Value.IsValid()) Codes.Add(Pair.Key);
+	for (const auto& Pair : LandblockCache)
+		for (const auto& Section : Pair.Value->Sections)
+			if (!Section.bGpuTexMerge) Codes.Add(Section.PCode);
+	if (Codes.IsEmpty() || !PortalDat) return;
+
+	CancelArtworkBake = MakeShared<TAtomic<bool>,ESPMode::ThreadSafe>(false);
+	auto* Active = &ActiveLandblockBuilds;
+	Active->Increment();
+	AsyncTask(ENamedThreads::AnyBackgroundThreadNormalTask,
+		[Weak = TWeakObjectPtr<UACEDatSubsystem>(this), Active, Cancel = CancelArtworkBake,
+		Portal = PortalDat.Get(), High = HighResDat.Get(), Cache = LandBuilder->GetBlendCache(),
+		Key = ComputeDatFingerprint(), Art, Codes = MoveTemp(Codes)]()
+	{
+		FACEDatTextureResolver Textures(Portal,High);
+		FACELandblockMeshBuilder Worker(Portal,nullptr,&Textures,Cache,Art);
+		Worker.SetCacheFingerprint(Key);
+		if (Worker.EnsureTexMerge())
+			for (const uint32 Code : Codes)
+			{
+				if (Cancel->Load()) break;
+				FACEBuiltLandblockSection Section;
+				Section.PCode = Code;
+				if (!Worker.FillSectionBake(Section)) continue;
+				AsyncTask(ENamedThreads::GameThread,[Weak,Cancel,Code,Blend = Section.SharedBake]()
+				{
+					auto* Self = Weak.Get();
+					if (!Self || Cancel->Load()) return;
+					for (const auto& Pair : Self->LandblockCache)
+						for (auto& Sec : Pair.Value->Sections)
+							if (Sec.PCode == Code && !Sec.bGpuTexMerge)
+							{
+								Sec.SharedBake = Blend;
+								Sec.BakeWidth = Blend->Width;
+								Sec.BakeHeight = Blend->Height;
+								Sec.BakedPixels.Reset();
+							}
+					if (auto* Mid = Self->LandMaterialCache.FindRef(Code).Get())
+					{
+						if (auto* Tex = UACELandTextureMipProvider::CreateTexture(Self,Blend))
+						{
+							Self->LandTextureCache.Add(Code,Tex);
+							Self->ApplyLegionsGroundMaterial(Mid,Code,Blend.Get());
+							for (const TCHAR* Name : {TEXT("ACETexture"),TEXT("Texture"),TEXT("SlateUI")})
+								Mid->SetTextureParameterValue(Name,Tex);
+						}
+					}
+					else Self->LandTextureCache.Remove(Code);
+				});
+			}
+		Active->Decrement();
+		AsyncTask(ENamedThreads::GameThread,[Weak](){ if (auto* Self = Weak.Get()) Self->PumpLandblockBuildQueue(); });
+	});
+}
+
 bool UACEDatSubsystem::ConsumeLandMeshReloadRequest(bool* bOutClearEnvCells)
 {
 	if (bOutClearEnvCells)
@@ -5977,6 +6711,26 @@ bool UACEDatSubsystem::ConsumeLandMeshReloadRequest(bool* bOutClearEnvCells)
 	// Rebuild land + EnvCells + Setup. Do NOT ReleaseTextureObjects.
 	static constexpr uint32 LandMeshFormatVersion = 121u;
 	static uint32 AppliedLandMeshFormatVersion = 0u;
+	const auto Artwork = ACELegionsSky::ActiveEnvironment();
+	const uint64 TerrainArtwork = Artwork->TerrainCacheKey(1);
+	const uint64 SceneryArtwork = Artwork->SceneryCacheKey();
+	if (SceneryArtwork != LoadedSceneryArtwork)
+	{
+		LoadedSceneryArtwork = SceneryArtwork;
+		for (auto It = SetupStaticMeshCache.CreateIterator(); It; ++It)
+			if (ACELegionsSky::IsMappedScenery(uint32(It.Key() >> 32)))
+			{
+				SetupStaticMeshSlotMaterials.Remove(It.Key());
+				It.RemoveCurrent();
+			}
+		if (UWorld* World = GetWorld())
+			for (TActorIterator<AACELandblockActor> Land(World); Land; ++Land) Land->RefreshImportedScenery(*this);
+	}
+	if (TerrainArtwork != LoadedTerrainArtwork)
+	{
+		LoadedTerrainArtwork = TerrainArtwork;
+		if (LandBuilder) RefreshResidentTerrainArtwork();
+	}
 	if (AppliedLandMeshFormatVersion != LandMeshFormatVersion)
 	{
 		UE_LOG(LogTemp, Warning,
@@ -6010,6 +6764,7 @@ bool UACEDatSubsystem::ConsumeLandMeshReloadRequest(bool* bOutClearEnvCells)
 		BuildingInteriorFootprints.Reset();
 		LandMaterialCache.Reset();
 		LandMaterialBase = nullptr;
+
 		LookOutLandMaterialCache.Reset();
 		LandLookOutMaterialBase = nullptr;
 		BuildingShellMaterialBase = nullptr;
@@ -6214,7 +6969,8 @@ const UACEDatSubsystem::FBuildingInteriorMask& UACEDatSubsystem::GetOrBuildBuild
 	};
 
 	// Ensure heightfield exists before grade tests.
-	const FACEBuiltLandblockMesh* LandMesh = GetOrBuildLandblockMesh(Key, WorldScale);
+	FACEBuiltLandblockMesh Samples;
+	const FACEBuiltLandblockMesh* LandMesh = FindOrReadLandblockSamples(Key, Samples);
 	auto SampleTerrainZAt = [&](float UnrealX, float UnrealY, float& OutTerrainZ) -> bool
 	{
 		if (!LandMesh || !LandMesh->bHasHeights || WorldScale <= KINDA_SMALL_NUMBER)
@@ -6923,6 +7679,16 @@ namespace
 	}
 }
 
+static FVector2D LegionsLandUV(uint32 Block, const FVector& Local, float WorldScale)
+{
+	constexpr double Period = FACELandblockMeshBuilder::CellSize * ACELegionsSky::FEnvironment::TerrainCellsAcross;
+	// Reduce the block origin before interpolation to retain UV precision at Dereth's edges.
+	const double X = (((Block >> 24) & 255) * 8) % ACELegionsSky::FEnvironment::TerrainCellsAcross;
+	const double Y = (((Block >> 16) & 255) * 8) % ACELegionsSky::FEnvironment::TerrainCellsAcross;
+	return FVector2D(Local.X/WorldScale - X*FACELandblockMeshBuilder::CellSize,
+		-Local.Y/WorldScale - Y*FACELandblockMeshBuilder::CellSize) / Period;
+}
+
 bool UACEDatSubsystem::ApplyLandblockToProceduralMesh(UProceduralMeshComponent* ProcMesh, int32 LandblockId, float WorldScale, int32 PolySize, int32 TransDir)
 {
 	if (!IsValid(ProcMesh))
@@ -6944,12 +7710,12 @@ bool UACEDatSubsystem::ApplyLandblockToProceduralMesh(UProceduralMeshComponent* 
 		return false;
 	}
 	const FACEBuiltLandblockMesh& Mesh = *Pinned;
-	// A complete block is only 128 triangles. Preserve its authored elevations
-	// and diagonals at every distance: buildings and collision use those heights.
-	// Retail's coarse rings visibly sink/float our independently streamed buildings.
-	// Reuse the cached sections and textures instead of synchronously rebaking
-	// them at ring changes. Texture mipmaps still reduce distant detail.
+	TArray<FACEBuiltLandblockSection> DistantSections;
+	const bool Coarse = ACERuntimeOptions::ClassicRendering() && PolySize > 1;
+	if (Coarse && (!LandBuilder || !LandBuilder->BuildLodSections(Mesh, PolySize, TransDir, WorldScale, DistantSections)))
+		return false;
 
+	UProceduralMeshComponent::FScopedSectionUpdate SectionUpdate(*ProcMesh);
 	ProcMesh->ClearAllMeshSections();
 	// Large heightfield BodySetup off the game thread. Scenery/particle PMC cooks stay
 	// sync (UE 5.8 ThreadPool FAppTime ensures).
@@ -6957,7 +7723,7 @@ bool UACEDatSubsystem::ApplyLandblockToProceduralMesh(UProceduralMeshComponent* 
 	ProcMesh->bUseComplexAsSimpleCollision = true;
 
 	int32 SectionIndex = 0;
-	for (const FACEBuiltLandblockSection& Sec : Mesh.Sections)
+	for (const FACEBuiltLandblockSection& Sec : Coarse ? DistantSections : Mesh.Sections)
 	{
 		if (Sec.IsEmpty() || Sec.Triangles.GetData() == nullptr || Sec.Vertices.GetData() == nullptr)
 		{
@@ -6991,6 +7757,7 @@ bool UACEDatSubsystem::ApplyLandblockToProceduralMesh(UProceduralMeshComponent* 
 		TArray<FVector> KeepVerts;
 		TArray<int32> KeepTris;
 		TArray<FVector> KeepNorms;
+		const float RegionRepeats = ACELegionsSky::FEnvironment::UniformTerrainRepeats(Sec.PCode);
 		TArray<FVector2D> KeepUVs;
 		TArray<FVector2D> KeepUV1, KeepUV2, KeepUV3;
 		TArray<FLinearColor> KeepColors;
@@ -7026,6 +7793,7 @@ bool UACEDatSubsystem::ApplyLandblockToProceduralMesh(UProceduralMeshComponent* 
 				KeepUV2.Add(Sec.UV2.IsValidIndex(SrcIdx) ? Sec.UV2[SrcIdx] : FVector2D::ZeroVector);
 				KeepUV3.Add(Sec.UV3.IsValidIndex(SrcIdx) ? Sec.UV3[SrcIdx] : FVector2D::ZeroVector);
 			}
+			else KeepUV1.Add(LegionsLandUV(Mesh.LandblockId,Sec.Vertices[SrcIdx],WorldScale)*RegionRepeats);
 			if (Sec.VertexColors.IsValidIndex(SrcIdx))
 			{
 				KeepColors.Add(Sec.VertexColors[SrcIdx]);
@@ -7062,26 +7830,32 @@ bool UACEDatSubsystem::ApplyLandblockToProceduralMesh(UProceduralMeshComponent* 
 		AcePrepareLandSectionLighting(KeepNorms, KeepTris, KeepTangents);
 
 		// Full heightfield — do not omit building-footprint tris (that punched streets into voids).
-		if (Sec.bGpuTexMerge && KeepUV1.Num() == KeepVerts.Num())
-		{
-			ProcMesh->CreateMeshSection_LinearColor(
-				SectionIndex, KeepVerts, KeepTris, KeepNorms, KeepUVs, KeepUV1, KeepUV2, KeepUV3, KeepColors,
-				KeepTangents, /*bCreateCollision*/ true);
-		}
-		else
-		{
-			ProcMesh->CreateMeshSection_LinearColor(
-				SectionIndex, KeepVerts, KeepTris, KeepNorms, KeepUVs, KeepColors,
-				KeepTangents, /*bCreateCollision*/ true);
-		}
+		ProcMesh->CreateMeshSection_LinearColor(
+			SectionIndex, KeepVerts, KeepTris, KeepNorms, KeepUVs, KeepUV1, KeepUV2, KeepUV3, KeepColors,
+			KeepTangents, /*bCreateCollision*/ !Coarse);
 		ProcMesh->SetMaterial(SectionIndex, Mat);
 		++SectionIndex;
 	}
 
+	if (Coarse && SectionIndex > 0)
+	{
+		// Keep gameplay traces on the full DAT surface across visual ring changes.
+		TArray<FVector> Vertices;
+		TArray<int32> Indices;
+		for (const auto& Full : Mesh.Sections)
+		{
+			const int32 Offset = Vertices.Num();
+			Vertices.Append(Full.Vertices);
+			for (int32 Index : Full.Triangles) Indices.Add(Offset + Index);
+		}
+		ProcMesh->CreateMeshSection_LinearColor(SectionIndex,Vertices,Indices,{},{},{},{},true);
+		ProcMesh->SetMeshSectionVisible(SectionIndex,false);
+	}
 	if (!IsValid(ProcMesh))
 	{
 		return false;
 	}
+	SectionUpdate.Finish();
 	ProcMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	ProcMesh->SetCollisionObjectType(ECC_WorldStatic);
 	ProcMesh->SetCollisionResponseToAllChannels(ECR_Block);
@@ -7127,6 +7901,7 @@ bool UACEDatSubsystem::ApplyLandblockChunkToProceduralMesh(UProceduralMeshCompon
 	const int32 Oy = (ChunkOriginLandblockId >> 16) & 0xFF;
 	const FVector ChunkOriginAc(Ox * FACELandblockMeshBuilder::LandblockSize, Oy * FACELandblockMeshBuilder::LandblockSize, 0.f);
 
+	UProceduralMeshComponent::FScopedSectionUpdate SectionUpdate(*ProcMesh);
 	ProcMesh->ClearAllMeshSections();
 	ProcMesh->bUseAsyncCooking = true;
 	ProcMesh->bUseComplexAsSimpleCollision = true;
@@ -7199,7 +7974,8 @@ bool UACEDatSubsystem::ApplyLandblockChunkToProceduralMesh(UProceduralMeshCompon
 			TArray<FVector> Verts;
 			TArray<int32> Tris;
 			TArray<FVector> Norms;
-			TArray<FVector2D> UVs;
+			const float RegionRepeats = ACELegionsSky::FEnvironment::UniformTerrainRepeats(Sec.PCode);
+			TArray<FVector2D> UVs, RegionUVs;
 			TArray<FLinearColor> Colors;
 			TMap<int32, int32> Remap;
 			auto Emit = [&](int32 SrcIdx) -> int32
@@ -7212,6 +7988,7 @@ bool UACEDatSubsystem::ApplyLandblockChunkToProceduralMesh(UProceduralMeshCompon
 				Verts.Add(Sec.Vertices[SrcIdx] + LbOriginUnreal);
 				Norms.Add(Sec.Normals.IsValidIndex(SrcIdx) ? Sec.Normals[SrcIdx] : FVector::UpVector);
 				UVs.Add(Sec.UVs.IsValidIndex(SrcIdx) ? Sec.UVs[SrcIdx] : FVector2D::ZeroVector);
+				RegionUVs.Add(LegionsLandUV(Mesh.LandblockId,Sec.Vertices[SrcIdx],WorldScale)*RegionRepeats);
 				Colors.Add(Sec.VertexColors.IsValidIndex(SrcIdx) ? Sec.VertexColors[SrcIdx] : FLinearColor::White);
 				Remap.Add(SrcIdx, Dst);
 				return Dst;
@@ -7249,7 +8026,7 @@ bool UACEDatSubsystem::ApplyLandblockChunkToProceduralMesh(UProceduralMeshCompon
 			TArray<FProcMeshTangent> Tangents;
 			AcePrepareLandSectionLighting(Norms, Tris, Tangents);
 			ProcMesh->CreateMeshSection_LinearColor(
-				SectionIndex, Verts, Tris, Norms, UVs, Colors,
+				SectionIndex, Verts, Tris, Norms, UVs, RegionUVs, {}, {}, Colors,
 				Tangents, /*bCreateCollision*/ true);
 			ProcMesh->SetMaterial(SectionIndex, Mat);
 			++SectionIndex;
@@ -7275,6 +8052,7 @@ bool UACEDatSubsystem::ApplyLandblockChunkToProceduralMesh(UProceduralMeshCompon
 		}
 	}
 
+	SectionUpdate.Finish();
 	ProcMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	ProcMesh->SetCollisionObjectType(ECC_WorldStatic);
 	ProcMesh->SetCollisionResponseToAllChannels(ECR_Block);
@@ -7289,12 +8067,26 @@ bool UACEDatSubsystem::ApplyLandblockChunkToProceduralMesh(UProceduralMeshCompon
 	return SectionIndex > 0;
 }
 
+void UACEDatSubsystem::SetClassicSunlight(const FVector& Sun, const FLinearColor& SunColor,
+	const FLinearColor& LandAmbient, const FLinearColor& ObjectAmbient)
+{
+	if (auto* World = GetWorld())
+		if (auto* Instance = World->GetParameterCollectionInstance(RuntimeFogCollection()))
+		{
+			Instance->SetVectorParameterValue(TEXT("ClassicSunVector"), FLinearColor(Sun.X,Sun.Y,Sun.Z,0));
+			Instance->SetVectorParameterValue(TEXT("ClassicSunColor"), SunColor);
+			Instance->SetVectorParameterValue(TEXT("ClassicLandAmbient"), LandAmbient);
+			Instance->SetVectorParameterValue(TEXT("ClassicObjectAmbient"), ObjectAmbient);
+			Instance->SetScalarParameterValue(TEXT("ClassicOverworld"),1.f);
+		}
+}
+
 void UACEDatSubsystem::SetWorldEmissiveScale(float LandScale, float SceneryScale, const FLinearColor& AmbientTint)
 {
-	const float NewLand = FMath::Clamp(LandScale, 0.04f, 1.5f);
+	const float NewLand = FMath::Clamp(LandScale, ACERuntimeOptions::ClassicRendering() ? 0.f : 0.04f, 1.5f);
 	const float NewScenery = SceneryScale < 0.f
 		? FMath::Lerp(0.20f, 0.14f, FMath::Clamp((NewLand - 0.06f) / 0.10f, 0.f, 1.f))
-		: FMath::Clamp(SceneryScale, 0.10f, 1.5f);
+		: FMath::Clamp(SceneryScale, ACERuntimeOptions::ClassicRendering() ? 0.f : 0.10f, 1.5f);
 	if (FMath::IsNearlyEqual(WorldEmissiveScale, NewLand, 0.008f)
 		&& FMath::IsNearlyEqual(SceneryEmissiveScale, NewScenery, 0.008f)
 		&& WorldAmbientTint.Equals(AmbientTint,0.008f))
@@ -7536,9 +8328,10 @@ const FACEDatRegionSoundInfo* UACEDatSubsystem::GetRegionSoundInfo()
 	return RegionSoundInfo.bValid ? &RegionSoundInfo : nullptr;
 }
 
-bool UACEDatSubsystem::TryResolveAmbientSTBForCell(uint32 CellId, const FACEDatAmbientSTBDesc*& OutStb)
+bool UACEDatSubsystem::TryResolveAmbientSTBForCell(uint32 CellId, const FACEDatAmbientSTBDesc*& OutStb, int32* OutIndex)
 {
 	OutStb = nullptr;
+	if (OutIndex) *OutIndex = INDEX_NONE;
 	// Cell 0 = pre-enter-world. Indoor EnvCells have no terrain scene type.
 	if ((CellId & 0xFFFFu) < 1 || (CellId & 0xFFFFu) > 64)
 	{
@@ -7564,12 +8357,9 @@ bool UACEDatSubsystem::TryResolveAmbientSTBForCell(uint32 CellId, const FACEDatA
 	}
 
 	const uint32 LB = CellId & 0xFFFF0000u;
-	const FACEBuiltLandblockMesh* Mesh = FindLandblockMesh(LB);
-	if (!Mesh || !Mesh->bHasTerrain)
-	{
-		Mesh = GetOrBuildLandblockMesh(LB, 100.f);
-	}
-	if (!Mesh || !Mesh->bHasTerrain)
+	FACEBuiltLandblockMesh Samples;
+	const FACEBuiltLandblockMesh* Mesh = FindOrReadLandblockSamples(LB, Samples);
+	if (!Mesh)
 	{
 		return false;
 	}
@@ -7608,6 +8398,7 @@ bool UACEDatSubsystem::TryResolveAmbientSTBForCell(uint32 CellId, const FACEDatA
 		return false;
 	}
 	OutStb = &SoundInfo->STBDescs[StbIndex];
+	if (OutIndex) *OutIndex = static_cast<int32>(StbIndex);
 	return OutStb->SoundTableId != 0 && OutStb->Sounds.Num() > 0;
 }
 
@@ -7642,18 +8433,10 @@ bool UACEDatSubsystem::CollectRegionScenery(uint32 LandblockId, float WorldScale
 		}
 	}
 
-	// Prefer cache; if QueueScenery races ahead of Apply's cache install, sync-build once.
-	const FACEBuiltLandblockMesh* Mesh = FindLandblockMesh(LandblockId);
-	if (!Mesh || !Mesh->bHasTerrain || !Mesh->bHasHeights)
+	FACEBuiltLandblockMesh Samples;
+	const FACEBuiltLandblockMesh* Mesh = FindOrReadLandblockSamples(LandblockId, Samples);
+	if (!Mesh)
 	{
-		Mesh = GetOrBuildLandblockMesh(LandblockId, WorldScale);
-	}
-	if (!Mesh || !Mesh->bHasTerrain || !Mesh->bHasHeights)
-	{
-		// Drop any heights-only stale entry so RequestLandblockMesh actually rebuilds.
-		++LandblockMeshRevision;
-		LandblockCache.Remove(LandblockId & 0xFFFF0000u);
-		RequestLandblockMesh(LandblockId, WorldScale);
 		return false;
 	}
 
@@ -7689,63 +8472,6 @@ bool UACEDatSubsystem::CollectRegionScenery(uint32 LandblockId, float WorldScale
 		return static_cast<float>(A) * 2.3283064e-10f;
 	};
 
-	auto GetRoadBits = [&](int32 Vx, int32 Vy) -> uint32
-	{
-		Vx = FMath::Clamp(Vx, 0, CellDim);
-		Vy = FMath::Clamp(Vy, 0, CellDim);
-		const int32 Idx = Vx * VertexDim + Vy;
-		return (Idx >= 0 && Idx < 81) ? (static_cast<uint32>(Mesh->Terrain[Idx]) & 0x3u) : 0u;
-	};
-
-	// ACE Landblock.OnRoad — cull placements on road ribbons, not whole road cells.
-	auto OnRoad = [&](float AcX, float AcY) -> bool
-	{
-		constexpr float RoadWidth = 5.f;
-		constexpr float TileLength = CellSize; // 24
-		const int32 X = FMath::FloorToInt(AcX / TileLength);
-		const int32 Y = FMath::FloorToInt(AcY / TileLength);
-		const float RMin = RoadWidth;
-		const float RMax = TileLength - RoadWidth;
-		const uint32 R0 = GetRoadBits(X, Y);
-		const uint32 R1 = GetRoadBits(X, Y + 1);
-		const uint32 R2 = GetRoadBits(X + 1, Y);
-		const uint32 R3 = GetRoadBits(X + 1, Y + 1);
-		if (R0 == 0 && R1 == 0 && R2 == 0 && R3 == 0)
-		{
-			return false;
-		}
-		const float Dx = AcX - X * TileLength;
-		const float Dy = AcY - Y * TileLength;
-		if (R0 > 0)
-		{
-			if (R1 > 0)
-			{
-				if (R2 > 0)
-				{
-					return (R3 > 0) ? true : (Dx < RMin || Dy < RMin);
-				}
-				return (R3 > 0) ? (Dx < RMin || Dy > RMax) : (Dx < RMin);
-			}
-			if (R2 > 0)
-			{
-				return (R3 > 0) ? (Dx > RMax || Dy < RMin) : (Dy < RMin);
-			}
-			return (R3 > 0) ? (FMath::Abs(Dx - Dy) < RMin) : (Dx + Dy < RMin);
-		}
-		if (R1 > 0)
-		{
-			if (R2 > 0)
-			{
-				return (R3 > 0) ? (Dx > RMax || Dy > RMax) : (FMath::Abs(Dx + Dy - TileLength) < RMin);
-			}
-			return (R3 > 0) ? (Dy > RMax) : (TileLength + Dx - Dy < RMin);
-		}
-		if (R2 > 0)
-		{
-			return (R3 > 0) ? (Dx > RMax) : (TileLength - Dx + Dy < RMin);
-		}
-		return (R3 > 0) && (TileLength * 2.f - Dx - Dy < RMin);
-	};
 
 	for (int32 CellX = 0; CellX < CellDim; ++CellX)
 	{
@@ -7848,7 +8574,7 @@ bool UACEDatSubsystem::CollectRegionScenery(uint32 LandblockId, float WorldScale
 
 				const float Lx = static_cast<float>(CellX) * CellSize + Displaced.X;
 				const float Ly = static_cast<float>(CellY) * CellSize + Displaced.Y;
-				if (Lx < 0.f || Ly < 0.f || Lx >= BlockLength || Ly >= BlockLength || OnRoad(Lx, Ly))
+				if (Lx < 0.f || Ly < 0.f || Lx >= BlockLength || Ly >= BlockLength || FACELandblockMeshBuilder::IsOnRoad(*Mesh, Lx, Ly))
 				{
 					++BoundsOrRoadSkip;
 					continue;
@@ -8633,6 +9359,12 @@ bool UACEDatSubsystem::EvaluateIdleMotion(uint32 MotionTableId, float TimeSecond
 	}
 	return MotionPlayer->EvaluateIdle(TimeSeconds, NumParts, OutPartTransforms, WorldScale, OutAnimatedPartCount,
 		PreviousTimeSeconds, OutCrossedHooks);
+}
+
+bool UACEDatSubsystem::MotionCycleBlocksModifiers(uint32 Table, uint32 Command, uint32 Style) const
+{
+	return bPortalLoaded && MotionPlayer && MotionPlayer->SetMotionTable(Table)
+		&& MotionPlayer->CycleBlocksModifiers(Command, Style);
 }
 
 bool UACEDatSubsystem::GetMotionVelocity(uint32 Table, uint32 Command, uint32 Style, FVector& Out) const
@@ -9845,26 +10577,41 @@ static bool XpToNextFromList(const TArray<uint32>& List, int32 CurrentXpSpent, i
 	return true;
 }
 
-bool UACEDatSubsystem::TryGetAttributeXpToNextRank(int32 CurrentXpSpent, int64& OutXpNeeded, int64* OutMaxSpendable, int32 RankCount)
+bool UACEDatSubsystem::TryGetStatRaiseCost(const FACEPlayerVitals& Vitals, int32 AttributeId, int32 VitalId,
+	int64& Cost, int64* MaxSpendable, int32 RankCount)
 {
-	if (!EnsureXpTableLoaded())
-	{
-		OutXpNeeded = 0;
-		if (OutMaxSpendable) { *OutMaxSpendable = 0; }
-		return false;
-	}
-	return XpToNextFromList(AttributeXpList, CurrentXpSpent, OutXpNeeded, OutMaxSpendable, RankCount);
-}
+	Cost = 0;
+	if (MaxSpendable) *MaxSpendable = 0;
+	if (!EnsureXpTableLoaded()) return false;
 
-bool UACEDatSubsystem::TryGetVitalXpToNextRank(int32 CurrentXpSpent, int64& OutXpNeeded, int64* OutMaxSpendable, int32 RankCount)
-{
-	if (!EnsureXpTableLoaded())
+	int32 Rank;
+	uint32 Spent;
+	const TArray<uint32>& Costs = AttributeId ? AttributeXpList : VitalXpList;
+	if (AttributeId >= 1 && AttributeId <= 6 && VitalId == 0)
 	{
-		OutXpNeeded = 0;
-		if (OutMaxSpendable) { *OutMaxSpendable = 0; }
-		return false;
+		Rank = Vitals.GetAttributeRanks(AttributeId);
+		Spent = static_cast<uint32>(Vitals.GetAttributeXpSpent(AttributeId));
 	}
-	return XpToNextFromList(VitalXpList, CurrentXpSpent, OutXpNeeded, OutMaxSpendable, RankCount);
+	else if (AttributeId == 0)
+	{
+		switch (VitalId)
+		{
+		case 1: Rank = Vitals.HealthRanks; Spent = Vitals.HealthXpSpent; break;
+		case 3: Rank = Vitals.StaminaRanks; Spent = Vitals.StaminaXpSpent; break;
+		case 5: Rank = Vitals.ManaRanks; Spent = Vitals.ManaXpSpent; break;
+		default: return false;
+		}
+	}
+	else return false;
+
+	if (Costs.Num() < 2 || Rank < 0) return false;
+	// gmAttributeUI indexes by the reported level_from_cp even when a shard granted ranks.
+	const int32 Remaining = Costs.Num() - 1 - Rank;
+	if (Remaining <= 0) return true;
+	const int32 Target = Rank + FMath::Clamp(RankCount, 1, Remaining);
+	Cost = FMath::Max<int64>(0, int64(Costs[Target]) - Spent);
+	if (MaxSpendable) *MaxSpendable = FMath::Max<int64>(0, int64(Costs.Last()) - Spent);
+	return true;
 }
 
 bool UACEDatSubsystem::TryGetSkillXpToNextRank(int32 AdvancementClass, int32 CurrentXpSpent, int64& OutXpNeeded, int64* OutMaxSpendable, int32 RankCount)

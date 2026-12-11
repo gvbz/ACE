@@ -87,6 +87,7 @@ class ACECLIENT_API UACEUIGameplayBinder : public UObject
 	friend struct FACEChatUIFixture;
 	friend class FACEPluginPublicAPITest;
 	friend class FACEEmoteTest;
+	friend class FACEWalkingStepTest;
 	friend class FACEUILayoutCommandsTest;
 	friend class FACEUIInteractionParityTest;
 	friend class FACEVendorTransactionsTest;
@@ -569,6 +570,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UScrollBox> KeymapReportScroll;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> KeymapReportText;
 	bool bKeymapReport = false;
+	bool bKeymapHasCycleConflict = false;
 	UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> KeymapDialogLabels;
 	UPROPERTY(Transient) TObjectPtr<UComboBoxString> KeymapFileChoice;
 	TArray<FString> KeymapFiles;
@@ -813,8 +815,9 @@ private:
 	int32 EffectsScrollOffset = 0;
 	bool bEffectsListPositive = true;
 	FACELinkStatus LastLinkStatus;
-	FACECharacterCreation LinkStatusStrings;
-	bool bLoadedLinkStatusStrings = false;
+	FACECharacterCreation StatusPanelStrings;
+	bool bTriedStatusPanelStrings = false;
+	const FACECharacterCreation& GetStatusPanelStrings();
 	double LastLinkPingRequestAt = 0.0;
 	double LastStatusIndicatorRefreshAt = 0.0;
 	UPROPERTY()

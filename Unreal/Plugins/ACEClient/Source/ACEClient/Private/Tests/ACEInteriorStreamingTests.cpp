@@ -213,6 +213,20 @@ bool FACEAmbientEntranceTest::RunTest(const FString& Parameters)
     FInteriorTestWorld Fixture;
     auto* Dat=Fixture.GI->GetSubsystem<UACEDatSubsystem>();
     if (!TestTrue(TEXT("Retail DAT loads"),Dat->LoadDatDirectory(InteriorTestDatDirectory()))) return false;
+    // The Sawato sound table is available from the retail grid before any render mesh is built.
+    constexpr uint32 Sawato = 0xC95B0013u;
+    const FACEDatAmbientSTBDesc* ColdStb = nullptr;
+    int32 ColdIndex = INDEX_NONE;
+    if (!TestTrue(TEXT("Sound table resolves before terrain is streamed"),
+        Dat->TryResolveAmbientSTBForCell(Sawato, ColdStb, &ColdIndex))) return false;
+    TestEqual(TEXT("Sawato uses the retail outdoor sound table"), ColdStb->SoundTableId, 0x20000030u);
+    TestNull(TEXT("Sound lookup did not install a render mesh"), Dat->FindLandblockMesh(Sawato));
+    if (!TestNotNull(TEXT("Full terrain still builds after the metadata query"),
+        Dat->GetOrBuildLandblockMesh(Sawato & 0xFFFF0000u, 100.f))) return false;
+    const FACEDatAmbientSTBDesc* WarmStb = nullptr;
+    int32 WarmIndex = INDEX_NONE;
+    TestTrue(TEXT("Resident terrain resolves the same descriptor"),
+        Dat->TryResolveAmbientSTBForCell(Sawato, WarmStb, &WarmIndex) && ColdIndex == WarmIndex && ColdStb == WarmStb);
     int32 Exits=0;
     for(uint32 Key:{0x7D640000u,0xC88C0000u,0x09050000u})
     {
