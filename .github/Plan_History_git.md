@@ -1,4 +1,4 @@
-# Plan history (gvbz at f76d5bcf with the Development Dashboard, Fog Colors by Weather and Smooth light direction, plus the macOS build, client v166, 2026.11.24.166)
+# Plan history (gvbz at 33e0a51f with the Development Dashboard, Fog Colors by Weather and Smooth light direction, plus the macOS build, client v179, 2026.12.09.179)
 
 How each change in this fork was built: files, settings, how it works, tests, measurements, what it depends on in Thwargle's client, and what is still open. One section per change, oldest first, then an idea that was tried and dropped. Screenshots of each change, on and off, are in [Comparisons.md](Comparisons.md).
 
@@ -915,3 +915,10 @@ Thwargle's releases v165 (edee68cb, 2026.11.23.165) and v166 (a14add62, 2026.11.
 
 - One conflict: v166 moves the plugin manifest checks from `Discover()` into `ParsePluginManifest` in `ACEPluginSubsystem.cpp`. The Development Dashboard's two `dev_tools` lines moved with them (now lines 457 and 462).
 - v166 no longer packages or loads the bundled plugins; plugins come from the Plugin Manager or `Saved/ClientPlugins/Installed`. The Development Dashboard stays in `ClientMods/devdash`, where its tests find it; a packaged client gets a copy in `Saved/ClientPlugins/Installed/devdash`.
+
+### v167 to v179
+
+Thwargle's releases v167 (8f617fcd, 2026.11.24.167) to v179 (c0388493, 2026.12.09.179) merged into `gvbz` as 33e0a51f. No change to the fork's features.
+
+- One conflict: v168 puts the imported AC2 sky check box and the AC2 artwork check boxes below the Legions import row in `ACEVideoSettingsWidget.cpp`, where `Fog Colors by Weather` and `Fog Color Saturation` were. Both are kept; the two fog color rows now come after the AC2 artwork rows (lines 222 and 223).
+- His changes to the merged far terrain features: AC2 artwork in the far terrain (v168, v169), far scenery that loads near objects first (v170), the far terrain off while classic rendering (Alt+V) is on (v174), and fog, horizon clouds and distant terrain closer to retail (v175).
