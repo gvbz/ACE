@@ -276,7 +276,7 @@ namespace PersonalUIShortcutBarsWidgetsData
 	 * drawn then (the disabled effect and the grey tint), the letter with the tint.
 	 */
 	void PaintAttack(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G, const FIntRect& R, const FSlot& S, int32 Step, const FLinearColor& Tint,
-		ESlateDrawEffect Effect = ESlateDrawEffect::None)
+		ESlateDrawEffect Effect = ESlateDrawEffect::None, int32 LetterLayer = INDEX_NONE)
 	{
 		const FName Piece = PersonalUIShortcutBarsWidgets::AttackPiece(S);
 		FPersonalUIStyle& Style = FPersonalUIStyle::Get();
@@ -292,7 +292,9 @@ namespace PersonalUIShortcutBarsWidgetsData
 		const float W = float(FMath::CeilToInt(M.X)), H = float(FMath::CeilToInt(M.Y));
 		const int32 X = R.Min.X + Css(PersonalUIShortcutBarsWidgets::AttackLetterLeftCss, Step);
 		const int32 Y = R.Min.Y + Css(PersonalUIShortcutBarsWidgets::AttackLetterTopCss(S.Height), Step);
-		// The dark edge: the letter in black one edge width off in the eight directions, then the letter.
+		// The dark edge: the letter in black one edge width off in the eight directions, then the letter. Plan 50: in a slot, on a layer of
+		// its own above the range shade.
+		Layer = LetterLayer == INDEX_NONE ? Layer : LetterLayer;
 		const int32 Edge = FMath::Max(1, Css(1.f, Step));
 		const FLinearColor Dark(0.f, 0.f, 0.f, Tint.A);
 		for (int32 Dy = -1; Dy <= 1; ++Dy)
@@ -1309,6 +1311,12 @@ bool SPersonalUIShortcutSlot::MacroShade(FLinearColor& Out) const
 		return false;
 	}
 	const FLinearColor Red = FLinearColor::FromSRGBColor(FColor(0xD7, 0x32, 0x28)).CopyWithNewOpacity(.45f);
+	// Plan 50: an attack slot out of range of the selected enemy: the same red, steady (the flag from the 0.15 s pass).
+	if (PersonalUIShortcutBars::IsRangeOutAt(Place))
+	{
+		Out = Red;
+		return true;
+	}
 	if (PersonalUIShortcutBars::StopFlashPlace() == Place || (bStoppedOnPress && !bDragging && GetPress().IsHeld()))
 	{
 		Out = Red;
@@ -1626,7 +1634,8 @@ int32 SPersonalUIShortcutSlot::OnPaint(const FPaintArgs& Args, const FGeometry& 
 		const int32 Down = GetLook() == EPersonalUIPressLook::Held ? Css(1.f, Step) : 0;
 		if (S.Kind == PersonalUIShortcuts::EKind::Melee || S.Kind == PersonalUIShortcuts::EKind::Missile)
 		{
-			PaintAttack(OutDrawElements, LayerId + 1, AllottedGeometry, FIntRect(0, Down, Size.X, Size.Y + Down), S, Step, Tint, Effect);
+			// Plan 50: the letter over the range shade (LayerId + 2), under the key label.
+			PaintAttack(OutDrawElements, LayerId + 1, AllottedGeometry, FIntRect(0, Down, Size.X, Size.Y + Down), S, Step, Tint, Effect, LayerId + 3);
 		}
 		else
 		{

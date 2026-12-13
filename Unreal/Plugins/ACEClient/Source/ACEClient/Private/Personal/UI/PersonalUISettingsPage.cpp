@@ -1025,6 +1025,10 @@ void SPersonalUISettingsPage::BuildInterfaceGroups(SPersonalUIPxCanvas* On, cons
 				}
 			});
 		Y += 47.f + 10.f;
+		// Plan 50 (gvbz, 2026-12-12): the attack slots' range shade, last in the group.
+		AddToggle(TEXT("Shortcut Range Indicator"), X, Y, [] { return PersonalUIShortcutBars::RangeIndicator(); },
+			[](bool bOn) { PersonalUIShortcutBars::SetRangeIndicator(bOn); }, true, On);
+		Y += 22.f + 10.f;
 	}
 }
 

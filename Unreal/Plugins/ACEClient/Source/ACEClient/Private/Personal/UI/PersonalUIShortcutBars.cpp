@@ -40,6 +40,7 @@
 #include "UI/ACEUIGameplayBinder.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
 #include "Personal/UI/PersonalUIRecovery.h"
+#include "Personal/UI/PersonalUIAuto.h"
 
 namespace PersonalUIShortcutBarsData
 {
@@ -62,6 +63,8 @@ namespace PersonalUIShortcutBarsData
 		bool bNoDrag = false;
 		/** After-merge build 4a. */
 		bool bCooldowns = true;
+		/** Plan 50. */
+		bool bRange = true;
 		/** After-merge build 4b. */
 		int32 FillBelow = PersonalUIShortcutBars::DefaultAutofillBelow;
 	};
@@ -136,6 +139,11 @@ namespace PersonalUIShortcutBarsData
 		/** The slots' key labels, made again after a change (Redraw) or half a second. */
 		TMap<FKey, FString> KeyLabels;
 		double KeyLabelsUntil = 0.0;
+		/** Plan 50: the places of the page RangePage whose attack slot is out of range (one bit a place), and the pass's counters. */
+		uint64 RangeOut = 0;
+		int32 RangePage = INDEX_NONE;
+		int32 RangeWork = 0;
+		int32 RangeRepaints = 0;
 	};
 
 	FHub& Hub()
@@ -171,6 +179,7 @@ namespace PersonalUIShortcutBarsData
 			GConfig->GetBool(OptionSection, TEXT("HideBlankSlots"), O.bHideBlank, GGameUserSettingsIni);
 			GConfig->GetBool(OptionSection, TEXT("DisableDragging"), O.bNoDrag, GGameUserSettingsIni);
 			GConfig->GetBool(OptionSection, TEXT("CooldownTimers"), O.bCooldowns, GGameUserSettingsIni);
+			GConfig->GetBool(OptionSection, TEXT("ShortcutRangeIndicator"), O.bRange, GGameUserSettingsIni);
 			GConfig->GetInt(OptionSection, TEXT("AutofillSpiritBelow"), O.FillBelow, GGameUserSettingsIni);
 			O.FillBelow = FMath::Clamp(O.FillBelow, PersonalUIShortcutBars::MinAutofillBelow, PersonalUIShortcutBars::MaxAutofillBelow);
 			O.Rows = PersonalUIShortcuts::ClampRows(O.Rows);
@@ -564,6 +573,87 @@ namespace PersonalUIShortcutBarsData
 		OutIcon = int32(Icon);
 	}
 
+	/** The bars' widgets (the ones on the desk now). */
+	TSharedPtr<SPersonalUIShortcutBar> FindBar(const TCHAR* Id);
+
+	/** An attack slot (plan 50): a spell, a wand spell, a melee or a missile attack. */
+	bool IsRangeKind(EKind Kind)
+	{
+		return Kind == EKind::Spell || Kind == EKind::Wand || Kind == EKind::Melee || Kind == EKind::Missile;
+	}
+
+	UACEDatSubsystem* Dat()
+	{
+		UACEClientSubsystem* C = PersonalUIShortcutBars::Client();
+		return C && C->GetGameInstance() ? C->GetGameInstance()->GetSubsystem<UACEDatSubsystem>() : nullptr;
+	}
+
+	/** The places of the rows shown (the bar's layout: PersonalUIShortcuts::RowAtDisplay). */
+	uint64 ShownPlaces()
+	{
+		uint64 Mask = 0;
+		const int32 Rows = PersonalUIShortcutBars::Rows();
+		for (int32 D = 0; D < Rows; ++D)
+		{
+			const int32 Row = PersonalUIShortcuts::RowAtDisplay(D, Rows);
+			for (int32 C = 0; C < PersonalUIShortcuts::Columns; ++C)
+			{
+				Mask |= uint64(1) << PersonalUIShortcuts::PlaceOf(Row, C);
+			}
+		}
+		return Mask;
+	}
+
+	/**
+	 * Plan 50: the range flags after a read of the world. With the option on, the menu shown, in a combat mode and an enemy selected (the
+	 * facts active): one judgment per showing attack slot of the page shown (PersonalUIRange::Judge), flagged when out of range and drawn
+	 * available. Every other case clears them. Only a slot whose flag changed is repainted; nothing is built again.
+	 */
+	void SyncRange(const PersonalUIShortcutBars::FWorld& W)
+	{
+		FHub& H = Hub();
+		const int32 Page = H.Book.Page;
+		uint64 Out = 0;
+		if (PersonalUIShortcutBars::RangeIndicator() && W.Range.bActive && PersonalUIShortcutBars::IsMenuShown())
+		{
+			++H.RangeWork;
+			UACEDatSubsystem* D = Dat();
+			const uint64 Shown = ShownPlaces();
+			for (int32 P = 0; P < PersonalUIShortcuts::Places; ++P)
+			{
+				const FSlot& S = H.Book.Shown(P);
+				if ((Shown & (uint64(1) << P)) == 0 || !IsRangeKind(S.Kind))
+				{
+					continue;
+				}
+				if (PersonalUIRange::Judge(S, W.Range, D).bOut && PersonalUIShortcutBars::ReadyIn(S, W).bReady)
+				{
+					Out |= uint64(1) << P;
+				}
+			}
+		}
+		const uint64 Before = H.RangePage == Page ? H.RangeOut : 0;
+		const uint64 Changed = Out ^ Before;
+		H.RangeOut = Out;
+		H.RangePage = Page;
+		if (Changed == 0)
+		{
+			return;
+		}
+		const TSharedPtr<SPersonalUIShortcutBar> Bar = FindBar(PersonalUIShortcutBars::MainId);
+		for (int32 P = 0; P < PersonalUIShortcuts::Places; ++P)
+		{
+			if (Changed & (uint64(1) << P))
+			{
+				++H.RangeRepaints;
+				if (const TSharedPtr<SPersonalUIShortcutSlot> Slot = Bar ? Bar->GetSlot(P) : nullptr)
+				{
+					Slot->Invalidate(EInvalidateWidgetReason::Paint);
+				}
+			}
+		}
+	}
+
 	/** The readiness cache read again from the client when its 0.15 s are over (the wand slots follow it). */
 	void RefreshWorldIfDue()
 	{
@@ -582,6 +672,8 @@ namespace PersonalUIShortcutBarsData
 			PersonalUIShortcutBars::SyncItemStacks(H.World);
 			// After-merge build 4b: the essence marks' facts (uses left, peace).
 			PersonalUIShortcutAuto::ReadMarks(H.Book, H.World);
+			// Plan 50: the attack slots' range flags.
+			SyncRange(H.World);
 		}
 	}
 
@@ -628,6 +720,8 @@ namespace PersonalUIShortcutBarsData
 		if (bTestRead && H.TestWorld.IsSet())
 		{
 			++H.WorldSerial;
+			// Plan 50: a test's read is a new read for the range flags too.
+			SyncRange(H.TestWorld.GetValue());
 		}
 		if (H.WorldSerial == H.PassSerial)
 		{
@@ -736,6 +830,11 @@ void ResetForTests()
 	H.TestCooldownEnd = 0.0;
 	H.WorldSerial = 0;
 	H.PassSerial = -1;
+	H.RangeOut = 0;
+	H.RangePage = INDEX_NONE;
+	H.RangeWork = 0;
+	H.RangeRepaints = 0;
+	PersonalUIRange::ResetForTests();
 	PersonalUIShortcutAuto::Reset();
 	PersonalUIBuffSequence::Reset();
 	PersonalUIRecovery::Reset();
@@ -946,6 +1045,97 @@ void SetCooldownTimers(bool bOn)
 	PersonalUIShortcutBarsData::WriteBool(TEXT("CooldownTimers"), bOn);
 	Log(FString::Printf(TEXT("Cooldown Timers %s"), bOn ? TEXT("on") : TEXT("off")));
 	Redraw();
+}
+
+bool RangeIndicator()
+{
+	return PersonalUIShortcutBarsData::Options().bRange;
+}
+
+void SetRangeIndicator(bool bOn)
+{
+	using namespace PersonalUIShortcutBarsData;
+	WriteBool(TEXT("ShortcutRangeIndicator"), bOn);
+	Log(FString::Printf(TEXT("Shortcut Range Indicator %s"), bOn ? TEXT("on") : TEXT("off")));
+	if (!bOn)
+	{
+		// Off: every flag clears at once (the shaded slots repainted); on again, the next pass shades.
+		SyncRange(FWorld());
+	}
+}
+
+bool SetRangeDefault()
+{
+	if (RangeIndicator())
+	{
+		return false;
+	}
+	SetRangeIndicator(true);
+	return true;
+}
+
+bool IsRangeOutAt(int32 Place)
+{
+	using namespace PersonalUIShortcutBarsData;
+	const FHub& H = Hub();
+	return Place >= 0 && Place < PersonalUIShortcuts::Places && H.RangePage == H.Book.Page && (H.RangeOut & (uint64(1) << Place)) != 0
+		&& RangeIndicator() && IsRangeKind(H.Book.Shown(Place).Kind);
+}
+
+int32 RangeWorkForTests()
+{
+	return PersonalUIShortcutBarsData::Hub().RangeWork;
+}
+
+int32 RangeRepaintsForTests()
+{
+	return PersonalUIShortcutBarsData::Hub().RangeRepaints;
+}
+
+FString DescribeRange()
+{
+	using namespace PersonalUIShortcutBarsData;
+	const FHub& H = Hub();
+	const FWorld& W = H.TestWorld.IsSet() ? H.TestWorld.GetValue() : H.World;
+	const PersonalUIRange::FFacts& F = W.Range;
+	auto Mode = [](int32 M)
+	{
+		return M == int32(ACECombatMode::Magic) ? TEXT("magic") : M == int32(ACECombatMode::Melee) ? TEXT("melee") : M == int32(ACECombatMode::Missile) ? TEXT("missile")
+			: M == int32(ACECombatMode::NonCombat) ? TEXT("peace") : TEXT("none");
+	};
+	auto Meters = [](float V) { return V < 0.f ? FString(TEXT("-")) : FString::Printf(TEXT("%.2f m"), V); };
+	FString Text = FString::Printf(TEXT("range indicator %s; mode %s; target 0x%08X (%s); flat %s, with height %s, cylinder %s; Use Charge Attack %s; caster 0x%08X spell %d (%s, spellcraft %d); launcher 0x%08X (%s, velocity %.2f); quiet appraisals asked %d"),
+		RangeIndicator() ? TEXT("on") : TEXT("off"), Mode(W.ConfirmedMode), uint32(W.Selected), W.bSelectedEnemy ? TEXT("enemy") : W.Selected ? TEXT("not an enemy") : TEXT("none"),
+		*Meters(F.Flat), *Meters(F.Full), *Meters(F.Cylinder), F.bCharge ? TEXT("on") : TEXT("off"),
+		uint32(F.Caster), F.CasterSpell, F.CasterItem.bKnown ? TEXT("known") : TEXT("not known"), F.CasterItem.Spellcraft,
+		uint32(F.Launcher), F.LauncherItem.bKnown ? TEXT("known") : TEXT("not known"), F.LauncherItem.Velocity, PersonalUIRange::AskedCount());
+	if (!F.bActive)
+	{
+		Text += TEXT("; no range work (option off, not a combat mode, or no enemy selected)");
+	}
+	else
+	{
+		auto Loc = [](const FACEPosition& P) { return FString::Printf(TEXT("0x%08X [%.3f %.3f %.3f]"), uint32(P.CellId), P.Location.X, P.Location.Y, P.Location.Z); };
+		Text += FString::Printf(TEXT("\nplayer %s; target %s; target's feet %+.2f m; heights %.3f m, %.3f m"), *Loc(F.SelfAt), *Loc(F.TargetAt), F.Rise,
+			F.SelfHeight, F.TargetHeight);
+	}
+	const uint64 Shown = ShownPlaces();
+	UACEDatSubsystem* D = Dat();
+	for (int32 P = 0; P < PersonalUIShortcuts::Places; ++P)
+	{
+		const FSlot& S = H.Book.Shown(P);
+		if ((Shown & (uint64(1) << P)) == 0 || !IsRangeKind(S.Kind))
+		{
+			continue;
+		}
+		const PersonalUIRange::FJudge J = PersonalUIRange::Judge(S, F, D);
+		Text += FString::Printf(TEXT("\n  row %d slot %d %s: %s; flag %s"), PersonalUIShortcuts::RowOf(P) + 1, PersonalUIShortcuts::ColumnOf(P) + 1, *S.Title(),
+			!J.bJudged ? *FString::Printf(TEXT("not judged (%s)"), *J.Why) : !J.bLimit ? *FString::Printf(TEXT("no limit, distance %s"), *Meters(J.Distance))
+				: *FString::Printf(TEXT("limit %.2f m, distance %.2f m%s, %s"), J.Limit, J.Distance,
+					J.bArc ? *FString::Printf(TEXT("; arc reach %.2f m, flat %.2f m"), J.Reach, J.Flat) : TEXT(""), J.bOut ? TEXT("out") : TEXT("in")),
+			IsRangeOutAt(P) ? TEXT("red") : TEXT("clear"));
+	}
+	return Text;
 }
 
 int32 AutofillBelow()
@@ -1736,6 +1926,79 @@ FWorld WorldFrom(UACEClientSubsystem* C)
 			W.SelectedAttackAt = Mark->LastAttack;
 		}
 	}
+	// Plan 50: the range facts, only with Shortcut Range Indicator on, in a combat mode and with an enemy selected.
+	const bool bCombat = W.ConfirmedMode == int32(ACECombatMode::Magic) || W.ConfirmedMode == int32(ACECombatMode::Melee) || W.ConfirmedMode == int32(ACECombatMode::Missile);
+	const FACEWorldObject* Target = W.bSelectedEnemy && bCombat && RangeIndicator() ? Objects.Find(W.Selected) : nullptr;
+	const FACEPosition Self = C->GetPlayerPosition();
+	if (Target && Target->bHasPosition && Self.IsValid())
+	{
+		PersonalUIRange::FFacts& F = W.Range;
+		F.bActive = true;
+		F.Mode = W.ConfirmedMode;
+		F.Target = W.Selected;
+		F.SelfAt = Self;
+		F.TargetAt = Target->Position;
+		// Center to center (the objects' origins, as the server's Location): without height for a spell, with it for a missile.
+		const FVector From = Self.ToUnrealLocation(), To = Target->Position.ToUnrealLocation();
+		F.Flat = float(FVector::Dist2D(From, To) / 100.0);
+		F.Full = float(FVector::Dist(From, To) / 100.0);
+		// The missile arc (fix 2026-12-13): the target's feet above the character's, and both setup heights x scale (as the server's PartArray).
+		F.Rise = float((To.Z - From.Z) / 100.0);
+		if (UACEDatSubsystem* D = PersonalUIShortcutBarsData::Dat())
+		{
+			auto HeightOf = [D](const FACEWorldObject* Obj)
+			{
+				float StepUp = 0.f, Height = 0.f, Radius = 0.f;
+				uint32 Animation = 0;
+				return Obj && Obj->SetupId && D->TryGetSetupPhysics(uint32(Obj->SetupId), StepUp, Height, Radius, Animation) ? Height * Obj->GetValidObjectScale() : -1.f;
+			};
+			F.SelfHeight = HeightOf(Objects.Find(W.Player));
+			F.TargetHeight = HeightOf(Target);
+		}
+		F.bCharge = Session->IsCharacterOptionSet(PersonalUIRange::UseChargeAttackOption);
+		if (F.Mode == int32(ACECombatMode::Melee))
+		{
+			// The retail cylinder distance (edge to edge), Thwargle's public GetUseCylinderDistanceCm.
+			const UGameInstance* GI = C->GetGameInstance();
+			if (const AACEPlayerController* PC = GI ? Cast<AACEPlayerController>(GI->GetFirstLocalPlayerController()) : nullptr)
+			{
+				const float Scale = PC->WorldScale > 0.f ? PC->WorldScale : 100.f;
+				F.Cylinder = PC->GetUseCylinderDistanceCm(*Target, Self.ToUnrealLocation(Scale), Target->Position.ToUnrealLocation(Scale)) / Scale;
+			}
+		}
+		for (const FACESkillInfo& Skill : Session->GetPlayerVitals().Skills)
+		{
+			if (Skill.SkillId == 31 || Skill.SkillId == 32 || Skill.SkillId == 33 || Skill.SkillId == 34 || Skill.SkillId == 43)
+			{
+				F.Spellbook.Add(Skill.SkillId, Skill.InitLevel + Skill.Ranks);
+				F.Buffed.Add(Skill.SkillId, Skill.Current);
+			}
+		}
+		// The held item's MaximumVelocity or ItemSpellcraft: the item database's details, or one quiet appraisal (as the Global Inventory window).
+		auto Ask = [C](int32 Guid)
+		{
+			PersonalUIAuto::MarkQuiet(Guid, FPlatformTime::Seconds());
+			C->RequestBackgroundAppraisal(Guid);
+		};
+		if (F.Mode == int32(ACECombatMode::Magic) && W.HeldCaster)
+		{
+			F.Caster = W.HeldCaster;
+			F.CasterSpell = W.HeldCasterSpell;
+			F.CasterItem = PersonalUIRange::HeldItem(F.Caster, Session, Ask);
+		}
+		if (F.Mode == int32(ACECombatMode::Missile))
+		{
+			for (const TPair<int32, FACEWorldObject>& Pair : Objects)
+			{
+				if (Pair.Value.WielderId == W.Player && (Pair.Value.CurrentWieldedLocation & ACEEquipMask::MissileWeapon) != 0)
+				{
+					F.Launcher = Pair.Key;
+					F.LauncherItem = PersonalUIRange::HeldItem(F.Launcher, Session, Ask);
+					break;
+				}
+			}
+		}
+	}
 	const int32 Player = W.Player;
 	W.Usable = [Player](const FACEWorldObject& Item) { return ACEInventoryRules::DetermineOwnedUse(Item, Player) != EACEOwnedItemUse::None; };
 	return W;
@@ -1764,6 +2027,8 @@ void SetWorldForTests(TOptional<FWorld> World)
 		SyncItemStacks(Hub().TestWorld.GetValue());
 		PersonalUIShortcutAuto::ReadMarks(Hub().Book, Hub().TestWorld.GetValue());
 	}
+	// Plan 50: the range flags follow the test's world (none: cleared).
+	SyncRange(Hub().TestWorld.IsSet() ? Hub().TestWorld.GetValue() : FWorld());
 	Redraw();
 }
 
@@ -3023,10 +3288,10 @@ FString Describe()
 			Aux += FString::Printf(TEXT("%s%d 0x%08X"), Aux.IsEmpty() ? TEXT("") : TEXT(", "), S + 1, uint32(Item));
 		}
 	}
-	return FString::Printf(TEXT("character %s; menu %s; page %d; rows %d; opacity %d%%; aux %s; timers %s; key labels %s; hide blank slots %s; disable dragging %s; cooldown timers %s; %d slots in all; page shown: %s; macro %s; aux bar: %s; main %s; aux %s"),
+	return FString::Printf(TEXT("character %s; menu %s; page %d; rows %d; opacity %d%%; aux %s; timers %s; key labels %s; hide blank slots %s; disable dragging %s; cooldown timers %s; range indicator %s; %d slots in all; page shown: %s; macro %s; aux bar: %s; main %s; aux %s"),
 		*CharacterLabel(), IsMenuShown() ? TEXT("shown") : TEXT("closed"), H.Book.Page + 1, Rows(), Opacity(), ShowAuxBar() ? TEXT("shown") : TEXT("hidden"), ShowTargetTimers() ? TEXT("on") : TEXT("off"),
 		ShowKeyLabels() ? TEXT("on") : TEXT("off"), HideBlankSlots() ? TEXT("on") : TEXT("off"), DisableDragging() ? TEXT("on") : TEXT("off"), CooldownTimers() ? TEXT("on") : TEXT("off"),
-		H.Book.NumFilled(), Slots.IsEmpty() ? TEXT("empty") : *Slots,
+		RangeIndicator() ? TEXT("on") : TEXT("off"), H.Book.NumFilled(), Slots.IsEmpty() ? TEXT("empty") : *Slots,
 		IsMacroRunning() ? *MacroStatus() : TEXT("none"), Aux.IsEmpty() ? TEXT("empty") : *Aux,
 		PersonalUIWindows::IsOpen(MainId) ? *PersonalUIWindows::Describe(MainId) : TEXT("closed"), PersonalUIWindows::IsOpen(AuxId) ? *PersonalUIWindows::Describe(AuxId) : TEXT("closed"));
 }
@@ -3205,6 +3470,7 @@ namespace PersonalUIShortcutBarsConsole
 		TEXT("changers (the seven element changers on slots 1 to 7 of the top row, as Yes) | testwar (five fire war spells on slots 8 to 12 of row 1: ")
 		TEXT("a bolt, an arc and a streak of level 1, a volley and a blast of level 3) | changer fire|frost|acid|lightning|pierce|bludgeon|slash ")
 		TEXT("(that changer used on the page shown) | testcooldown <seconds> (a cooldown cover on slot 1 of row 1 counting down; 0 ends it). ")
+		TEXT("Plan 50: range (the mode, the target, the three distances and each showing attack slot's limit and range flag, in the log) | range 0|1 (Shortcut Range Indicator, then the same). ")
 		TEXT("After-merge build 4b: testessence cast|paused|fill ... (slot 1 of row 1 of the page shown drawn with those essence marks, pictures only; ")
 		TEXT("0 ends it) | essence <row 1-4> <slot 1-12> autocast|autofill 0|1 (an essence's row switched as its menu would). ")
 		TEXT("Fixes after build 4b: testuses <n> (slot 1 of row 1 of the page shown drawn with n uses left, pictures only) | testuses off. ")
@@ -3506,6 +3772,21 @@ namespace PersonalUIShortcutBarsConsole
 				else
 				{
 					SetEssenceRow(Book().Page, Place, Which == TEXT("autocast"), FCString::Atoi(*Args[4]) != 0, TEXT("console"));
+				}
+			}
+			else if (Verb == TEXT("range"))
+			{
+				// Plan 50: range (the mode, the target, the distances and each showing attack slot's limit and flag) | range 0|1 (the option).
+				if (Args.Num() > 1)
+				{
+					SetRangeIndicator(FCString::Atoi(*Args[1]) != 0);
+				}
+				const FString Text = DescribeRange();
+				TArray<FString> Lines;
+				Text.ParseIntoArrayLines(Lines);
+				for (const FString& Line : Lines)
+				{
+					Log(TEXT("range: ") + Line.TrimStart());
 				}
 			}
 			else if (Verb == TEXT("testcooldown") && Args.Num() > 1)

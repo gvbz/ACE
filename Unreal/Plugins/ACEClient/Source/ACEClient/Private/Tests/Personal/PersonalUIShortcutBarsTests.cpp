@@ -11304,4 +11304,314 @@ bool FPersonalUIShortcutBarsHideUITest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------
+// Plan 50 (gvbz, 2026-12-12): out-of-range shading on the Shortcut Menu's attack slots (PersonalUIRange.h). The slots' flags in each mode,
+// the option Shortcut Range Indicator, and the picture of a row with a spell, a wand spell, a melee and a missile slot, shaded and not.
+
+namespace PersonalUIShortcutRangeTests
+{
+	using namespace PersonalUIShortcutBarsTests;
+	namespace R = PersonalUIRange;
+
+	constexpr int32 RangeSpell = 9901;
+	constexpr int32 UnknownSpell = 9902;
+	constexpr int32 BuffSpell = 9903;
+	constexpr int32 Caster = 0x80000300;
+	constexpr int32 Enemy = 0x80000400;
+	constexpr int32 Launcher = 0x80000500;
+
+	/** The test's spells: an attack spell of 30 m + 0.2 m a point (two: one known, one not) and a buff with the same range. */
+	void SetSpells()
+	{
+		R::FSpell S;
+		S.bRead = S.bHasRange = S.bAttack = true;
+		S.Base = 30.f;
+		S.PerPoint = .2f;
+		S.School = 1;
+		R::SetSpellForTests(RangeSpell, S);
+		R::SetSpellForTests(UnknownSpell, S);
+		S.bAttack = false;
+		R::SetSpellForTests(BuffSpell, S);
+	}
+
+	/**
+	 * A world in a mode with the enemy at a distance (every distance the same): the limits are 50 m for the spell (skill 100), 50 m for the
+	 * wand (no spellcraft, buffed 100), 15 m for melee (Use Charge Attack on) and 40.8 m for missile (no velocity). The facts are active as
+	 * the client's read makes them: in a combat mode with an enemy selected.
+	 */
+	SB::FWorld World(int32 Mode, float Meters, bool bEnemy = true)
+	{
+		SB::FWorld W = MagicWorld();
+		W.ConfirmedMode = Mode;
+		W.KnownSpells.Add(RangeSpell);
+		W.KnownSpells.Add(BuffSpell);
+		W.HeldCaster = Caster;
+		W.HeldCasterSpell = RangeSpell;
+		W.Selected = Enemy;
+		W.bSelectedEnemy = bEnemy;
+		const bool bCombat = Mode == int32(ACECombatMode::Magic) || Mode == int32(ACECombatMode::Melee) || Mode == int32(ACECombatMode::Missile);
+		R::FFacts& F = W.Range;
+		F.bActive = bEnemy && bCombat;
+		F.Mode = Mode;
+		F.Target = Enemy;
+		F.Flat = F.Full = F.Cylinder = Meters;
+		// Missile slots (fix 2026-12-13): both setup heights known, flat ground.
+		F.SelfHeight = 1.835f;
+		F.TargetHeight = 2.085f;
+		F.bCharge = true;
+		F.Spellbook.Add(34, 100);
+		F.Buffed.Add(34, 100);
+		F.Caster = Caster;
+		F.CasterSpell = RangeSpell;
+		F.CasterItem.bKnown = true;
+		F.Launcher = Launcher;
+		F.LauncherItem.bKnown = true;
+		return W;
+	}
+
+	/** The mode a slot kind is used in. */
+	int32 ModeOf(EKind Kind)
+	{
+		return Kind == EKind::Melee ? int32(ACECombatMode::Melee) : Kind == EKind::Missile ? int32(ACECombatMode::Missile) : int32(ACECombatMode::Magic);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutRangeSlotsTest, "ACE.Personal.UI.ShortcutBars.RangeSlots",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIShortcutRangeSlotsTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIShortcutRangeTests;
+	using namespace PersonalUIShortcuts;
+	FBarsFixture F(TEXT("PersonalUIShortcutRangeSlots"));
+	SetSpells();
+	TestTrue(TEXT("Shortcut Range Indicator: on at first"), SB::RangeIndicator());
+	// Row 1: a spell, a wand spell, melee, missile, Target Self, a buff with a range, an attack spell not known.
+	const int32 PSpell = PlaceOf(0, 0), PWand = PlaceOf(0, 1), PMelee = PlaceOf(0, 2), PMissile = PlaceOf(0, 3), PSelf = PlaceOf(0, 4), PBuff = PlaceOf(0, 5), PUnknown = PlaceOf(0, 6);
+	SB::Bind(PSpell, FSlot::MakeSpell(RangeSpell, TEXT("Test Bolt"), 0), TEXT("test"));
+	SB::BindWand(PWand, TEXT("test"));
+	SB::Bind(PMelee, FSlot::MakeAttack(false, HeightMedium), TEXT("test"));
+	SB::Bind(PMissile, FSlot::MakeAttack(true, HeightMedium), TEXT("test"));
+	SB::Bind(PSelf, FSlot::MakeSelf(), TEXT("test"));
+	SB::Bind(PBuff, FSlot::MakeSpell(BuffSpell, TEXT("Test Buff"), 0), TEXT("test"));
+	SB::Bind(PUnknown, FSlot::MakeSpell(UnknownSpell, TEXT("Test Unknown"), 0), TEXT("test"));
+	const int32 Attacks[] = {PSpell, PWand, PMelee, PMissile};
+	auto Flags = [](const TArray<int32>& List)
+	{
+		FString Out;
+		for (const int32 P : List)
+		{
+			Out += SB::IsRangeOutAt(P) ? TEXT("1") : TEXT("0");
+		}
+		return Out;
+	};
+	// Each slot kind in each mode, with and without an enemy, inside (10 m) and outside (60 m) its limit.
+	for (const int32 Mode : {int32(ACECombatMode::NonCombat), int32(ACECombatMode::Magic), int32(ACECombatMode::Melee), int32(ACECombatMode::Missile)})
+	{
+		for (const bool bEnemy : {false, true})
+		{
+			for (const float Meters : {10.f, 60.f})
+			{
+				SB::SetWorldForTests(World(Mode, Meters, bEnemy));
+				FString Want;
+				for (const int32 P : Attacks)
+				{
+					const bool bCombat = Mode != int32(ACECombatMode::NonCombat);
+					Want += bCombat && bEnemy && Meters > 50.f && ModeOf(SB::Book().Shown(P).Kind) == Mode ? TEXT("1") : TEXT("0");
+				}
+				TestEqual(FString::Printf(TEXT("mode %d, enemy %d, %.0f m: spell, wand, melee, missile"), Mode, bEnemy, Meters), Flags({PSpell, PWand, PMelee, PMissile}), Want);
+				TestEqual(FString::Printf(TEXT("mode %d, enemy %d, %.0f m: Target Self, a buff, a spell not known: never"), Mode, bEnemy, Meters), Flags({PSelf, PBuff, PUnknown}), FString(TEXT("000")));
+			}
+		}
+	}
+	// Exactly at the server's limit: in; just past it: out.
+	SB::SetWorldForTests(World(int32(ACECombatMode::Magic), 50.f));
+	TestEqual(TEXT("at 50 m (the limit): clear"), Flags({PSpell, PWand}), FString(TEXT("00")));
+	SB::SetWorldForTests(World(int32(ACECombatMode::Magic), 50.05f));
+	TestEqual(TEXT("at 50.05 m: red"), Flags({PSpell, PWand}), FString(TEXT("11")));
+	// An unknown velocity or spellcraft: no shade.
+	{
+		SB::FWorld W = World(int32(ACECombatMode::Magic), 60.f);
+		W.Range.CasterItem.bKnown = false;
+		SB::SetWorldForTests(W);
+		TestEqual(TEXT("the caster not appraised yet: the wand slot not shaded, the spell slot shaded"), Flags({PSpell, PWand}), FString(TEXT("10")));
+		W = World(int32(ACECombatMode::Missile), 60.f);
+		W.Range.LauncherItem.bKnown = false;
+		SB::SetWorldForTests(W);
+		TestEqual(TEXT("the launcher not appraised yet: not shaded"), Flags({PMissile}), FString(TEXT("0")));
+	}
+	// Melee without Use Charge Attack: never.
+	{
+		SB::FWorld W = World(int32(ACECombatMode::Melee), 60.f);
+		W.Range.bCharge = false;
+		SB::SetWorldForTests(W);
+		TestEqual(TEXT("melee without Use Charge Attack at 60 m: clear"), Flags({PMelee}), FString(TEXT("0")));
+	}
+	// A slot drawn not available (busy): no shade.
+	{
+		SB::FWorld W = World(int32(ACECombatMode::Magic), 60.f);
+		W.bBusy = true;
+		SB::SetWorldForTests(W);
+		TestEqual(TEXT("busy (drawn not available): clear"), Flags({PSpell, PWand}), FString(TEXT("00")));
+	}
+	// Another page: the flags are for the page shown.
+	SB::SetWorldForTests(World(int32(ACECombatMode::Magic), 60.f));
+	TestTrue(TEXT("magic at 60 m: the spell red"), SB::IsRangeOutAt(PSpell));
+	SB::SetPage(1, TEXT("test"));
+	TestFalse(TEXT("another page: not red"), SB::IsRangeOutAt(PSpell));
+	SB::SetPage(0, TEXT("test"));
+
+	// A pass with unchanged distances repaints no slot; a change repaints only the slots whose flag changed.
+	SB::SetWorldForTests(World(int32(ACECombatMode::Magic), 60.f));
+	int32 Repaints = SB::RangeRepaintsForTests();
+	SB::SetWorldForTests(World(int32(ACECombatMode::Magic), 61.f));
+	SB::RunPassForTests();
+	SB::RunPassForTests();
+	TestEqual(TEXT("unchanged flags: no slot repainted"), SB::RangeRepaintsForTests(), Repaints);
+	SB::SetWorldForTests(World(int32(ACECombatMode::Magic), 10.f));
+	TestEqual(TEXT("in range again: the two slots repainted"), SB::RangeRepaintsForTests(), Repaints + 2);
+
+	// The option: off clears every flag at once and the pass does no range work; on again shades at the next pass.
+	SB::SetWorldForTests(World(int32(ACECombatMode::Magic), 60.f));
+	TestEqual(TEXT("on: red"), Flags({PSpell, PWand}), FString(TEXT("11")));
+	Repaints = SB::RangeRepaintsForTests();
+	SB::SetRangeIndicator(false);
+	TestEqual(TEXT("off: clear at once"), Flags({PSpell, PWand}), FString(TEXT("00")));
+	TestEqual(TEXT("off: the two slots repainted"), SB::RangeRepaintsForTests(), Repaints + 2);
+	const int32 Work = SB::RangeWorkForTests();
+	SB::SetWorldForTests(World(int32(ACECombatMode::Magic), 60.f));
+	SB::RunPassForTests();
+	TestEqual(TEXT("off: the pass does no range work"), SB::RangeWorkForTests(), Work);
+	TestEqual(TEXT("off: clear"), Flags({PSpell, PWand}), FString(TEXT("00")));
+	bool bSaved = true;
+	TestTrue(TEXT("off: saved"), GConfig->GetBool(TEXT("Personal.UI"), TEXT("ShortcutRangeIndicator"), bSaved, GGameUserSettingsIni) && !bSaved);
+	SB::SetRangeIndicator(true);
+	TestEqual(TEXT("on again: not before the next pass"), Flags({PSpell, PWand}), FString(TEXT("00")));
+	SB::RunPassForTests();
+	TestEqual(TEXT("on again: red at the next pass"), Flags({PSpell, PWand}), FString(TEXT("11")));
+	TestTrue(TEXT("on: saved"), GConfig->GetBool(TEXT("Personal.UI"), TEXT("ShortcutRangeIndicator"), bSaved, GGameUserSettingsIni) && bSaved);
+	// Config's Defaults: on.
+	SB::SetRangeIndicator(false);
+	TestTrue(TEXT("Defaults: turned on"), SB::SetRangeDefault() && SB::RangeIndicator());
+	TestFalse(TEXT("Defaults again: no change"), SB::SetRangeDefault());
+	// Read back from the settings file (a write empties the options' cache: the next read is the file's).
+	SB::SetRangeIndicator(false);
+	TestFalse(TEXT("read back: off"), SB::RangeIndicator());
+	SB::SetRangeIndicator(true);
+	// Config: the check box last in Shortcut Menu Options, on.
+	if (FSlateApplication::IsInitialized())
+	{
+		const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::Config);
+		const FIntRect* Track = Page->GetPlaced().Find(TEXT("content:slider track Autofill Spirit Below"));
+		const FIntRect* Range = Page->GetPlaced().Find(TEXT("content:toggle Shortcut Range Indicator"));
+		TestTrue(TEXT("Config: Shortcut Range Indicator after Autofill Spirit Below (32 under its track)"), Track && Range && Range->Min.Y - Track->Min.Y == 47 + 10 - 25);
+		TestTrue(TEXT("Config: on"), Page->GetCheck(TEXT("Shortcut Range Indicator")) && Page->GetCheck(TEXT("Shortcut Range Indicator"))->IsChecked());
+	}
+	return true;
+}
+
+// Pictures (-RenderOffscreen): a row with two spell slots, two wand spell slots, two melee and two missile slots, the first of each pair in
+// range and the second out of range, each drawn in its own mode (put together in one picture), against Reference/<step>/ShortcutBars_Range.png.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutRangePicturesTest, "ACE.Personal.UI.ShortcutBars.RangePictures",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIShortcutRangePicturesTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIShortcutRangeTests;
+	using namespace PersonalUIShortcuts;
+	if (GUsingNullRHI || !FApp::CanEverRender())
+	{
+		AddInfo(TEXT("No renderer (-nullrhi): pictures skipped."));
+		return true;
+	}
+	FBarsFixture F(TEXT("PersonalUIShortcutRangePictures"));
+	SetSpells();
+	SB::SetOpacityLive(100);
+	SB::SaveOpacity();
+	PersonalUIInterfaceLook::SetBackground(0);
+	const FString Out = PictureDir() / TEXT("ShortcutBars");
+	const TCHAR* Name = TEXT("ShortcutBars_Range");
+	FPersonalUIDesk& Desk = PersonalUIWindows::Desk();
+	const EKind Kinds[] = {EKind::Spell, EKind::Spell, EKind::Wand, EKind::Wand, EKind::Melee, EKind::Melee, EKind::Missile, EKind::Missile};
+	for (const int32 Step : PersonalUITestSteps::Steps())
+	{
+		const FString At = FString::Printf(TEXT("%d%%"), Step);
+		PersonalUIScale::SetTestStep(Step);
+		const FIntPoint Screen(Css(900.f, Step), Css(300.f, Step));
+		Desk.SetScreen(Screen, Step);
+		Desk.Options = FPersonalUIDeskOptions();
+		PersonalUIWindows::CloseAll();
+		Desk.SetSaved(SB::MainId, nullptr);
+		Desk.SetSaved(SB::AuxId, nullptr);
+		SB::SetRows(1);
+		SB::SetPage(0, TEXT("picture"));
+		for (int32 P = 0; P < Places; ++P)
+		{
+			SB::Clear(P, TEXT("picture"));
+		}
+		for (int32 C = 0; C < UE_ARRAY_COUNT(Kinds); ++C)
+		{
+			const int32 P = PlaceOf(0, C);
+			switch (Kinds[C])
+			{
+			case EKind::Spell: SB::Bind(P, FSlot::MakeSpell(RangeSpell, TEXT("Test Bolt"), 0), TEXT("picture")); break;
+			case EKind::Wand: SB::BindWand(P, TEXT("picture")); break;
+			default: SB::Bind(P, FSlot::MakeAttack(Kinds[C] == EKind::Missile, HeightMedium), TEXT("picture")); break;
+			}
+		}
+		SB::SetWorldForTests(World(int32(ACECombatMode::Magic), 10.f));
+		SB::SyncWindowsForTests();
+		PersonalUIWindows::Close(SB::AuxId, TEXT("picture"));
+		Desk.MoveTo(SB::MainId, FIntPoint(Css(24.f, Step), Css(24.f, Step)));
+		PersonalUIWindows::SetPinned(SB::MainId, false);
+		const TSharedPtr<SPersonalUIShortcutBar> Bar = BarOf(SB::MainId);
+		if (!TestTrue(At + TEXT(": the Shortcut Menu is there"), Bar.IsValid()))
+		{
+			continue;
+		}
+		const TSharedRef<SWidget> Scene = SNew(SOverlay)
+			+ SOverlay::Slot()[SNew(SBorder).BorderImage(&Ground()).Padding(0.f)]
+			+ SOverlay::Slot()[DeskRoot()];
+		Render(Scene, Screen);
+		FPicture Whole = Render(Scene, Screen);
+		// Each slot as its own mode draws it: in range (the first of a pair) at 10 m, out of range (the second) at 60 m.
+		for (const int32 Mode : {int32(ACECombatMode::Magic), int32(ACECombatMode::Melee), int32(ACECombatMode::Missile)})
+		{
+			for (const bool bOut : {false, true})
+			{
+				SB::SetWorldForTests(World(Mode, bOut ? 60.f : 10.f));
+				Render(Scene, Screen);
+				const FPicture Shot = Render(Scene, Screen);
+				for (int32 C = 0; C < UE_ARRAY_COUNT(Kinds); ++C)
+				{
+					if (ModeOf(Kinds[C]) != Mode || (C % 2 == 1) != bOut)
+					{
+						continue;
+					}
+					const TSharedPtr<SPersonalUIShortcutSlot> S = Bar->GetSlot(PlaceOf(0, C));
+					if (!TestTrue(FString::Printf(TEXT("%s: slot %d is there and available"), *At, C + 1), S.IsValid() && S->IsReadyLook()))
+					{
+						continue;
+					}
+					TestEqual(FString::Printf(TEXT("%s: slot %d %s"), *At, C + 1, bOut ? TEXT("shaded") : TEXT("clear")), SB::IsRangeOutAt(PlaceOf(0, C)), bOut);
+					const FIntRect Rc = RectOf(S);
+					for (int32 Y = FMath::Max(0, Rc.Min.Y); Y < FMath::Min(Whole.H, Rc.Max.Y); ++Y)
+					{
+						for (int32 X = FMath::Max(0, Rc.Min.X); X < FMath::Min(Whole.W, Rc.Max.X); ++X)
+						{
+							Whole.Pixels[Y * Whole.W + X] = Shot.Pixels[Y * Shot.W + X];
+						}
+					}
+				}
+			}
+		}
+		const int32 M = Css(24.f, Step);
+		const FIntRect Box = Desk.Rect(SB::MainId);
+		const FPicture Client = Crop(Whole, FIntRect(Box.Min - FIntPoint(M, M), Box.Max + FIntPoint(M, M)));
+		const FString Base = Out / FString::Printf(TEXT("%d/%s"), Step, Name);
+		TestTrue(At + TEXT(": the picture saved"), SavePng(Base + TEXT(".png"), Client));
+		PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Name, Client, Base);
+		SB::SetWorldForTests({});
+	}
+	return true;
+}
+
 #endif

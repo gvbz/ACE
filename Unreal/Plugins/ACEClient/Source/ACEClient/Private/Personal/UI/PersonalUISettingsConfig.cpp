@@ -5,6 +5,7 @@
 #include "Personal/UI/PersonalUISettings.h"
 #include "Personal/UI/PersonalUISettingsSave.h"
 #include "Personal/UI/PersonalUITerrainOverlay.h"
+#include "Personal/UI/PersonalUIShortcutBars.h"
 #include "Personal/PersonalFarTerrain.h"
 #include "Personal/PersonalSkyHorizon.h"
 #include "Sky/ACELegionsSky.h"
@@ -761,6 +762,8 @@ void Defaults(const TCHAR* Source)
 	Set += PersonalUIScale::SetDefault() ? 1 : 0;
 	// Plan 47: the four terrain options as at first (Compass on, Map page off).
 	Set += PersonalUITerrain::Defaults(Source);
+	// Plan 50: Shortcut Range Indicator on.
+	Set += PersonalUIShortcutBars::SetRangeDefault() ? 1 : 0;
 	// Interface v179 fixes: the five AC2 artwork options off, as his DefaultsVideo (also one not available now).
 	for (const TCHAR* Key : ArtworkKeys)
 	{

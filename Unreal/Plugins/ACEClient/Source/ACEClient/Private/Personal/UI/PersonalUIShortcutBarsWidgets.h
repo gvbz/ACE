@@ -320,6 +320,8 @@ public:
 	 * 45% in its place for 0.2 seconds after its key stopped the macro.
 	 * After-merge build 4a (gvbz, 2026-12-02): a press on the running macro's slot stops the macro at the press, drag or not; the slot is red
 	 * while that button is held (not while it is dragged), and the release never starts the macro again.
+	 * Plan 50 (gvbz, 2026-12-12): the same red, steady, on an attack slot out of range of the selected enemy
+	 * (PersonalUIShortcutBars::IsRangeOutAt), under the key label and the height's letter.
 	 */
 	bool MacroShade(FLinearColor& Out) const;
 	/** The tooltip's title and lines. */

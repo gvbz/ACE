@@ -175,4 +175,39 @@ bool FPersonalTestRunHideDevDashboardTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The plugin it closes"), FString(PersonalDevServiceHide::PluginId), FString(TEXT("devdash")));
 	return true;
 }
+
+// Range shading fixes (2026-12-13): the hide closes the dashboard only when it opens by itself at the start of a run; opened by the user
+// (a key or mouse button press just before: the plugin bar, its key, the Plugin Manager) it stays open and the hide ends.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalTestRunHideDevDashboardStartTest, "ACE.Personal.TestRun.HideDevDashboardStart",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalTestRunHideDevDashboardStartTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalDevServiceHide;
+	{
+		FWatch W;
+		TestTrue(TEXT("closed: nothing to do"), Decide(false, false, 10.0, -1.0, W) == EStep::Watch);
+		TestTrue(TEXT("open by itself at the login: closed"), Decide(true, false, 11.0, -1.0, W) == EStep::Close);
+		TestTrue(TEXT("open by itself on entering the world: closed"), Decide(true, true, 20.0, 12.0, W) == EStep::Close);
+		TestTrue(TEXT("the entry into the world is noted"), FMath::IsNearlyEqual(W.InWorldAt, 20.0));
+		TestTrue(TEXT("open by itself 15 s into the world: still closed"), Decide(true, true, 35.0, 30.0, W) == EStep::Close);
+		TestTrue(TEXT("after the start (15 s in the world): the hide ends"), Decide(false, true, 35.1, 30.0, W) == EStep::Stop);
+	}
+	{
+		FWatch W;
+		Decide(false, true, 100.0, -1.0, W);
+		TestTrue(TEXT("a click 0.2 s before (the plugin bar): the user's, it stays open, the hide ends"), Decide(true, true, 102.0, 101.8, W) == EStep::Stop);
+	}
+	{
+		FWatch W;
+		TestTrue(TEXT("a key 1.0 s before: the user's"), Decide(true, false, 50.0, 49.0, W) == EStep::Stop);
+		FWatch W2;
+		TestTrue(TEXT("a press 1.5 s before: not the user's, closed"), Decide(true, false, 50.0, 48.5, W2) == EStep::Close);
+	}
+	{
+		FWatch W;
+		Decide(false, true, 100.0, -1.0, W);
+		TestTrue(TEXT("long after the start, even with no press: left as it is"), Decide(true, true, 200.0, -1.0, W) == EStep::Stop);
+	}
+	return true;
+}
 #endif

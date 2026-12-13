@@ -874,6 +874,16 @@ A new look and new windows for the whole game screen, drawn by the fork's own co
 - Interface Scale: any whole percent from 80 to 120. With no saved value, the first start picks 80, 100 or 120 % from the monitor's height. The art is made at 80, 100 and 120 % and resampled between them. Character, Config and Keybinds keep their place after a settings change.
 - Keybinds page: the new key set (version 8) with its own key files; retail key files are loaded in the retail keyboard window with the interface off.
 
+### Range shading
+
+Added 2026-12-13. With a monster selected in a combat mode, an attack slot of the Shortcut Menu (spell, wand spell, melee, missile) that cannot reach it in that mode turns the red of a pressed macro's slot. The option `Shortcut Range Indicator` on the Config page turns it off (on by default). The rules are the server's, in `PersonalUIRange.*`:
+
+- Spells and wand spells: the distance without height, center to center, against the spell's base range plus the trained skill times the spell's range per point, capped at 75 m. A wand spell uses the wand's spellcraft, or the buffed skill without one. Fellowship spells are never shaded.
+- Missiles: the distance with height against the launcher's range, and the server's arrow arc from the shooter's height to the slot's attack height on the target. With fast missiles on, a slot may turn red early, never late.
+- Melee: only with `Use Charge Attack` on, past 15 m between the two bodies.
+
+The held wand or launcher is appraised once, quietly, when its details are not known yet. The console line `personal.UI.Shortcuts range` prints each slot's judgment. In the same change, the Development Dashboard is hidden only at the start of a test run, so it stays open after a click. Tests: `PersonalUIRangeTests.cpp`, `PersonalUIShortcutBarsTests.cpp`, `PersonalDevServiceTests.cpp`.
+
 ### Files
 
 - Own code: `Private/Personal/UI/` (343 files), tests `Private/Tests/Personal/PersonalUI*Tests.cpp` (64 files), art, fonts and layout data `Data/Personal/UI`, the atlas places `Data/Personal/Atlas`.

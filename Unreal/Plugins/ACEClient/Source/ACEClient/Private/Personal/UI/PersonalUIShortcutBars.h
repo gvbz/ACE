@@ -4,6 +4,7 @@
 #include "ACEInputBindings.h"
 #include "ACETypes.h"
 #include "Personal/UI/PersonalUIShortcutModel.h"
+#include "Personal/UI/PersonalUIRange.h"
 
 class APlayerController;
 class SConstraintCanvas;
@@ -111,6 +112,22 @@ namespace PersonalUIShortcutBars
 	 */
 	bool CooldownTimers();
 	void SetCooldownTimers(bool bOn);
+	/**
+	 * Plan 50 (gvbz, 2026-12-12): Shortcut Range Indicator ([Personal.UI] ShortcutRangeIndicator, on by default, per computer; the Shortcut
+	 * Menu only). On, while an enemy is selected in a combat mode, an attack slot of the page shown whose action cannot reach it has the
+	 * pressed macro's red shade (PersonalUIRange.h). Off, no slot is shaded, no distance is worked out and no quiet appraisal is asked.
+	 */
+	bool RangeIndicator();
+	void SetRangeIndicator(bool bOn);
+	/** Config's Defaults: the option on. True when it changed. */
+	bool SetRangeDefault();
+	/** Plan 50: the slot at a place of the page shown is out of range now (the flag set by the 0.15 s pass). */
+	bool IsRangeOutAt(int32 Place);
+	/** Plan 50: the pass's range work (tests): how many passes judged slots, and how many slots were repainted for a changed flag. */
+	int32 RangeWorkForTests();
+	int32 RangeRepaintsForTests();
+	/** Plan 50: personal.UI.Shortcuts range: the mode, the target, the three distances and each showing attack slot's limit and flag. */
+	FString DescribeRange();
 
 	/**
 	 * After-merge build 4b: Autofill Spirit Below ([Personal.UI] AutofillSpiritBelow, 1 to 49, 10 by default, per computer): Autofill Spirit
@@ -258,6 +275,8 @@ namespace PersonalUIShortcutBars
 		int32 Selected = 0;
 		bool bSelectedEnemy = false;
 		double SelectedAttackAt = 0.0;
+		/** Plan 50: the range facts (filled only with Shortcut Range Indicator on, in a combat mode, with an enemy selected). */
+		PersonalUIRange::FFacts Range;
 	};
 	/** Automation build B: an item is carried (in the world the rules read: owned, worn or in the packs, not offered in a trade). */
 	bool IsCarried(int32 Guid);
