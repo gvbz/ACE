@@ -8,6 +8,17 @@ with a few added options. The original README is in the repository root.
 - `master` matches Thwargle's repository.
 - `gvbz` has the changes below, on top of client v179 (2026.12.09.179). The v158 changes are part of Thwargle's client since v159 (pull request #1), and Max Fog Distance with the Far Terrain Horizon band since v164 (pull request #2), with his later changes.
 
+## Changes in v179
+
+- New interface: a new look and new windows for the whole game screen,
+  in place of the retail windows: one main menu window with Backpack,
+  Community, Spells, Character, Quests, World and Settings, pack
+  windows, the Shortcut Menu and Auxiliary Menu with macros and
+  automation functions, chat windows, a Compass and a Map, and a size
+  of its own (Interface Scale, 80 to 120 %). Turn it on with the
+  `New Interface` entry in Manage Plugins (off by default); turning it
+  off brings back the retail windows.
+
 ## Changes in v163
 
 - Fog Colors by Weather: with `Use imported AC2 sky` on, the fog at

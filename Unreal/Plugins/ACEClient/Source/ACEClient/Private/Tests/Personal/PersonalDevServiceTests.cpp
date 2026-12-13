@@ -2,6 +2,7 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
 #include "Personal/PersonalDevService.h"
+#include "Personal/PersonalDevServiceHide.h"
 #include "Mods/ACEPluginSubsystem.h"
 #include "Dom/JsonObject.h"
 #include "HAL/IConsoleManager.h"
@@ -154,6 +155,24 @@ bool FPersonalDevServiceTest::RunTest(const FString& Parameters)
 	SizeFactor->Set(SavedSize + 1.f);
 	TestEqual(TEXT("After the test, code can set the variable"), SizeFactor->GetFloat(), SavedSize + 1.f);
 	Restore(SizeFactor, FString::SanitizeFloat(SavedSize), SavedSizeFlags);
+	return true;
+}
+
+// -PersonalHideDevDashboard for test runs: read from the command line, case ignored, nothing else counts.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalTestRunHideDevDashboardTest, "ACE.Personal.TestRun.HideDevDashboard",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalTestRunHideDevDashboardTest::RunTest(const FString& Parameters)
+{
+	using PersonalDevServiceHide::IsWanted;
+	TestTrue(TEXT("The argument alone"), IsWanted(TEXT("-PersonalHideDevDashboard")));
+	TestTrue(TEXT("Among other arguments"), IsWanted(TEXT("-nohmd -PersonalLogin=\"a b/c\" -PersonalHideDevDashboard -windowed")));
+	TestTrue(TEXT("Case ignored"), IsWanted(TEXT("-personalhidedevdashboard")));
+	TestFalse(TEXT("No argument"), IsWanted(TEXT("-nohmd -PersonalLogin=\"a/b\" -PersonalCharacter=Hero")));
+	TestFalse(TEXT("Empty command line"), IsWanted(TEXT("")));
+	TestFalse(TEXT("No command line"), IsWanted(nullptr));
+	TestFalse(TEXT("A longer name"), IsWanted(TEXT("-PersonalHideDevDashboardX")));
+	TestFalse(TEXT("Inside another argument's value"), IsWanted(TEXT("-PersonalCharacter=PersonalHideDevDashboard")));
+	TestEqual(TEXT("The plugin it closes"), FString(PersonalDevServiceHide::PluginId), FString(TEXT("devdash")));
 	return true;
 }
 #endif

@@ -32,6 +32,7 @@ public class ACEClient : ModuleRules
 		});
 		PrivateDependencyModuleNames.AddRange(new string[] { "RenderCore", "RHI", "HTTP", "XmlParser", "AssetRegistry", "ACERetailRender", "PhysicsCore", "Chaos" });
 		AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL", "ICU", "Expat");
+		PrivateIncludePathModuleNames.Add("WebBrowser"); DynamicallyLoadedModuleNames.Add("WebBrowser"); // personal: new-interface
 		if (Target.Platform == UnrealTargetPlatform.Linux)
 		{
 			AddEngineThirdPartyPrivateStaticDependencies(Target, "SDL3");

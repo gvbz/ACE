@@ -1,4 +1,5 @@
 #include "Personal/PersonalOptionCheckBox.h"
+#include "Personal/UI/PersonalUISettingsConfig.h"
 #include "ACEHoverTooltipWidget.h"
 #include "ACERuntimeOptions.h"
 #include "Blueprint/WidgetTree.h"
@@ -36,5 +37,7 @@ void UPersonalOptionCheckBox::Changed(bool bChecked)
 		{
 			GConfig->Flush(false, GGameUserSettingsIni);
 		}
+		// Fixes after build 1: an open Config page shows Apply and Reset for the new value.
+		PersonalUISettingsConfig::NoteLiveChanged();
 	}
 }

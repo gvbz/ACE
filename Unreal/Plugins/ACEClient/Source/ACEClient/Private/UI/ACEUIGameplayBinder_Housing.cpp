@@ -61,6 +61,7 @@ void UACEUIGameplayBinder::RefreshHouseOffer()
 			else PostInventorySystemMessage(TEXT("Cannot split the stack for dwelling costs"));
 		}
 	}
+	{ bool PersonalHideHouseOverlays(UACEUIGameplayBinder*); if (PersonalHideHouseOverlays(this)) return; } // personal: new-interface
 	Manager->SetElementVisibleByName(TEXT("HouseBuyPage"),!bHouseRentTab);
 	Manager->SetElementVisibleByName(TEXT("HouseMaintenancePage"),bHouseRentTab);
 	ApplyPanelTabChrome(TEXT("HouseBuyTab"),!bHouseRentTab);

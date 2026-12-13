@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 
+class AACEPlayerController;
 class USpringArmComponent;
 
 /** Personal camera changes: adjustable height, optional free zoom limit, optional saved position. */
@@ -35,4 +36,26 @@ namespace PersonalCamera
 
 	/** Call every frame. Saves distance and pitch once they stop changing (Save Camera Position on). */
 	void Update(const USpringArmComponent* Boom, float UserArmLength, float ScaleCm, bool bSpecialView, float DeltaSeconds);
+
+	/** The world's "over UI" for the camera buttons (UpdateMouseLook). Behind a new-interface ConfirmWindow: PersonalUIModalCamera::OverUI. */
+	bool OverUIForMouseLook(bool bOverUI, const AACEPlayerController* PC);
+
+	/** The left press PollObjectClick acts on, and the run forward with both buttons, with the new interface: PersonalUIMouseLook::LeftPress. */
+	bool LeftPressForMouseLook(const AACEPlayerController* PC, bool bLeftPressed, bool bMouseLookActive, bool bInstantMouseLookHeld, bool& bMouseForwardActive);
+
+	/** The "over UI" that stops the wheel zoom (ApplyCameraWheelZoom). With the new interface: PersonalUIWheel::OverUIForZoom. */
+	bool OverUIForWheelZoom(bool bOverUI);
+
+	/**
+	 * Interface v179 fixes (gvbz, 2026-12-10): UpdateDesktopWorldView's SetDesktopWorldViewEnabled. His v171 3D view resize (the SmartBox
+	 * and its resize bars, the inset world view) is off while the new interface is applied: bGameplay, and false then. The world view
+	 * fills the screen, no bars, no edge drag; his stored view size is not written while it is off (SaveFloatyLayout skips it).
+	 */
+	bool DesktopWorldView(bool bGameplay);
+
+	/**
+	 * The world hover name (PollObjectHover). With the new interface: PersonalUIHud::TakeHoverName (the own one-line tooltip, none with
+	 * Display 3D Tooltips off); true then, and retail's tooltip stays hidden. Defined in PersonalUIHudRetail.cpp.
+	 */
+	bool HoverName(const AACEPlayerController* PC, const FString& Name, FVector2D CursorPixels);
 }

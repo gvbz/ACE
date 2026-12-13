@@ -194,6 +194,7 @@ void FACESession::SendVRSubscriptions()
 	if (bLocalVRFeedback)
 		Features = (SupportsHealthFeedback() ? 1u : 0u) | (SupportsVRRecovery() ? 2u : 0u)
 			| (SupportsVRCasting() ? 4u : 0u) | ((VRCapabilities & 8192u) ? 8u : 0u);
+	{ uint32 PersonalHealthBarsSubscription(bool, uint32); Features |= PersonalHealthBarsSubscription(bLocalVRFeedback, VRCapabilities); } // personal: new-interface
 	if (SupportsVRPoses() && (VRCapabilities & 131072u))
 		Features |= 16u | ((VRCapabilities & 32768u) ? 32u : 0u);
 	if (SupportsUniformVRMovement()) Features |= ACEVRLocomotion::Subscription;

@@ -1,4 +1,4 @@
-# Plan history (gvbz at 33e0a51f with the Development Dashboard, Fog Colors by Weather and Smooth light direction, plus the macOS build, client v179, 2026.12.09.179)
+# Plan history (gvbz with the Development Dashboard, Fog Colors by Weather, Smooth light direction and the new interface, plus the macOS build, client v179, 2026.12.09.179)
 
 How each change in this fork was built: files, settings, how it works, tests, measurements, what it depends on in Thwargle's client, and what is still open. One section per change, oldest first, then an idea that was tried and dropped. Screenshots of each change, on and off, are in [Comparisons.md](Comparisons.md).
 
@@ -845,6 +845,55 @@ No in-game check: every behavior change is inside a Linux or macOS `#if`, and th
 ### Depends on (Thwargle's code)
 
 The Linux profile code in `ACELoginSettings.cpp` and `ACELoginLobby.cpp`, and the Android and Linux DAT folder in `UACEDatSubsystem::Initialize`.
+
+## 12. New interface
+
+| | |
+|---|---|
+| Merged | 2026-12-12, client v179, in the commit that added this section |
+| Setting | The `New Interface` entry in Manage Plugins (off by default). `Interface Scale` on the new Config page (80 to 120 %) |
+| Needs | Nothing else. Turning it off brings back the retail windows and the plugins it turned off |
+
+### What it does
+
+A new look and new windows for the whole game screen, drawn by the fork's own code in place of the client's retail windows. It is a built-in entry of the client's plugin list, `New Interface`: while it is on, its own key set is active, the retail windows it replaces are hidden, and Thwargle's Waypoint, Action Deck and Third Eye plugins (and a Global Inventory plugin, if one is installed) are off, because the new windows take over their functions. Turning it off is the reverse, and each plugin returns to the state it had before. The switch waits while a vendor, trade, loot or salvage window is open. The chat system, the game's rules and the server messages stay the client's; the new windows read the client's state and call its own actions.
+
+### Main parts
+
+- Main menu window: one window with a row of sections and a row of pages: Backpack; Community (Allegiance, Fellowship, Friends, Squelch); Spells (Spellbook, Components); Character (Attributes, Skills, Titles, Information, Cantrips, Luminance); Quests (Contracts, Journal, Books); World (Map, Atlas, House); Settings (Game Play, Character, Chat, Config, Keybinds). Each section has a key; Shift and click opens a section in a second window. Windows can be moved, resized, pinned (only the page shows) and snapped to each other.
+- Backpack and pack windows: the Backpack page with the character model, the equipment slots and the packs; each pack can also be shown in a window of its own. Inventory sort, pack names, item counts and a split window for stacks.
+- Shortcut Menu and Auxiliary Menu: the Shortcut Menu is a bar of 12 slots in 1 to 4 rows and 8 pages, for items, spells, attacks, target self and macros, kept per server and character. The Auxiliary Menu shows the server's shortcuts 1 to 16. A macro window edits macros with the Action Deck's command syntax and assigns functions to slots: Buff Sequence (casts the self buffs that follow on the page), Health, Stamina and Mana Recovery, Auto Combine of partial stacks, ammunition for missile weapons, summoning essences with Autocast and Autofill Spirit, and Find Target, which watches for named objects as Third Eye does.
+- Chat: a main chat window and chat windows 1 to 4, with a right-click list, a copy menu, Minimize and an option to hide the inputs. They show the client's stored chat lines and send through the client's own chat.
+- On-screen pieces: the vitals in four forms, the target bar in the retail toolbar's layout, the combat bar and jump meter, health bars above monsters the character attacked (option, off by default), the plugin bar in the new look (it lists the client's plugins and calls the client's plugin actions), and the key command Hide UI for screenshots.
+- Map, Atlas and Compass: the Map page shows the world map with Waypoint's marks, routes and destinations, zoomed with the wheel and panned by dragging; the Atlas page lists the bundled places (a copy of the GoArrow place list, with its license) and places the player imports. The Compass replaces the retail radar: a round map in a gold ring that follows the character, with the live objects, the coordinates, an arrow and the distance to the destination. Impassable terrain in red and contour lines are options for the Compass and the Map.
+- Wiki window: an optional window that shows a self-hosted wiki in the engine's browser (option on the Config page, off by default; only private network addresses are taken).
+- Autopack: rules that put items into chosen packs (up to 256 rules of up to 8 conditions each), with a window to edit them and an import of `.utl` rule files.
+- Item database and Global Inventory: every character's items are saved with their appraised details and kept current; the Global Inventory window searches and filters them across characters. A Virindi item database can be imported.
+- Housing windows: the House window for the covenant crystal (Buy and Maintenance) in the vendor window's look; every press is the client's own housing step.
+- Server windows in the new look: vendor, trade, loot, salvage, confirmations and questions, the barber and chess.
+- Interface Scale: any whole percent from 80 to 120. With no saved value, the first start picks 80, 100 or 120 % from the monitor's height. The art is made at 80, 100 and 120 % and resampled between them. Character, Config and Keybinds keep their place after a settings change.
+- Keybinds page: the new key set (version 8) with its own key files; retail key files are loaded in the retail keyboard window with the interface off.
+
+### Files
+
+- Own code: `Private/Personal/UI/` (343 files), tests `Private/Tests/Personal/PersonalUI*Tests.cpp` (64 files), art, fonts and layout data `Data/Personal/UI`, the atlas places `Data/Personal/Atlas`.
+- T edits, marked `// personal: new-interface`: 43 lines in 18 of Thwargle's files. Most are one include and one call into own code: the plugin entry in `UACEPluginSubsystem::Discover`, the key actions in `ACEInputBindings.cpp`, the replaced windows and panel keys in `ACEUIGameplayBinder*.cpp` (14 lines in `ACEUIGameplayBinder.cpp`), mouse look, wheel zoom, the hover name and the 3D view in `ACEPlayerController.cpp` (6), the plugin bar's visibility in `ACEPluginDesktop.cpp`, the two options in `ACERuntimeOptions.h`, and the engine's web browser module in `ACEClient.Build.cs` (for the wiki window).
+
+### Tests
+
+`ACE.Personal` (553 tests with `-nullrhi`), and `ACE.Personal.UI` (515 tests with `-RenderOffscreen`) at 80, 90, 100, 110 and 120 %. The picture tests compare the windows with reference pictures that are not in the repository; without them they skip. Thwargle's groups as before: `ACE.Plugins` 95 of 100 (the five failures are his known ones), the weather and sky tests with his known `ACE.RetailParity.Weather` failure, and the launcher and login tests.
+
+### Checked
+
+In game on a local ACE server, in the editor's game mode after each part, and in a packaged client of the merged tree (2026-12-12).
+
+### Baseline
+
+Not measured as a separate row. The Map and the Compass build their terrain layers on a worker thread.
+
+### Depends on (Thwargle's code)
+
+The plugin registry (`UACEPluginSubsystem`), the retail UI binder (`UACEUIGameplayBinder`) and its window names, the session's objects and selection (`FACESession`), the client's chat lines and channels, Waypoint's places, routes and map functions (`ACEWaypoint`), the Action Deck's macro syntax, the item use and use-with calls, and the retail housing, vendor, trade and salvage steps.
 
 ## Abandoned
 

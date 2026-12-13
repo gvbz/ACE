@@ -32,6 +32,9 @@ public:
 	/** The world data, shared with the far scenery. Null until it is loaded; it loads when the far terrain is first shown. */
 	PersonalFarTerrainBake::FBakePtr GetBake() const { return Bake; }
 
+	/** The world's color picture (one texel a 24 m cell) once the far terrain has made its texture, else null. The new interface's map draws the same texture. */
+	UTexture2D* GetColorTexture() const { return ColorTexture; }
+
 	/** Landblocks of distant ground currently drawn around the player. */
 	int32 VisibleRadius() const;
 

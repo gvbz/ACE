@@ -8,6 +8,7 @@
 #include "Misc/Paths.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Layout/WidgetPath.h"
+#include "Personal/UI/PersonalNewInterfaceKeys.h" // personal: new-interface
 namespace ACEInputBindings
 {
 struct FBinding : FInputChord
@@ -17,7 +18,7 @@ struct FBinding : FInputChord
  FBinding(const FInputChord& Chord,const TArray<FKey>& Modifiers={}):FInputChord(Chord)
  {
   if(Key.IsValid())for(FKey Modifier:Modifiers)
-   if(Modifier.IsValid()&&Modifier.IsGamepadKey()&&Modifier.IsDigital()&&Modifier!=Key)ControllerModifiers.AddUnique(Modifier);
+   if(Modifier.IsValid()&&(Modifier.IsGamepadKey()||(!Modifier.IsMouseButton()&&!Modifier.IsModifierKey()&&!Modifier.IsTouch()))&&Modifier.IsDigital()&&Modifier!=Key)ControllerModifiers.AddUnique(Modifier); // personal: new-interface
   ControllerModifiers.Sort([](FKey A,FKey B){return A.GetFName().LexicalLess(B.GetFName());});
  }
  bool operator==(const FBinding& Other)const
@@ -155,6 +156,7 @@ const TArray<FAction>& Actions()
    Result.Emplace(SpellSlot(I),SpellLabels[I],TEXT("Combat"),MoveTemp(Keys),8);
   }
   Result.Append(ACERetailAdditionalActions());
+  Result.Append(PersonalNewInterfaceKeys::Actions()); // personal: new-interface
   // Keep the three retail mapping slots intact, including imported keymaps.
   const TMap<FKey,FKey> Controller={
    {EKeys::W,EKeys::Gamepad_LeftStick_Up},{EKeys::S,EKeys::Gamepad_LeftStick_Down},

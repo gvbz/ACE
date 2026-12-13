@@ -1577,6 +1577,7 @@ void UACEUIGameplayBinder::RefreshSalvageOverlays()
 		});
 		if (SalvageQueueGuids.IsEmpty()) SalvageMaterialType = 0;
 	}
+	{ bool PersonalHideSalvageOverlays(UACEUIGameplayBinder*); if (PersonalHideSalvageOverlays(this)) return; } // personal: new-interface
 	if (!Client || !Manager || !Canvas || OpenSalvageToolGuid == 0)
 	{
 		for (UBorder* B : SalvageItemSlots) { if (B) B->SetVisibility(ESlateVisibility::Collapsed); }

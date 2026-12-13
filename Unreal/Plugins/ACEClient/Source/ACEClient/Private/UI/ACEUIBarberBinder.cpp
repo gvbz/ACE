@@ -93,6 +93,7 @@ bool UACEUICharGenBinder::BuildBarberPreview(FACEWorldObject& Object) const
 
 void UACEUIGameplayBinder::RefreshBarber()
 {
+    { bool PersonalTakeBarber(UACEUIGameplayBinder*); if (PersonalTakeBarber(this)) return; } // personal: new-interface
     const auto S=Client?Client->GetSession():nullptr;
     if(!S || S->GetState()!=EACESessionState::InWorld || !S->IsBarberOpen())
     {

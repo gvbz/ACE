@@ -14,6 +14,7 @@
 
 void UACEUIGameplayBinder::RefreshServerPopup()
 {
+	{ bool PersonalTakeServerPopup(UACEUIGameplayBinder*); if (PersonalTakeServerPopup(this)) return; } // personal: new-interface
 	const auto Session = Client ? Client->GetSession() : nullptr;
 	// Action confirmations take precedence. Do not let an informational OK button
 	// hide a timed fellowship invitation or be mistaken for accepting it.

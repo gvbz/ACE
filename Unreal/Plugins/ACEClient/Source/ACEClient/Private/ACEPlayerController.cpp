@@ -423,6 +423,7 @@ bool AACEPlayerController::IsSessionDisconnected() const
 
 void AACEPlayerController::ShowLoginUI()
 {
+	if (const UWorld* W = GetWorld(); !W || W->bIsTearingDown) { return; } // personal: new-interface
 	// Deferred viewport retries can arrive after the character list. They must
 	// not put the account launcher back over the screen that replaced it.
 	if (DatCharSelectBinder || DatCharGenBinder || (Client &&
@@ -3949,7 +3950,7 @@ void AACEPlayerController::UpdateDesktopWorldView(bool bDesktop)
 	const bool bGameplay = bDesktop && DatGameplayBinder && Client && Client->GetSessionState() == EACESessionState::InWorld
 		&& GetGameInstance() && GetGameInstance()->GetNumLocalPlayers() == 1;
 	UACEUIElementManager* Manager = Client ? Client->GetUIElementManager() : nullptr;
-	if (Manager) Manager->SetDesktopWorldViewEnabled(bGameplay);
+	if (Manager) Manager->SetDesktopWorldViewEnabled(PersonalCamera::DesktopWorldView(bGameplay)); // personal: new-interface
 	if (bGameplay && Manager && DatCanvasWidget && DatCanvasWidget->IsInViewport() && DatCanvasWidget->IsVisible())
 	{
 		const FVector2D LocalSize = DatCanvasWidget->GetCachedGeometry().GetLocalSize();
@@ -4322,7 +4323,7 @@ void AACEPlayerController::UpdateMouseLook(float DeltaTime, USpringArmComponent*
             FMath::Abs(MX - MouseLookPressX) + FMath::Abs(MY - MouseLookPressY));
     }
     if (UpdateMouseButtons(bRightDown, bLeftDown,
-        bInputFocused, IsMouseOverBlockingUI() || (DatGameplayBinder
+        bInputFocused, PersonalCamera::OverUIForMouseLook(IsMouseOverBlockingUI(), this) || (DatGameplayBinder // personal: new-interface
             && (DatGameplayBinder->IsInventoryInteractionActive() || DatGameplayBinder->IsSpellDragActive()
                 || DatGameplayBinder->IsScrollbarDragActive()))))
     {
@@ -4571,7 +4572,7 @@ bool AACEPlayerController::IsUseMouseTurning() const
 
 void AACEPlayerController::ApplyCameraWheelZoom(float WheelDelta, bool bForwardHotkeys)
 {
-	if (FMath::IsNearlyZero(WheelDelta) || IsMouseOverBlockingUI()
+	if (FMath::IsNearlyZero(WheelDelta) || PersonalCamera::OverUIForWheelZoom(IsMouseOverBlockingUI()) // personal: new-interface
 		|| ACEInputBindings::IsEditing() || ACEInputBindings::IsTextEntryFocused()
 		|| (DatGameplayBinder && DatGameplayBinder->IsChatEntryFocused())
 		|| (GameHUDWidget && GameHUDWidget->IsChatEntryFocused()))
@@ -8733,6 +8734,7 @@ void AACEPlayerController::PollObjectHover()
 			|| DatGameplayBinder->IsPendingUseTargetCompatible(Target));
 	}
 
+	if (PersonalCamera::HoverName(this, Name, HoverCursorPixels)) { if (HoverTooltipWidget) HoverTooltipWidget->SetVisibility(ESlateVisibility::Collapsed); return; } // personal: new-interface
 	if (HoverTooltipWidget)
 	{
 		HoverTooltipWidget->SetTooltipText(Name);
@@ -8847,7 +8849,7 @@ void AACEPlayerController::PollObjectClick()
 		return;
 	}
 
-	const bool bLeft = WasInputKeyJustPressed(EKeys::LeftMouseButton);
+	const bool bLeft = PersonalCamera::LeftPressForMouseLook(this, WasInputKeyJustPressed(EKeys::LeftMouseButton), bMouseLookActive, bInstantMouseLookHeld, bMouseForwardActive); // personal: new-interface
 	if (!bLeft)
 	{
 		return;

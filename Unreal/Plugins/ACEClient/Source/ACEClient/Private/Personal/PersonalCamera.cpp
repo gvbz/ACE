@@ -1,4 +1,9 @@
 #include "Personal/PersonalCamera.h"
+#include "Personal/UI/PersonalNewInterface.h"
+#include "Personal/UI/PersonalUIModalCamera.h"
+#include "Personal/UI/PersonalUIMouseLook.h"
+#include "Personal/UI/PersonalUIWheel.h"
+#include "ACEPlayerController.h"
 #include "ACECameraRetail.h"
 #include "ACERuntimeOptions.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -86,5 +91,25 @@ namespace PersonalCamera
 		GConfig->Flush(false, GGameUserSettingsIni);
 		SavedDistance = Distance;
 		SavedPitch = Pitch;
+	}
+
+	bool OverUIForMouseLook(bool bOverUI, const AACEPlayerController* PC)
+	{
+		return PersonalUIModalCamera::OverUI(bOverUI, PC);
+	}
+
+	bool LeftPressForMouseLook(const AACEPlayerController* PC, bool bLeftPressed, bool bMouseLookActive, bool bInstantMouseLookHeld, bool& bMouseForwardActive)
+	{
+		return PersonalUIMouseLook::LeftPress(PC, bLeftPressed, bMouseLookActive, bInstantMouseLookHeld, bMouseForwardActive);
+	}
+
+	bool OverUIForWheelZoom(bool bOverUI)
+	{
+		return PersonalUIWheel::OverUIForZoom(bOverUI);
+	}
+
+	bool DesktopWorldView(bool bGameplay)
+	{
+		return bGameplay && !FPersonalNewInterface::IsActive();
 	}
 }

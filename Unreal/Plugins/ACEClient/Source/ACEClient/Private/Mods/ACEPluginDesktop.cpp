@@ -446,6 +446,7 @@ void SACEPluginDesktop::Refresh()
     FACEPluginStyle::Use(Host.Get());
     for(const auto& P:Host->Plugins)if(P->Enabled&&Host->WasPluginWindowOpen(P->Id)&&!Windows.Contains(ResolveWindowId(P->Id)))Open(P->Id);
     Windows.FindChecked(BarId).Widget->SetVisibility(Host->IsPluginBarVisible()?EVisibility::Visible:EVisibility::Collapsed);
+    { bool PersonalPluginBarReplaced(); const auto PersonalShown=[H=Host]{ return H.IsValid() && H->IsPluginBarVisible() && !PersonalPluginBarReplaced() ? EVisibility::Visible : EVisibility::Collapsed; }; const auto& PersonalBar=Windows.FindChecked(BarId).Widget; PersonalBar->SetVisibility(PersonalShown()); PersonalBar->SetVisibility(TAttribute<EVisibility>::CreateLambda(PersonalShown)); } // personal: new-interface
     Layout(Windows.FindChecked(BarId));
     const bool Horizontal=Host->IsPluginBarHorizontal();
     FString Next=(Horizontal?FString(TEXT("horizontal|")):FString(TEXT("vertical|")))+FString::FromInt(Host->GetPluginOrderRevision())+TEXT("|");TSet<FString> Enabled;
@@ -463,6 +464,7 @@ void SACEPluginDesktop::Refresh()
         if(Pin&&!IsOpen(TEXT("waypoint.dungeon")))Toggle(TEXT("waypoint.dungeon"));
         else if(!Pin&&IsOpen(TEXT("waypoint.dungeon")))Hide(TEXT("waypoint.dungeon"));
     }
+    if(bool PersonalWaypointArrowOff();PersonalWaypointArrowOff()){if(IsOpen(TEXT("waypoint.arrow")))Hide(TEXT("waypoint.arrow"),false);}else // personal: new-interface
     if(Host->ShouldShowWaypointArrow())
     {
         Enabled.Add(TEXT("waypoint.arrow"));

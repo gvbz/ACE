@@ -84,6 +84,7 @@ class ACECLIENT_API AACEPlayerController : public APlayerController
     friend class UACEUICharGenBinder;
     friend class UACEVideoSettingsWidget;
     friend class FACERetailCharacterCreationScreenTest;
+friend class FPersonalNewInterface; // personal: new-interface
 
 public:
     float GetJumpChargeFraction() const { return bJumpCharging ? FMath::Clamp(JumpChargeExtent,0.f,1.f) : 0.f; }

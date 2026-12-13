@@ -44,6 +44,7 @@ class UPersonalFarScenerySubsystem : public UWorldSubsystem
 	GENERATED_BODY()
 	friend class FPersonalFarSceneryDrawTest;
 	friend class FACELegionsSkyTest;
+	friend class FPersonalTestRunCommandsTest;
 public:
 	/** Seconds between placement, planning and near/far visibility updates. */
 	static constexpr float UpdateSeconds = 0.1f;

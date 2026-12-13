@@ -1,4 +1,5 @@
 #include "Mods/ACEPluginSubsystem.h"
+#include "Personal/UI/PersonalNewInterfacePlugin.h" // personal: new-interface
 #include "Mods/ACEPluginDesktop.h"
 #include "Mods/ACEPluginCatalog.h"
 #include "Mods/ACEPluginFiles.h"
@@ -564,6 +565,7 @@ void UACEPluginSubsystem::Discover()
         InitializeUCMSelection();
     }
     LoadWaypointArrowPreference();
+    PersonalNewInterfacePlugin::Register(*this); // personal: new-interface
     // Discovery must include disabled plugins too. Apply the allowance only to
     // enabled entries, preferring saved choices over newly installed defaults.
     const int32 Limit=GetEnabledPluginLimit();

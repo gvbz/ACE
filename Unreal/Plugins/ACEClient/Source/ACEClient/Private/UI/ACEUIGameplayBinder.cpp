@@ -81,6 +81,7 @@
 #include "Misc/FileHelper.h"
 #include "HAL/FileManager.h"
 #include "Templates/TypeHash.h"
+#include "Personal/UI/PersonalNewInterface.h" // personal: new-interface
 
 #include "Protocol/ACECharacterTitleNames.inl"
 
@@ -1932,6 +1933,7 @@ void UACEUIGameplayBinder::SetFloatyVisible(const FString& ElementName, bool bVi
 	{
 		return;
 	}
+	bVisible &= !FPersonalNewInterface::IsWindowReplaced(ElementName); // personal: new-interface
 	if (ElementName == TEXT("RootGameplay_FloatyCombatPanel_Field"))
 	{
 		auto* Deck = Client ? Client->GetGameInstance()->GetSubsystem<UACEActionDeckSubsystem>() : nullptr;
@@ -2061,6 +2063,7 @@ void UACEUIGameplayBinder::SanitizeFloatyPanelChrome()
 
 void UACEUIGameplayBinder::ShowPanelPage(const FString& PageElementName)
 {
+	if (FPersonalNewInterface::ShowPanelPage(this, PageElementName)) return; // personal: new-interface
 	if (ActivePanelPage == TEXT("BookPanel_Field") && PageElementName != ActivePanelPage && Client)
 		Client->ClearBook();
 	SanitizeFloatyPanelChrome();
@@ -2261,6 +2264,7 @@ void UACEUIGameplayBinder::TogglePanelPage(const FString& PageElementName)
 
 void UACEUIGameplayBinder::ToggleGameplayPanel(const FString& PageElementName, const FString& TabName)
 {
+	if (FPersonalNewInterface::ToggleGameplayPanel(this, PageElementName, TabName)) return; // personal: new-interface
 	if (TabName.IsEmpty()) { TogglePanelPage(PageElementName); return; }
 	const FString CurrentTab = PageElementName == TEXT("SkillManagementPanel_Field") ? ActiveSkillTab
 		: PageElementName == TEXT("SpellManagementPanel_Field") ? ActiveSpellPanelTab
@@ -2321,6 +2325,7 @@ void UACEUIGameplayBinder::HandleEscape()
 
 void UACEUIGameplayBinder::ToggleKeyboardMappingUI()
 {
+	if (FPersonalNewInterface::ToggleKeyboardMappingUI()) return; // personal: new-interface
 	if (!Manager)
 	{
 		return;
@@ -3905,6 +3910,7 @@ void UACEUIGameplayBinder::PostInventorySystemMessage(const FString& Text)
 
 void UACEUIGameplayBinder::ShowTransientInfo(const FString& Message)
 {
+	if (FPersonalNewInterface::TakeNotice(Message)) return; // personal: new-interface
 	const FString Notice = Message.TrimEnd(); // gmSpewBoxUI trims trailing whitespace.
 	if (!Canvas || !Canvas->WidgetTree || Notice.IsEmpty())
 	{
@@ -4413,6 +4419,7 @@ bool UACEUIGameplayBinder::TryCompletePendingUseWithTarget(int32 TargetGuid)
 
 void UACEUIGameplayBinder::ShowManaStoneConfirmation(int32 Source, const FACEWorldObject& Target)
 {
+	if (FPersonalNewInterface::TakeManaStoneConfirmation(this, Source, Target)) return; // personal: new-interface
 	if (!Manager || !Canvas || !Canvas->WidgetTree) return;
 	if (!ManaStoneConfirmRoot)
 	{
@@ -6883,7 +6890,7 @@ void UACEUIGameplayBinder::RefreshPowerbarOverlay()
 	const bool bMissile = CombatMode == int32(ACECombatMode::Missile);
 	const bool bAttack = (bMelee || bMissile) && Client && Client->IsCharacterOptionSet(0x0C)
 		&& (bCombatPowerCharging || bCombatRequestSent || bCombatRepeatActive);
-	const bool bShow = bJump || bAttack;
+	const bool bShow = (bJump || bAttack) && !FPersonalNewInterface::IsWindowReplaced(TEXT("RootGameplay_PowerBar_Field")); // personal: new-interface
 	const float Clamped = bJump ? JumpChargeDisplayFraction : FMath::Clamp(CombatPowerOrAccuracy, 0.f, 1.f);
 	const TCHAR* LabelText = bJump ? TEXT("Height") : bMissile ? TEXT("Accuracy") : TEXT("Power");
 	const uint32 PowerState = bJump ? 0x10000042 : bMissile ? 0x10000044 : 0x10000043;
@@ -8116,6 +8123,7 @@ bool UACEUIGameplayBinder::IsPointerOverStatList(FVector2D CanvasLocalPos) const
 bool UACEUIGameplayBinder::GetStatTooltipAt(FVector2D Absolute, FString& OutText, uint32* OutTemplateId) const
 {
 	if (OutTemplateId) *OutTemplateId = UACEHoverTooltipWidget::OptionsTemplate;
+	if (FPersonalNewInterface::IsCursorOverPiece(Absolute)) return false; // personal: new-interface
     if (Canvas) for (const auto& Entry : SpellBarIcons)
     {
         const auto* Icon=Entry.Get();
@@ -10818,6 +10826,7 @@ void UACEUIGameplayBinder::RefreshVitalsOverlays()
 	const bool bSideBySide = Client->IsCharacterOptionSet(0x13);
 	auto SetVitalsFloaty = [this](const FString& Name, bool bShow)
 	{
+		bShow &= !FPersonalNewInterface::IsWindowReplaced(Name); // personal: new-interface
 		if (TSharedPtr<FACEUIElement> El = Manager->FindElementByName(Name))
 		{
 			El->bVisible = bShow;
@@ -15320,6 +15329,7 @@ void UACEUIGameplayBinder::SyncExternalContainerScrollbars()
 
 void UACEUIGameplayBinder::RefreshExternalContainerOverlays()
 {
+	if (FPersonalNewInterface::HideLootOverlays(this)) return; // personal: new-interface
 	if (!Client || !Manager || !Canvas || !Canvas->WidgetTree || OpenLootContainerGuid == 0)
 	{
 		if (bLootOverlaysCollapsed)
@@ -15549,6 +15559,7 @@ void UACEUIGameplayBinder::RefreshExternalContainerOverlays()
 
 void UACEUIGameplayBinder::RefreshVendorOverlays()
 {
+	if (FPersonalNewInterface::HideVendorOverlays(this)) return; // personal: new-interface
 	if (!Client || !Manager || !Canvas || OpenVendorGuid == 0)
 	{
 		if (bVendorOverlaysCollapsed)
@@ -15871,6 +15882,7 @@ void UACEUIGameplayBinder::HandleInscriptionCommitted(const FText& Text, ETextCo
 
 void UACEUIGameplayBinder::RefreshTradeOverlays()
 {
+	if (FPersonalNewInterface::HideTradeOverlays(this)) return; // personal: new-interface
 	if (!Client || !Manager || !Canvas || !bTradeOpen)
 	{
 		for (auto* Array : {&TradeSelfSlots, &TradeOtherSlots, &TradeSelfBackgrounds, &TradeOtherBackgrounds, &TradeSelfSelections, &TradeOtherSelections})
@@ -15986,6 +15998,7 @@ bool UACEUIGameplayBinder::ScrollExternalContainer(float WheelDelta)
 
 void UACEUIGameplayBinder::RefreshServerConfirmation()
 {
+	if (FPersonalNewInterface::TakeServerConfirmation(this)) return; // personal: new-interface
 	const auto Session = Client ? Client->GetSession() : nullptr;
 	if (!Session || Session->GetState()!=EACESessionState::InWorld)
 	{ PendingAllegianceAction.Reset(); PendingAllegiancePrompt.Reset(); PendingAllegianceGuid=0; bHousePaymentConfirm=false; bChessQuitConfirm=false; PendingChatConfirmation=0;ChatConfirmationStage=0; }

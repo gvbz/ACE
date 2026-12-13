@@ -107,6 +107,7 @@ class ACECLIENT_API UACEUIGameplayBinder : public UObject
 	friend class FACESelectionToolbarTest;
     friend class FACEActionDeckTest;
     friend class FACERetailCursorTest;
+	friend class FPersonalNewInterface; // personal: new-interface
 
 public:
     /** Shared attack mark used by desktop controls, VR and plugin commands. */

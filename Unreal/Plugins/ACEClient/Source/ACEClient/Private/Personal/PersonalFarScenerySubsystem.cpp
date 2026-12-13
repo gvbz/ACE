@@ -998,16 +998,20 @@ void UPersonalFarScenerySubsystem::RunCommandFile()
 	{
 		return;
 	}
-	CommandFileTime = Time;
 	if (bFirstLook)
 	{
+		CommandFileTime = Time;
 		return;
 	}
+	// Time stamps have whole seconds. A file read while it is being written (locked, or still empty) is read
+	// again on the next update: its time is kept only once its text is in, or the finished file, with the same
+	// second, would never be read.
 	TArray<FString> Lines;
-	if (!FFileHelper::LoadFileToStringArray(Lines, *CommandFile))
+	if (!FFileHelper::LoadFileToStringArray(Lines, *CommandFile) || Lines.IsEmpty())
 	{
 		return;
 	}
+	CommandFileTime = Time;
 	for (FString& Line : Lines)
 	{
 		Line.TrimStartAndEndInline();

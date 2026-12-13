@@ -12,5 +12,5 @@
     {"id": "places", "prefix": "All POIs: ", "sender_type": "server", "chat_type": 0, "case_sensitive": true}
   ],
   "update_interval": 1,
-  "presentation": {"controls": "none", "settings": false, "status": false}
+  "presentation": {"controls": "none", "settings": false, "status": false, "icon": "devdash.png"}
 }

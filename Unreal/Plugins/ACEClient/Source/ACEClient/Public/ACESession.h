@@ -100,6 +100,7 @@ class ACECLIENT_API FACESession : public TSharedFromThis<FACESession>
 	friend class FACESocialNetworkParityTest;
 	friend class FACEBookContainerParityTest;
 	friend class FACEBookWritingTest;
+	friend class FPersonalNewInterface; // personal: new-interface
 	friend class FACEContractNetworkParityTest;
 	friend class FACEEnchantmentNetworkParityTest;
 	friend class FACEHousingNetworkParityTest;

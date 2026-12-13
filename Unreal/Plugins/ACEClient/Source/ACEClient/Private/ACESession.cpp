@@ -1775,6 +1775,7 @@ void FACESession::SendGameAction(uint32 ActionType, const TArray<uint8>& ActionP
 	Inner.WriteUInt32(ActionType);
 	Inner.WriteBytes(ActionPayload);
 	SendGameMessage(ACEOpcode::GameAction, Inner.GetData(), Queue, true);
+	{ void PersonalCreatureWatchSent(uint32, const TArray<uint8>&); PersonalCreatureWatchSent(ActionType, ActionPayload); } // personal: new-interface
 	// These retail requests increment ClientUISystem's busy count until UseDone.
 	// Keep this separate from IsUseBusy: casting/shopping must not change action gates.
 	if (State==EACESessionState::InWorld && (ActionType==ACEGameAction::Use || ActionType==ACEGameAction::UseWithTarget

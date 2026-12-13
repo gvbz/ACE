@@ -28,6 +28,7 @@
 #include "Components/EditableTextBox.h"
 #include "Styling/CoreStyle.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Personal/UI/PersonalNewInterfaceKeys.h" // personal: new-interface
 void UACEUIGameplayBinder::RefreshKeyboardOverlays()
 {
  if(!Manager||!Canvas||!Canvas->WidgetTree)return;
@@ -51,7 +52,7 @@ void UACEUIGameplayBinder::RefreshKeyboardOverlays()
   HideRows();
   bKeymapImportOpen=false;RefreshKeymapDialog();
   for(UTextBlock* L:KeyboardLabels)if(L)L->SetVisibility(ESlateVisibility::Collapsed);
-  if(ACEInputBindings::IsEditing())ACEInputBindings::Cancel();return;
+  if(ACEInputBindings::IsEditing()&&!PersonalNewInterfaceKeys::IsEditHeld())ACEInputBindings::Cancel();return; // personal: new-interface
  }
  if(!ACEInputBindings::IsEditing())ACEInputBindings::BeginEdit();
  static const TCHAR* Pages[]={TEXT("Movement"),TEXT("Camera"),TEXT("Combat"),TEXT("UI"),TEXT("CharacterSettings"),TEXT("Emotes")};
@@ -476,4 +477,5 @@ void UACEUIGameplayBinder::PollInterfaceKeyboardActions(APlayerController* PC)
  }
  if(Pressed(TEXT("CaptureScreenshot")))RequestGameplayScreenshot();
  if(Pressed(TEXT("ToggleKeyboardPanel")))ToggleKeyboardMappingUI();
+ PersonalNewInterfaceKeys::Poll(PC); // personal: new-interface
 }
