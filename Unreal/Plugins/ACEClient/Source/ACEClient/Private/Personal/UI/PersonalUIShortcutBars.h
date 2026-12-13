@@ -299,6 +299,8 @@ namespace PersonalUIShortcutBars
 	bool SyncWandSlots(const FWorld& World);
 	/** Package check (2026-12-12): the largest stack of each item slot that does not know it yet, from a carried item it matches; saved. */
 	bool SyncItemStacks(const FWorld& World);
+	/** Plan 51: each Summon slot's default essence follows the next-in-the-list rule (PersonalUISummon::NextDefault); saved. True when one changed. */
+	bool SyncSummonDefaults(const FWorld& World);
 	/** After-merge build 4a: the hub's clock (the macro runner's and the cooldowns'; tests set it with SetMacroClockForTests). */
 	double ClockNow();
 	/** The whole seconds left of a cooldown that ends at EndAt (rounded up), 0 when it has ended. */

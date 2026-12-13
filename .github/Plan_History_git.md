@@ -862,7 +862,7 @@ A new look and new windows for the whole game screen, drawn by the fork's own co
 
 - Main menu window: one window with a row of sections and a row of pages: Backpack; Community (Allegiance, Fellowship, Friends, Squelch); Spells (Spellbook, Components); Character (Attributes, Skills, Titles, Information, Cantrips, Luminance); Quests (Contracts, Journal, Books); World (Map, Atlas, House); Settings (Game Play, Character, Chat, Config, Keybinds). Each section has a key; Shift and click opens a section in a second window. Windows can be moved, resized, pinned (only the page shows) and snapped to each other.
 - Backpack and pack windows: the Backpack page with the character model, the equipment slots and the packs; each pack can also be shown in a window of its own. Inventory sort, pack names, item counts and a split window for stacks.
-- Shortcut Menu and Auxiliary Menu: the Shortcut Menu is a bar of 12 slots in 1 to 4 rows and 8 pages, for items, spells, attacks, target self and macros, kept per server and character. The Auxiliary Menu shows the server's shortcuts 1 to 16. A macro window edits macros with the Action Deck's command syntax and assigns functions to slots: Buff Sequence (casts the self buffs that follow on the page), Health, Stamina and Mana Recovery, Auto Combine of partial stacks, ammunition for missile weapons, summoning essences with Autocast and Autofill Spirit, and Find Target, which watches for named objects as Third Eye does.
+- Shortcut Menu and Auxiliary Menu: the Shortcut Menu is a bar of 12 slots in 1 to 4 rows and 8 pages, for items, spells, attacks, target self and macros, kept per server and character. The Auxiliary Menu shows the server's shortcuts 1 to 16. A macro window edits macros with the Action Deck's command syntax and assigns functions to slots: Auto Buff (casts the character's own buffs by itself, with a list of added spells and items), Health, Stamina and Mana Recovery, Summon (a list of summoning essences with Autocast and Autofill Spirit), Auto Combine of partial stacks, ammunition for missile weapons, and Find Target, which watches for named objects as Third Eye does.
 - Chat: a main chat window and chat windows 1 to 4, with a right-click list, a copy menu, Minimize and an option to hide the inputs. They show the client's stored chat lines and send through the client's own chat.
 - On-screen pieces: the vitals in four forms, the target bar in the retail toolbar's layout, the combat bar and jump meter, health bars above monsters the character attacked (option, off by default), the plugin bar in the new look (it lists the client's plugins and calls the client's plugin actions), and the key command Hide UI for screenshots.
 - Map, Atlas and Compass: the Map page shows the world map with Waypoint's marks, routes and destinations, zoomed with the wheel and panned by dragging; the Atlas page lists the bundled places (a copy of the GoArrow place list, with its license) and places the player imports. The Compass replaces the retail radar: a round map in a gold ring that follows the character, with the live objects, the coordinates, an arrow and the distance to the destination. Impassable terrain in red and contour lines are options for the Compass and the Map.
@@ -873,6 +873,16 @@ A new look and new windows for the whole game screen, drawn by the fork's own co
 - Server windows in the new look: vendor, trade, loot, salvage, confirmations and questions, the barber and chess.
 - Interface Scale: any whole percent from 80 to 120. With no saved value, the first start picks 80, 100 or 120 % from the monitor's height. The art is made at 80, 100 and 120 % and resampled between them. Character, Config and Keybinds keep their place after a settings change.
 - Keybinds page: the new key set (version 8) with its own key files; retail key files are loaded in the retail keyboard window with the interface off.
+
+### Auto Buff and Summon
+
+Added 2026-12-13. Two macro functions of the Shortcut Menu; `Auto Buff` takes the place of `Buff Sequence`.
+
+- `Auto Buff` buffs by itself: the masteries of trained and specialized skills, attributes, regenerations, Armor and protections, Impenetrability and banes, and the auras for the held item. Each is cast at the highest known level the buffed skill can cast with 30 points to spare, the magic skills first. `Additional Spells and Items` holds added spells and items. A press casts the whole series; `Autocast` casts only what is due. Stamina and mana recovery act during a run.
+- `Summon` holds a list of essences with a default, `Autofill Spirit` and `Autofill Spirit Below`. When the default is gone or used up, the next one takes over.
+- Saved `Buff Sequence` slots, and essence slots with `Autocast` or `Autofill Spirit`, load as the new functions.
+
+In the same change, the item list's box holds its three rows whole at every interface scale.
 
 ### Range shading
 

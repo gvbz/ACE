@@ -53,6 +53,11 @@ namespace PersonalUIShortcuts
 		HealthRecovery,
 		StaminaRecovery,
 		ManaRecovery,
+		/**
+		 * Plan 51: Summon (PersonalUISummon.h): uses the default essence of Essences (the top entry); bAutocast and bAutofill are its
+		 * Autocast and Autofill Spirit, FillBelow its Autofill Spirit Below.
+		 */
+		Summon,
 	};
 	const TCHAR* KindName(EKind Kind);
 	/** Automation build C: a recovery function's slot, and its vital. */
@@ -88,6 +93,12 @@ namespace PersonalUIShortcuts
 		 */
 		int32 Role = 0;
 		int32 Vital = 0;
+		/**
+		 * Plan 51: a spell row of Auto Buff's Additional Spells and Items: the spell's id (Guid 0; "spell"). The spell stands for its family,
+		 * cast at the level rule of the planner (PersonalUIAutoBuffPlan).
+		 */
+		int32 Spell = 0;
+		bool IsSpell() const { return Spell > 0 && Guid == 0; }
 		bool operator==(const FListItem& Other) const;
 		bool operator!=(const FListItem& Other) const { return !(*this == Other); }
 	};
@@ -135,6 +146,11 @@ namespace PersonalUIShortcuts
 		 */
 		PersonalUIRecovery::FOptions Recovery;
 		TArray<FListItem> RecoveryItems;
+		/** Plan 51: an Auto Buff slot's Additional Spells and Items, in their order ("added"; spell and item rows). */
+		TArray<FListItem> Added;
+		/** Plan 51: a Summon slot's Essences, the default first ("essences"), and its Autofill Spirit Below ("fill_below", 1 to 49). */
+		TArray<FListItem> Essences;
+		int32 FillBelow = 10;
 
 		bool IsEmpty() const { return Kind == EKind::Empty; }
 		/** An item slot whose item can be a stack. With MaxStack not known, by its type: equipment other than missile weapons does not stack. */
@@ -156,6 +172,8 @@ namespace PersonalUIShortcuts
 		static FSlot MakeBuffs();
 		/** Automation build C: a recovery function's slot with its first options and no items. */
 		static FSlot MakeRecovery(PersonalUIRecovery::EVital Vital);
+		/** Plan 51: a Summon slot with no essence, Autofill Spirit Below at StartFillBelow. */
+		static FSlot MakeSummon();
 		static FSlot MakeMacro(const FString& Name, int32 Icon, const FString& Commands, int32 DelayMs, int32 ItemType = 0);
 	};
 
@@ -223,6 +241,7 @@ namespace PersonalUIShortcuts
 	{
 		None,
 		Buffs,
+		/** Plan 51: the Summon slots (an item slot has no Autocast since). */
 		Essence,
 		/** Automation build C: one Health Recovery, one Stamina Recovery and one Mana Recovery slot. */
 		HealthRecovery,
@@ -237,6 +256,15 @@ namespace PersonalUIShortcuts
 	bool SetPage(FBook& Book, int32 Page);
 	/** The first empty place of a page among the rows shown, the bottom row first, from the left; INDEX_NONE when full. */
 	int32 FirstEmpty(const FBook& Book, int32 Page, int32 Rows);
+
+	/**
+	 * Plan 51: the starting Autofill Spirit Below of a new Summon slot and of one made from an old essence slot (the value of
+	 * [Personal.UI] AutofillSpiritBelow; PersonalUIShortcutBars sets it when it reads its options). 10 until then.
+	 */
+	int32 StartFillBelow();
+	void SetStartFillBelow(int32 Uses);
+	inline constexpr int32 MinFillBelow = 1;
+	inline constexpr int32 MaxFillBelow = 49;
 
 	// --- The file --------------------------------------------------------------------------------------------------------------
 	inline constexpr int32 FileVersion = 1;

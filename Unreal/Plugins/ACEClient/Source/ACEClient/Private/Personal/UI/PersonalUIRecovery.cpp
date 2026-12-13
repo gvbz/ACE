@@ -615,7 +615,7 @@ const TCHAR* WaitName(EWait W)
 	case EWait::Series: return TEXT("a series runs");
 	case EWait::Shop: return TEXT("a vendor, trade or salvage window");
 	case EWait::UseUnderWay: return TEXT("an action under way");
-	case EWait::Buffs: return TEXT("a Buff Sequence's spell or its way");
+	case EWait::Buffs: return TEXT("an Auto Buff run's spell or its way");
 	default: return TEXT("nothing");
 	}
 }
@@ -948,14 +948,35 @@ namespace
 		}
 		return S.bAnyAuto;
 	}
+
+	/**
+	 * Plan 51: during an Auto Buff run, the stamina or mana function with no slot to act for: the first slot of that function on any page
+	 * (its Autocast on or off), else one with the first values. With no Recovery Items, the casters are the run's Casting Items.
+	 */
+	FSlot RunSlotFor(const FBook& Book, EVital V)
+	{
+		const int32 Index = Book.Slots.IndexOfByPredicate([V](const FSlot& Slot) { return PersonalUIShortcuts::VitalOf(Slot.Kind) == V; });
+		FSlot Out = Index != INDEX_NONE ? Book.Slots[Index] : FSlot::MakeRecovery(V);
+		if (Out.RecoveryItems.IsEmpty())
+		{
+			for (PersonalUIShortcuts::FListItem Caster : Book.At(PersonalUIBuffSequence::RunPage(), PersonalUIBuffSequence::RunPlace()).CastingItems)
+			{
+				Caster.Role = int32(ERole::Caster);
+				Out.RecoveryItems.Add(Caster);
+			}
+		}
+		return Out;
+	}
 }
 
 void Look(const FBook& Book, const PersonalUIShortcutBars::FWorld& W, double Now, bool bForce)
 {
 	FState& S = State();
 	const bool bPress = S.Press[0] != INDEX_NONE || S.Press[1] != INDEX_NONE || S.Press[2] != INDEX_NONE;
-	// Nothing to look at: no Autocast slot, no press, no way under way.
-	if (!AnyAuto(Book) && !bPress && S.Phase == EPhase::Idle)
+	// Plan 51: an Auto Buff run under way: stamina and mana are looked at between its spells, with or without a recovery slot.
+	const bool bRun = PersonalUIBuffSequence::IsRunning();
+	// Nothing to look at: no Autocast slot, no press, no way under way, no run.
+	if (!AnyAuto(Book) && !bPress && S.Phase == EPhase::Idle && !bRun)
 	{
 		S.bWantsTurn = false;
 		return;
@@ -1014,14 +1035,17 @@ void Look(const FBook& Book, const PersonalUIShortcutBars::FWorld& W, double Now
 		const int32 Holder = PersonalUIShortcuts::AutocastHolder(Book, PersonalUIShortcuts::EAutoKind(int32(PersonalUIShortcuts::EAutoKind::HealthRecovery) + I));
 		const int32 Pressed = S.Press[I];
 		const int32 At = Pressed != INDEX_NONE && Book.Slots.IsValidIndex(Pressed) && PersonalUIShortcuts::VitalOf(Book.Slots[Pressed].Kind) == V ? Pressed : Holder;
-		if (At == INDEX_NONE || !Book.Slots.IsValidIndex(At))
+		// Plan 51: during an Auto Buff run, stamina and mana with no Autocast slot act by RunSlotFor's settings.
+		const bool bRunSlot = (At == INDEX_NONE || !Book.Slots.IsValidIndex(At)) && bRun && V != EVital::Health;
+		if (!bRunSlot && (At == INDEX_NONE || !Book.Slots.IsValidIndex(At)))
 		{
 			S.Warn[I] = FWarn{false, S.Warn[I].ShownAt};
 			S.Press[I] = INDEX_NONE;
 			continue;
 		}
-		const FSlot& Slot = Book.Slots[At];
-		const bool bByPress = At == Pressed;
+		const FSlot RunSlot = bRunSlot ? RunSlotFor(Book, V) : FSlot();
+		const FSlot& Slot = bRunSlot ? RunSlot : Book.Slots[At];
+		const bool bByPress = !bRunSlot && At == Pressed;
 		const bool bNeed = bByPress ? !IsFull(F, V) : NeedsAuto(Slot, V, F);
 		if (!bNeed)
 		{

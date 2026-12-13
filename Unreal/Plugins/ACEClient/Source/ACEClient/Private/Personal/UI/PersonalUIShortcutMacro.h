@@ -11,6 +11,7 @@ class SPersonalUIItemList;
 class SPersonalUIItemSlot;
 class SPersonalUIPxCanvas;
 class SPersonalUIRecoveryOptions;
+class SPersonalUISlider;
 class SPersonalUITabs;
 class SPersonalUITextInput;
 class SPersonalUIWindow;
@@ -83,6 +84,8 @@ namespace PersonalUIShortcutMacro
 		HealthRecovery,
 		StaminaRecovery,
 		ManaRecovery,
+		/** Plan 51: Summon (PersonalUISummon.h), the row's 14th and last cell. */
+		Summon,
 		Count,
 	};
 	inline constexpr int32 NumFunctions = int32(EFunction::Count);
@@ -204,6 +207,17 @@ public:
 	TSharedPtr<SPersonalUIItemList> GetCastingList() const { return CastingList; }
 	/** The Casting Items as they will be saved (the slot's when the window opened, then the list's changes). */
 	const TArray<PersonalUIShortcuts::FListItem>& GetCastingItems() const { return CastingDraft; }
+	// --- Plan 51 -------------------------------------------------------------------------------------------------------------------------
+	/** Auto Buff's Additional Spells and Items (null while another function, or none, is chosen), and the list as it will be saved. */
+	TSharedPtr<SPersonalUIItemList> GetAddedList() const { return AddedList; }
+	const TArray<PersonalUIShortcuts::FListItem>& GetAddedItems() const { return AddedDraft; }
+	/** Summon's Essences, Autofill Spirit and Autofill Spirit Below (null while another function is chosen), and their values to save. */
+	TSharedPtr<SPersonalUIItemList> GetEssenceList() const { return EssenceList; }
+	TSharedPtr<SPersonalUICheck> GetAutofillCheck() const { return AutofillCheck; }
+	TSharedPtr<SPersonalUISlider> GetFillBelowSlider() const { return FillBelowSlider; }
+	const TArray<PersonalUIShortcuts::FListItem>& GetEssences() const { return EssenceDraft; }
+	bool GetAutofillDraft() const { return bAutofillDraft; }
+	int32 GetFillBelowDraft() const { return FillBelowDraft; }
 	/** Automation build C: a recovery function's options (null while another function, or none, is chosen). */
 	TSharedPtr<SPersonalUIRecoveryOptions> GetRecoveryOptions() const { return RecoveryOptions; }
 	/** Automation build C: a recovery function's options and items as they will be saved (the slot's when the window opened, then the changes). */
@@ -253,6 +267,16 @@ private:
 	TSharedPtr<SPersonalUIItemList> CastingList;
 	TArray<PersonalUIShortcuts::FListItem> CastingDraft;
 	TSharedPtr<SPersonalUIRecoveryOptions> RecoveryOptions;
+	/** Plan 51: Auto Buff's Additional Spells and Items; Summon's essences and fill settings (kept while the window is open). */
+	TSharedPtr<SPersonalUIItemList> AddedList;
+	TArray<PersonalUIShortcuts::FListItem> AddedDraft;
+	TSharedPtr<SPersonalUIItemList> EssenceList;
+	TSharedPtr<SPersonalUICheck> AutofillCheck;
+	TSharedPtr<SPersonalUISlider> FillBelowSlider;
+	TSharedPtr<STextBlock> FillBelowValue;
+	TArray<PersonalUIShortcuts::FListItem> EssenceDraft;
+	bool bAutofillDraft = false;
+	int32 FillBelowDraft = 10;
 	/** Automation build C: each recovery function's options and items, kept while the window is open (another function chosen meanwhile). */
 	PersonalUIRecovery::FOptions RecoveryDrafts[PersonalUIRecovery::NumVitals];
 	TArray<PersonalUIShortcuts::FListItem> RecoveryItemDrafts[PersonalUIRecovery::NumVitals];

@@ -11,6 +11,11 @@
 #include "Personal/UI/PersonalUIScale.h"
 #include "Personal/UI/PersonalUIShortcutBars.h"
 #include "Personal/UI/PersonalUISizes.h"
+#include "Personal/UI/PersonalUIMenu.h"
+#include "Personal/UI/PersonalUISpells.h"
+#include "Personal/UI/PersonalUISpellsPage.h"
+#include "ACEDatSubsystem.h"
+#include "Engine/GameInstance.h"
 #include "Personal/UI/PersonalUIWidgets.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Text/STextBlock.h"
@@ -23,6 +28,12 @@ namespace PersonalUIItemListData
 		return S;
 	}
 
+	TFunction<int32()>& TestSpellSelection()
+	{
+		static TFunction<int32()> S;
+		return S;
+	}
+
 	/** The value color (the stat values' green, rgb(121, 210, 121)): the Default word. */
 	FLinearColor ValueGreen()
 	{
@@ -32,6 +43,11 @@ namespace PersonalUIItemListData
 	/** An entry's icon as the item art draws it (null without the art). */
 	const FSlateBrush* IconOf(const PersonalUIShortcuts::FListItem& I)
 	{
+		// Plan 51: a spell row: the spell's icon as the Spellbook draws it.
+		if (I.IsSpell())
+		{
+			return PersonalUISpells::SpellIcon(I.Spell);
+		}
 		const FPersonalUIBackpackArt Art = PersonalUIBackpack::ArtNow();
 		if (!Art.Item || !I.Icon)
 		{
@@ -144,6 +160,60 @@ void SetSelectionForTests(TFunction<bool(FACEWorldObject& Out)> Source)
 {
 	PersonalUIItemListData::TestSelection() = MoveTemp(Source);
 }
+
+int32 SelectedSpell()
+{
+	if (PersonalUIItemListData::TestSpellSelection())
+	{
+		return PersonalUIItemListData::TestSpellSelection()();
+	}
+	// The front main menu window's Spellbook selection first, then any open Spellbook's.
+	const FString Front = PersonalUIMenu::FrontWindow();
+	if (const int32 Spell = Front.IsEmpty() ? 0 : PersonalUISpells::SelectedSpell(Front))
+	{
+		return Spell;
+	}
+	for (const TSharedRef<SPersonalUISpellsPage>& Page : PersonalUISpells::Pages())
+	{
+		if (Page->GetPage() == EPersonalUISpellsPage::Spellbook && PersonalUIMenu::IsOpen(Page->GetWindowId()))
+		{
+			if (const int32 Spell = PersonalUISpells::SelectedSpell(Page->GetWindowId()))
+			{
+				return Spell;
+			}
+		}
+	}
+	return 0;
+}
+
+void SetSpellSelectionForTests(TFunction<int32()> Source)
+{
+	PersonalUIItemListData::TestSpellSelection() = MoveTemp(Source);
+}
+
+int32 BoxPx(int32 Step)
+{
+	return FMath::Max(PersonalUISizes::CssPx(BoxCss, Step), PersonalUISizes::CssPx(RowCss, Step) * RowsShown);
+}
+
+FString AddedWordOf(const FListItem& Entry)
+{
+	return Entry.IsSpell() ? SpellWord : PersonalUIShortcutBars::IsCarried(Entry.Guid) ? ItemWord : NotCarriedWord;
+}
+
+FListItem FromSpell(int32 Spell)
+{
+	FListItem I;
+	I.Spell = Spell;
+	UACEClientSubsystem* C = PersonalUIShortcutBars::Client();
+	UACEDatSubsystem* D = C && C->GetGameInstance() ? C->GetGameInstance()->GetSubsystem<UACEDatSubsystem>() : nullptr;
+	uint32 Icon = 0;
+	if (!D || !D->TryGetSpellInfo(uint32(Spell), I.Name, Icon) || I.Name.IsEmpty())
+	{
+		I.Name = FString::Printf(TEXT("Spell %d"), Spell);
+	}
+	return I;
+}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -159,6 +229,7 @@ void SPersonalUIItemList::Construct(const FArguments& InArgs)
 	EndTextOf = InArgs._EndTextOf;
 	MakeEntry = InArgs._MakeEntry;
 	Matches = InArgs._Matches;
+	SpellRule = InArgs._SpellRule;
 	bButtonsRight = InArgs._bButtonsRight;
 	bDefault = InArgs._bDefault;
 	OnChanged = InArgs._OnChanged;
@@ -170,12 +241,14 @@ void SPersonalUIItemList::Construct(const FArguments& InArgs)
 		return FIntRect(PersonalUISizes::CssPx(X, Step), PersonalUISizes::CssPx(Y, Step), PersonalUISizes::CssPx(X + W, Step), PersonalUISizes::CssPx(Y + H, Step));
 	};
 	SAssignNew(Canvas, SPersonalUIPxCanvas);
-	Canvas->SetSizePx(FIntPoint(Css(float(WidthCss)), Css(bButtonsRight ? SideHeightCss : HeightCss)));
+	Canvas->SetSizePx(FIntPoint(Css(float(WidthCss)), bButtonsRight ? BoxPx(Step) : Css(HeightCss)));
 	const TWeakPtr<SPersonalUIItemList> Weak = SharedThis(this);
 	// The list box: rows of 32 under the box's line, the standard bar while they do not fit. Automation build C: with the buttons at the
 	// right, the box is narrower by them.
 	const int32 BoxWidthCss = bButtonsRight ? FMath::RoundToInt(float(WidthCss) - SideButtonCss - SideGapCss) : WidthCss;
-	const FIntRect BoxRect = RectCss(0.f, 0.f, float(BoxWidthCss), BoxCss);
+	// Auto Buff fixes: as high as its rows when they are taller than the box's css height rounds to (BoxPx); nothing under it moves.
+	FIntRect BoxRect = RectCss(0.f, 0.f, float(BoxWidthCss), BoxCss);
+	BoxRect.Max.Y = BoxRect.Min.Y + BoxPx(Step);
 	SAssignNew(Content, SPersonalUIPxCanvas);
 	Content->SetFollowWidth(true);
 	SAssignNew(ScrollBox, SPersonalUIScrollBox).WidthCss(BoxWidthCss).HeightCss(FMath::RoundToInt(BoxCss)).StepCss(FMath::RoundToInt(RowCss))[Content.ToSharedRef()];
@@ -186,10 +259,11 @@ void SPersonalUIItemList::Construct(const FArguments& InArgs)
 	// Add Selected Item, Set as Default, Remove: three equal columns, 6 apart, 8 under the box; not available when they cannot act.
 	// Automation build C: with the buttons at the right, Add Selected Item and Remove one under the other, 8 apart, at the box's top.
 	const float ColW = (float(WidthCss) - 12.f) / 3.f;
-	const TCHAR* Labels[3] = {AddButton, DefaultButton, RemoveButton};
+	// Plan 51: with spells taken, the middle button is Add Selected Spell.
+	const TCHAR* Labels[3] = {AddButton, SpellRule ? TEXT("Add Selected Spell") : DefaultButton, RemoveButton};
 	for (int32 I = 0; I < 3; ++I)
 	{
-		if (!bDefault && I == 1)
+		if (!bDefault && !SpellRule && I == 1)
 		{
 			continue;
 		}
@@ -200,13 +274,13 @@ void SPersonalUIItemList::Construct(const FArguments& InArgs)
 			.IsEnabled_Lambda([Weak, I]
 			{
 				const TSharedPtr<SPersonalUIItemList> L = Weak.Pin();
-				return L && (I == 0 ? L->CanAdd() : I == 1 ? L->CanSetDefault() : L->CanRemove());
+				return L && (I == 0 ? L->CanAdd() : I == 1 ? (L->SpellRule ? L->CanAddSpell() : L->CanSetDefault()) : L->CanRemove());
 			})
 			.OnClicked(FSimpleDelegate::CreateLambda([Weak, I]
 			{
 				if (const TSharedPtr<SPersonalUIItemList> L = Weak.Pin())
 				{
-					I == 0 ? L->AddSelected() : I == 1 ? L->SetDefaultSelected() : L->RemoveSelected();
+					I == 0 ? L->AddSelected() : I == 1 ? (L->SpellRule ? L->AddSelectedSpell() : L->SetDefaultSelected()) : L->RemoveSelected();
 				}
 			}));
 		Buttons.Add(Labels[I], B);
@@ -276,7 +350,31 @@ bool SPersonalUIItemList::IsCarried(int32 Guid) const
 
 bool SPersonalUIItemList::IsEntryCarried(const PersonalUIShortcuts::FListItem& Entry) const
 {
+	// Plan 51: a spell row is never "not carried".
+	if (Entry.IsSpell())
+	{
+		return true;
+	}
 	return EntryCarried ? EntryCarried(Entry) : IsCarried(Entry.Guid);
+}
+
+bool SPersonalUIItemList::CanAddSpell() const
+{
+	const int32 Spell = PersonalUIItemList::SelectedSpell();
+	return SpellRule && Spell > 0 && SpellRule(Spell) && !Items.ContainsByPredicate([Spell](const PersonalUIShortcuts::FListItem& E) { return E.IsSpell() && E.Spell == Spell; });
+}
+
+bool SPersonalUIItemList::AddSelectedSpell()
+{
+	if (!CanAddSpell())
+	{
+		return false;
+	}
+	const PersonalUIShortcuts::FListItem Entry = PersonalUIItemList::FromSpell(PersonalUIItemList::SelectedSpell());
+	Items.Add(Entry);
+	Selected = Items.Num() - 1;
+	Changed(*FString::Printf(TEXT("spell '%s' %d added"), *Entry.Name, Entry.Spell));
+	return true;
 }
 
 int32 SPersonalUIItemList::IndexOfItem(const FACEWorldObject& Item) const

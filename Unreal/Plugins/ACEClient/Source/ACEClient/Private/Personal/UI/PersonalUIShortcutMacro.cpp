@@ -27,6 +27,7 @@
 #include "Personal/UI/PersonalUIScale.h"
 #include "Personal/UI/PersonalUIShortcutBars.h"
 #include "Personal/UI/PersonalUISizes.h"
+#include "Personal/UI/PersonalUISummon.h"
 #include "Personal/UI/PersonalUITextCenter.h"
 #include "Personal/UI/PersonalUIWidgets.h"
 #include "Personal/UI/PersonalUIWindowLayer.h"
@@ -123,6 +124,17 @@ namespace PersonalUIShortcutMacroLayout
 	/** Function Options: the heading, Casting Items 8 under it, the item list 4 under that. */
 	inline constexpr float OptionsLabelY = OptionsY + 20.f + 8.f;
 	inline constexpr float OptionsListY = OptionsLabelY + 21.f + 4.f;
+	/**
+	 * Plan 51 (mock-up AutoBuff_Summon_Function_Tab_Sheet): Additional Spells and Items 16 under Casting Items' buttons, its list 4 under
+	 * its label; Summon's Autofill Spirit 20 under the Essences' buttons, Autofill Spirit Below 40 under it, its track 23 under the label.
+	 */
+	inline constexpr float ListButtonsEndY = OptionsListY + PersonalUIItemList::BoxCss + PersonalUIItemList::GapCss + 32.f;
+	inline constexpr float AddedLabelY = ListButtonsEndY + 16.f;
+	inline constexpr float AddedListY = AddedLabelY + 21.f + 4.f;
+	inline constexpr float AutofillY = ListButtonsEndY + 20.f;
+	inline constexpr float FillLabelY = AutofillY + 40.f;
+	inline constexpr float FillTrackY = FillLabelY + 23.f;
+	inline constexpr float FillTrackW = 140.f;
 	/** The selector's pitch: 40 wide cells, 14 across in 572 (the grid's). */
 	inline constexpr float CellPitch = (572.f - 40.f) / float(PersonalUIShortcutMacro::GridColumns - 1);
 }
@@ -146,6 +158,7 @@ const TCHAR* FunctionName(EFunction F)
 	case EFunction::HealthRecovery:
 	case EFunction::StaminaRecovery:
 	case EFunction::ManaRecovery: return PersonalUIRecovery::FunctionName(RecoveryVital(F).GetValue());
+	case EFunction::Summon: return PersonalUISummon::Name;
 	default: return TEXT("");
 	}
 }
@@ -166,13 +179,14 @@ TOptional<EFunction> FunctionOf(const PersonalUIShortcuts::FSlot& S)
 	case EKind::HealthRecovery: return EFunction::HealthRecovery;
 	case EKind::StaminaRecovery: return EFunction::StaminaRecovery;
 	case EKind::ManaRecovery: return EFunction::ManaRecovery;
+	case EKind::Summon: return EFunction::Summon;
 	default: return {};
 	}
 }
 
 bool HasOptions(EFunction F)
 {
-	return F == EFunction::BuffSequence || RecoveryVital(F).IsSet();
+	return F == EFunction::BuffSequence || F == EFunction::Summon || RecoveryVital(F).IsSet();
 }
 
 TOptional<PersonalUIRecovery::EVital> RecoveryVital(EFunction F)
@@ -242,6 +256,11 @@ void SPersonalUIShortcutMacroWindow::Construct(const FArguments& InArgs)
 	Tab = TabFor(S);
 	// Automation build B: a Buff Sequence's Casting Items, filled in.
 	CastingDraft = S.Kind == EKind::Buffs ? S.CastingItems : TArray<PersonalUIShortcuts::FListItem>();
+	// Plan 51: Auto Buff's Additional Spells and Items; Summon's essences and fill settings (a new one: Autofill Spirit off, the starting value).
+	AddedDraft = S.Kind == EKind::Buffs ? S.Added : TArray<PersonalUIShortcuts::FListItem>();
+	EssenceDraft = S.Kind == EKind::Summon ? S.Essences : TArray<PersonalUIShortcuts::FListItem>();
+	bAutofillDraft = S.Kind == EKind::Summon && S.bAutofill;
+	FillBelowDraft = S.Kind == EKind::Summon ? S.FillBelow : PersonalUIShortcuts::StartFillBelow();
 	// Automation build C: each recovery function's options and items: the slot's for its own function, the first values for the others.
 	for (int32 V = 0; V < PersonalUIRecovery::NumVitals; ++V)
 	{
@@ -774,6 +793,8 @@ void SPersonalUIShortcutMacroWindow::Build()
 		const PersonalUIShortcutBarsWidgets::FIcons Icons = F == EFunction::TargetSelf ? PersonalUIShortcutBarsWidgets::IconsForGameIcon(PersonalUIShortcutBarsWidgets::SelfIconId())
 			: F == EFunction::WandSpell ? PersonalUIShortcutBarsWidgets::IconsForGameIcon(PersonalUIShortcutBarsWidgets::WandItemIconId)
 			: F == EFunction::BuffSequence ? PersonalUIShortcutBarsWidgets::IconsForGameIcon(PersonalUIBuffSequence::IconId())
+			// Plan 51: Summon: the essences' own ground, with no creature on it.
+			: F == EFunction::Summon ? PersonalUIShortcutBarsWidgets::IconsForGameIcon(PersonalUISummon::GroundIcon)
 			: Vital.IsSet() ? PersonalUIShortcutBarsWidgets::IconsForGameIcon(PersonalUIShortcutBarsWidgets::RecoveryIconId(Vital.GetValue())) : PersonalUIShortcutBarsWidgets::FIcons();
 		TSharedRef<SPersonalUIItemSlot> Cell = SNew(SPersonalUIItemSlot)
 			.Kind(EPersonalUISlotKind::Filled)
@@ -868,6 +889,11 @@ void SPersonalUIShortcutMacroWindow::BuildFunctionPart()
 	// Function Options, only for a function that has options: Buff Sequence's Casting Items (the standard item list, only casters).
 	CastingList.Reset();
 	RecoveryOptions.Reset();
+	AddedList.Reset();
+	EssenceList.Reset();
+	AutofillCheck.Reset();
+	FillBelowSlider.Reset();
+	FillBelowValue.Reset();
 	if (F.IsSet() && RecoveryVital(F.GetValue()).IsSet())
 	{
 		// Automation build C: a recovery function's options (PersonalUIRecoveryWidgets.h), on its draft.
@@ -884,7 +910,7 @@ void SPersonalUIShortcutMacroWindow::BuildFunctionPart()
 			}));
 		Part(TEXT("recovery options"), RecoveryOptions.ToSharedRef(), RectCss(16.f, OptionsLabelY, PersonalUIRecoveryLayout::WidthCss, PersonalUIRecoveryLayout::HeightCss));
 	}
-	else if (F.IsSet() && HasOptions(F.GetValue()))
+	else if (F.IsSet() && F.GetValue() == EFunction::BuffSequence)
 	{
 		Part(TEXT("heading options"), SNew(SPersonalUIHeading).Text(FText::FromString(TEXT("Function Options"))).WidthCss(572), RectCss(16.f, OptionsY, 572.f, 20.f));
 		const FIntRect LabelR = RectCss(16.f, OptionsLabelY, 572.f, 21.f);
@@ -899,6 +925,72 @@ void SPersonalUIShortcutMacroWindow::BuildFunctionPart()
 				}
 			}));
 		Part(TEXT("casting items"), CastingList.ToSharedRef(), RectCss(16.f, OptionsListY, 572.f, PersonalUIItemList::HeightCss));
+		// Plan 51: Additional Spells and Items: spells and items, Spell or Item (Not Carried) at a row's right, no default.
+		const FIntRect AddedR = RectCss(16.f, AddedLabelY, 572.f, 21.f);
+		Part(TEXT("label Additional Spells and Items"), TextAt(PersonalUIBuffSequence::AddedLabel, PersonalUIFonts::Body(), PersonalUIText::Ink(), AddedR.Height(), Step), AddedR);
+		SAssignNew(AddedList, SPersonalUIItemList).Items(AddedDraft).WidthCss(572).bDefault(false)
+			.Rule([](const FACEWorldObject& Item) { return PersonalUIBuffSequence::CanAddItem(Item); })
+			.SpellRule([](int32 Spell) { return PersonalUIBuffSequence::CanAddSpell(Spell, PersonalUIShortcutBars::CurrentWorld().KnownSpells); })
+			.IsCarried(&PersonalUIShortcutBars::IsCarried)
+			.EndTextOf(&PersonalUIItemList::AddedWordOf)
+			.OnChanged(FSimpleDelegate::CreateLambda([Weak]
+			{
+				if (const TSharedPtr<SPersonalUIShortcutMacroWindow> W = Weak.Pin(); W && W->AddedList)
+				{
+					W->AddedDraft = W->AddedList->GetItems();
+				}
+			}));
+		Part(TEXT("added spells and items"), AddedList.ToSharedRef(), RectCss(16.f, AddedListY, 572.f, PersonalUIItemList::BoxCss + PersonalUIItemList::GapCss + 32.f));
+	}
+	if (F.IsSet() && F.GetValue() == EFunction::Summon)
+	{
+		// Plan 51: Summon: Essences (essences only; the top row the default; Not Carried at the right of one not carried), Autofill
+		// Spirit, Autofill Spirit Below (1 to 49, its value in green at the track's right).
+		Part(TEXT("heading options"), SNew(SPersonalUIHeading).Text(FText::FromString(TEXT("Function Options"))).WidthCss(572), RectCss(16.f, OptionsY, 572.f, 20.f));
+		const FIntRect LabelR = RectCss(16.f, OptionsLabelY, 572.f, 21.f);
+		Part(TEXT("label Essences"), TextAt(PersonalUISummon::EssencesLabel, PersonalUIFonts::Body(), PersonalUIText::Ink(), LabelR.Height(), Step), LabelR);
+		SAssignNew(EssenceList, SPersonalUIItemList).Items(EssenceDraft).WidthCss(572)
+			.Rule([](const FACEWorldObject& Item) { return PersonalUISummon::IsEssence(Item); })
+			.IsCarried(&PersonalUIShortcutBars::IsCarried)
+			.EndTextOf([](const PersonalUIShortcuts::FListItem& E) { return PersonalUIShortcutBars::IsCarried(E.Guid) ? FString() : FString(PersonalUIItemList::NotCarriedWord); })
+			.OnChanged(FSimpleDelegate::CreateLambda([Weak]
+			{
+				if (const TSharedPtr<SPersonalUIShortcutMacroWindow> W = Weak.Pin(); W && W->EssenceList)
+				{
+					W->EssenceDraft = W->EssenceList->GetItems();
+				}
+			}));
+		Part(TEXT("essences"), EssenceList.ToSharedRef(), RectCss(16.f, OptionsListY, 572.f, PersonalUIItemList::BoxCss + PersonalUIItemList::GapCss + 32.f));
+		SAssignNew(AutofillCheck, SPersonalUICheck).Text(FText::FromString(PersonalUISummon::AutofillLabel))
+			.bChecked_Lambda([Weak] { const TSharedPtr<SPersonalUIShortcutMacroWindow> W = Weak.Pin(); return W && W->bAutofillDraft; })
+			.OnChanged(FOnPersonalUIBool::CreateLambda([Weak](bool bOn) { if (const TSharedPtr<SPersonalUIShortcutMacroWindow> W = Weak.Pin()) W->bAutofillDraft = bOn; }));
+		Part(TEXT("check Autofill Spirit"), AutofillCheck.ToSharedRef(),
+			RectCss(16.f, AutofillY, 32.f + float(PersonalUIText::CssWidthPx(PersonalUISummon::AutofillLabel, PersonalUISizes::EText::Body, 100)), 22.f));
+		const FIntRect FillR = RectCss(16.f, FillLabelY, 572.f, 21.f);
+		Part(TEXT("label Autofill Spirit Below"), TextAt(PersonalUISummon::FillBelowLabel, PersonalUIFonts::Body(), PersonalUIText::Ink(), FillR.Height(), Step), FillR);
+		SAssignNew(FillBelowSlider, SPersonalUISlider).WidthCss(int32(FillTrackW)).MinValue(float(PersonalUIShortcuts::MinFillBelow))
+			.MaxValue(float(PersonalUIShortcuts::MaxFillBelow)).StepSize(1.f).Value(float(FillBelowDraft))
+			.OnValueChanged(FOnPersonalUIValue::CreateLambda([Weak](float V)
+			{
+				if (const TSharedPtr<SPersonalUIShortcutMacroWindow> W = Weak.Pin())
+				{
+					W->FillBelowDraft = FMath::Clamp(FMath::RoundToInt(V), PersonalUIShortcuts::MinFillBelow, PersonalUIShortcuts::MaxFillBelow);
+					if (W->FillBelowValue)
+					{
+						W->FillBelowValue->SetText(FText::AsNumber(W->FillBelowDraft));
+					}
+				}
+			}));
+		Part(TEXT("slider Autofill Spirit Below"), FillBelowSlider.ToSharedRef(), RectCss(16.f, FillTrackY, FillTrackW, 22.f));
+		PersonalUIFonts::FSpec Bold = PersonalUIFonts::Body();
+		Bold.bBold = true;
+		const FSlateFontInfo Font = PersonalUIFonts::Font(Bold);
+		const FIntRect ValueR = RectCss(16.f + FillTrackW + 10.f, FillTrackY, 40.f, 22.f);
+		Part(TEXT("value Autofill Spirit Below"), SNew(SBox).Visibility(EVisibility::HitTestInvisible).VAlign(VAlign_Top)
+			.Padding(0.f, PersonalUIScale::Units(PersonalUITextCenter::TextTopPx(0.f, float(ValueR.Height()), Font, Step)), 0.f, 0.f)
+			[
+				SAssignNew(FillBelowValue, STextBlock).Text(FText::AsNumber(FillBelowDraft)).Font(Font).ColorAndOpacity(FSlateColor(FLinearColor::FromSRGBColor(FColor(121, 210, 121))))
+			], ValueR);
 	}
 }
 
@@ -953,10 +1045,24 @@ bool SPersonalUIShortcutMacroWindow::SaveFunction()
 		break;
 	case EFunction::BuffSequence:
 	{
-		// Automation build B: saved in place: a Buff Sequence's slot keeps its Autocast and Buff While Idle; with its Casting Items.
+		// Automation build B: saved in place: an Auto Buff slot keeps its Autocast and Buff While Idle; with its Casting Items. Plan 51:
+		// and its Additional Spells and Items.
 		FSlot Buffs = FSlot::MakeBuffs();
 		Buffs.CastingItems = CastingDraft;
+		Buffs.Added = AddedDraft;
 		PersonalUIShortcutBars::BindInPlace(Place, Buffs, TEXT("Save"), SlotPage);
+		break;
+	}
+	case EFunction::Summon:
+	{
+		// Plan 51: saved in place (a Summon slot keeps its Autocast), with its essences, Autofill Spirit and Autofill Spirit Below.
+		FSlot Slot = FSlot::MakeSummon();
+		Slot.Essences = EssenceDraft;
+		Slot.bAutofill = bAutofillDraft;
+		Slot.FillBelow = FillBelowDraft;
+		PersonalUIShortcutBars::BindInPlace(Place, Slot, TEXT("Save"), SlotPage);
+		PersonalUIShortcutBars::Log(FString::Printf(TEXT("macro window: Summon saved: %d essence(s), Autofill Spirit %s below %d"), Slot.Essences.Num(),
+			Slot.bAutofill ? TEXT("on") : TEXT("off"), Slot.FillBelow));
 		break;
 	}
 	case EFunction::TargetSelf:

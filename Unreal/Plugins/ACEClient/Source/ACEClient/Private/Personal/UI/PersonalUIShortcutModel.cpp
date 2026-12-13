@@ -28,6 +28,7 @@ const TCHAR* KindName(EKind Kind)
 	case EKind::HealthRecovery: return TEXT("health_recovery");
 	case EKind::StaminaRecovery: return TEXT("stamina_recovery");
 	case EKind::ManaRecovery: return TEXT("mana_recovery");
+	case EKind::Summon: return TEXT("summon");
 	default: return TEXT("empty");
 	}
 }
@@ -52,7 +53,7 @@ EKind RecoveryKind(PersonalUIRecovery::EVital Vital)
 EKind KindFromName(const FString& Name)
 {
 	for (const EKind K : {EKind::Item, EKind::Spell, EKind::Melee, EKind::Missile, EKind::Self, EKind::Macro, EKind::Wand, EKind::Changer, EKind::Buffs,
-		EKind::HealthRecovery, EKind::StaminaRecovery, EKind::ManaRecovery})
+		EKind::HealthRecovery, EKind::StaminaRecovery, EKind::ManaRecovery, EKind::Summon})
 	{
 		if (Name.Equals(KindName(K), ESearchCase::IgnoreCase))
 		{
@@ -70,7 +71,7 @@ const TCHAR* HeightWord(int32 Height)
 bool FListItem::operator==(const FListItem& O) const
 {
 	return Guid == O.Guid && ClassId == O.ClassId && Name == O.Name && Icon == O.Icon && Overlay == O.Overlay && Underlay == O.Underlay && Effects == O.Effects
-		&& ItemType == O.ItemType && Role == O.Role && Vital == O.Vital;
+		&& ItemType == O.ItemType && Role == O.Role && Vital == O.Vital && Spell == O.Spell;
 }
 
 bool FSlot::operator==(const FSlot& O) const
@@ -78,7 +79,8 @@ bool FSlot::operator==(const FSlot& O) const
 	return Kind == O.Kind && Guid == O.Guid && Spell == O.Spell && Height == O.Height && ClassId == O.ClassId && Name == O.Name && Icon == O.Icon
 		&& Overlay == O.Overlay && Underlay == O.Underlay && Effects == O.Effects && ItemType == O.ItemType && MaxStack == O.MaxStack && MacroText == O.MacroText
 		&& MacroDelayMs == O.MacroDelayMs && Element == O.Element && bAutocast == O.bAutocast && bAutofill == O.bAutofill && bIdle == O.bIdle
-		&& CastingItems == O.CastingItems && Recovery == O.Recovery && RecoveryItems == O.RecoveryItems;
+		&& CastingItems == O.CastingItems && Recovery == O.Recovery && RecoveryItems == O.RecoveryItems && Added == O.Added && Essences == O.Essences
+		&& FillBelow == O.FillBelow;
 }
 
 bool FSlot::Stacks() const
@@ -96,7 +98,8 @@ FString FSlot::Title() const
 	case EKind::Self: return TEXT("Target Self");
 	case EKind::Wand: return Name.IsEmpty() ? FString(TEXT("Wand Spell")) : Name;
 	case EKind::Changer: return FString::Printf(TEXT("Element Changer: %s"), PersonalUIShortcutElements::Name(Element));
-	case EKind::Buffs: return TEXT("Buff Sequence");
+	case EKind::Buffs: return TEXT("Auto Buff");
+	case EKind::Summon: return TEXT("Summon");
 	case EKind::HealthRecovery:
 	case EKind::StaminaRecovery:
 	case EKind::ManaRecovery: return PersonalUIRecovery::FunctionName(VitalOf(Kind).GetValue());
@@ -164,6 +167,29 @@ FSlot FSlot::MakeRecovery(PersonalUIRecovery::EVital Vital)
 	S.Kind = RecoveryKind(Vital);
 	S.Recovery = PersonalUIRecovery::Defaults(Vital);
 	return S;
+}
+
+FSlot FSlot::MakeSummon()
+{
+	FSlot S;
+	S.Kind = EKind::Summon;
+	S.FillBelow = StartFillBelow();
+	return S;
+}
+
+namespace
+{
+	int32 GStartFillBelow = 10;
+}
+
+int32 StartFillBelow()
+{
+	return GStartFillBelow;
+}
+
+void SetStartFillBelow(int32 Uses)
+{
+	GStartFillBelow = FMath::Clamp(Uses, MinFillBelow, MaxFillBelow);
 }
 
 FSlot FSlot::MakeMacro(const FString& InName, int32 InIcon, const FString& Commands, int32 DelayMs, int32 InItemType)
@@ -332,6 +358,11 @@ namespace
 			{
 				IO->SetNumberField(TEXT("vital"), I.Vital);
 			}
+			// Plan 51: a spell row (Additional Spells and Items).
+			if (I.Spell)
+			{
+				IO->SetNumberField(TEXT("spell"), I.Spell);
+			}
 			List.Add(MakeShared<FJsonValueObject>(IO));
 		}
 		return List;
@@ -349,10 +380,22 @@ namespace
 		{
 			const TSharedPtr<FJsonObject> IO = IV.IsValid() ? IV->AsObject() : nullptr;
 			FListItem I;
-			if (!IO || !IO->TryGetNumberField(TEXT("guid"), I.Guid) || I.Guid == 0 || Out.ContainsByPredicate([&I](const FListItem& E) { return E.Guid == I.Guid; }))
+			// Plan 51: a spell row has a spell and no item id; it is listed once too.
+			if (IO)
+			{
+				IO->TryGetNumberField(TEXT("guid"), I.Guid);
+				IO->TryGetNumberField(TEXT("spell"), I.Spell);
+			}
+			const bool bSpell = I.Guid == 0 && I.Spell > 0;
+			if (!IO || (I.Guid == 0 && !bSpell)
+				|| Out.ContainsByPredicate([&I, bSpell](const FListItem& E) { return bSpell ? E.IsSpell() && E.Spell == I.Spell : E.Guid == I.Guid; }))
 			{
 				Problem(FString::Printf(TEXT("%s: an entry without an id, or listed twice, skipped"), Field));
 				continue;
+			}
+			if (!bSpell)
+			{
+				I.Spell = 0;
 			}
 			IO->TryGetNumberField(TEXT("class"), I.ClassId);
 			IO->TryGetStringField(TEXT("name"), I.Name);
@@ -452,6 +495,27 @@ TSharedRef<FJsonObject> ToJson(const FBook& Book)
 						List.Add(MakeShared<FJsonValueObject>(IO));
 					}
 					O->SetArrayField(TEXT("casting_items"), List);
+				}
+				// Plan 51: its Additional Spells and Items, written only when there are any.
+				if (S.Added.Num())
+				{
+					O->SetArrayField(TEXT("added"), ListToJson(S.Added));
+				}
+				break;
+			case EKind::Summon:
+				// Plan 51: Autocast and Autofill Spirit written only when on; Autofill Spirit Below always; the essences when there are any.
+				if (S.bAutocast)
+				{
+					O->SetBoolField(TEXT("autocast"), true);
+				}
+				if (S.bAutofill)
+				{
+					O->SetBoolField(TEXT("autofill"), true);
+				}
+				O->SetNumberField(TEXT("fill_below"), S.FillBelow);
+				if (S.Essences.Num())
+				{
+					O->SetArrayField(TEXT("essences"), ListToJson(S.Essences));
 				}
 				break;
 			case EKind::HealthRecovery:
@@ -664,8 +728,46 @@ bool FromJson(const TSharedPtr<FJsonObject>& Json, FBook& Out, FString& Error, T
 						S.CastingItems.Add(I);
 					}
 				}
+				// Plan 51: its Additional Spells and Items.
+				ListFromJson(O, TEXT("added"), S.Added, [&](const FString& Text) { Problem(FString::Printf(TEXT("page %d place %d: %s"), P, Place, *Text)); });
 				// Automation build 3 changes: the item spells it cast, in a file from before the second changes: taken over.
 				ReadCasts(O);
+			}
+			else if (S.Kind == EKind::Summon)
+			{
+				// Plan 51: Summon keeps Autocast, Autofill Spirit, Autofill Spirit Below (checked) and its essences (items only).
+				const bool bAuto = S.bAutocast, bFill = S.bAutofill;
+				int32 Below = StartFillBelow();
+				O->TryGetNumberField(TEXT("fill_below"), Below);
+				S = FSlot::MakeSummon();
+				S.bAutocast = bAuto;
+				S.bAutofill = bFill;
+				S.FillBelow = FMath::Clamp(Below, MinFillBelow, MaxFillBelow);
+				ListFromJson(O, TEXT("essences"), S.Essences, [&](const FString& Text) { Problem(FString::Printf(TEXT("page %d place %d: %s"), P, Place, *Text)); });
+				S.Essences.RemoveAll([](const FListItem& E) { return E.Guid == 0; });
+			}
+			else if (S.Kind == EKind::Item && (S.bAutocast || S.bAutofill))
+			{
+				// Plan 51 (gvbz, 2026-12-13): an essence slot saved with Autocast or Autofill Spirit on (only an essence's slot had the rows)
+				// becomes a Summon slot with that essence as the default and the same settings.
+				FListItem Essence;
+				Essence.Guid = S.Guid;
+				Essence.ClassId = S.ClassId;
+				Essence.Name = S.Name;
+				Essence.Icon = S.Icon;
+				Essence.Overlay = S.Overlay;
+				Essence.Underlay = S.Underlay;
+				Essence.Effects = S.Effects;
+				Essence.ItemType = S.ItemType;
+				const bool bAuto = S.bAutocast, bFill = S.bAutofill;
+				S = FSlot::MakeSummon();
+				S.bAutocast = bAuto;
+				S.bAutofill = bFill;
+				if (Essence.Guid != 0)
+				{
+					S.Essences.Add(Essence);
+				}
+				Problem(FString::Printf(TEXT("page %d place %d: an essence slot with Autocast or Autofill Spirit made a Summon slot"), P, Place));
 			}
 			else if (IsRecovery(S.Kind))
 			{
@@ -683,8 +785,9 @@ bool FromJson(const TSharedPtr<FJsonObject>& Json, FBook& Out, FString& Error, T
 				}
 				ListFromJson(O, TEXT("recovery_items"), S.RecoveryItems, [&](const FString& Text) { Problem(FString::Printf(TEXT("page %d place %d: %s"), P, Place, *Text)); });
 			}
-			else if (S.Kind != EKind::Item)
+			else
 			{
+				// Plan 51: a plain item slot has no automation rows.
 				S.bAutocast = false;
 				S.bAutofill = false;
 			}
@@ -703,11 +806,11 @@ bool FromJson(const TSharedPtr<FJsonObject>& Json, FBook& Out, FString& Error, T
 
 EAutoKind AutoKindOf(const FSlot& Slot)
 {
-	// Only an essence's item slot can have Autocast on (the menu has the row only for one); the load keeps an item slot's row as it is.
+	// Plan 51: one Summon slot has Autocast; an item slot has none since.
 	switch (Slot.Kind)
 	{
 	case EKind::Buffs: return EAutoKind::Buffs;
-	case EKind::Item: return EAutoKind::Essence;
+	case EKind::Summon: return EAutoKind::Essence;
 	// Automation build C: one slot per recovery function.
 	case EKind::HealthRecovery: return EAutoKind::HealthRecovery;
 	case EKind::StaminaRecovery: return EAutoKind::StaminaRecovery;
@@ -750,7 +853,7 @@ int32 KeepOneAutocast(FBook& Book, TArray<FString>* Problems)
 				if (Problems)
 				{
 					Problems->Add(FString::Printf(TEXT("page %d place %d: Autocast off (page %d place %d has it; one %s slot at a time)"), I / Places + 1, I % Places + 1,
-						First / Places + 1, First % Places + 1, Kind == EAutoKind::Buffs ? TEXT("Buff Sequence") : Kind == EAutoKind::Essence ? TEXT("essence") : *S.Title()));
+						First / Places + 1, First % Places + 1, *S.Title()));
 				}
 			}
 		}

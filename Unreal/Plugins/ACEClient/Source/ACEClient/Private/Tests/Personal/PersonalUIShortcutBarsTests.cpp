@@ -84,6 +84,8 @@
 #include "Personal/UI/PersonalUIItemList.h"
 #include "Personal/UI/PersonalUIRecovery.h"
 #include "Personal/UI/PersonalUIRecoveryWidgets.h"
+#include "Personal/UI/PersonalUIAutoBuffPlan.h"
+#include "Personal/UI/PersonalUISummon.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Personal/UI/PersonalUILists.h"
 #include "Personal/UI/PersonalUIPressMove.h"
@@ -131,6 +133,42 @@ namespace PersonalUIShortcutBarsTests
 		O.IconId = 0x06001000 + Class;
 		O.ContainerId = Player;
 		return O;
+	}
+
+	/**
+	 * Plan 51: the queue's, the stops' and Autocast's tests keep their runs as before: the self buffs (and banes) bound after the Auto Buff
+	 * slot on its page, left to right, then each row up from its first slot, to the first blank slot or the page's last slot (a test source,
+	 * PersonalUIBuffSequence::SetRunsForTests). The planner's own run has its tests (AutoBuffRun, ACE.Personal.UI.AutoBuff.*).
+	 */
+	TArray<int32> SlotRun(const FSlot& Slot, const SB::FWorld& W)
+	{
+		using namespace PersonalUIShortcuts;
+		const FBook& Book = SB::Book();
+		const int32 Index = int32(&Slot - Book.Slots.GetData());
+		TArray<int32> Out;
+		if (Index < 0 || Index >= Book.Slots.Num())
+		{
+			return Out;
+		}
+		const int32 Page = Index / Places, Place = Index % Places;
+		int32 Column = ColumnOf(Place) + 1;
+		for (int32 Row = RowOf(Place); Row < MaxRows; ++Row)
+		{
+			for (; Column < Columns; ++Column)
+			{
+				const FSlot& S = Book.At(Page, PlaceOf(Row, Column));
+				if (S.IsEmpty())
+				{
+					return Out;
+				}
+				if (S.Kind == EKind::Spell && W.KnownSpells.Contains(S.Spell) && PersonalUIBuffSequence::SpellOf(S.Spell).IsCast())
+				{
+					Out.Add(S.Spell);
+				}
+			}
+			Column = 0;
+		}
+		return Out;
 	}
 
 	/** A world the readiness rules read: in the world, magic confirmed, two spells known, a few items. */
@@ -222,6 +260,8 @@ namespace PersonalUIShortcutBarsTests
 				return I;
 			});
 			SB::SetWorldForTests(MagicWorld());
+			// Plan 51: the runs of the queue's tests (SlotRun); the planner's tests set none.
+			PersonalUIBuffSequence::SetRunsForTests(&SlotRun);
 		}
 
 		~FBarsFixture()
@@ -4100,6 +4140,20 @@ namespace PersonalUIShortcutBarsTests
 		F.Use.Wield = [&F](int32 Guid, int64 Location) { F.Calls.Add(FString::Printf(TEXT("wield %08X %X"), uint32(Guid), uint32(Location))); };
 		F.Use.UseWithTarget = [&F](int32 Source, int32 Target) { F.Calls.Add(FString::Printf(TEXT("usewith %08X %08X"), uint32(Source), uint32(Target))); };
 	}
+
+	/** Plan 51: a Summon slot on a place of a page with these carried essences, the first the default (bound as the macro window saves it). */
+	bool BindSummon(int32 Page, int32 Place, const SB::FWorld& W, const TArray<int32>& Essences)
+	{
+		FSlot S = FSlot::MakeSummon();
+		for (const int32 Guid : Essences)
+		{
+			if (const FACEWorldObject* O = W.Inventory.FindByPredicate([Guid](const FACEWorldObject& Each) { return Each.Guid == Guid; }))
+			{
+				S.Essences.Add(PersonalUIItemList::FromObject(*O));
+			}
+		}
+		return SB::Bind(Place, S, TEXT("test"), Page);
+	}
 }
 
 // Ammunition with a missile weapon: found by column, the rows shown and the exact kind, the nearest first; wielded only after the weapon's
@@ -4210,13 +4264,17 @@ bool FPersonalUIShortcutBarsAutocastTest::RunTest(const FString& Parameters)
 	SB::FWorld W = EssenceWorld(int32(ACECombatMode::Melee));
 	SB::SetWorldForTests(W);
 	const int32 Place = PlaceOf(0, 0);
-	SB::BindItem(Place, Essence, TEXT("test"));
+	// Plan 51: Autocast is Summon's; a plain essence slot has no automation rows.
+	SB::BindItem(PlaceOf(1, 0), Essence, TEXT("test"));
+	TestTrue(TEXT("an essence's slot"), SB::IsEssenceAt(PlaceOf(1, 0)));
+	TestEqual(TEXT("a plain essence's menu: Examine and the three, no Autocast or Autofill Spirit"), SB::MenuItems(false, PlaceOf(1, 0)),
+		TArray<FString>({TEXT("Examine"), TEXT("Set Key..."), TEXT("Add Macro..."), TEXT("Clear Slot")}));
+	SB::Clear(PlaceOf(1, 0), TEXT("test"));
+	BindSummon(0, Place, W, {Essence});
 	SB::BindItem(PlaceOf(0, 1), 0x80000010, TEXT("test"));
-	TestTrue(TEXT("an essence's slot"), SB::IsEssenceAt(Place));
-	TestFalse(TEXT("a mana stone's slot is not"), SB::IsEssenceAt(PlaceOf(0, 1)));
-	// Second changes: Examine first, for an essence's slot as for any carried item's.
-	TestEqual(TEXT("the essence's menu: Examine first, the two rows after the others"), SB::MenuItems(false, Place),
-		TArray<FString>({TEXT("Examine"), TEXT("Set Key..."), TEXT("Add Macro..."), TEXT("Clear Slot"), TEXT("Autocast"), TEXT("Autofill Spirit")}));
+	TestFalse(TEXT("a mana stone's slot is not an essence's"), SB::IsEssenceAt(PlaceOf(0, 1)));
+	TestEqual(TEXT("Summon's menu: Edit Macro... first, Autocast after the others"), SB::MenuItems(false, Place),
+		TArray<FString>({TEXT("Edit Macro..."), TEXT("Set Key..."), TEXT("Clear Slot"), TEXT("Autocast")}));
 	TestEqual(TEXT("another item's menu: Examine and the three"), SB::MenuItems(false, PlaceOf(0, 1)).Num(), 4);
 	bool bOn = true;
 	TestTrue(TEXT("Autocast: off at first"), SB::MenuRowSwitch(Place, TEXT("Autocast"), bOn) && !bOn);
@@ -4275,8 +4333,8 @@ bool FPersonalUIShortcutBarsAutocastTest::RunTest(const FString& Parameters)
 	// One slot at a time. Step A (gvbz, 2026-12-06): a second essence on page 3 does not take it: its row is not available until it is
 	// turned off where it is on.
 	SB::SetPage(2, TEXT("test"));
-	SB::BindItem(Place, Essence2, TEXT("test"));
-	TestFalse(TEXT("the second essence: Autocast not available"), SB::MenuRowEnabled(Place, TEXT("Autocast")));
+	BindSummon(2, Place, W, {Essence2});
+	TestFalse(TEXT("the second Summon: Autocast not available"), SB::MenuRowEnabled(Place, TEXT("Autocast")));
 	SB::PickMenu(false, Place, TEXT("Autocast"), TEXT("test"));
 	TestTrue(TEXT("a click does nothing: the first keeps it"), !SB::Book().At(2, Place).bAutocast && SB::Book().At(0, Place).bAutocast);
 	SB::SetEssenceRow(0, Place, true, false, TEXT("test"));
@@ -4325,9 +4383,11 @@ bool FPersonalUIShortcutBarsAutofillTest::RunTest(const FString& Parameters)
 	W.Inventory.Add(S);
 	SB::SetWorldForTests(W);
 	const int32 Place = PlaceOf(0, 0);
-	SB::BindItem(Place, Essence, TEXT("test"));
-	TestEqual(TEXT("Autofill Spirit Below: 10 by default"), SB::AutofillBelow(), 10);
-	SB::PickMenu(false, Place, TEXT("Autofill Spirit"), TEXT("test"));
+	// Plan 51: Summon's Autofill Spirit and its own Autofill Spirit Below (10 for a new slot, the value set before).
+	BindSummon(0, Place, W, {Essence});
+	TestEqual(TEXT("Autofill Spirit Below: 10 for a new Summon slot"), SB::Book().Shown(Place).FillBelow, 10);
+	TestFalse(TEXT("not in the slot's menu"), SB::MenuItems(false, Place).Contains(TEXT("Autofill Spirit")));
+	SB::SetEssenceRow(0, Place, false, true, TEXT("test"));
 	TestTrue(TEXT("on"), SB::Book().Shown(Place).bAutofill);
 	auto Pass = [&](double At)
 	{
@@ -4345,12 +4405,13 @@ bool FPersonalUIShortcutBarsAutofillTest::RunTest(const FString& Parameters)
 	W.ConfirmedMode = int32(ACECombatMode::NonCombat);
 	Find(W, Essence)->Structure = 10;
 	TestEqual(TEXT("10 left, below 10: not fewer, nothing"), Pass(120.0).Num(), 0);
-	SB::SetAutofillBelowLive(20);
-	TestEqual(TEXT("the option at 20 at once: filled"), Pass(130.0), Filled);
-	TestTrue(TEXT("the release writes it"), SB::SaveAutofillBelow());
-	int32 Saved = 0;
-	GConfig->GetInt(TEXT("Personal.UI"), TEXT("AutofillSpiritBelow"), Saved, GGameUserSettingsIni);
-	TestEqual(TEXT("saved per computer"), Saved, 20);
+	{
+		FSlot Twenty = SB::Book().Shown(Place);
+		Twenty.FillBelow = 20;
+		SB::BindInPlace(Place, Twenty, TEXT("test"), 0);
+	}
+	TestEqual(TEXT("the slot's setting at 20: filled"), Pass(130.0), Filled);
+	TestEqual(TEXT("kept with the slot"), SB::Book().Shown(Place).FillBelow, 20);
 	Find(W, Essence)->Structure = 15;
 	Find(W, Essence)->MaxStructure = 15;
 	TestEqual(TEXT("full (below 20 but at its full count): nothing"), Pass(140.0).Num(), 0);
@@ -4364,8 +4425,8 @@ bool FPersonalUIShortcutBarsAutofillTest::RunTest(const FString& Parameters)
 	Pass(160.0);
 	Pass(170.0);
 	TestEqual(TEXT("again: not shown again"), F.Notices.Num(), 1);
-	SB::PickMenu(false, Place, TEXT("Autofill Spirit"), TEXT("test"));
-	SB::PickMenu(false, Place, TEXT("Autofill Spirit"), TEXT("test"));
+	SB::SetEssenceRow(0, Place, false, false, TEXT("test"));
+	SB::SetEssenceRow(0, Place, false, true, TEXT("test"));
 	Pass(180.0);
 	TestEqual(TEXT("the row switched off and on: shown again"), F.Notices.Num(), 2);
 	W.Inventory.Add(S);
@@ -4378,16 +4439,15 @@ bool FPersonalUIShortcutBarsAutofillTest::RunTest(const FString& Parameters)
 	SB::SetMenuShown(false, TEXT("test"));
 	TestEqual(TEXT("the menu closed: nothing"), Pass(210.0).Num(), 0);
 	SB::SetMenuShown(true, TEXT("test"));
-	// The Config slider.
+	// Plan 51: the Config row is gone; the value set there is the starting value of a new Summon slot.
 	if (FSlateApplication::IsInitialized())
 	{
 		const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::Config);
-		const FIntRect* Timers = Page->GetPlaced().Find(TEXT("content:toggle Cooldown Timers"));
-		const FIntRect* Track = Page->GetPlaced().Find(TEXT("content:slider track Autofill Spirit Below"));
-		TestTrue(TEXT("Config: Autofill Spirit Below after Cooldown Timers (its track 25 under its line)"), Timers && Track && Track->Min.Y - Timers->Min.Y == 32 + 25);
-		const TSharedPtr<SPersonalUISlider> Slider = Page->GetSlider(TEXT("Autofill Spirit Below"));
-		TestTrue(TEXT("Config: the slider at the saved value"), Slider.IsValid() && FMath::RoundToInt(Slider->GetValue()) == 20);
+		TestTrue(TEXT("Config: no Autofill Spirit Below row"), !Page->GetPlaced().Contains(TEXT("content:slider track Autofill Spirit Below")) && !Page->GetSlider(TEXT("Autofill Spirit Below")).IsValid());
 	}
+	PersonalUIShortcuts::SetStartFillBelow(25);
+	TestEqual(TEXT("[Personal.UI] AutofillSpiritBelow 25: a new Summon slot starts at 25"), FSlot::MakeSummon().FillBelow, 25);
+	PersonalUIShortcuts::SetStartFillBelow(10);
 	return true;
 }
 
@@ -4401,11 +4461,13 @@ bool FPersonalUIShortcutBarsEssenceFileTest::RunTest(const FString& Parameters)
 	FBarsFixture F(TEXT("PersonalUIShortcutBarsEssenceFile"));
 	SB::SetWorldForTests(EssenceWorld(int32(ACECombatMode::Melee)));
 	const int32 Place = PlaceOf(1, 3);
-	SB::BindItem(Place, Essence, TEXT("test"));
+	// Plan 51: Summon's Autocast, Autofill Spirit, Autofill Spirit Below and essences survive a save and a load.
+	BindSummon(0, Place, EssenceWorld(int32(ACECombatMode::Melee)), {Essence, Essence2});
 	SB::SetEssenceRow(0, Place, true, true, TEXT("test"));
 	SB::SetEssenceRow(0, Place, false, true, TEXT("test"));
 	SB::SetCharacterForTests(Server, Player);
-	TestTrue(TEXT("read again: both on"), SB::Book().Shown(Place).bAutocast && SB::Book().Shown(Place).bAutofill);
+	TestTrue(TEXT("read again: both on, the two essences, the default first"), SB::Book().Shown(Place).bAutocast && SB::Book().Shown(Place).bAutofill
+		&& SB::Book().Shown(Place).Essences.Num() == 2 && SB::Book().Shown(Place).Essences[0].Guid == Essence && SB::Book().Shown(Place).FillBelow == 10);
 	FBook Read;
 	FString Error;
 	const TSharedRef<FJsonObject> Json = ToJson(SB::Book());
@@ -4415,7 +4477,7 @@ bool FPersonalUIShortcutBarsEssenceFileTest::RunTest(const FString& Parameters)
 		TEXT("\"name\":\"Moderate Mana Essence\",\"icon\":100712436,\"item_type\":32}]}]}");
 	TSharedPtr<FJsonObject> OldJson;
 	FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Old), OldJson);
-	TestTrue(TEXT("an older file: read, both off"), FromJson(OldJson, Read, Error) && Read.At(0, 0).Kind == EKind::Item && !Read.At(0, 0).bAutocast && !Read.At(0, 0).bAutofill);
+	TestTrue(TEXT("an older file: read, both off, an item slot"), FromJson(OldJson, Read, Error) && Read.At(0, 0).Kind == EKind::Item && !Read.At(0, 0).bAutocast && !Read.At(0, 0).bAutofill);
 	SB::SetEssenceRow(0, Place, true, false, TEXT("test"));
 	SB::SetEssenceRow(0, Place, false, false, TEXT("test"));
 	FString Text;
@@ -5352,9 +5414,9 @@ bool FPersonalUIShortcutBarsMissileSwapTest::RunTest(const FString& Parameters)
 // The slot kind and the macro window's button: Buff Sequence after Wand Spell, in its row and look, with Element Changer on a fourth row
 // and the window 38 higher; a click puts the function into the window's slot and closes it; the slot's tooltip, its menu, its place in
 // the file per character (the kind and its Autocast row), a drag and Clear Slot as any slot; not available outside magic mode.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsBuffSlotTest, "ACE.Personal.UI.ShortcutBars.BuffSlot",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffSlotTest, "ACE.Personal.UI.ShortcutBars.AutoBuffSlot",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIShortcutBarsBuffSlotTest::RunTest(const FString& Parameters)
+bool FPersonalUIShortcutBarsAutoBuffSlotTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIShortcutBarsTests;
 	using namespace PersonalUIShortcuts;
@@ -5364,7 +5426,7 @@ bool FPersonalUIShortcutBarsBuffSlotTest::RunTest(const FString& Parameters)
 	SB::SetWorldForTests(W);
 	const int32 Place = PlaceOf(1, 2);
 	TestTrue(TEXT("bound"), SB::BindBuffs(Place, TEXT("test")) && SB::Book().Shown(Place).Kind == EKind::Buffs);
-	TestEqual(TEXT("the tooltip"), SB::Book().Shown(Place).Title(), FString(TEXT("Buff Sequence")));
+	TestEqual(TEXT("the tooltip"), SB::Book().Shown(Place).Title(), FString(TEXT("Auto Buff")));
 	TestEqual(TEXT("the kind's name in the file"), FString(KindName(EKind::Buffs)), FString(TEXT("buffs")));
 	// Automation build B: available with a caster held (or one of its Casting Items carried) in peace, magic, melee and missile mode; with
 	// none, not available with the notice of no casting item.
@@ -5415,13 +5477,13 @@ bool FPersonalUIShortcutBarsBuffSlotTest::RunTest(const FString& Parameters)
 		if (TestTrue(TEXT("the Buff Sequence cell"), MacroW.IsValid() && MacroW->GetFunctionCells().Num() == PersonalUIShortcutMacro::NumFunctions))
 		{
 			const FIntRect* Wand = MacroW->GetPlaced().Find(TEXT("function Wand Spell"));
-			const FIntRect* Buffs = MacroW->GetPlaced().Find(TEXT("function Buff Sequence"));
+			const FIntRect* Buffs = MacroW->GetPlaced().Find(TEXT("function Auto Buff"));
 			const FIntRect* Heading = MacroW->GetPlaced().Find(TEXT("heading Function Type"));
 			TestTrue(TEXT("under the heading, after Wand Spell in the selector's row"), Wand && Buffs && Heading && Buffs->Min.Y > Heading->Max.Y && Buffs->Min.Y == Wand->Min.Y
 				&& Buffs->Min.X > Wand->Max.X);
 			MacroW->ChooseFunction(PersonalUIShortcutMacro::EFunction::BuffSequence);
 			MacroW->GetButton(TEXT("Save"))->Click();
-			TestTrue(TEXT("Buff Sequence: the window's slot holds it, the window closed"), !SB::IsMacroWindowOpen() && SB::Book().Shown(WindowPlace).Kind == EKind::Buffs);
+			TestTrue(TEXT("Auto Buff: the window's slot holds it, the window closed"), !SB::IsMacroWindowOpen() && SB::Book().Shown(WindowPlace).Kind == EKind::Buffs);
 		}
 	}
 	SB::SetWorldForTests({});
@@ -5454,72 +5516,329 @@ namespace PersonalUIShortcutBarsTests
 	}
 }
 
-// The run: the slots after the Buff Sequence slot, left to right, then the next row up from its first slot, through all four rows of the
-// page whether they are shown or not, to the first blank slot or the page's last slot; from a slot in each row and at a row's end;
-// items, macros, attacks, target self, a wand slot, a changer, a war spell, a debuff, a buff on another and a spell not known are passed
-// over and do not end it; the rows shown do not change it.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsBuffRunTest, "ACE.Personal.UI.ShortcutBars.BuffRun",
+namespace PersonalUIShortcutBarsTests
+{
+	/**
+	 * Plan 51: the run's spells for the planner: 4301 Creature Enchantment Mastery (power 1) and 4306 (250); 901 Focus; 4901 War Magic
+	 * Mastery; 1001 to 1003 Strength (1, 100, 200); 9301 Regeneration (Life); 16001 Impenetrability (cast at the character); 15601
+	 * Defender; 7101 Leadership Mastery (an added spell); 3811 Blackmoor's Favor's spell (category 519, the gem's).
+	 */
+	PersonalUIBuffSequence::FSpell RunSpell(int32 Id)
+	{
+		struct FRow
+		{
+			int32 Id, School, Category, Power;
+		};
+		static const FRow Rows[] = {{4301, 4, 43, 1}, {4306, 4, 43, 250}, {901, 4, 9, 100}, {4901, 4, 49, 100}, {1001, 4, 1, 1}, {1002, 4, 1, 100}, {1003, 4, 1, 200},
+			{9301, 2, 93, 100}, {16001, 3, 160, 100}, {15601, 3, 156, 100}, {7101, 4, 71, 100}, {3811, 2, 519, 100}, {1061, 4, 1, 220}};
+		PersonalUIBuffSequence::FSpell S;
+		for (const FRow& R : Rows)
+		{
+			if (R.Id == Id)
+			{
+				S.bFound = true;
+				S.School = R.School;
+				S.Category = R.Category;
+				S.Power = R.Power;
+				S.Flags = Id == 16001 ? 0x4 : Id == 3811 ? 0x84 : 0xC;
+				// 1061: a heal-like spell of Strength's category with no duration (as Heal Self in Healing Mastery's): never taken at a turn.
+				S.Duration = Id == 3811 ? 86400.0 : Id == 1061 ? 0.0 : 1800.0;
+			}
+		}
+		return S;
+	}
+
+	constexpr int32 Gem = 0x80000600, GemAway = 0x80000601;
+
+	FACEWorldObject GemItem(int32 Guid)
+	{
+		FACEWorldObject O = Item(Guid, TEXT("Blackmoor's Favor"), 31000, 1, 0x800);
+		O.SpellDID = 3811;
+		O.ItemUseable = 0x8;
+		O.CooldownId = 50;
+		O.CooldownDuration = 30.0;
+		return O;
+	}
+}
+
+// Plan 51: an Auto Buff run from the planner and Additional Spells and Items (no slot is read): the planner's families in their order at
+// their level, the added spell whose family the planner casts cast once, an added spell, the gem used (not cast) and one not carried left
+// out; the level taken at each spell's turn (the magic group raised it). Auto Buff fixes (gvbz, 2026-12-13): a second press with every
+// buff on casts the whole series again and uses the gem; Autocast in that state casts nothing, and with one buff gone that one alone; the
+// gem left out while its known cooldown runs, passed over when it starts before its turn.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffRunTest, "ACE.Personal.UI.ShortcutBars.AutoBuffRun",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIShortcutBarsBuffRunTest::RunTest(const FString& Parameters)
+bool FPersonalUIShortcutBarsAutoBuffRunTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIShortcutBarsTests;
 	using namespace PersonalUIShortcuts;
 	namespace BS = PersonalUIBuffSequence;
-	FBarsFixture F(TEXT("PersonalUIShortcutBarsBuffRun"));
-	BS::SetSpellSourceForTests(&BuffTestSpell);
+	namespace P = PersonalUIAutoBuffPlan;
+	FBarsFixture F(TEXT("PersonalUIShortcutBarsAutoBuffRun"));
+	// The planner's run, not the slots'.
+	BS::SetRunsForTests(nullptr);
+	BS::SetSpellSourceForTests(&RunSpell);
+	P::SetNameSourceForTests([](int32 Id) { return FString::Printf(TEXT("Spell %d"), Id); });
+	TMap<int32, P::FSkill> Skills = {{31, P::FSkill{3, 150}}, {32, P::FSkill{2, 200}}, {33, P::FSkill{1, 0}}, {34, P::FSkill{2, 300}}};
+	P::SetSkillSourceForTests([&Skills] { return Skills; });
+	BS::FFacts Facts;
+	Facts.bStill = true;
+	BS::SetFactsSourceForTests([&Facts] { return Facts; });
+	double Now = 100.0;
+	SB::SetMacroClockForTests(Now);
+	ON_SCOPE_EXIT { SB::SetMacroClockForTests({}); SB::SetWorldForTests({}); };
+	F.Use.CastOnSelf = [&F](int32 Id) { F.Calls.Add(FString::Printf(TEXT("cast at self %d"), Id)); return true; };
 	SB::FWorld W = MagicWorld();
-	W.KnownSpells = {101, 102, 103, 104, 105, 106, 201, 202, 203};
+	W.KnownSpells = {4301, 4306, 901, 4901, 1001, 1002, 1003, 9301, 16001, 15601, 7101, 1061};
+	W.HeldCaster = 0x80000500;
+	W.Inventory.Add(GemItem(Gem));
 	SB::SetWorldForTests(W);
-	SB::SetRows(3);
-	auto Spell = [](int32 Row, int32 Col, int32 Id) { SB::Bind(PlaceOf(Row, Col), FSlot::MakeSpell(Id, FString::Printf(TEXT("Spell %d"), Id), 0), TEXT("test")); };
-	// The bottom row (row 1): the slot at 10, then a buff, an item; row 2: a macro, a war spell, a buff, a blank, a buff.
-	SB::BindBuffs(PlaceOf(0, 9), TEXT("test"));
-	Spell(0, 10, 101);
-	SB::BindItem(PlaceOf(0, 11), 0x80000010, TEXT("test"));
-	SB::Bind(PlaceOf(1, 0), FSlot::MakeMacro(TEXT("Test"), MainPackIcon, TEXT("/loc"), 0), TEXT("test"));
-	Spell(1, 1, 201);
-	Spell(1, 2, 102);
-	Spell(1, 4, 103);
-	TestEqual(TEXT("the bottom row: on to the first slot of the row above, to the blank"), BS::RunPlaces(SB::Book(), 0, PlaceOf(0, 9)),
-		TArray<int32>({PlaceOf(0, 10), PlaceOf(0, 11), PlaceOf(1, 0), PlaceOf(1, 1), PlaceOf(1, 2)}));
-	TestEqual(TEXT("the bottom row: the two buffs, the item, macro and war spell passed over"), BS::RunSpells(SB::Book(), 0, PlaceOf(0, 9), W), TArray<int32>({101, 102}));
-	// A slot at row 2's end: row 3 from its first slot, every other kind passed over, and on into row 4.
-	SB::BindBuffs(PlaceOf(1, 11), TEXT("test"));
-	Spell(2, 0, 104);
-	SB::Bind(PlaceOf(2, 1), FSlot::MakeSelf(), TEXT("test"));
-	SB::Bind(PlaceOf(2, 2), FSlot::MakeAttack(false, HeightHigh), TEXT("test"));
-	SB::Bind(PlaceOf(2, 3), FSlot::MakeAttack(true, HeightLow), TEXT("test"));
-	SB::Bind(PlaceOf(2, 4), FSlot::MakeWand(101, TEXT("Spell 101"), 0), TEXT("test"));
-	SB::Bind(PlaceOf(2, 5), FSlot::MakeChanger(0), TEXT("test"));
-	Spell(2, 6, 202);
-	Spell(2, 7, 203);
-	Spell(2, 8, 109);
-	Spell(2, 9, 105);
-	SB::BindBuffs(PlaceOf(2, 10), TEXT("test"));
-	Spell(2, 11, 106);
-	Spell(3, 0, 103);
-	TestEqual(TEXT("a row's end: the row above, all twelve, and one of row 4"), BS::RunPlaces(SB::Book(), 0, PlaceOf(1, 11)).Num(), 13);
-	TestEqual(TEXT("a row's end: the self buffs only; a debuff, a buff on another, a spell not known and another Buff Sequence passed over"),
-		BS::RunSpells(SB::Book(), 0, PlaceOf(1, 11), W), TArray<int32>({104, 105, 106, 103}));
-	// A slot in row 3: its row's end, then row 4, though row 4 is not shown.
-	TestEqual(TEXT("row 3: on into row 4, which is not shown"), BS::RunSpells(SB::Book(), 0, PlaceOf(2, 10), W), TArray<int32>({106, 103}));
-	// The rows shown do not change a run: with one row shown the same slots are read.
-	const TArray<int32> Three = BS::RunPlaces(SB::Book(), 0, PlaceOf(0, 9));
-	SB::SetRows(1);
-	TestTrue(TEXT("one row shown: the same runs"), BS::RunPlaces(SB::Book(), 0, PlaceOf(0, 9)) == Three && BS::RunSpells(SB::Book(), 0, PlaceOf(1, 11), W) == TArray<int32>({104, 105, 106, 103}));
-	SB::SetRows(4);
-	TestTrue(TEXT("four rows shown: the same runs"), BS::RunPlaces(SB::Book(), 0, PlaceOf(0, 9)) == Three);
-	// Row 4: to the page's last slot; the last slot has no run. Nothing goes from row 4 back to row 1.
-	for (int32 C = 1; C < Columns; ++C)
+	const int32 Place = PlaceOf(0, 0);
+	FSlot Slot = FSlot::MakeBuffs();
+	Slot.Added.Add(PersonalUIItemList::FromSpell(1002));
+	Slot.Added.Add(PersonalUIItemList::FromSpell(7101));
+	Slot.Added.Add(PersonalUIItemList::FromObject(GemItem(Gem)));
+	Slot.Added.Add(PersonalUIItemList::FromObject(GemItem(GemAway)));
+	SB::Bind(Place, Slot, TEXT("test"));
+	// The list: Creature Enchantment Mastery at 1 (250 needs 280), Focus, War Magic Mastery, Strength at 100; Life not trained (no
+	// Regeneration); Impenetrability; the caster's Defender. Then the added: Strength once only, Leadership Mastery, the two gems.
+	TestEqual(TEXT("the run's list"), BS::RunList(SB::Book().Shown(Place), W), TArray<int32>({4301, 901, 4901, 1002, 16001, 15601, 7101, int32(Gem), int32(GemAway)}));
+	// A press: the due ones; the gem not carried is left out.
+	TestTrue(TEXT("a press: eight to cast or use"), SB::Use(Place, TEXT("test")) && BS::ProgressText() == TEXT("Buffing: 1 of 8"));
+	auto Step = [&](double By)
 	{
-		Spell(3, C, 101);
+		Now += By;
+		SB::SetMacroClockForTests(Now);
+		F.Calls.Reset();
+		BS::Advance(W, Now);
+		return F.Joined();
+	};
+	TArray<FString> Sent;
+	Sent.Add(Step(0.0));
+	BS::Answer(0, Now);
+	// Creature Enchantment Mastery's buff raises the skill: the later spells take their level from it.
+	Skills[31].Current = 260;
+	for (int32 I = 0; I < 7; ++I)
+	{
+		Sent.Add(Step(0.1));
+		BS::Answer(0, Now);
 	}
-	TestEqual(TEXT("row 4: to the page's last slot"), BS::RunPlaces(SB::Book(), 0, PlaceOf(3, 0)).Num(), 11);
-	SB::BindBuffs(PlaceOf(3, 11), TEXT("test"));
-	TestEqual(TEXT("the page's last slot: no run"), BS::RunPlaces(SB::Book(), 0, PlaceOf(3, 11)).Num(), 0);
-	// Its own page: another page's slots are not read.
-	TestEqual(TEXT("another page: nothing there"), BS::RunPlaces(SB::Book(), 1, PlaceOf(0, 9)).Num(), 0);
-	SB::SetWorldForTests({});
+	TestEqual(TEXT("cast in order; Strength at 200 after the magic group; Impenetrability at the character; the gem used"), FString::Join(Sent, TEXT(", ")),
+		FString(TEXT("cast 4301, cast 901, cast 4901, cast 1003, cast at self 16001, cast 15601, cast 7101, item 80000600")));
+	TestTrue(TEXT("the end: eight cast or used"), !BS::IsRunning() && BS::NumCast() == 8 && BS::NumPassed() == 0);
+	TestTrue(TEXT("Impenetrability's own record kept"), SB::Book().ItemEnds.Contains(16001));
+	// Auto Buff fixes (gvbz, 2026-12-13): a second press with every buff on (the enchantments, Impenetrability's record, the gem's buff):
+	// the whole series again in its order, and the gem used.
+	Facts.Enchantments = {{43, 1, 1800.0}, {9, 100, 1800.0}, {49, 100, 1800.0}, {1, 200, 1800.0}, {156, 100, 1800.0}, {71, 100, 1800.0}, {519, 100, 86000.0}};
+	TestTrue(TEXT("every buff on: none is due"), BS::DueList(SB::Book(), SB::Book().Shown(Place), W, Facts, BS::LimitSeconds, Now, false).IsEmpty());
+	TestTrue(TEXT("a second press, every buff on: the whole series"), SB::Use(Place, TEXT("test")) && BS::ProgressText() == TEXT("Buffing: 1 of 8"));
+	Sent.Reset();
+	for (int32 I = 0; I < 8; ++I)
+	{
+		Sent.Add(Step(I ? 0.1 : 0.0));
+		BS::Answer(0, Now);
+	}
+	TestEqual(TEXT("the same spells at the same levels, then the gem used"), FString::Join(Sent, TEXT(", ")),
+		FString(TEXT("cast 4301, cast 901, cast 4901, cast 1003, cast at self 16001, cast 15601, cast 7101, item 80000600")));
+	TestTrue(TEXT("eight cast or used again"), !BS::IsRunning() && BS::NumCast() == 8 && BS::NumPassed() == 0);
+	// Autocast in the same state: nothing.
+	SB::SetBuffsAutocast(0, Place, true, TEXT("test"));
+	Now += 2.0;
+	SB::SetMacroClockForTests(Now);
+	F.Calls.Reset();
+	SB::RunPassForTests();
+	BS::Advance(W, Now);
+	TestTrue(TEXT("Autocast, every buff on: nothing cast"), !BS::IsRunning() && F.Calls.IsEmpty());
+	// One gone: Autocast casts that one alone.
+	Facts.Enchantments.RemoveAt(3);
+	Now += 2.0;
+	SB::SetMacroClockForTests(Now);
+	F.Calls.Reset();
+	SB::RunPassForTests();
+	BS::Advance(W, Now);
+	TestTrue(TEXT("Strength gone: Autocast casts it alone"), BS::IsRunning() && BS::ProgressText() == TEXT("Buffing: 1 of 1") && F.Joined() == TEXT("cast 1003"));
+	BS::Stop(TEXT("test"));
+	SB::SetBuffsAutocast(0, Place, false, TEXT("test"));
+	Facts.Enchantments.Insert({1, 200, 1800.0}, 3);
+	// The gem: left out while the client knows its cooldown runs; used when it is over.
+	W.Cooldowns.Add(50, Now + 20.0);
+	SB::SetWorldForTests(W);
+	TestTrue(TEXT("its cooldown running: the spells alone"), SB::Use(Place, TEXT("test")) && BS::ProgressText() == TEXT("Buffing: 1 of 7"));
+	BS::Stop(TEXT("test"));
+	W.Cooldowns.Reset();
+	SB::SetWorldForTests(W);
+	TestTrue(TEXT("its cooldown over: the gem too"), SB::Use(Place, TEXT("test")) && BS::ProgressText() == TEXT("Buffing: 1 of 8"));
+	// Its cooldown started between the press and its turn: passed over.
+	for (int32 I = 0; I < 7; ++I)
+	{
+		Step(I ? 0.1 : 0.0);
+		BS::Answer(0, Now);
+	}
+	W.Cooldowns.Add(50, Now + 20.0);
+	TestEqual(TEXT("its cooldown running at its turn: nothing sent"), Step(0.1), FString());
+	TestTrue(TEXT("passed over"), !BS::IsRunning() && BS::NumCast() == 7 && BS::NumPassed() == 1);
+	// The added list is the slot's: saved with it.
+	SB::SetCharacterForTests(Server, Player);
+	TestEqual(TEXT("read again: Additional Spells and Items"), SB::Book().Shown(Place).Added.Num(), 4);
+	TestTrue(TEXT("a spell row and an item row"), SB::Book().Shown(Place).Added[1].IsSpell() && SB::Book().Shown(Place).Added[1].Spell == 7101
+		&& !SB::Book().Shown(Place).Added[2].IsSpell() && SB::Book().Shown(Place).Added[2].Guid == Gem);
+	return true;
+}
+
+// Plan 51: saved slots. A Buff Sequence slot of an older file loads as Auto Buff with its Autocast, Buff While Idle and Casting Items; an
+// essence slot saved with Autocast or Autofill Spirit loads as a Summon slot with that essence as the default and the same settings
+// (Autofill Spirit Below at [Personal.UI] AutofillSpiritBelow); a plain essence slot stays an item slot; Summon's own file.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffFileTest, "ACE.Personal.UI.ShortcutBars.AutoBuffFile",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIShortcutBarsAutoBuffFileTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIShortcuts;
+	const FString Old = TEXT("{\"version\":1,\"page\":1,\"pages\":[{\"page\":1,\"slots\":[")
+		TEXT("{\"place\":1,\"kind\":\"buffs\",\"autocast\":true,\"idle\":true,\"casting_items\":[{\"guid\":-2147482368,\"class\":2472,\"name\":\"Wand\",\"icon\":100670000,\"item_type\":32768}]},")
+		TEXT("{\"place\":2,\"kind\":\"item\",\"guid\":-2147482624,\"class\":48972,\"name\":\"Fire Skeleton Minion Essence (50)\",\"icon\":100668100,\"overlay\":100693026,\"underlay\":100693024,\"item_type\":32,\"autocast\":true,\"autofill\":true},")
+		TEXT("{\"place\":3,\"kind\":\"item\",\"guid\":-2147482623,\"class\":48973,\"name\":\"Frost Wisp Essence (50)\",\"icon\":100668101,\"item_type\":32,\"autofill\":true},")
+		TEXT("{\"place\":4,\"kind\":\"item\",\"guid\":-2147482622,\"class\":48974,\"name\":\"Acid Zombie Essence (50)\",\"icon\":100668102,\"item_type\":32}")
+		TEXT("]}]}");
+	TSharedPtr<FJsonObject> Json;
+	FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Old), Json);
+	SetStartFillBelow(15);
+	ON_SCOPE_EXIT { SetStartFillBelow(10); };
+	FBook Book;
+	FString Error;
+	TArray<FString> Problems;
+	if (!TestTrue(TEXT("the older file reads"), FromJson(Json, Book, Error, &Problems)))
+	{
+		return false;
+	}
+	const FSlot& Buffs = Book.At(0, 0);
+	TestTrue(TEXT("Buff Sequence loads as Auto Buff, its Autocast, Buff While Idle and Casting Items kept"), Buffs.Kind == EKind::Buffs && Buffs.Title() == TEXT("Auto Buff")
+		&& Buffs.bAutocast && Buffs.bIdle && Buffs.CastingItems.Num() == 1 && Buffs.CastingItems[0].Name == TEXT("Wand") && Buffs.Added.IsEmpty());
+	const FSlot& Flagged = Book.At(0, 1);
+	TestTrue(TEXT("an essence with Autocast and Autofill Spirit: a Summon slot, the essence its default, the same settings"), Flagged.Kind == EKind::Summon
+		&& Flagged.bAutocast && Flagged.bAutofill && Flagged.FillBelow == 15 && Flagged.Essences.Num() == 1 && Flagged.Essences[0].Guid == int32(0x80000400u)
+		&& Flagged.Essences[0].Overlay == 100693026 && Flagged.Title() == TEXT("Summon"));
+	const FSlot& Fill = Book.At(0, 2);
+	TestTrue(TEXT("an essence with Autofill Spirit only: a Summon slot with it"), Fill.Kind == EKind::Summon && !Fill.bAutocast && Fill.bAutofill && Fill.Essences.Num() == 1);
+	const FSlot& Plain = Book.At(0, 3);
+	TestTrue(TEXT("a plain essence slot: an item slot, no rows"), Plain.Kind == EKind::Item && !Plain.bAutocast && !Plain.bAutofill);
+	// Written and read again: the same, with the key buffs, the added list and Summon's fields.
+	FSlot WithAdded = Buffs;
+	FListItem Spell;
+	Spell.Spell = 7101;
+	Spell.Name = TEXT("Leadership Mastery Self VII");
+	WithAdded.Added = {Spell, Flagged.Essences[0]};
+	Book.At(0, 0) = WithAdded;
+	Book.At(0, 1).FillBelow = 33;
+	FBook Back;
+	const TSharedRef<FJsonObject> Out = ToJson(Book);
+	TestTrue(TEXT("written and read again: the same"), FromJson(Out, Back, Error) && Back == Book);
+	const TSharedPtr<FJsonObject> Slot1 = Out->GetArrayField(TEXT("pages"))[0]->AsObject()->GetArrayField(TEXT("slots"))[0]->AsObject();
+	const TSharedPtr<FJsonObject> Slot2 = Out->GetArrayField(TEXT("pages"))[0]->AsObject()->GetArrayField(TEXT("slots"))[1]->AsObject();
+	TestTrue(TEXT("the file's words: buffs with added (a spell row), summon with essences and fill_below"), Slot1->GetStringField(TEXT("kind")) == TEXT("buffs")
+		&& Slot1->GetArrayField(TEXT("added")).Num() == 2 && Slot1->GetArrayField(TEXT("added"))[0]->AsObject()->GetIntegerField(TEXT("spell")) == 7101
+		&& Slot2->GetStringField(TEXT("kind")) == TEXT("summon") && Slot2->GetArrayField(TEXT("essences")).Num() == 1 && Slot2->GetIntegerField(TEXT("fill_below")) == 33);
+	// One Autocast of a kind: two old flagged essences keep it on the first only.
+	const FString Two = TEXT("{\"version\":1,\"page\":1,\"pages\":[{\"page\":1,\"slots\":[")
+		TEXT("{\"place\":1,\"kind\":\"item\",\"guid\":11,\"class\":48972,\"name\":\"A Essence\",\"item_type\":32,\"autocast\":true},")
+		TEXT("{\"place\":2,\"kind\":\"item\",\"guid\":12,\"class\":48973,\"name\":\"B Essence\",\"item_type\":32,\"autocast\":true}]}]}");
+	FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Two), Json);
+	TestTrue(TEXT("two flagged essences: two Summon slots, Autocast on the first"), FromJson(Json, Book, Error) && Book.At(0, 0).Kind == EKind::Summon && Book.At(0, 1).Kind == EKind::Summon
+		&& Book.At(0, 0).bAutocast && !Book.At(0, 1).bAutocast);
+	return true;
+}
+
+// Plan 51: Summon: a press uses the default essence; the default dropped: the next carried essence with uses becomes the default, kept so,
+// and the slot's symbol follows it; carried again, the list does not go back; the default at 0 uses: the next; none left: not available;
+// the uses left and the cooldown of the default; Autofill Spirit at the slot's own number; one Autocast of a kind.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsSummonTest, "ACE.Personal.UI.ShortcutBars.Summon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIShortcutBarsSummonTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIShortcutBarsTests;
+	using namespace PersonalUIShortcuts;
+	namespace AU = PersonalUIShortcutAuto;
+	FBarsFixture F(TEXT("PersonalUIShortcutBarsSummon"));
+	RecordCalls(F);
+	double Now = 100.0;
+	SB::SetMacroClockForTests(Now);
+	ON_SCOPE_EXIT { SB::SetMacroClockForTests({}); SB::SetWorldForTests({}); };
+	SB::FWorld W = EssenceWorld(int32(ACECombatMode::Melee));
+	SB::SetWorldForTests(W);
+	const int32 Place = PlaceOf(0, 3);
+	TestTrue(TEXT("bound"), BindSummon(0, Place, W, {Essence, Essence2}));
+	SB::SetWorldForTests(W);
+	TestTrue(TEXT("available, the default's uses"), SB::Ready(SB::Book().Shown(Place)).bReady && SB::UsesShownAt(Place) == 20);
+	F.Calls.Reset();
+	TestTrue(TEXT("a press uses the default"), SB::Use(Place, TEXT("test")) && F.Joined() == TEXT("item 80000400"));
+	W.Cooldowns.Add(AU::EssenceCooldown, Now + 40.0);
+	SB::SetWorldForTests(W);
+	TestTrue(TEXT("the default's cooldown on the slot"), SB::CooldownEndAt(Place) > Now);
+	W.Cooldowns.Reset();
+	// The default dropped: the next becomes the default, kept so.
+	FACEWorldObject Dropped = *Find(W, Essence);
+	W.Inventory.RemoveAll([](const FACEWorldObject& O) { return O.Guid == Essence; });
+	SB::SetWorldForTests(W);
+	TestEqual(TEXT("dropped: the next is the default"), SB::Book().Shown(Place).Essences[0].Guid, Essence2);
+	TestEqual(TEXT("the old default after it"), SB::Book().Shown(Place).Essences[1].Guid, Essence);
+	F.Calls.Reset();
+	TestTrue(TEXT("a press uses the new default"), SB::Use(Place, TEXT("test")) && F.Joined() == TEXT("item 80000401"));
+	SB::SetCharacterForTests(Server, Player);
+	TestEqual(TEXT("kept so in the file"), SB::Book().Shown(Place).Essences[0].Guid, Essence2);
+	// Carried again: no going back.
+	W.Inventory.Add(Dropped);
+	SB::SetWorldForTests(W);
+	TestEqual(TEXT("carried again: the default stays"), SB::Book().Shown(Place).Essences[0].Guid, Essence2);
+	// The default at 0 uses: the next with uses.
+	Find(W, Essence2)->Structure = 0;
+	SB::SetWorldForTests(W);
+	TestEqual(TEXT("0 uses: the next with uses"), SB::Book().Shown(Place).Essences[0].Guid, Essence);
+	// None left with uses: it stays, not available.
+	Find(W, Essence)->Structure = 0;
+	SB::SetWorldForTests(W);
+	TestTrue(TEXT("none left: the default stays, not available, the red 0"), SB::Book().Shown(Place).Essences[0].Guid == Essence && !SB::Ready(SB::Book().Shown(Place)).bReady
+		&& SB::UsesShownAt(Place) == 0);
+	// Autofill Spirit at the slot's own number, on the default, in peace mode.
+	Find(W, Essence)->Structure = 25;
+	Find(W, Essence2)->Structure = 20;
+	FACEWorldObject S = Item(Spirit, TEXT("Encapsulated Spirit"), AU::SpiritClass, 3);
+	W.Inventory.Add(S);
+	W.ConfirmedMode = int32(ACECombatMode::NonCombat);
+	SB::SetEssenceRow(0, Place, false, true, TEXT("test"));
+	auto Pass = [&](double At)
+	{
+		Now = At;
+		SB::SetMacroClockForTests(Now);
+		SB::SetWorldForTests(W);
+		F.Calls.Reset();
+		SB::RunPassForTests();
+		return F.Joined();
+	};
+	TestEqual(TEXT("25 left, below 10: nothing"), Pass(200.0), FString());
+	{
+		FSlot Thirty = SB::Book().Shown(Place);
+		Thirty.FillBelow = 30;
+		SB::BindInPlace(Place, Thirty, TEXT("test"), 0);
+	}
+	TestEqual(TEXT("25 left, below 30: the spirit on the default"), Pass(210.0), FString(TEXT("usewith 80000701 80000400")));
+	// One Autocast of a kind: a second Summon slot's row is not available while the first has it.
+	SB::SetEssenceRow(0, Place, true, true, TEXT("test"));
+	BindSummon(0, PlaceOf(0, 5), W, {Essence2});
+	TestTrue(TEXT("one Autocast of a kind"), SB::Book().Shown(Place).bAutocast && !SB::SetEssenceRow(0, PlaceOf(0, 5), true, true, TEXT("test"))
+		&& !SB::MenuRowEnabled(PlaceOf(0, 5), TEXT("Autocast")));
+	// A plain essence slot keeps its uses left; its menu has no rows (Autocast's test).
+	SB::BindItem(PlaceOf(0, 7), Essence2, TEXT("test"));
+	SB::SetWorldForTests(W);
+	TestEqual(TEXT("a plain essence slot: its uses"), SB::UsesShownAt(PlaceOf(0, 7)), 20);
+	// The plain list rule: Rotated keeps the order after the new default.
+	TArray<FListItem> L;
+	for (const int32 G : {1, 2, 3, 4})
+	{
+		FListItem E;
+		E.Guid = G;
+		L.Add(E);
+	}
+	const TArray<FListItem> Rot = PersonalUISummon::Rotated(L, 2);
+	TestTrue(TEXT("the third becomes the default, the first two at the end"), Rot.Num() == 4 && Rot[0].Guid == 3 && Rot[1].Guid == 4 && Rot[2].Guid == 1 && Rot[3].Guid == 2);
 	return true;
 }
 
@@ -5527,9 +5846,9 @@ bool FPersonalUIShortcutBarsBuffRunTest::RunTest(const FString& Parameters)
 // up to three times, then passed over; missing components, not enough mana and any other refusal passed over; a busy character tried
 // again shortly, for 5 s; no answer in 10 s passed over; the count Buffing: n of m at the progress text's place; no other slot press
 // taken while it runs, a second Buff Sequence neither; a run with no spell does nothing and shows nothing; the end when magic mode is left.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsBuffUseTest, "ACE.Personal.UI.ShortcutBars.BuffUse",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffUseTest, "ACE.Personal.UI.ShortcutBars.AutoBuffUse",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIShortcutBarsBuffUseTest::RunTest(const FString& Parameters)
+bool FPersonalUIShortcutBarsAutoBuffUseTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIShortcutBarsTests;
 	using namespace PersonalUIShortcuts;
@@ -5662,9 +5981,9 @@ bool FPersonalUIShortcutBarsBuffUseTest::RunTest(const FString& Parameters)
 
 // The self buff rule on the game's own spell table: a self buff of each school that has one, a war spell, a debuff, a spell on another,
 // and the item spells (the auras cast on oneself, and the ones that take an item).
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsBuffRuleTest, "ACE.Personal.UI.ShortcutBars.BuffRule",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffRuleTest, "ACE.Personal.UI.ShortcutBars.AutoBuffRule",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIShortcutBarsBuffRuleTest::RunTest(const FString& Parameters)
+bool FPersonalUIShortcutBarsAutoBuffRuleTest::RunTest(const FString& Parameters)
 {
 	namespace BS = PersonalUIBuffSequence;
 	FString Dir = TEXT("C:/Turbine/Asheron's Call");
@@ -5753,9 +6072,9 @@ bool FPersonalUIShortcutBarsBuffRuleTest::RunTest(const FString& Parameters)
 // press stops it at the press with the red shade while held, whether or not it becomes a drag, and the release does not start it; its
 // key stops it with the red flash; Escape stops it; a slot cleared, bound over, dropped onto, moved or hidden by Close stops it; the
 // cast already sent is not taken back and nothing more is cast; no notice on start, end or stop.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsBuffStopsTest, "ACE.Personal.UI.ShortcutBars.BuffStops",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffStopsTest, "ACE.Personal.UI.ShortcutBars.AutoBuffStops",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIShortcutBarsBuffStopsTest::RunTest(const FString& Parameters)
+bool FPersonalUIShortcutBarsAutoBuffStopsTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIShortcutBarsTests;
 	using namespace PersonalUIShortcuts;
@@ -5925,9 +6244,9 @@ bool FPersonalUIShortcutBarsBuffStopsTest::RunTest(const FString& Parameters)
 // are cast, in the run's order; the same or a stronger buff counts as up, a weaker one does not, one with no end is never due; the
 // 20 minute limit when idle and each part of idle; the waits (red, a fight by each of its four causes and its 10 seconds, a macro, a use
 // under way, a vendor, trade or salvage window, the menu closed); the 60 second holds; a use by hand casts the whole sequence.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsBuffAutocastTest, "ACE.Personal.UI.ShortcutBars.BuffAutocast",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffAutocastTest, "ACE.Personal.UI.ShortcutBars.AutoBuffAutocast",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIShortcutBarsBuffAutocastTest::RunTest(const FString& Parameters)
+bool FPersonalUIShortcutBarsAutoBuffAutocastTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIShortcutBarsTests;
 	using namespace PersonalUIShortcuts;
@@ -6185,10 +6504,14 @@ bool FPersonalUIShortcutBarsBuffAutocastTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("after 60 s: started"), Look(9.0), TArray<FString>({TEXT("cast 101")}));
 	Finish();
 	Now += 100.0;
-	// A use by hand casts the whole sequence, whatever is up.
+	// Auto Buff fixes (gvbz, 2026-12-13): a use by hand casts the whole run, the buffs up or not; Autocast only what is due.
 	Up(3600.0, 3600.0, 3600.0);
 	SB::SetWorldForTests(W);
-	TestTrue(TEXT("by hand: started with all up"), SB::Use(Place, TEXT("test")) && BS::ProgressText() == TEXT("Buffing: 1 of 3"));
+	TestTrue(TEXT("by hand with all up: the whole run"), SB::Use(Place, TEXT("test")) && BS::ProgressText() == TEXT("Buffing: 1 of 3"));
+	BS::Stop(TEXT("test"));
+	Up(3600.0, 100.0, 3600.0);
+	SB::SetWorldForTests(W);
+	TestTrue(TEXT("by hand with one due: still the whole run"), SB::Use(Place, TEXT("test")) && BS::ProgressText() == TEXT("Buffing: 1 of 3"));
 	BS::Stop(TEXT("test"));
 	// Step A (gvbz, 2026-12-06): one Buff Sequence slot with Autocast per character, on any page: page 3's row is not available while
 	// page 1's slot has it; an essence's Autocast is another kind and leaves it on.
@@ -6203,9 +6526,10 @@ bool FPersonalUIShortcutBarsBuffAutocastTest::RunTest(const FString& Parameters)
 	// The essence itself waits here (its pet is out): only the sequences' casts are counted below.
 	W.bPetOut = true;
 	SB::SetWorldForTests(W);
-	SB::BindItem(PlaceOf(0, 5), 0x80000400, TEXT("test"));
+	// Plan 51: the essence's Autocast is a Summon slot's.
+	BindSummon(2, PlaceOf(0, 5), W, {int32(0x80000400)});
 	SB::SetEssenceRow(2, PlaceOf(0, 5), true, true, TEXT("test"));
-	TestTrue(TEXT("one Buff Sequence slot and an essence have Autocast"), SB::Book().At(0, Place).bAutocast && !SB::Book().At(2, PlaceOf(0, 0)).bAutocast
+	TestTrue(TEXT("one Auto Buff slot and a Summon slot have Autocast"), SB::Book().At(0, Place).bAutocast && !SB::Book().At(2, PlaceOf(0, 0)).bAutocast
 		&& SB::Book().At(2, PlaceOf(0, 5)).bAutocast);
 	SB::SetPage(0, TEXT("test"));
 	Up(3600.0, 3600.0, 0.0);
@@ -6233,9 +6557,9 @@ bool FPersonalUIShortcutBarsBuffAutocastTest::RunTest(const FString& Parameters)
 // and not switched while Autocast is off; switched by a click while it is on; turned off with Autocast; kept per character with the
 // slot; its mark with and without the arrow's green. The 20 minute limit while idle only for a slot that has it on: a slot with Autocast
 // alone uses 5 minutes, idle or not.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsBuffIdleTest, "ACE.Personal.UI.ShortcutBars.BuffIdle",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffIdleTest, "ACE.Personal.UI.ShortcutBars.AutoBuffIdle",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIShortcutBarsBuffIdleTest::RunTest(const FString& Parameters)
+bool FPersonalUIShortcutBarsAutoBuffIdleTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIShortcutBarsTests;
 	using namespace PersonalUIShortcuts;
@@ -6372,9 +6696,9 @@ bool FPersonalUIShortcutBarsBuffIdleTest::RunTest(const FString& Parameters)
 // Autocast: due by the slot's own last cast, on the character's played clock: never cast, due; up, not cast; under the limit, cast
 // alone; a cast that failed is not counted; kept in the character's file across a relog; no time passes while logged off; the file is
 // written again once in 60 played seconds while one is tracked.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsBuffItemsTest, "ACE.Personal.UI.ShortcutBars.BuffItems",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffItemsTest, "ACE.Personal.UI.ShortcutBars.AutoBuffItems",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIShortcutBarsBuffItemsTest::RunTest(const FString& Parameters)
+bool FPersonalUIShortcutBarsAutoBuffItemsTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIShortcutBarsTests;
 	using namespace PersonalUIShortcuts;
@@ -6405,9 +6729,8 @@ bool FPersonalUIShortcutBarsBuffItemsTest::RunTest(const FString& Parameters)
 	{
 		SB::Bind(PlaceOf(1, 1 + I), FSlot::MakeSpell(Run[I], FString::Printf(TEXT("Spell %d"), Run[I]), 0), TEXT("test"));
 	}
-	TestEqual(TEXT("the run: the self buff and the two armor spells in their places, the others passed over"), BS::RunSpells(SB::Book(), 0, Place, W), TArray<int32>({101, 301, 302}));
+	TestEqual(TEXT("the run: the self buff and the two armor spells in their places, the others passed over"), BS::RunList(SB::Book().At(0, Place), W), TArray<int32>({101, 301, 302}));
 	BS::FFacts Facts;
-	Facts.Enchantments = {{1, 100, 3600.0}};
 	BS::SetFactsSourceForTests([&Facts] { return Facts; });
 	auto Look = [&](double By)
 	{
@@ -6441,9 +6764,18 @@ bool FPersonalUIShortcutBarsBuffItemsTest::RunTest(const FString& Parameters)
 	BS::Answer(0, Now);
 	TestEqual(TEXT("by hand: all three in the run's order, the armor spells on the character"), F.Calls, TArray<FString>({TEXT("cast 101"), TEXT("cast on self 301"), TEXT("cast on self 302")}));
 	TestTrue(TEXT("ended, three cast"), !BS::IsRunning() && BS::NumCast() == 3);
+	TestTrue(TEXT("kept from the first press"), SB::Book().ItemEnds.FindRef(301) == FMath::RoundToDouble(Played0 + 1800.0));
+	// Auto Buff fixes (gvbz, 2026-12-13): a press 10 minutes of play later, the self buff up and the two armor spells kept by their own
+	// casts: the whole run again, and the armor spells' times kept from this press, so Autocast afterward knows them.
+	Facts.Enchantments = {{1, 100, 3600.0}};
+	SB::AdvancePlayed(600.0);
+	F.Calls.Reset();
+	TestTrue(TEXT("pressed again, all up: the whole run"), SB::Use(Place, TEXT("test")) && BS::ProgressText() == TEXT("Buffing: 1 of 3"));
+	Finish();
+	TestEqual(TEXT("pressed again: all three cast"), F.Calls, TArray<FString>({TEXT("cast 101"), TEXT("cast on self 301"), TEXT("cast on self 302")}));
 	const FBook Kept = SB::Book();
-	TestTrue(TEXT("kept for the character: both end one duration of played time from the cast"), Kept.ItemEnds.Num() == 2 && Kept.ItemEnds.FindRef(301) == FMath::RoundToDouble(Played0 + 1800.0)
-		&& Kept.ItemEnds.FindRef(302) == Kept.ItemEnds.FindRef(301));
+	TestTrue(TEXT("kept for the character: both end one duration of played time from the second press"), Kept.ItemEnds.Num() == 2
+		&& Kept.ItemEnds.FindRef(301) == FMath::RoundToDouble(Played0 + 600.0 + 1800.0) && Kept.ItemEnds.FindRef(302) == Kept.ItemEnds.FindRef(301));
 	TestTrue(TEXT("the time left"), FMath::IsNearlyEqual(BS::ItemLeft(Kept, 301), 1800.0, 1.0) && BS::ItemLeft(Kept, 303) < 0.0);
 	FString Text;
 	FFileHelper::LoadFileToString(Text, *SB::FilePath());
@@ -6577,7 +6909,8 @@ bool FPersonalUIShortcutBarsEssenceEnemyTest::RunTest(const FString& Parameters)
 	W.SelectedAttackAt = 0.0;
 	SB::SetWorldForTests(W);
 	const int32 Place = PlaceOf(0, 0);
-	SB::BindItem(Place, Essence, TEXT("test"));
+	// Plan 51: a Summon slot with the essence.
+	BindSummon(0, Place, W, {Essence});
 	SB::SetEssenceRow(0, Place, true, true, TEXT("test"));
 	// Each pass well after the one before, so the essence's own 3 s between uses never holds it.
 	auto Pass = [&]
@@ -6671,10 +7004,10 @@ bool FPersonalUIShortcutBarsEssenceEnemyTest::RunTest(const FString& Parameters)
 // Pictures (-RenderOffscreen), at every step: the Buff Sequence slot ready, not available, running (the pulse at its strongest), held
 // while running (red), and with the Autocast mark green and red, each also three times as large; and the slot's menu with Autocast. The
 // slot shows the game's own Creature Enchantment skill icon when the game's data is on this computer. No reference: the pictures are
-// written (Saved/Automation/PersonalUI/ShortcutBars/<step>/ShortcutBars_Buffs_*.png) and the looks are checked on their pixels.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsBuffPicturesTest, "ACE.Personal.UI.ShortcutBars.BuffPictures",
+// written (Saved/Automation/PersonalUI/ShortcutBars/<step>/ShortcutBars_AutoBuff_*.png) and the looks are checked on their pixels.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffPicturesTest, "ACE.Personal.UI.ShortcutBars.AutoBuffPictures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIShortcutBarsBuffPicturesTest::RunTest(const FString& Parameters)
+bool FPersonalUIShortcutBarsAutoBuffPicturesTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIShortcutBarsTests;
 	using namespace PersonalUIShortcuts;
@@ -6762,18 +7095,18 @@ bool FPersonalUIShortcutBarsBuffPicturesTest::RunTest(const FString& Parameters)
 		bool bIdle = false;
 	};
 	const FLook Looks[] = {
-		{TEXT("ShortcutBars_Buffs_Ready"), true, false, false, false, false},
-		{TEXT("ShortcutBars_Buffs_NotAvailable"), false, false, false, false, false},
-		{TEXT("ShortcutBars_Buffs_Running"), true, false, true, false, false},
-		{TEXT("ShortcutBars_Buffs_Held"), true, false, true, true, false},
-		{TEXT("ShortcutBars_Buffs_AutocastGreen"), true, true, false, false, false},
-		{TEXT("ShortcutBars_Buffs_AutocastRed"), false, true, false, false, false},
+		{TEXT("ShortcutBars_AutoBuff_Ready"), true, false, false, false, false},
+		{TEXT("ShortcutBars_AutoBuff_NotAvailable"), false, false, false, false, false},
+		{TEXT("ShortcutBars_AutoBuff_Running"), true, false, true, false, false},
+		{TEXT("ShortcutBars_AutoBuff_Held"), true, false, true, true, false},
+		{TEXT("ShortcutBars_AutoBuff_AutocastGreen"), true, true, false, false, false},
+		{TEXT("ShortcutBars_AutoBuff_AutocastRed"), false, true, false, false, false},
 		// Automation build 3 changes: both marks, in magic mode (the green arrow) and outside it (the red arrow, the figure still green);
 		// the menu with both rows on, and with Autocast off (Buff While Idle not available).
-		{TEXT("ShortcutBars_Buffs_IdleGreen"), true, true, false, false, false, true},
-		{TEXT("ShortcutBars_Buffs_IdleRed"), false, true, false, false, false, true},
-		{TEXT("ShortcutBars_Buffs_Menu"), true, true, false, false, true, true},
-		{TEXT("ShortcutBars_Buffs_MenuIdleNotAvailable"), true, false, false, false, true},
+		{TEXT("ShortcutBars_AutoBuff_IdleGreen"), true, true, false, false, false, true},
+		{TEXT("ShortcutBars_AutoBuff_IdleRed"), false, true, false, false, false, true},
+		{TEXT("ShortcutBars_AutoBuff_Menu"), true, true, false, false, true, true},
+		{TEXT("ShortcutBars_AutoBuff_MenuIdleNotAvailable"), true, false, false, false, true},
 	};
 	for (const int32 Step : PersonalUITestSteps::Steps())
 	{
@@ -6930,8 +7263,8 @@ bool FPersonalUIShortcutBarsBuffPicturesTest::RunTest(const FString& Parameters)
 		// The pixels: running is greener than ready, held is redder; not available is darker; each mark changes the slot's top left.
 		if (Means.Num() == 8)
 		{
-			const FVector Ready = Means[TEXT("ShortcutBars_Buffs_Ready")], Running = Means[TEXT("ShortcutBars_Buffs_Running")], Held = Means[TEXT("ShortcutBars_Buffs_Held")],
-				Off = Means[TEXT("ShortcutBars_Buffs_NotAvailable")];
+			const FVector Ready = Means[TEXT("ShortcutBars_AutoBuff_Ready")], Running = Means[TEXT("ShortcutBars_AutoBuff_Running")], Held = Means[TEXT("ShortcutBars_AutoBuff_Held")],
+				Off = Means[TEXT("ShortcutBars_AutoBuff_NotAvailable")];
 			AddInfo(FString::Printf(TEXT("%s: the slot's mean color: ready %.0f %.0f %.0f, running %.0f %.0f %.0f, held %.0f %.0f %.0f, not available %.0f %.0f %.0f"), *At,
 				Ready.X, Ready.Y, Ready.Z, Running.X, Running.Y, Running.Z, Held.X, Held.Y, Held.Z, Off.X, Off.Y, Off.Z));
 			TestTrue(At + TEXT(": running: the green shade over the slot"), Running.Y - Running.X > Ready.Y - Ready.X + 8.0 && Running.Y - Running.Z > Ready.Y - Ready.Z + 8.0);
@@ -6958,21 +7291,21 @@ bool FPersonalUIShortcutBarsBuffPicturesTest::RunTest(const FString& Parameters)
 				}
 				return N;
 			};
-			TestTrue(At + TEXT(": the green mark at the slot's top left, nothing else changed"), Differs(TEXT("ShortcutBars_Buffs_Ready"), TEXT("ShortcutBars_Buffs_AutocastGreen"), true) > 10
-				&& Differs(TEXT("ShortcutBars_Buffs_Ready"), TEXT("ShortcutBars_Buffs_AutocastGreen"), false) == 0);
-			TestTrue(At + TEXT(": the red mark at the slot's top left, nothing else changed"), Differs(TEXT("ShortcutBars_Buffs_NotAvailable"), TEXT("ShortcutBars_Buffs_AutocastRed"), true) > 10
-				&& Differs(TEXT("ShortcutBars_Buffs_NotAvailable"), TEXT("ShortcutBars_Buffs_AutocastRed"), false) == 0);
-			TestTrue(At + TEXT(": the two marks differ"), Differs(TEXT("ShortcutBars_Buffs_AutocastGreen"), TEXT("ShortcutBars_Buffs_AutocastRed"), true) > 10);
+			TestTrue(At + TEXT(": the green mark at the slot's top left, nothing else changed"), Differs(TEXT("ShortcutBars_AutoBuff_Ready"), TEXT("ShortcutBars_AutoBuff_AutocastGreen"), true) > 10
+				&& Differs(TEXT("ShortcutBars_AutoBuff_Ready"), TEXT("ShortcutBars_AutoBuff_AutocastGreen"), false) == 0);
+			TestTrue(At + TEXT(": the red mark at the slot's top left, nothing else changed"), Differs(TEXT("ShortcutBars_AutoBuff_NotAvailable"), TEXT("ShortcutBars_AutoBuff_AutocastRed"), true) > 10
+				&& Differs(TEXT("ShortcutBars_AutoBuff_NotAvailable"), TEXT("ShortcutBars_AutoBuff_AutocastRed"), false) == 0);
+			TestTrue(At + TEXT(": the two marks differ"), Differs(TEXT("ShortcutBars_AutoBuff_AutocastGreen"), TEXT("ShortcutBars_AutoBuff_AutocastRed"), true) > 10);
 			// Automation build 3 changes: the figure at the slot's bottom left, nothing else changed; it is the same green outside magic mode.
-			TestTrue(At + TEXT(": the figure at the slot's bottom left, nothing else changed"), Differs(TEXT("ShortcutBars_Buffs_AutocastGreen"), TEXT("ShortcutBars_Buffs_IdleGreen"), true, true) > 10
-				&& Differs(TEXT("ShortcutBars_Buffs_AutocastGreen"), TEXT("ShortcutBars_Buffs_IdleGreen"), false, true) == 0);
-			TestTrue(At + TEXT(": the figure with the red arrow, nothing else changed"), Differs(TEXT("ShortcutBars_Buffs_AutocastRed"), TEXT("ShortcutBars_Buffs_IdleRed"), true, true) > 10
-				&& Differs(TEXT("ShortcutBars_Buffs_AutocastRed"), TEXT("ShortcutBars_Buffs_IdleRed"), false, true) == 0);
+			TestTrue(At + TEXT(": the figure at the slot's bottom left, nothing else changed"), Differs(TEXT("ShortcutBars_AutoBuff_AutocastGreen"), TEXT("ShortcutBars_AutoBuff_IdleGreen"), true, true) > 10
+				&& Differs(TEXT("ShortcutBars_AutoBuff_AutocastGreen"), TEXT("ShortcutBars_AutoBuff_IdleGreen"), false, true) == 0);
+			TestTrue(At + TEXT(": the figure with the red arrow, nothing else changed"), Differs(TEXT("ShortcutBars_AutoBuff_AutocastRed"), TEXT("ShortcutBars_AutoBuff_IdleRed"), true, true) > 10
+				&& Differs(TEXT("ShortcutBars_AutoBuff_AutocastRed"), TEXT("ShortcutBars_AutoBuff_IdleRed"), false, true) == 0);
 			// The figure's own pixels (where the picture with it differs from the one without) are the same in both modes: not dimmed, not red.
 			{
-				const FPicture& G0 = Slots[TEXT("ShortcutBars_Buffs_AutocastGreen")];
-				const FPicture& G1 = Slots[TEXT("ShortcutBars_Buffs_IdleGreen")];
-				const FPicture& R1 = Slots[TEXT("ShortcutBars_Buffs_IdleRed")];
+				const FPicture& G0 = Slots[TEXT("ShortcutBars_AutoBuff_AutocastGreen")];
+				const FPicture& G1 = Slots[TEXT("ShortcutBars_AutoBuff_IdleGreen")];
+				const FPicture& R1 = Slots[TEXT("ShortcutBars_AutoBuff_IdleRed")];
 				int32 Figure = 0, Same = 0, Green = 0;
 				for (int32 Y = G0.H / 2; Y < G0.H; ++Y)
 				{
@@ -7001,9 +7334,9 @@ bool FPersonalUIShortcutBarsBuffPicturesTest::RunTest(const FString& Parameters)
 // Automation build 3 second changes (gvbz, 2026-12-05): the Buff While Idle figure stands in the Autocast arrow's column: its left
 // edge on the arrow's left edge as drawn (the arrow's picture has clear columns at its left, the figure's has none), at every step and
 // at the menu's own scales; its height above the slot's bottom line as before (3 css px).
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsBuffMarkColumnTest, "ACE.Personal.UI.ShortcutBars.BuffMarkColumn",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffMarkColumnTest, "ACE.Personal.UI.ShortcutBars.AutoBuffMarkColumn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIShortcutBarsBuffMarkColumnTest::RunTest(const FString& Parameters)
+bool FPersonalUIShortcutBarsAutoBuffMarkColumnTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIShortcutBarsTests;
 	namespace BW = PersonalUIShortcutBarsWidgets;
@@ -7056,9 +7389,9 @@ bool FPersonalUIShortcutBarsBuffMarkColumnTest::RunTest(const FString& Parameter
 // the row off, moving or a fight: nothing. The arrow is green there for a slot with the row on. No item is used.
 // Step A (gvbz, 2026-12-06): the row off casts from peace mode too, under 5 minutes, idle or not, the same way (magic mode, the casts,
 // peace mode); the arrow is green there with or without the row. Over 5 minutes, melee mode, no caster held, a fight: nothing.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsBuffPeaceTest, "ACE.Personal.UI.ShortcutBars.BuffPeace",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffPeaceTest, "ACE.Personal.UI.ShortcutBars.AutoBuffPeace",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIShortcutBarsBuffPeaceTest::RunTest(const FString& Parameters)
+bool FPersonalUIShortcutBarsAutoBuffPeaceTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIShortcutBarsTests;
 	using namespace PersonalUIShortcuts;
@@ -7485,10 +7818,11 @@ bool FPersonalUIShortcutBarsOneAutocastTest::RunTest(const FString& Parameters)
 	const int32 A = PlaceOf(0, 0), B = PlaceOf(0, 3), E1 = PlaceOf(1, 0);
 	SB::BindBuffs(A, TEXT("test"));
 	SB::BindBuffs(B, TEXT("test"));
-	SB::BindItem(E1, Essence, TEXT("test"));
+	// Plan 51: the essences' Autocast is the Summon slots'.
+	BindSummon(0, E1, W, {Essence});
 	SB::SetPage(7, TEXT("test"));
 	SB::BindBuffs(A, TEXT("test"));
-	SB::BindItem(E1, Essence2, TEXT("test"));
+	BindSummon(7, E1, W, {Essence2});
 	SB::SetPage(0, TEXT("test"));
 	// The first Buff Sequence slot on: the others' rows are not available, on its page and on page 8; their switch is refused.
 	SB::PickMenu(false, A, Row, TEXT("test"));
@@ -7504,9 +7838,9 @@ bool FPersonalUIShortcutBarsOneAutocastTest::RunTest(const FString& Parameters)
 	SB::PickMenu(false, E1, Row, TEXT("test"));
 	TestTrue(TEXT("the essence on, the Buff Sequence slot still on"), SB::Book().Shown(E1).bAutocast && SB::Book().Shown(A).bAutocast);
 	TestTrue(TEXT("page 8's essence: not available, refused"), SB::IsAutocastTaken(7, E1) && !SB::SetEssenceRow(7, E1, true, true, TEXT("test")) && !SB::Book().At(7, E1).bAutocast);
-	// Autofill Spirit is not an Autocast row: available on the other essence.
+	// Plan 51: Autofill Spirit is not an Autocast row (a check box of Summon's options): switched on the other Summon slot.
 	SB::SetPage(7, TEXT("test"));
-	TestTrue(TEXT("the other essence: Autocast not available, Autofill Spirit is"), !SB::MenuRowEnabled(E1, Row) && SB::MenuRowEnabled(E1, TEXT("Autofill Spirit")));
+	TestTrue(TEXT("the other Summon: Autocast not available, Autofill Spirit can be switched"), !SB::MenuRowEnabled(E1, Row) && SB::SetEssenceRow(7, E1, false, true, TEXT("test")));
 	SB::PickMenu(false, E1, Row, TEXT("test"));
 	TestTrue(TEXT("a click on page 8's essence row: nothing"), !SB::Book().Shown(E1).bAutocast && SB::Book().At(0, E1).bAutocast);
 	SB::SetPage(0, TEXT("test"));
@@ -7549,7 +7883,7 @@ bool FPersonalUIShortcutBarsOneAutocastTest::RunTest(const FString& Parameters)
 	for (const FSlot& S : SB::Book().Slots)
 	{
 		Buffs += S.bAutocast && S.Kind == EKind::Buffs;
-		Essences += S.bAutocast && S.Kind == EKind::Item;
+		Essences += S.bAutocast && S.Kind == EKind::Summon;
 	}
 	TestTrue(TEXT("one of each kind in the book"), Buffs == 1 && Essences == 1);
 	// The load: a file with more than one of a kind keeps the first in page order of each (Buff While Idle goes with the others).
@@ -7633,8 +7967,8 @@ bool FPersonalUIShortcutBarsAuto3APicturesTest::RunTest(const FString& Parameter
 		SB::SetWorldForTests(W);
 		if (Look.bEssence)
 		{
-			SB::BindItem(Holder, Essence, TEXT("picture"));
-			SB::BindItem(Shown, Essence2, TEXT("picture"));
+			BindSummon(0, Holder, W, {Essence});
+			BindSummon(0, Shown, W, {Essence2});
 			SB::SetEssenceRow(0, Holder, true, true, TEXT("picture"));
 		}
 		else
@@ -7740,12 +8074,13 @@ bool FPersonalUIShortcutBarsMacroFunctionsTest::RunTest(const FString& Parameter
 	W->ShowTab(PersonalUIShortcutMacro::ETab::Function, TEXT("test"));
 	Scene.Paint();
 	// The ten cells in one row, in their order, under the heading, the names as tooltips; no red function buttons. Automation build C:
-	// thirteen, the three recovery functions after Buff Sequence.
+	// thirteen, the three recovery functions after Buff Sequence. Plan 51: fourteen, Auto Buff in Buff Sequence's cell, Summon last.
 	const TCHAR* Names[] = {TEXT("Melee High"), TEXT("Melee Medium"), TEXT("Melee Low"), TEXT("Missile High"), TEXT("Missile Medium"), TEXT("Missile Low"),
-		TEXT("Target Self"), TEXT("Wand Spell"), TEXT("Element Changer"), TEXT("Buff Sequence"), TEXT("Health Recovery"), TEXT("Stamina Recovery"), TEXT("Mana Recovery")};
-	TestEqual(TEXT("thirteen cells"), W->GetFunctionCells().Num(), 13);
+		TEXT("Target Self"), TEXT("Wand Spell"), TEXT("Element Changer"), TEXT("Auto Buff"), TEXT("Health Recovery"), TEXT("Stamina Recovery"), TEXT("Mana Recovery"),
+		TEXT("Summon")};
+	TestEqual(TEXT("fourteen cells"), W->GetFunctionCells().Num(), 14);
 	const FIntRect Heading = W->GetPlaced().FindRef(TEXT("heading Function Type"));
-	for (int32 I = 0; I < 13 && W->GetFunctionCells().Num() == 13; ++I)
+	for (int32 I = 0; I < 14 && W->GetFunctionCells().Num() == 14; ++I)
 	{
 		const FIntRect* R = W->GetPlaced().Find(FString::Printf(TEXT("function %s"), Names[I]));
 		const FIntRect* Prev = I ? W->GetPlaced().Find(FString::Printf(TEXT("function %s"), Names[I - 1])) : nullptr;
@@ -8547,7 +8882,7 @@ bool FPersonalUIShortcutBarsAutoBPicturesTest::RunTest(const FString& Parameters
 			SB::Clear(P, TEXT("picture"));
 		}
 		const int32 Place = PlaceOf(2, 5);
-		Window(TEXT("AutoB_Macro_BuffSequence"), [&](SPersonalUIShortcutMacroWindow& W)
+		Window(TEXT("AutoB_Macro_AutoBuff"), [&](SPersonalUIShortcutMacroWindow& W)
 		{
 			W.ChooseFunction(EFunction::BuffSequence);
 			W.ShowTab(PersonalUIShortcutMacro::ETab::Function, TEXT("picture"));
@@ -9019,7 +9354,8 @@ bool FPersonalUIShortcutBarsMenuOrderTest::RunTest(const FString& Parameters)
 		{TEXT("melee attack"), FSlot::MakeAttack(false, HeightHigh), {Edit, Key, Clear}},
 		{TEXT("missile attack"), FSlot::MakeAttack(true, HeightLow), {Edit, Key, Clear}},
 		{TEXT("Target Self"), FSlot::MakeSelf(), {Edit, Key, Clear}},
-		{TEXT("Buff Sequence"), FSlot::MakeBuffs(), {Edit, Key, Clear, PersonalUIBuffSequence::AutocastRow, PersonalUIBuffSequence::IdleRow}},
+		{TEXT("Auto Buff"), FSlot::MakeBuffs(), {Edit, Key, Clear, PersonalUIBuffSequence::AutocastRow, PersonalUIBuffSequence::IdleRow}},
+		{TEXT("Summon"), FSlot::MakeSummon(), {Edit, Key, Clear, PersonalUIShortcutAuto::AutocastRow}},
 		{TEXT("wand spell with a spell"), FSlot::MakeWand(2054, TEXT("Wand Spell"), 0), {SB::ExamineRow, Edit, Key, Clear}},
 		{TEXT("wand spell with no spell yet"), FSlot::MakeWand(), {Edit, Key, Clear}},
 		{TEXT("macro (as before)"), FSlot::MakeMacro(TEXT("M"), 0x06001234, TEXT("/say hi"), 0), {Key, Edit, Clear}},
@@ -9068,7 +9404,7 @@ bool FPersonalUIShortcutBarsAutoBFixPicturesTest::RunTest(const FString& Paramet
 		const TCHAR* First;
 	};
 	const FMenuCase Cases[] = {{TEXT("AutoBFix_Menu_Wand"), 0, SB::ExamineRow}, {TEXT("AutoBFix_Menu_TargetSelf"), 1, TEXT("Edit Macro...")},
-		{TEXT("AutoBFix_Menu_BuffSequence"), 2, TEXT("Edit Macro...")}};
+		{TEXT("AutoBFix_Menu_AutoBuff"), 2, TEXT("Edit Macro...")}};
 	for (const int32 Step : PersonalUITestSteps::Steps())
 	{
 		const FString At = FString::Printf(TEXT("%d%%"), Step);
@@ -9254,8 +9590,8 @@ bool FPersonalUIShortcutBarsMacroTabsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the same height on Function"), RectOf(W->GetWindow()).Height(), WindowH);
 	// Buff Sequence: Function Options with its Casting Items; an attack: none; the height stays.
 	Scene.Click(Middle(RectOf(W->GetFunctionCells()[int32(EFunction::BuffSequence)])));
-	TestTrue(TEXT("Buff Sequence: its name, Function Options, Casting Items"), W->GetFunctionText() == TEXT("Buff Sequence") && W->GetPlaced().Contains(TEXT("heading options")) && W->GetCastingList());
-	TestEqual(TEXT("Buff Sequence: the same height"), RectOf(W->GetWindow()).Height(), WindowH);
+	TestTrue(TEXT("Auto Buff: its name, Function Options, Casting Items"), W->GetFunctionText() == TEXT("Auto Buff") && W->GetPlaced().Contains(TEXT("heading options")) && W->GetCastingList());
+	TestEqual(TEXT("Auto Buff: the same height"), RectOf(W->GetWindow()).Height(), WindowH);
 	TestTrue(TEXT("its options above Save"), RectOf(W->GetCastingList()).Max.Y < RectOf(W->GetButton(TEXT("Save"))).Min.Y);
 	Scene.Click(Middle(RectOf(W->GetFunctionCells()[int32(EFunction::MissileHigh)])));
 	TestTrue(TEXT("an attack: no Function Options"), W->GetFunctionText() == TEXT("Missile High") && !W->GetPlaced().Contains(TEXT("heading options")) && !W->GetCastingList());
@@ -9404,7 +9740,7 @@ bool FPersonalUIShortcutBarsAutoBTabsPicturesTest::RunTest(const FString& Parame
 		};
 		Window(TEXT("AutoBTabs_Macro"), [](SPersonalUIShortcutMacroWindow& W) {});
 		Window(TEXT("AutoBTabs_Function_None"), [](SPersonalUIShortcutMacroWindow& W) { W.ShowTab(ETab::Function, TEXT("picture")); });
-		Window(TEXT("AutoBTabs_Function_BuffSequence"), [&](SPersonalUIShortcutMacroWindow& W)
+		Window(TEXT("AutoBTabs_Function_AutoBuff"), [&](SPersonalUIShortcutMacroWindow& W)
 		{
 			W.ShowTab(ETab::Function, TEXT("picture"));
 			W.ChooseFunction(EFunction::BuffSequence);
@@ -10297,10 +10633,11 @@ bool FPersonalUIRecoverySlotsTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("thirteen cells"), Win->GetFunctionCells().Num(), 13);
-	TestEqual(TEXT("after Buff Sequence: the three"), FString(PersonalUIShortcutMacro::FunctionName(EFunction::HealthRecovery)) + TEXT("/") + PersonalUIShortcutMacro::FunctionName(EFunction::StaminaRecovery)
+	TestEqual(TEXT("fourteen cells (plan 51: Summon last)"), Win->GetFunctionCells().Num(), 14);
+	TestEqual(TEXT("after Auto Buff: the three"), FString(PersonalUIShortcutMacro::FunctionName(EFunction::HealthRecovery)) + TEXT("/") + PersonalUIShortcutMacro::FunctionName(EFunction::StaminaRecovery)
 		+ TEXT("/") + PersonalUIShortcutMacro::FunctionName(EFunction::ManaRecovery), FString(TEXT("Health Recovery/Stamina Recovery/Mana Recovery")));
-	TestTrue(TEXT("the cells in their order"), int32(EFunction::HealthRecovery) == int32(EFunction::BuffSequence) + 1 && int32(EFunction::ManaRecovery) == PersonalUIShortcutMacro::NumFunctions - 1);
+	TestTrue(TEXT("the cells in their order"), int32(EFunction::HealthRecovery) == int32(EFunction::BuffSequence) + 1 && int32(EFunction::ManaRecovery) == PersonalUIShortcutMacro::NumFunctions - 2
+		&& int32(EFunction::Summon) == PersonalUIShortcutMacro::NumFunctions - 1);
 	TestTrue(TEXT("the icons: the Character section's vital icons"), PersonalUIShortcutBarsWidgets::RecoveryIconId(RC::EVital::Health) == 0x06004C3B
 		&& PersonalUIShortcutBarsWidgets::RecoveryIconId(RC::EVital::Stamina) == 0x06004C3C && PersonalUIShortcutBarsWidgets::RecoveryIconId(RC::EVital::Mana) == 0x06004C3D);
 	const int32 OneHeight = Win->BodyHeightPx();
@@ -11177,7 +11514,7 @@ bool FPersonalUIShortcutBarsAutoCPicturesTest::RunTest(const FString& Parameters
 			W.ChooseFunction(EFunction::ManaRecovery);
 			AddItems(W, {Wand, KitM, FoodM});
 		});
-		Window(TEXT("AutoC_Function_BuffSequence"), [&](SPersonalUIShortcutMacroWindow& W)
+		Window(TEXT("AutoC_Function_AutoBuff"), [&](SPersonalUIShortcutMacroWindow& W)
 		{
 			W.ShowTab(ETab::Function, TEXT("picture"));
 			W.ChooseFunction(EFunction::BuffSequence);
@@ -11501,9 +11838,10 @@ bool FPersonalUIShortcutRangeSlotsTest::RunTest(const FString& Parameters)
 	if (FSlateApplication::IsInitialized())
 	{
 		const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::Config);
-		const FIntRect* Track = Page->GetPlaced().Find(TEXT("content:slider track Autofill Spirit Below"));
+		// Plan 51: Autofill Spirit Below's row is gone: after Cooldown Timers.
+		const FIntRect* Timers = Page->GetPlaced().Find(TEXT("content:toggle Cooldown Timers"));
 		const FIntRect* Range = Page->GetPlaced().Find(TEXT("content:toggle Shortcut Range Indicator"));
-		TestTrue(TEXT("Config: Shortcut Range Indicator after Autofill Spirit Below (32 under its track)"), Track && Range && Range->Min.Y - Track->Min.Y == 47 + 10 - 25);
+		TestTrue(TEXT("Config: Shortcut Range Indicator after Cooldown Timers (32 under its line)"), Timers && Range && Range->Min.Y - Timers->Min.Y == 22 + 10);
 		TestTrue(TEXT("Config: on"), Page->GetCheck(TEXT("Shortcut Range Indicator")) && Page->GetCheck(TEXT("Shortcut Range Indicator"))->IsChecked());
 	}
 	return true;
@@ -11610,6 +11948,485 @@ bool FPersonalUIShortcutRangePicturesTest::RunTest(const FString& Parameters)
 		TestTrue(At + TEXT(": the picture saved"), SavePng(Base + TEXT(".png"), Client));
 		PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Name, Client, Base);
 		SB::SetWorldForTests({});
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------
+// Plan 51: Auto Buff and Summon in the macro window, recovery during a run, pictures
+
+// The Function tab (mock-up AutoBuff_Summon_Function_Tab_Sheet): Auto Buff's Casting Items, then Additional Spells and Items 16 under its
+// buttons with Add Selected Item, Add Selected Spell and Remove (no default), both in the window as it is; Add Selected Spell only for a
+// known spell cast on the character, Add Selected Item only for a usable item with a spell; Spell, Item, Not Carried at a row's right;
+// saved with the slot. Summon's Essences (essences only), Autofill Spirit, Autofill Spirit Below; saved with the slot and filled in again.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffOptionsTest, "ACE.Personal.UI.ShortcutBars.AutoBuffOptions",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIShortcutBarsAutoBuffOptionsTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIShortcutBarsTests;
+	using namespace PersonalUIShortcuts;
+	using PersonalUIShortcutMacro::EFunction;
+	using PersonalUIShortcutMacro::ETab;
+	namespace BS = PersonalUIBuffSequence;
+	if (!FSlateApplication::IsInitialized())
+	{
+		AddInfo(TEXT("Slate not initialized: skipped."));
+		return true;
+	}
+	FBarsFixture F(TEXT("PersonalUIShortcutBarsAutoBuffOptions"));
+	PersonalUIShortcutMacro::SetIconSourceForTests([](bool bAll) { return TestIcons(bAll); });
+	BS::SetSpellSourceForTests(&RunSpell);
+	FACEWorldObject Selected;
+	int32 SelectedSpell = 0;
+	PersonalUIItemList::SetSelectionForTests([&Selected](FACEWorldObject& Out) { Out = Selected; return Selected.Guid != 0; });
+	PersonalUIItemList::SetSpellSelectionForTests([&SelectedSpell] { return SelectedSpell; });
+	ON_SCOPE_EXIT
+	{
+		PersonalUIItemList::SetSelectionForTests(nullptr);
+		PersonalUIItemList::SetSpellSelectionForTests(nullptr);
+		SB::SetWorldForTests({});
+	};
+	SB::FWorld W = EssenceWorld(int32(ACECombatMode::Magic));
+	W.KnownSpells = {7101, 16001, 1790};
+	W.Inventory.Add(GemItem(Gem));
+	SB::SetWorldForTests(W);
+	const int32 Place = PlaceOf(1, 1);
+	SB::OpenMacroWindow(Place, TEXT("test"));
+	TSharedPtr<SPersonalUIShortcutMacroWindow> Win = StaticCastSharedPtr<SPersonalUIShortcutMacroWindow>(SB::MacroWindow());
+	if (!TestTrue(TEXT("the window"), Win.IsValid()))
+	{
+		return false;
+	}
+	const int32 WindowH = Win->BodyHeightPx();
+	Win->ShowTab(ETab::Function, TEXT("test"));
+	Win->ChooseFunction(EFunction::BuffSequence);
+	auto Y = [&](const TCHAR* Name) { const FIntRect* R = Win->GetPlaced().Find(Name); return R ? R->Min.Y : -1; };
+	TestEqual(TEXT("Auto Buff: its name under the row"), Win->GetFunctionText(), FString(TEXT("Auto Buff")));
+	TestTrue(TEXT("Additional Spells and Items 16 under Casting Items' buttons, its list 4 under its label"), Y(TEXT("label Additional Spells and Items")) == 360
+		&& Y(TEXT("added spells and items")) == 385 && Y(TEXT("casting items")) == 208);
+	const TSharedPtr<SPersonalUIItemList> Added = Win->GetAddedList();
+	if (!TestTrue(TEXT("the list"), Added.IsValid()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("its buttons: Add Selected Item, Add Selected Spell, Remove; no Set as Default"), Added->GetButton(TEXT("Add Selected Item")) && Added->GetButton(TEXT("Add Selected Spell"))
+		&& Added->GetButton(TEXT("Remove")) && !Added->GetButton(TEXT("Set as Default")));
+	const FIntRect ListR = Win->GetPlaced().FindRef(TEXT("added spells and items"));
+	const FIntRect SaveR = Win->GetPlaced().FindRef(TEXT("button Save"));
+	TestTrue(TEXT("it fits over Save in the window as it is"), ListR.Max.Y <= SaveR.Min.Y && Win->BodyHeightPx() == WindowH);
+	// Add Selected Spell: a known spell cast on the character only.
+	SelectedSpell = 0;
+	TestFalse(TEXT("no spell selected: not available"), Added->CanAddSpell());
+	SelectedSpell = 1790;
+	TestFalse(TEXT("a known spell not cast on oneself: not available"), Added->CanAddSpell());
+	SelectedSpell = 4301;
+	TestFalse(TEXT("a self buff not known: not available"), Added->CanAddSpell());
+	SelectedSpell = 7101;
+	TestTrue(TEXT("a known self buff: added"), Added->CanAddSpell() && Added->AddSelectedSpell() && Added->GetItems().Last().IsSpell() && Added->GetItems().Last().Spell == 7101);
+	TestFalse(TEXT("listed once"), Added->CanAddSpell());
+	SelectedSpell = 16001;
+	TestTrue(TEXT("Impenetrability (cast at the character): added"), Added->AddSelectedSpell());
+	// Add Selected Item: a usable item with a spell only.
+	Selected = *Find(W, 0x80000010);
+	TestFalse(TEXT("a mana stone: not available"), Added->CanAdd());
+	Selected = *Find(W, Gem);
+	TestTrue(TEXT("the gem: added"), Added->CanAdd() && Added->AddSelected());
+	Selected = GemItem(GemAway);
+	Added->AddSelected();
+	Selected = FACEWorldObject();
+	TestEqual(TEXT("four rows; three shown, the rest scroll"), Added->GetRows().Num(), 4);
+	// The words at a row's right.
+	W.Inventory.RemoveAll([](const FACEWorldObject& O) { return O.Guid == GemAway; });
+	SB::SetWorldForTests(W);
+	FHitScene Scene(SNew(SPersonalUIScaler)[Win.ToSharedRef()], FIntPoint(900, 1100));
+	Scene.Paint();
+	const TArray<PersonalUIShortcuts::FListItem>& Rows = Added->GetItems();
+	TestTrue(TEXT("Spell, Item, Not Carried"), PersonalUIItemList::AddedWordOf(Rows[0]) == TEXT("Spell") && PersonalUIItemList::AddedWordOf(Rows[2]) == TEXT("Item")
+		&& PersonalUIItemList::AddedWordOf(Rows[3]) == TEXT("Not Carried"));
+	Added->Select(1);
+	TestTrue(TEXT("Remove"), Added->RemoveSelected() && Added->GetItems().Num() == 3);
+	TestTrue(TEXT("Save"), Win->Save());
+	TestTrue(TEXT("the slot: Auto Buff with its three"), SB::Book().Shown(Place).Kind == EKind::Buffs && SB::Book().Shown(Place).Added.Num() == 3
+		&& SB::Book().Shown(Place).Added[0].Spell == 7101 && SB::Book().Shown(Place).Added[1].Guid == Gem);
+	// Summon.
+	const int32 SummonPlace = PlaceOf(1, 2);
+	SB::OpenMacroWindow(SummonPlace, TEXT("test"));
+	Win = StaticCastSharedPtr<SPersonalUIShortcutMacroWindow>(SB::MacroWindow());
+	Win->ShowTab(ETab::Function, TEXT("test"));
+	Win->ChooseFunction(EFunction::Summon);
+	FHitScene Scene2(SNew(SPersonalUIScaler)[Win.ToSharedRef()], FIntPoint(900, 1100));
+	Scene2.Paint();
+	TestEqual(TEXT("Summon: its name under the row"), Win->GetFunctionText(), FString(TEXT("Summon")));
+	TestTrue(TEXT("Summon: Function Options; no Casting Items, no Additional Spells and Items"), Win->GetPlaced().Contains(TEXT("heading options")) && !Win->GetCastingList() && !Win->GetAddedList() && !Win->GetPlaced().Contains(TEXT("label Casting Items")));
+	TestTrue(TEXT("Essences, Autofill Spirit 20 under its buttons, Autofill Spirit Below 40 under that, its track 23 under the label"), Y(TEXT("label Essences")) == 183
+		&& Y(TEXT("essences")) == 208 && Y(TEXT("check Autofill Spirit")) == 364 && Y(TEXT("label Autofill Spirit Below")) == 404 && Y(TEXT("slider Autofill Spirit Below")) == 427);
+	const TSharedPtr<SPersonalUIItemList> Essences = Win->GetEssenceList();
+	TestTrue(TEXT("Essences: Add Selected Item, Set as Default, Remove"), Essences && Essences->GetButton(TEXT("Add Selected Item")) && Essences->GetButton(TEXT("Set as Default"))
+		&& !Essences->GetButton(TEXT("Add Selected Spell")));
+	Selected = *Find(W, Gem);
+	TestFalse(TEXT("the gem is not an essence"), Essences->CanAdd());
+	Selected = *Find(W, Essence);
+	Essences->AddSelected();
+	Selected = *Find(W, Essence2);
+	Essences->AddSelected();
+	Selected = FACEWorldObject();
+	TestTrue(TEXT("Autofill Spirit off and 10 at first"), !Win->GetAutofillDraft() && Win->GetFillBelowDraft() == 10 && FMath::RoundToInt(Win->GetFillBelowSlider()->GetValue()) == 10);
+	Scene2.Click(Middle(RectOf(Win->GetAutofillCheck())));
+	TestTrue(TEXT("a click: Autofill Spirit on"), Win->GetAutofillDraft() && Win->GetAutofillCheck()->IsChecked());
+	// The slider moved ten steps (its keys' step; a drag in the game is the client run's): the number follows, 1 to 49.
+	for (int32 I = 0; I < 10; ++I)
+	{
+		Win->GetFillBelowSlider()->StepBy(1);
+	}
+	TestEqual(TEXT("ten steps up: 20"), Win->GetFillBelowDraft(), 20);
+	for (int32 I = 0; I < 60; ++I)
+	{
+		Win->GetFillBelowSlider()->StepBy(1);
+	}
+	TestEqual(TEXT("at its end: 49"), Win->GetFillBelowDraft(), 49);
+	for (int32 I = 0; I < 20; ++I)
+	{
+		Win->GetFillBelowSlider()->StepBy(-1);
+	}
+	const int32 Below = Win->GetFillBelowDraft();
+	TestTrue(TEXT("Save"), Win->Save());
+	const FSlot& Summon = SB::Book().Shown(SummonPlace);
+	TestTrue(TEXT("the slot: Summon, two essences, Autofill Spirit on, its number"), Summon.Kind == EKind::Summon && Summon.Essences.Num() == 2 && Summon.Essences[0].Guid == Essence
+		&& Summon.bAutofill && Summon.FillBelow == Below);
+	SB::PickMenu(false, SummonPlace, TEXT("Edit Macro..."), TEXT("test"));
+	Win = StaticCastSharedPtr<SPersonalUIShortcutMacroWindow>(SB::MacroWindow());
+	TestTrue(TEXT("Edit Macro...: Summon chosen, filled in"), Win && Win->GetTab() == ETab::Function && Win->GetFunction() == TOptional<EFunction>(EFunction::Summon)
+		&& Win->GetEssences().Num() == 2 && Win->GetAutofillDraft() && Win->GetFillBelowDraft() == Below);
+	SB::CloseMacroWindow(TEXT("test"));
+	return true;
+}
+
+// Recovery during an Auto Buff run (plan 51): with no recovery slot, mana and stamina act between the spells by the first values, the
+// casters from Casting Items; with a Mana Recovery slot whose Autocast is off, by its options; with one on, as before; health not; outside
+// a run nothing changes.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffRecoveryTest, "ACE.Personal.UI.ShortcutBars.AutoBuffRecovery",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIShortcutBarsAutoBuffRecoveryTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIRecoveryTests;
+	using namespace PersonalUIShortcuts;
+	FBarsFixture F(TEXT("PersonalUIShortcutBarsAutoBuffRecovery"));
+	RecordCalls(F);
+	F.Use.SetCombatMode = [&F](int32 Mode) { F.Calls.Add(FString::Printf(TEXT("mode %d"), Mode)); };
+	F.Use.UseOnSelf = [&F](int32 Guid) { F.Calls.Add(FString::Printf(TEXT("kit %08X"), uint32(Guid))); return true; };
+	BS::SetSpellSourceForTests(&RecSpell);
+	RC::SetSpellNamesForTests(&RecName);
+	RC::SetBoostSourceForTests(&TestBoost);
+	RC::FFacts Facts = FullFacts();
+	RC::SetFactsSourceForTests([&Facts] { return Facts; });
+	double Now = 1000.0;
+	SB::SetMacroClockForTests(Now);
+	ON_SCOPE_EXIT
+	{
+		SB::SetMacroClockForTests({});
+		SB::SetWorldForTests({});
+	};
+	SB::FWorld W = RecoveryWorld();
+	W.ConfirmedMode = int32(ACECombatMode::Magic);
+	for (FACEWorldObject& O : W.Inventory)
+	{
+		if (O.Guid == Wand)
+		{
+			O.CurrentWieldedLocation = ACEEquipMask::Held;
+			O.WielderId = Player;
+			O.ContainerId = 0;
+		}
+	}
+	W.HeldCaster = Wand;
+	SB::SetWorldForTests(W);
+	auto Look = [&](double By = 0.6)
+	{
+		Now += By;
+		SB::SetMacroClockForTests(Now);
+		SB::SetWorldForTests(W);
+		F.Calls.Reset();
+		RC::Look(SB::Book(), W, Now);
+		RC::Advance(W, Now);
+		return F.Joined();
+	};
+	auto Pct = [&Facts](RC::EVital V, int32 P) { Facts.Current[int32(V)] = P * 10; };
+	const int32 Place = PlaceOf(0, 0);
+	FSlot Buffs = FSlot::MakeBuffs();
+	Buffs.CastingItems.Add(PersonalUIItemList::FromObject(ObjectIn(W, Wand)));
+	SB::Bind(Place, Buffs, TEXT("test"));
+	// Outside a run, no recovery slot: nothing.
+	Pct(RC::EVital::Mana, 20);
+	TestEqual(TEXT("no run, no slot: nothing"), Look(), FString());
+	// A run under way, between its spells: mana by the first values (30 and 45%): Stamina to Mana (no kit is listed; the run's caster).
+	TestTrue(TEXT("a run"), BS::Start(0, Place, {101, 102}, Now) && BS::IsRunning());
+	const FString Mana = Look();
+	TestEqual(TEXT("mana at 20% during the run: Stamina to Mana"), Mana, FString(TEXT("cast 441")));
+	RC::Answer(0, Now);
+	Pct(RC::EVital::Mana, 100);
+	Pct(RC::EVital::Stamina, 20);
+	TestEqual(TEXT("stamina at 20% during the run: Revitalize Self"), Look(), FString(TEXT("cast 431")));
+	RC::Answer(0, Now);
+	Pct(RC::EVital::Stamina, 100);
+	Pct(RC::EVital::Health, 20);
+	TestEqual(TEXT("health at 20% during the run: nothing (health does not change)"), Look(), FString());
+	Pct(RC::EVital::Health, 100);
+	// A Mana Recovery slot with Autocast off: its options (non-combat 10%).
+	FSlot ManaSlot = RecoverySlot(RC::EVital::Mana, W, {Wand});
+	ManaSlot.Recovery.NonCombat = 10;
+	SB::Bind(PlaceOf(2, 0), ManaSlot, TEXT("test"));
+	Pct(RC::EVital::Mana, 20);
+	TestEqual(TEXT("a slot with Autocast off, under 10%: 20% is not"), Look(), FString());
+	Pct(RC::EVital::Mana, 5);
+	TestEqual(TEXT("5%: by the slot"), Look(), FString(TEXT("cast 441")));
+	RC::Answer(0, Now);
+	// With Autocast on: as before (also with no run).
+	SB::SetBuffsAutocast(0, PlaceOf(2, 0), true, TEXT("test"));
+	BS::Stop(TEXT("test"));
+	Pct(RC::EVital::Mana, 5);
+	TestEqual(TEXT("Autocast on, no run: as before"), Look(), FString(TEXT("cast 441")));
+	return true;
+}
+
+// Pictures at every test step (-RenderOffscreen): Auto Buff's and Summon's options, the Shortcut Menu with an Auto Buff slot (Autocast on),
+// a Summon slot (Autocast and Autofill Spirit, its uses), one at 0 uses and one with no essence, and the right-click menus of Summon and
+// Auto Buff. Written to Saved/Automation/PersonalUI/AutoBuffSummon/<step>/.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffSummonPicturesTest, "ACE.Personal.UI.ShortcutBars.AutoBuffSummonPictures",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIShortcutBarsAutoBuffSummonPicturesTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIShortcutBarsTests;
+	using namespace PersonalUIShortcuts;
+	using PersonalUIShortcutMacro::EFunction;
+	using PersonalUIShortcutMacro::ETab;
+	namespace BS = PersonalUIBuffSequence;
+	if (GUsingNullRHI || !FApp::CanEverRender())
+	{
+		AddInfo(TEXT("No renderer (-nullrhi): pictures skipped."));
+		return true;
+	}
+	FBarsFixture F(TEXT("PersonalUIShortcutBarsAutoBuffSummonPictures"));
+	PersonalUIShortcutMacro::SetIconSourceForTests([](bool bAll) { return TestIcons(bAll); });
+	BS::SetSpellSourceForTests(&RunSpell);
+	static TArray<TUniquePtr<FSlateColorBrush>> Flat;
+	if (Flat.IsEmpty())
+	{
+		for (int32 I = 0; I < 8; ++I)
+		{
+			Flat.Add(MakeUnique<FSlateColorBrush>(FLinearColor::MakeFromHSV8(uint8(I * 32), 140, 170)));
+		}
+	}
+	FPersonalUIBackpackArt Art;
+	Art.Item = [](const FPersonalUIBackpackItem& Item)
+	{
+		FPersonalUIBackpackIcons I;
+		I.Icon = Item.IconId ? Flat[uint32(Item.IconId) % 8].Get() : nullptr;
+		return I;
+	};
+	PersonalUIBackpack::SetArtForTests(&Art);
+	PersonalUIBuffSequence::SetIconForTests(0x06000105);
+	FACEWorldObject Selected;
+	int32 SelectedSpell = 0;
+	PersonalUIItemList::SetSelectionForTests([&Selected](FACEWorldObject& Out) { Out = Selected; return Selected.Guid != 0; });
+	PersonalUIItemList::SetSpellSelectionForTests([&SelectedSpell] { return SelectedSpell; });
+	ON_SCOPE_EXIT
+	{
+		PersonalUIBackpack::SetArtForTests(nullptr);
+		PersonalUIBuffSequence::SetIconForTests(0);
+		PersonalUIItemList::SetSelectionForTests(nullptr);
+		PersonalUIItemList::SetSpellSelectionForTests(nullptr);
+		SB::SetWorldForTests({});
+	};
+	const FString Out = PictureDir() / TEXT("AutoBuffSummon");
+	SB::FWorld World = EssenceWorld(int32(ACECombatMode::Magic));
+	World.KnownSpells = {7101, 16001};
+	World.HeldCaster = 0x80000500;
+	World.Inventory.Add(GemItem(Gem));
+	World.Inventory.Add(Item(0x80000500, TEXT("Wand"), 2472, 1, ACEItemType::Caster));
+	World.Inventory.Add(Item(0x80000501, TEXT("Orb"), 2366, 1, ACEItemType::Caster));
+	FPersonalUIDesk& Desk = PersonalUIWindows::Desk();
+	for (const int32 Step : PersonalUITestSteps::Steps())
+	{
+		const FString At = FString::Printf(TEXT("%d%%"), Step);
+		PersonalUIScale::SetTestStep(Step);
+		const int32 M = Css(24.f, Step);
+		SB::SetWorldForTests(World);
+		SB::SetCharacterForTests(Server, Player + 51);
+		for (int32 P = 0; P < Places; ++P)
+		{
+			SB::Clear(P, TEXT("picture"));
+		}
+		auto Window = [&](const TCHAR* Name, TFunction<void(SPersonalUIShortcutMacroWindow&)> Setup)
+		{
+			SB::OpenMacroWindow(PlaceOf(2, 5), TEXT("picture"));
+			const TSharedPtr<SPersonalUIShortcutMacroWindow> W = StaticCastSharedPtr<SPersonalUIShortcutMacroWindow>(SB::MacroWindow());
+			if (!TestTrue(At + TEXT(": the window ") + Name, W.IsValid()))
+			{
+				return;
+			}
+			Setup(*W);
+			const FIntPoint Screen(Css(700.f, Step), Css(750.f, Step));
+			const TSharedRef<SWidget> Scene = SNew(SOverlay)
+				+ SOverlay::Slot()[SNew(SBorder).BorderImage(&Ground()).Padding(0.f)]
+				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(PersonalUIScale::Units(M), PersonalUIScale::Units(M), 0.f, 0.f)[SNew(SPersonalUIScaler)[W.ToSharedRef()]];
+			Render(Scene, Screen);
+			const FPicture Picture = Render(Scene, Screen);
+			const FIntRect R = RectOf(W);
+			SavePng(Out / FString::Printf(TEXT("%d/%s.png"), Step, Name), Crop(Picture, FIntRect(R.Min - FIntPoint(M, M), R.Max + FIntPoint(M, M))));
+			TestEqual(At + TEXT(": ") + Name + TEXT(": one height"), R.Height(), Css(PersonalUIShortcutMacro::BodyHeightCss, Step) + 2 * PersonalUISizes::Px(PersonalUISizes::ESize::FrameThin, Step));
+			SB::CloseMacroWindow(TEXT("picture"));
+		};
+		Window(TEXT("AutoBuffSummon_Function_AutoBuff"), [&](SPersonalUIShortcutMacroWindow& W)
+		{
+			W.ShowTab(ETab::Function, TEXT("picture"));
+			W.ChooseFunction(EFunction::BuffSequence);
+			for (const int32 G : {int32(0x80000500), int32(0x80000501)})
+			{
+				Selected = *Find(World, G);
+				W.GetCastingList()->AddSelected();
+			}
+			Selected = *Find(World, Gem);
+			W.GetAddedList()->AddSelected();
+			Selected = GemItem(GemAway);
+			W.GetAddedList()->AddSelected();
+			SelectedSpell = 7101;
+			W.GetAddedList()->AddSelectedSpell();
+			Selected = FACEWorldObject();
+			SelectedSpell = 0;
+			W.GetCastingList()->Select(0);
+			W.GetAddedList()->Select(0);
+		});
+		// Summon's options as its slot's Edit Macro... opens them: two essences, Autofill Spirit on, 10.
+		BindSummon(0, PlaceOf(2, 5), World, {Essence, Essence2});
+		SB::SetEssenceRow(0, PlaceOf(2, 5), false, true, TEXT("picture"));
+		Window(TEXT("AutoBuffSummon_Function_Summon"), [&](SPersonalUIShortcutMacroWindow& W)
+		{
+			W.ShowTab(ETab::Function, TEXT("picture"));
+			W.GetEssenceList()->Select(0);
+		});
+		SB::Clear(PlaceOf(2, 5), TEXT("picture"));
+		// The Shortcut Menu: Auto Buff (Autocast on), Summon (Autocast and Autofill Spirit), Summon at 0 uses, Summon with no essence.
+		const FIntPoint Screen(Css(1300.f, Step), Css(600.f, Step));
+		Desk.SetScreen(Screen, Step);
+		Desk.Options = FPersonalUIDeskOptions();
+		for (const int32 MenuOn : {-1, 1, 0})
+		{
+			PersonalUIWindows::CloseAll();
+			Desk.SetSaved(SB::MainId, nullptr);
+			Desk.SetSaved(SB::AuxId, nullptr);
+			SB::SetRows(1);
+			SB::SetPage(0, TEXT("picture"));
+			SB::FWorld W2 = World;
+			W2.Inventory.Add(Item(0x80000402, TEXT("Moderate Light Essence"), 48974));
+			W2.Inventory.Last().CooldownId = PersonalUIShortcutAuto::EssenceCooldown;
+			W2.Inventory.Last().Structure = 0;
+			W2.Inventory.Last().MaxStructure = 50;
+			SB::SetWorldForTests(W2);
+			SB::Bind(PlaceOf(0, 0), FSlot::MakeBuffs(), TEXT("picture"));
+			SB::SetBuffsAutocast(0, PlaceOf(0, 0), true, TEXT("picture"));
+			BindSummon(0, PlaceOf(0, 1), W2, {Essence, Essence2});
+			SB::SetEssenceRow(0, PlaceOf(0, 1), true, true, TEXT("picture"));
+			SB::SetEssenceRow(0, PlaceOf(0, 1), false, true, TEXT("picture"));
+			BindSummon(0, PlaceOf(0, 2), W2, {int32(0x80000402)});
+			SB::Bind(PlaceOf(0, 3), FSlot::MakeSummon(), TEXT("picture"));
+			SB::SetWorldForTests(W2);
+			const TSharedRef<SWidget> Scene = SNew(SOverlay)
+				+ SOverlay::Slot()[SNew(SBorder).BorderImage(&Ground()).Padding(0.f)]
+				+ SOverlay::Slot()[DeskRoot()];
+			SB::SetMenuScale(100, TEXT("picture"));
+			SB::SyncWindowsForTests();
+			PersonalUIWindows::Close(SB::AuxId, TEXT("picture"));
+			Desk.MoveTo(SB::MainId, FIntPoint(Css(100.f, Step), Css(100.f, Step)));
+			PersonalUIWindows::SetPinned(SB::MainId, false);
+			const TSharedPtr<SPersonalUIShortcutBar> Bar = BarOf(SB::MainId);
+			if (!TestTrue(At + TEXT(": the Shortcut Menu"), Bar.IsValid()))
+			{
+				continue;
+			}
+			Render(Scene, Screen);
+			FIntRect WindowRect = Desk.Rect(SB::MainId);
+			WindowRect = FIntRect(WindowRect.Min + Bar->GetLayout().Box.Min, WindowRect.Min + Bar->GetLayout().Box.Max);
+			FIntRect Area(WindowRect.Min - FIntPoint(M, M), WindowRect.Max + FIntPoint(M, M));
+			if (MenuOn >= 0)
+			{
+				const FIntRect SlotRect = RectOf(Bar->GetSlot(PlaceOf(0, MenuOn)));
+				Bar->OpenMenu(PlaceOf(0, MenuOn), FVector2D(SlotRect.Min.X + Css(20.f, Step), SlotRect.Max.Y + Css(6.f, Step)));
+				Render(Scene, Screen);
+				if (const TSharedPtr<SWidget> Menu = Bar->GetMenu(); TestTrue(At + TEXT(": the slot's menu is open"), Menu.IsValid()))
+				{
+					const FIntRect MenuRect = RectOf(Menu);
+					Area.Max = FIntPoint(FMath::Max(Area.Max.X, MenuRect.Max.X + M), FMath::Max(Area.Max.Y, MenuRect.Max.Y + M));
+				}
+			}
+			const FPicture Picture = Render(Scene, Screen);
+			TestTrue(At + TEXT(": Summon's marks, its uses; the one at 0 uses not available"), SB::EssenceMarksAt(PlaceOf(0, 1)).bFill && SB::UsesShownAt(PlaceOf(0, 1)) == 20
+				&& SB::UsesShownAt(PlaceOf(0, 2)) == 0 && !SB::Ready(SB::Book().Shown(PlaceOf(0, 2))).bReady);
+			const TCHAR* Name = MenuOn == 1 ? TEXT("AutoBuffSummon_Menu_Summon") : MenuOn == 0 ? TEXT("AutoBuffSummon_Menu_AutoBuff") : TEXT("AutoBuffSummon_Slots");
+			SavePng(Out / FString::Printf(TEXT("%d/%s.png"), Step, Name), Crop(Picture, Area));
+			if (TSharedPtr<SPersonalUIPopupAnchor> A = Bar->GetAnchor())
+			{
+				A->Close();
+			}
+		}
+	}
+	PersonalUIScale::SetTestStep(0);
+	return true;
+}
+
+// Auto Buff fixes (2026-12-13): the item list piece (Casting Items, Recovery Items, Essences, Additional Spells and Items) holds its three
+// rows whole at every step: with three rows no scrollbar, with four the bar; its box as high as its rows when they round taller than it
+// (80%: box 77, rows 3 x 26), and nothing under it moved. With the buttons under the box and at its right.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsItemListRowsTest, "ACE.Personal.UI.ShortcutBars.ItemListRows",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIShortcutBarsItemListRowsTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIItemList;
+	ON_SCOPE_EXIT { PersonalUIScale::SetTestStep(0); };
+	auto Items = [](int32 Count)
+	{
+		TArray<PersonalUIShortcuts::FListItem> Out;
+		for (int32 I = 0; I < Count; ++I)
+		{
+			PersonalUIShortcuts::FListItem Item;
+			Item.Guid = 0x80000700 + I;
+			Item.Name = FString::Printf(TEXT("Item %d"), I + 1);
+			Out.Add(Item);
+		}
+		return Out;
+	};
+	for (const int32 Step : {80, 90, 100, 110, 120})
+	{
+		PersonalUIScale::SetTestStep(Step);
+		const int32 RowPx = PersonalUISizes::CssPx(RowCss, Step);
+		for (const bool bRight : {false, true})
+		{
+			const FString At = FString::Printf(TEXT("%d%%%s: "), Step, bRight ? TEXT(", buttons at the right") : TEXT(""));
+			for (const int32 Count : {3, 4})
+			{
+				TSharedRef<SPersonalUIItemList> L = SNew(SPersonalUIItemList).Items(Items(Count)).WidthCss(572).bButtonsRight(bRight).bDefault(!bRight);
+				L->SlatePrepass(1.f);
+				const TSharedPtr<SPersonalUIScrollBox> Box = L->GetScrollBox();
+				if (!TestTrue(At + TEXT("the scroll box"), Box.IsValid() && Box->IsMeasured()))
+				{
+					continue;
+				}
+				const FIntRect BoxRect = L->GetPlaced().FindRef(TEXT("list box"));
+				TestEqual(At + FString::Printf(TEXT("%d rows: the box shows its height"), Count), Box->ViewPx(), BoxRect.Height());
+				TestTrue(At + FString::Printf(TEXT("%d rows: the box holds three rows whole"), Count), BoxRect.Height() >= 3 * RowPx
+					&& BoxRect.Height() == FMath::Max(PersonalUISizes::CssPx(BoxCss, Step), 3 * RowPx));
+				if (Count == 3)
+				{
+					TestFalse(At + TEXT("three rows: no scrollbar"), Box->IsNeeded());
+				}
+				else
+				{
+					TestTrue(At + TEXT("four rows: the scrollbar"), Box->IsNeeded());
+				}
+				if (!bRight)
+				{
+					TestEqual(At + TEXT("the buttons where they were"), L->GetPlaced().FindRef(TEXT("button Add Selected Item")).Min.Y, PersonalUISizes::CssPx(BoxCss + GapCss, Step));
+				}
+			}
+		}
 	}
 	return true;
 }

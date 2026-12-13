@@ -1011,20 +1011,7 @@ void SPersonalUISettingsPage::BuildInterfaceGroups(SPersonalUIPxCanvas* On, cons
 		AddToggle(TEXT("Cooldown Timers"), X, Y, [] { return PersonalUIShortcutBars::CooldownTimers(); },
 			[](bool bOn) { PersonalUIShortcutBars::SetCooldownTimers(bOn); }, true, On);
 		Y += 22.f + 10.f;
-		// After-merge build 4b (gvbz, 2026-12-02): an essence with Autofill Spirit is refilled below this many uses (1 to 49, default 10).
-		AddSlider(TEXT("Autofill Spirit Below"), X, Y, W, float(PersonalUIShortcutBars::MinAutofillBelow), float(PersonalUIShortcutBars::MaxAutofillBelow), 1.f,
-			[] { return float(PersonalUIShortcutBars::AutofillBelow()); },
-			[](float V) { PersonalUIShortcutBars::SetAutofillBelowLive(FMath::RoundToInt(V)); },
-			[](float V) { return FString::FromInt(FMath::RoundToInt(V)); }, On,
-			[](float V)
-			{
-				PersonalUIShortcutBars::SetAutofillBelowLive(FMath::RoundToInt(V));
-				if (PersonalUIShortcutBars::SaveAutofillBelow())
-				{
-					UE_LOG(LogTemp, Display, TEXT("PersonalUI: Settings Autofill Spirit Below %d (saved)"), PersonalUIShortcutBars::AutofillBelow());
-				}
-			});
-		Y += 47.f + 10.f;
+		// Plan 51 (gvbz, 2026-12-13): Autofill Spirit Below is a setting of each Summon slot since; its row here is gone.
 		// Plan 50 (gvbz, 2026-12-12): the attack slots' range shade, last in the group.
 		AddToggle(TEXT("Shortcut Range Indicator"), X, Y, [] { return PersonalUIShortcutBars::RangeIndicator(); },
 			[](bool bOn) { PersonalUIShortcutBars::SetRangeIndicator(bOn); }, true, On);

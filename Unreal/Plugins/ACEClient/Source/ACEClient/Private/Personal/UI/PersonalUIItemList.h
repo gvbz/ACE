@@ -59,6 +59,20 @@ namespace PersonalUIItemList
 	/** The one item selected in the Backpack (false: none, or more than one); the game's, or the test's. */
 	bool SelectedItem(FACEWorldObject& Out);
 	void SetSelectionForTests(TFunction<bool(FACEWorldObject& Out)> Source);
+	/**
+	 * Plan 51: the spell selected in the Spellbook (PersonalUISpells::SelectedSpell): the front main menu window's, else another open
+	 * window's Spellbook selection; 0 for none. The game's, or the test's.
+	 */
+	int32 SelectedSpell();
+	void SetSpellSelectionForTests(TFunction<int32()> Source);
+	/** Plan 51: a spell row for a spell: its id, its name from the game's data. */
+	FListItem FromSpell(int32 Spell);
+	/** Plan 51: Additional Spells and Items' words at a row's right. */
+	inline constexpr const TCHAR* SpellWord = TEXT("Spell");
+	inline constexpr const TCHAR* ItemWord = TEXT("Item");
+	inline constexpr const TCHAR* NotCarriedWord = TEXT("Not Carried");
+	/** Plan 51: the word at a row's right of Additional Spells and Items: Spell; Item, or Not Carried for an item not carried. */
+	FString AddedWordOf(const FListItem& Entry);
 
 	// --- Layout (css px at 100%) ----------------------------------------------------------------------------------------------------
 	/** List rows of 32, three shown (the standard bar when there are more); the buttons 8 under the box; the hint 8 under them, two lines of 21. */
@@ -74,6 +88,11 @@ namespace PersonalUIItemList
 	inline constexpr float SideButtonCss = 189.f;
 	inline constexpr float SideGapCss = 7.f;
 	inline constexpr float SideHeightCss = BoxCss;
+	/**
+	 * Auto Buff fixes (2026-12-13): the box's height in px at a step: its css height, or its rows' when they are taller (each row rounded
+	 * on its own: at 80% the box is 77 and three rows 78, which showed the bar), so the box always holds its rows whole.
+	 */
+	int32 BoxPx(int32 Step);
 }
 
 class SPersonalUIItemList : public SCompoundWidget
@@ -99,6 +118,11 @@ public:
 		SLATE_ARGUMENT(TFunction<bool(const PersonalUIShortcuts::FListItem&, const FACEWorldObject&)>, Matches)
 		/** Automation build C: whether an entry is carried (unset: IsCarried by its id). */
 		SLATE_ARGUMENT(TFunction<bool(const PersonalUIShortcuts::FListItem&)>, IsEntryCarried)
+		/**
+		 * Plan 51: spells may be added too: the middle button is Add Selected Spell (with no default), which adds the Spellbook's selected
+		 * spell when SpellRule takes it and it is not listed yet. A spell row shows the spell's icon and name.
+		 */
+		SLATE_ARGUMENT(TFunction<bool(int32 Spell)>, SpellRule)
 		/** After each change (GetItems has the list). */
 		SLATE_EVENT(FSimpleDelegate, OnChanged)
 	SLATE_END_ARGS()
@@ -112,6 +136,9 @@ public:
 	/** The Backpack's selected item can be added now. */
 	bool CanAdd() const;
 	bool CanSetDefault() const { return bDefault && Selected > 0 && Selected < Items.Num(); }
+	/** Plan 51: the Spellbook's selected spell can be added now. */
+	bool CanAddSpell() const;
+	bool AddSelectedSpell();
 	bool CanRemove() const { return Items.IsValidIndex(Selected); }
 	/** The three buttons' actions; false when they cannot act. */
 	bool AddSelected();
@@ -141,6 +168,7 @@ private:
 	TFunction<FString(const PersonalUIShortcuts::FListItem&)> EndTextOf;
 	TFunction<PersonalUIShortcuts::FListItem(const FACEWorldObject&)> MakeEntry;
 	TFunction<bool(const PersonalUIShortcuts::FListItem&, const FACEWorldObject&)> Matches;
+	TFunction<bool(int32)> SpellRule;
 	bool bButtonsRight = false;
 	bool bDefault = true;
 	FSimpleDelegate OnChanged;

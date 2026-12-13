@@ -1,5 +1,6 @@
 // New interface, the Shortcut Bars' widgets (PersonalUIShortcutBarsWidgets.h).
 #include "Personal/UI/PersonalUIShortcutBarsWidgets.h"
+#include "Personal/UI/PersonalUISummon.h"
 #include "Personal/UI/PersonalUIThinBorder.h"
 #include "Personal/UI/PersonalUITipPlace.h"
 #include "ACEClientSubsystem.h"
@@ -743,6 +744,10 @@ FIcons IconsFor(const PersonalUIShortcuts::FSlot& S)
 	case PersonalUIShortcuts::EKind::Self:
 		// Automation build B (gvbz, 2026-12-06): the Assess Person skill's icon in place of the main pack's.
 		Out = IconsForGameIcon(SelfIconId());
+		break;
+	case PersonalUIShortcuts::EKind::Summon:
+		// Plan 51: the default essence's symbol without its level number; with no essence, the essences' ground (the function's cell).
+		Out = S.Essences.IsEmpty() ? IconsForGameIcon(PersonalUISummon::GroundIcon) : IconsWithoutOverlay(PersonalUISummon::ItemSlotOf(S));
 		break;
 	case PersonalUIShortcuts::EKind::Item:
 	case PersonalUIShortcuts::EKind::Macro:
@@ -2365,6 +2370,41 @@ bool WherePoint(const TArray<FString>& Args, FVector2D& Out)
 				return Middle(O->GetItemList()->GetButton(FString::Join(TArrayView<const FString>(R).Slice(2, R.Num() - 2), TEXT(" "))));
 			}
 			return false;
+		}
+		if (What == TEXT("list") && Args.IsValidIndex(5))
+		{
+			// Plan 51, for a test run: list casting|added|essences row <n>|button <label> (Casting Items, Additional Spells and Items, Essences).
+			const FString Which = Args[3].ToLower();
+			const TSharedPtr<SPersonalUIItemList> L = Which == TEXT("added") ? W->GetAddedList() : Which == TEXT("essences") ? W->GetEssenceList() : W->GetCastingList();
+			if (!L)
+			{
+				return false;
+			}
+			if (Args[4].Equals(TEXT("row"), ESearchCase::IgnoreCase))
+			{
+				const int32 N = FCString::Atoi(*Args[5]) - 1;
+				return L->GetRows().IsValidIndex(N) && Middle(L->GetRows()[N]);
+			}
+			return Middle(L->GetButton(FString::Join(TArrayView<const FString>(Args).Slice(5, Args.Num() - 5), TEXT(" "))));
+		}
+		if (What == TEXT("autofill"))
+		{
+			// Plan 51: Summon's Autofill Spirit check box.
+			return Middle(W->GetAutofillCheck());
+		}
+		if (What == TEXT("fillbelow") && Args.IsValidIndex(3) && W->GetFillBelowSlider())
+		{
+			// Plan 51: the point of Autofill Spirit Below's track for a value.
+			const TSharedPtr<SPersonalUISlider> S = W->GetFillBelowSlider();
+			if (S->GetPaintSpaceGeometry().GetLocalSize().X <= 0.f)
+			{
+				return false;
+			}
+			const FGeometry& G = S->GetPaintSpaceGeometry();
+			const float Scale = G.Scale > KINDA_SMALL_NUMBER ? G.Scale : 1.f;
+			const float HalfHandle = float(PersonalUISizes::Px(PersonalUISizes::ESize::SliderHandle, PersonalUIScale::Step())) * .5f;
+			Out = FVector2D(G.LocalToAbsolute(FVector2D((float(S->HandleLeftPx(FCString::Atof(*Args[3]))) + HalfHandle) / Scale, G.GetLocalSize().Y * .5f)));
+			return true;
 		}
 		if (What == TEXT("close"))
 		{

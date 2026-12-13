@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Personal/UI/PersonalUIAutoBuffPlan.h"
 #include "Personal/UI/PersonalUIShortcutBars.h"
 #include "Personal/UI/PersonalUIShortcutModel.h"
 
@@ -69,8 +70,19 @@ namespace PersonalUIBuffSequence
 	using PersonalUIShortcuts::FBook;
 	using PersonalUIShortcuts::FSlot;
 
+	/**
+	 * Plan 51 (gvbz, 2026-12-13; Auto_Buff_Summon_Plan): Auto Buff in place of Buff Sequence. The slots are no longer read: a run's list is
+	 * what the planner casts by itself (PersonalUIAutoBuffPlan.h), then the slot's Additional Spells and Items (FSlot::Added). A spell entry
+	 * stands for its family and takes its level at its turn (SpellNow); an item entry is used, not cast (no casting item, no fizzle), when
+	 * it is carried and its cooldown is not running. Auto Buff fixes (gvbz, 2026-12-13): a press (a click or the key) casts the whole run,
+	 * whether or not a buff is on, and uses every item; Autocast (with or without Buff While Idle) casts only what is due. Everything else as
+	 * built: the queue and the fizzle rule, Casting Items, Autocast, Buff While Idle, the fight wait, the progress text, the marks.
+	 * The words the user sees read Auto Buff; the save key (buffs), the names here and the console verb personal.UI.Buffs stay.
+	 */
 	/** The button's and the tooltip's words. */
-	inline constexpr const TCHAR* Name = TEXT("Buff Sequence");
+	inline constexpr const TCHAR* Name = TEXT("Auto Buff");
+	inline constexpr const TCHAR* AddedLabel = TEXT("Additional Spells and Items");
+	inline constexpr const TCHAR* AddSpellButton = TEXT("Add Selected Spell");
 	/** The skill whose icon the slot shows: Creature Enchantment (the skill table's id). */
 	inline constexpr int32 IconSkill = 31;
 	/** The slot's icon (0x06...), read once from the game's skill table; 0 without the game's data. */
@@ -117,15 +129,29 @@ namespace PersonalUIBuffSequence
 	/** Beneficial and cast on oneself. */
 	bool IsSelfBuff(int32 SpellId);
 
-	// --- The run ------------------------------------------------------------------------------------------------------------------------
+	// --- Plan 51: the run's list ---------------------------------------------------------------------------------------------------------
+	/** A run's entry: an item of Additional Spells and Items (its id: item ids are 0x80000000 and up, below 0 as int32), else a spell. */
+	inline bool IsItemEntry(int32 Entry) { return Entry < 0; }
+	/** The planner's character from the world: the known spells, the skills (the client's), the item held now. */
+	PersonalUIAutoBuffPlan::FCharacter CharacterOf(const PersonalUIShortcutBars::FWorld& World);
 	/**
-	 * The filled places after a place of a page, in the run's order: the rest of its row, then each row above it from its first slot
-	 * (row 1 is the bottom row), through the page's four rows whether they are shown or not; up to the first blank slot or the page's
-	 * last slot.
+	 * A slot's run, in its order: the planner's families (each as its level's spell now), then Additional Spells and Items (a spell's family
+	 * at its level now, left out when the planner casts it already or no level is castable; an item once).
 	 */
-	TArray<int32> RunPlaces(const FBook& Book, int32 Page, int32 Place);
-	/** The spells of the run that are cast: spell slots whose spell is known and a self buff, a bane or Impenetrability, in the run's order. */
-	TArray<int32> RunSpells(const FBook& Book, int32 Page, int32 Place, const PersonalUIShortcutBars::FWorld& World);
+	TArray<int32> RunList(const FSlot& Slot, const PersonalUIShortcutBars::FWorld& World);
+	/** The spell a spell entry casts now: its family's level now (0: none castable). */
+	int32 SpellNow(int32 Entry, const PersonalUIShortcutBars::FWorld& World);
+	/** An Additional Spells and Items spell can be added: known and cast on the character (a self buff, a bane, Impenetrability). */
+	bool CanAddSpell(int32 Spell, const TArray<int32>& Known);
+	/** An item can be added: usable and carrying a spell (SpellDID). */
+	bool CanAddItem(const FACEWorldObject& Item);
+	/** The key Autocast holds a cast by: an item's id, a spell's category. */
+	int32 HoldKey(int32 Entry);
+	/**
+	 * Tests of the queue, the stops and Autocast: a slot's run from the test's source (unset: RunList's own), and each spell entry cast as
+	 * it is (no level taken at its turn).
+	 */
+	void SetRunsForTests(TFunction<TArray<int32>(const FSlot& Slot, const PersonalUIShortcutBars::FWorld& World)> Runs);
 
 	// --- The sequence ---------------------------------------------------------------------------------------------------------------------
 	/** The server's answers that matter (WeenieError in UseDone). */
@@ -152,7 +178,7 @@ namespace PersonalUIBuffSequence
 	/** The spells cast with success, and the ones passed over, in the sequence running or the last one. */
 	int32 NumCast();
 	int32 NumPassed();
-	/** Starts a sequence of spells for a slot; false when one runs or there is nothing to cast. The first cast goes out with the next Advance. */
+	/** Starts a sequence of entries (RunList's) for a slot; false when one runs or there is nothing to cast. The first cast goes out with the next Advance. */
 	bool Start(int32 Page, int32 Place, const TArray<int32>& Spells, double Now);
 	/**
 	 * Ends the sequence at once; the cast already sent is not taken back. bByPlayer: a press on its slot, its key or Escape. No notice.
@@ -251,6 +277,17 @@ namespace PersonalUIBuffSequence
 	double ItemLeft(const FBook& Book, int32 Spell);
 	/** Due as IsDue, from that time: never cast or ended, or less than the limit left (half its duration when that is less). */
 	bool IsItemDue(const FSpell& Spell, double Left, double Limit);
+	/**
+	 * Plan 51: a run's entry is due. A spell: its level now (IsDue; a bane or Impenetrability by its own record, IsItemDue). An item: carried,
+	 * its cooldown not running, and its spell (SpellDID) due as a spell's.
+	 */
+	bool IsEntryDue(const FBook& Book, int32 Entry, const PersonalUIShortcutBars::FWorld& World, const TArray<FEnchantment>& Enchantments, double Limit, double Now);
+	/** The due entries of a slot's run (bHolds: not the ones Autocast holds back). */
+	TArray<int32> DueList(const FBook& Book, const FSlot& Slot, const PersonalUIShortcutBars::FWorld& World, const FFacts& Facts, double Limit, double Now, bool bHolds);
+	/** An entry's spell now (a spell's level now, an item's SpellDID when carried and its cooldown not running); 0: none to cast or use. */
+	int32 EntrySpell(int32 Entry, const PersonalUIShortcutBars::FWorld& World, double Now);
+	/** Auto Buff fixes: a press: every entry of the slot's run that can be cast or used now (EntrySpell), due or not. */
+	TArray<int32> PressList(const FBook& Book, int32 Page, int32 Place, const PersonalUIShortcutBars::FWorld& World, double Now);
 	/** Idle: a mode a run can start from (IsCastMode), standing still, no fight for IdleFightSeconds. */
 	bool IsIdle(const PersonalUIShortcutBars::FWorld& World, const FFacts& Facts, double Now);
 	/** Why Autocast does not start now (for the log and the tests). */
@@ -364,7 +401,7 @@ namespace PersonalUIBuffSequence
 	 */
 	void SetTestShift(double Seconds);
 	double TestShift();
-	/** The state for the log: what runs, the mark, the facts, and each Buff Sequence slot of the book with its run's spells and their time left. */
+	/** The state for the log: what runs, the mark, the facts, and each Auto Buff slot of the book with its run's entries and their time left. */
 	FString Describe(const FBook& Book, const PersonalUIShortcutBars::FWorld& World, double Now);
 	/** Everything back as at the start (tests). */
 	void Reset();

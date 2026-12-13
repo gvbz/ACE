@@ -1,5 +1,6 @@
 // New interface, after-merge build 4b: what the Shortcut Menu does by itself (PersonalUIShortcutAuto.h).
 #include "Personal/UI/PersonalUIShortcutAuto.h"
+#include "Personal/UI/PersonalUISummon.h"
 #include "Personal/UI/PersonalUIRecovery.h"
 #include "Personal/UI/PersonalUIBuffSequence.h"
 #include "ACEClientSubsystem.h"
@@ -176,13 +177,16 @@ void ReadMarks(const FBook& Book, const FWorld& W)
 	{
 		for (int32 Place = 0; Place < PersonalUIShortcuts::Places; ++Place)
 		{
-			const FSlot& Slot = Book.At(Page, Place);
+			// Plan 51: a Summon slot as the item slot of its default essence.
+			const FSlot& Own = Book.At(Page, Place);
+			const FSlot Slot = Own.Kind == PersonalUIShortcuts::EKind::Summon ? PersonalUISummon::ItemSlotOf(Own) : Own;
 			if (Slot.Kind != PersonalUIShortcuts::EKind::Item)
 			{
 				continue;
 			}
 			// Fixes after build 4b: the number at the bottom right and the essence's symbol (no overlay) of every item slot.
-			if (const FACEWorldObject* Shown = UsesItemOf(Slot, W))
+			const FACEWorldObject* Shown = UsesItemOf(Slot, W);
+			if (Shown)
 			{
 				if (Shown->MaxStructure > 0)
 				{
@@ -193,7 +197,8 @@ void ReadMarks(const FBook& Book, const FWorld& W)
 					S.Essences.Add(Key(Page, Place));
 				}
 			}
-			if (!Slot.bAutocast && !Slot.bAutofill)
+			// Plan 51: the uses map covers every essence slot and every Summon slot.
+			if (Own.Kind != PersonalUIShortcuts::EKind::Summon && !(Shown && IsEssence(*Shown)))
 			{
 				continue;
 			}
@@ -776,14 +781,16 @@ namespace
 		{
 			return;
 		}
-		const int32 Below = PersonalUIShortcutBars::AutofillBelow();
 		for (int32 I = 0; I < Book.Slots.Num(); ++I)
 		{
-			const FSlot& Slot = Book.Slots[I];
-			if (!Slot.bAutofill)
+			// Plan 51: a Summon slot's Autofill Spirit, on its default essence, below its own Autofill Spirit Below.
+			const FSlot& Own = Book.Slots[I];
+			if (Own.Kind != PersonalUIShortcuts::EKind::Summon || !Own.bAutofill)
 			{
 				continue;
 			}
+			const int32 Below = Own.FillBelow;
+			const FSlot Slot = PersonalUISummon::ItemSlotOf(Own);
 			const FACEWorldObject* Item = ItemOf(Slot, W);
 			// Fewer uses left than the option says, and not full (a full essence is refused and nothing is used).
 			if (!Item || !IsEssence(*Item) || Item->MaxStructure <= 0 || Item->Structure >= Below || Item->Structure >= Item->MaxStructure)
@@ -820,8 +827,8 @@ namespace
 	void DriveAutocast(const FBook& Book, const FWorld& W, double Now)
 	{
 		FState& S = State();
-		// Automation build 3: an item slot's (a Buff Sequence slot has an Autocast of its own).
-		const int32 Index = Book.Slots.IndexOfByPredicate([](const FSlot& Slot) { return Slot.bAutocast && Slot.Kind == PersonalUIShortcuts::EKind::Item; });
+		// Plan 51: the Summon slot's (an Auto Buff slot has an Autocast of its own); its default essence.
+		const int32 Index = Book.Slots.IndexOfByPredicate([](const FSlot& Slot) { return Slot.bAutocast && Slot.Kind == PersonalUIShortcuts::EKind::Summon; });
 		if (Index == INDEX_NONE)
 		{
 			return;
@@ -838,7 +845,7 @@ namespace
 		{
 			return;
 		}
-		const FSlot& Slot = Book.Slots[Index];
+		const FSlot Slot = PersonalUISummon::ItemSlotOf(Book.Slots[Index]);
 		const FACEWorldObject* Item = ItemOf(Slot, W);
 		if (!Item || !IsEssence(*Item) || (Item->MaxStructure > 0 && Item->Structure <= 0))
 		{

@@ -40,6 +40,8 @@ namespace PersonalUIBuffSequenceData
 		FString Progress;
 		/** Started by Autocast. */
 		bool bAuto = false;
+		/** Plan 51: the spell sent for the entry in progress (its level then, or an item's SpellDID). */
+		int32 SentSpell = 0;
 	};
 
 	/** Second changes: a run started from peace mode (step A: any Autocast slot's). */
@@ -108,6 +110,8 @@ namespace PersonalUIBuffSequenceData
 		/** Held back until (the hub's clock): a slot by page * Places + place, and a spell Autocast just cast. */
 		TMap<int32, double> SlotHold;
 		TMap<int32, double> SpellHold;
+		/** Plan 51: the tests' runs (PersonalUIBuffSequence::SetRunsForTests). */
+		TFunction<TArray<int32>(const PersonalUIShortcuts::FSlot&, const PersonalUIShortcutBars::FWorld&)> TestRuns;
 		/** The live facts' memory: the fight's last event, the place and health at the look before, the session whose chat is heard. */
 		double LastFightAt = -1.e9;
 		/** personal.UI.Buffs shift. */
@@ -274,7 +278,7 @@ namespace PersonalUIBuffSequenceData
 		Unlisten();
 
 		PersonalUIBackpack::SetOtherProgress(nullptr);
-		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence ended (%s): %d cast, %d passed over, of %d"), Why, R.Cast, R.Passed, R.Spells.Num()));
+		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff ended (%s): %d cast, %d passed over, of %d"), Why, R.Cast, R.Passed, R.Spells.Num()));
 		PersonalUIShortcutBars::Redraw();
 	}
 
@@ -282,22 +286,26 @@ namespace PersonalUIBuffSequenceData
 	void Next(bool bCast, const TCHAR* Why)
 	{
 		FRun& R = State().Run;
-		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: spell %d %s (%s), %d of %d"), R.Spells.IsValidIndex(R.Index) ? R.Spells[R.Index] : 0,
+		const int32 Entry = R.Spells.IsValidIndex(R.Index) ? R.Spells[R.Index] : 0;
+		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: %s %s (%s), %d of %d"), PersonalUIBuffSequence::IsItemEntry(Entry)
+			? *FString::Printf(TEXT("item 0x%08X (spell %d)"), uint32(Entry), R.SentSpell) : *FString::Printf(TEXT("spell %d"), R.SentSpell ? R.SentSpell : Entry),
 			bCast ? TEXT("cast") : TEXT("passed over"), Why, R.Index + 1, R.Spells.Num()));
 		(bCast ? R.Cast : R.Passed) += 1;
 		// Autocast: a spell it cast is not looked at again for a while (the buff's update may trail the answer).
-		// Automation build 3 changes: an item spell the sequence cast is tracked from here (by hand or by Autocast).
-		if (bCast && R.Spells.IsValidIndex(R.Index))
+		// Automation build 3 changes: an item spell the sequence cast is tracked from here (by hand or by Autocast). Plan 51: the spell
+		// sent (the level then, or the item's spell).
+		if (bCast && R.SentSpell)
 		{
-			if (const FSpell Facts = PersonalUIBuffSequence::SpellOf(R.Spells[R.Index]); Facts.IsArmorBuff())
+			if (const FSpell Facts = PersonalUIBuffSequence::SpellOf(R.SentSpell); Facts.IsArmorBuff())
 			{
-				PersonalUIShortcutBars::NoteItemCast(R.Spells[R.Index], Facts.Duration);
+				PersonalUIShortcutBars::NoteItemCast(R.SentSpell, Facts.Duration);
 			}
 		}
-		if (bCast && R.bAuto && R.Spells.IsValidIndex(R.Index))
+		if (bCast && R.bAuto && Entry)
 		{
-			State().SpellHold.Add(R.Spells[R.Index], PersonalUIShortcutBars::ClockNow() + PersonalUIBuffSequence::HoldSeconds);
+			State().SpellHold.Add(PersonalUIBuffSequence::HoldKey(Entry), PersonalUIShortcutBars::ClockNow() + PersonalUIBuffSequence::HoldSeconds);
 		}
+		R.SentSpell = 0;
 		++R.Index;
 		R.Recasts = 0;
 		R.FirstSentAt = 0.0;
@@ -393,44 +401,94 @@ bool IsSelfBuff(int32 SpellId)
 	return SpellOf(SpellId).IsSelfBuff();
 }
 
-TArray<int32> RunPlaces(const FBook& Book, int32 Page, int32 Place)
+// --- Plan 51: the run's list ------------------------------------------------------------------------------------------------------
+
+PersonalUIAutoBuffPlan::FCharacter CharacterOf(const PersonalUIShortcutBars::FWorld& W)
 {
-	using namespace PersonalUIShortcuts;
-	TArray<int32> Out;
-	if (!FBook::IsValid(Page, Place))
+	using PersonalUIAutoBuffPlan::EHeld;
+	// The auras follow the item held now: a caster, else a melee or missile weapon (a thrown weapon too), else none.
+	const FACEWorldObject* Weapon = W.HeldCaster ? nullptr : PersonalUIShortcutAuto::WornWeapon(W);
+	const EHeld Held = W.HeldCaster ? EHeld::Caster : Weapon ? EHeld::Weapon : EHeld::None;
+	return PersonalUIAutoBuffPlan::ReadCharacter(W.KnownSpells, Held);
+}
+
+TArray<int32> RunList(const FSlot& Slot, const PersonalUIShortcutBars::FWorld& W)
+{
+	if (State().TestRuns)
 	{
-		return Out;
+		return State().TestRuns(Slot, W);
 	}
-	// Left to right, then the next row up (row 0 is the bottom row), through all four rows of the page, shown or not.
-	int32 Column = ColumnOf(Place) + 1;
-	for (int32 Row = RowOf(Place); Row < MaxRows; ++Row)
+	namespace P = PersonalUIAutoBuffPlan;
+	const P::FCharacter C = CharacterOf(W);
+	TArray<int32> Out;
+	TArray<P::FFamily> Planned;
+	for (const P::FFamily& F : P::Families(C))
 	{
-		for (; Column < Columns; ++Column)
+		if (const int32 Spell = P::LevelFor(F, C))
 		{
-			const int32 At = PlaceOf(Row, Column);
-			if (Book.At(Page, At).IsEmpty())
-			{
-				return Out;
-			}
-			Out.Add(At);
+			Out.Add(Spell);
+			Planned.Add(P::FamilyOf(Spell));
 		}
-		Column = 0;
+	}
+	// Additional Spells and Items, in the list's order: a spell the planner casts already is cast once; an item once.
+	for (const PersonalUIShortcuts::FListItem& A : Slot.Added)
+	{
+		if (A.IsSpell())
+		{
+			const P::FFamily F = P::FamilyOf(A.Spell);
+			const int32 Spell = F.Category && !Planned.Contains(F) ? P::LevelFor(F, C, true) : 0;
+			if (Spell)
+			{
+				Out.Add(Spell);
+				Planned.Add(F);
+			}
+		}
+		else if (A.Guid && !Out.Contains(A.Guid))
+		{
+			Out.Add(A.Guid);
+		}
 	}
 	return Out;
 }
 
-TArray<int32> RunSpells(const FBook& Book, int32 Page, int32 Place, const PersonalUIShortcutBars::FWorld& World)
+int32 SpellNow(int32 Entry, const PersonalUIShortcutBars::FWorld& W)
 {
-	TArray<int32> Out;
-	for (const int32 At : RunPlaces(Book, Page, Place))
+	if (Entry <= 0)
 	{
-		const FSlot& S = Book.At(Page, At);
-		if (S.Kind == PersonalUIShortcuts::EKind::Spell && World.KnownSpells.Contains(S.Spell) && SpellOf(S.Spell).IsCast())
-		{
-			Out.Add(S.Spell);
-		}
+		return 0;
 	}
-	return Out;
+	if (State().TestRuns)
+	{
+		return Entry;
+	}
+	namespace P = PersonalUIAutoBuffPlan;
+	// Any known level of the family will do: the one whose power fits the skill now (the spells cast before may have raised it). A
+	// lasting entry takes only lasting levels (Healing Mastery's family shares its category with Heal Self); a short one is an added
+	// spell, taken as it is.
+	const FSpell Facts = SpellOf(Entry);
+	const bool bLasting = Facts.Duration < 0.0 || Facts.Duration >= 300.0;
+	return P::LevelFor(P::FamilyOf(Entry), CharacterOf(W), !bLasting);
+}
+
+bool CanAddSpell(int32 Spell, const TArray<int32>& Known)
+{
+	return Spell > 0 && Known.Contains(Spell) && SpellOf(Spell).IsCast();
+}
+
+bool CanAddItem(const FACEWorldObject& Item)
+{
+	// A usable item that carries a spell (a gem, for example): its use casts it.
+	return Item.SpellDID > 0 && ACEItemUseable::IsSourceUsable(Item.ItemUseable) && (Item.ItemType & ACEItemType::Caster) == 0;
+}
+
+void SetRunsForTests(TFunction<TArray<int32>(const FSlot& Slot, const PersonalUIShortcutBars::FWorld& World)> Runs)
+{
+	State().TestRuns = MoveTemp(Runs);
+}
+
+int32 HoldKey(int32 Entry)
+{
+	return IsItemEntry(Entry) ? Entry : SpellOf(Entry).Category;
 }
 
 bool IsRunning()
@@ -487,7 +545,7 @@ bool Start(int32 Page, int32 Place, const TArray<int32>& Spells, double Now)
 	RegisterEscape();
 	// The text at the pointer, at the progress text's place, while the sequence runs.
 	PersonalUIBackpack::SetOtherProgress([] { return ProgressText(); });
-	PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence started on page %d, row %d, place %d: %d spell(s) to cast"), Page + 1, PersonalUIShortcuts::RowOf(Place) + 1,
+	PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff started on page %d, row %d, place %d: %d to cast or use"), Page + 1, PersonalUIShortcuts::RowOf(Place) + 1,
 		PersonalUIShortcuts::ColumnOf(Place) + 1, Spells.Num()));
 	PersonalUIShortcutBars::Redraw();
 	return true;
@@ -505,7 +563,7 @@ void Stop(const TCHAR* Why, bool bByPlayer)
 			State().SlotHold.Add(SlotKey(P.Page, P.Place), PersonalUIShortcutBars::ClockNow() + HoldSeconds);
 		}
 		P.bAborted = true;
-		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: the way to the run stopped (%s): going back"), Why));
+		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: the way to the run stopped (%s): going back"), Why));
 		PersonalUIShortcutBars::Redraw();
 		return;
 	}
@@ -633,6 +691,75 @@ bool IsItemDue(const FSpell& Spell, double Left, double Limit)
 	return Left < 0.0 || Left < (Spell.Duration > 0.0 ? FMath::Min(Limit, Spell.Duration * .5) : Limit);
 }
 
+int32 EntrySpell(int32 Entry, const PersonalUIShortcutBars::FWorld& W, double Now)
+{
+	int32 Spell = 0;
+	if (IsItemEntry(Entry))
+	{
+		// Plan 51: an item of Additional Spells and Items: carried, its cooldown not running.
+		const FACEWorldObject* Item = PersonalUIShortcutAuto::Find(W, Entry);
+		if (!Item || Item->SpellDID <= 0)
+		{
+			return 0;
+		}
+		if (const double* End = Item->CooldownId > 0 ? W.Cooldowns.Find(Item->CooldownId) : nullptr; End && *End > Now)
+		{
+			return 0;
+		}
+		Spell = Item->SpellDID;
+	}
+	else
+	{
+		Spell = SpellNow(Entry, W);
+	}
+	return Spell && SpellOf(Spell).bFound ? Spell : 0;
+}
+
+bool IsEntryDue(const FBook& Book, int32 Entry, const PersonalUIShortcutBars::FWorld& W, const TArray<FEnchantment>& Enchantments, double Limit, double Now)
+{
+	const int32 Spell = EntrySpell(Entry, W, Now);
+	if (!Spell)
+	{
+		return false;
+	}
+	const FSpell Read = SpellOf(Spell);
+	// Automation build 3 changes: a bane or Impenetrability by the record of its own cast, anything else by the character's enchantments.
+	return Read.IsArmorBuff() ? IsItemDue(Read, ItemLeft(Book, Spell), Limit) : IsDue(Read, Enchantments, Limit);
+}
+
+TArray<int32> DueList(const FBook& Book, const FSlot& Slot, const PersonalUIShortcutBars::FWorld& W, const FFacts& Facts, double Limit, double Now, bool bHolds)
+{
+	TArray<int32> Due;
+	for (const int32 Entry : RunList(Slot, W))
+	{
+		const double* Hold = bHolds ? State().SpellHold.Find(HoldKey(Entry)) : nullptr;
+		if ((!Hold || Now >= *Hold) && !Due.Contains(Entry) && IsEntryDue(Book, Entry, W, Facts.Enchantments, Limit, Now))
+		{
+			Due.Add(Entry);
+		}
+	}
+	return Due;
+}
+
+TArray<int32> PressList(const FBook& Book, int32 Page, int32 Place, const PersonalUIShortcutBars::FWorld& W, double Now)
+{
+	const FSlot& Slot = Book.At(Page, Place);
+	if (Slot.Kind != PersonalUIShortcuts::EKind::Buffs)
+	{
+		return {};
+	}
+	// Auto Buff fixes (gvbz, 2026-12-13): a press casts the whole run, whether or not a buff is on; only Autocast casts what is due.
+	TArray<int32> All;
+	for (const int32 Entry : RunList(Slot, W))
+	{
+		if (!All.Contains(Entry) && EntrySpell(Entry, W, Now))
+		{
+			All.Add(Entry);
+		}
+	}
+	return All;
+}
+
 bool IsIdle(const PersonalUIShortcutBars::FWorld& W, const FFacts& Facts, double Now)
 {
 	return W.bInWorld && IsCastMode(StartModeOf(W)) && Facts.bStill && Now - LastFightAt(Facts) >= IdleFightSeconds;
@@ -703,7 +830,7 @@ void AutoLook(const FBook& Book, const PersonalUIShortcutBars::FWorld& W, double
 	{
 		// One line when the reason changes, none per look.
 		S.LastWait = int32(Wait);
-		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence Autocast: %s"), Wait == EWait::None ? TEXT("may cast") : *FString::Printf(TEXT("waits (%s)"), WaitName(Wait))));
+		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff Autocast: %s"), Wait == EWait::None ? TEXT("may cast") : *FString::Printf(TEXT("waits (%s)"), WaitName(Wait))));
 	}
 	if (Wait != EWait::None)
 	{
@@ -727,25 +854,15 @@ void AutoLook(const FBook& Book, const PersonalUIShortcutBars::FWorld& W, double
 			continue;
 		}
 		const int32 Page = I / PersonalUIShortcuts::Places, Place = I % PersonalUIShortcuts::Places;
-		TArray<int32> Due;
-		for (const int32 Spell : RunSpells(Book, Page, Place, W))
-		{
-			const double* Hold = S.SpellHold.Find(Spell);
-			const FSpell Read = SpellOf(Spell);
-			// Automation build 3 changes: an item spell by the slot's own last cast of it, a self buff by the character's enchantments.
-			if ((!Hold || Now >= *Hold) && !Due.Contains(Spell)
-				&& (Read.IsArmorBuff() ? IsItemDue(Read, ItemLeft(Book, Spell), Limit) : IsDue(Read, Facts.Enchantments, Limit)))
-			{
-				Due.Add(Spell);
-			}
-		}
+		// Plan 51: the run's list (the planner's, then Additional Spells and Items), its due entries not held back.
+		const TArray<int32> Due = DueList(Book, Slot, W, Facts, Limit, Now, true);
 		if (Due.Num())
 		{
 			// In magic mode with a caster held the run starts at once; else the way to it (AdvanceMode) starts it on the server's answers.
 			const EBegin Began = Begin(Book, Page, Place, Due, W, true, Now);
 			if (Began == EBegin::Started || Began == EBegin::Preparing)
 			{
-				PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: %s by Autocast (%d due under %.0f min%s)"), Began == EBegin::Started ? TEXT("started") : TEXT("the way to the run begun"),
+				PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: %s by Autocast (%d due under %.0f min%s)"), Began == EBegin::Started ? TEXT("started") : TEXT("the way to the run begun"),
 					Due.Num(), Limit / 60.0, Limit > LimitSeconds ? TEXT(", idle") : TEXT("")));
 				return;
 			}
@@ -793,7 +910,7 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 		{
 			S.SlotHold.Add(SlotKey(P.Page, P.Place), Now + HoldSeconds);
 		}
-		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: the way to and from the run ended (%s), %.1f s after it began"), Why, Now - P.BeganAt));
+		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: the way to and from the run ended (%s), %.1f s after it began"), Why, Now - P.BeganAt));
 		P = FPeace();
 		PersonalUIShortcutBars::Redraw();
 	};
@@ -829,7 +946,7 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 		P.bWielded = true;
 		P.Phase = EPeace::Wield;
 		P.SentAt = Now;
-		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: casting item 0x%08X wielded for the run"), uint32(P.Caster)));
+		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: casting item 0x%08X wielded for the run"), uint32(P.Caster)));
 	};
 	// In peace mode with the run over (or its way given up): what was held back, then the mode the run began in.
 	auto AfterPeace = [&]
@@ -840,13 +957,13 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 			P.SentAt = Now;
 			P.RestoreSent = 0;
 			P.bPutSent = false;
-			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: putting back what was held (%d item(s))"), P.Held.Num()));
+			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: putting back what was held (%d item(s))"), P.Held.Num()));
 			return;
 		}
 		if (P.StartMode != Peace)
 		{
 			AskMode(P.StartMode, EPeace::ToMode);
-			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: mode %d asked again"), P.StartMode));
+			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: mode %d asked again"), P.StartMode));
 			return;
 		}
 		Drop(TEXT("back in peace mode"), false);
@@ -857,7 +974,7 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 		// Automation build B: from melee or missile mode (or magic mode with no caster), peace mode first, as the weapon swaps go.
 		if (W.ConfirmedMode == Peace)
 		{
-			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: peace mode confirmed %.1f s after it was asked"), Now - P.SentAt));
+			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: peace mode confirmed %.1f s after it was asked"), Now - P.SentAt));
 			if (P.bAborted)
 			{
 				AfterPeace();
@@ -887,7 +1004,7 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 		}
 		else if (!W.bSwapPending && W.HeldCaster == P.Caster)
 		{
-			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: casting item held %.1f s after its wield"), Now - P.SentAt));
+			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: casting item held %.1f s after its wield"), Now - P.SentAt));
 			if (P.bAborted)
 			{
 				AfterPeace();
@@ -902,14 +1019,14 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 			// Not held in time: given up, what was held goes back.
 			S.SlotHold.Add(SlotKey(P.Page, P.Place), Now + HoldSeconds);
 			P.bAborted = true;
-			PersonalUIShortcutBars::Log(TEXT("Buff Sequence: the casting item's wield did not end in time: going back"));
+			PersonalUIShortcutBars::Log(TEXT("Auto Buff: the casting item's wield did not end in time: going back"));
 			AfterPeace();
 		}
 		break;
 	case EPeace::ToMagic:
 		if (W.ConfirmedMode == Magic)
 		{
-			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: magic mode confirmed %.1f s after it was asked"), Now - P.SentAt));
+			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: magic mode confirmed %.1f s after it was asked"), Now - P.SentAt));
 			// The run, as any run. If it cannot start (the caster is gone, another one runs) or the way was stopped, the way back at once.
 			if (!P.bAborted && W.HeldCaster != 0 && Start(P.Page, P.Place, P.Spells, Now))
 			{
@@ -929,7 +1046,7 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 				// A caster was wielded: it goes back.
 				S.SlotHold.Add(SlotKey(P.Page, P.Place), Now + HoldSeconds);
 				P.bAborted = true;
-				PersonalUIShortcutBars::Log(TEXT("Buff Sequence: magic mode was not confirmed: going back"));
+				PersonalUIShortcutBars::Log(TEXT("Auto Buff: magic mode was not confirmed: going back"));
 				AfterPeace();
 			}
 			else
@@ -956,7 +1073,7 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 		else if (W.ConfirmedMode == Magic)
 		{
 			AskMode(Peace, EPeace::ToPeace);
-			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: the run ended (%d cast, %d passed over): peace mode asked"), S.Run.Cast, S.Run.Passed));
+			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: the run ended (%d cast, %d passed over): peace mode asked"), S.Run.Cast, S.Run.Passed));
 		}
 		else
 		{
@@ -972,7 +1089,7 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 		if (W.ConfirmedMode == Peace)
 		{
 			++S.PeaceReturns;
-			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: peace mode confirmed %.1f s after it was asked"), Now - P.SentAt));
+			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: peace mode confirmed %.1f s after it was asked"), Now - P.SentAt));
 			AfterPeace();
 		}
 		else if (W.ConfirmedMode != 0 && W.ConfirmedMode != Magic)
@@ -1022,7 +1139,7 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 					bWaiting = true;
 					break;
 				}
-				PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: 0x%08X was not worn again in time: passed over"), uint32(H.Guid)));
+				PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: 0x%08X was not worn again in time: passed over"), uint32(H.Guid)));
 				continue;
 			}
 			const FACEWorldObject* O = PersonalUIShortcutAuto::Find(W, H.Guid);
@@ -1041,7 +1158,7 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 			}
 			P.RestoreSent = H.Guid;
 			P.SentAt = Now;
-			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: 0x%08X wielded again (at 0x%08llX)"), uint32(H.Guid), (unsigned long long)H.Location));
+			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: 0x%08X wielded again (at 0x%08llX)"), uint32(H.Guid), (unsigned long long)H.Location));
 			bWaiting = true;
 			break;
 		}
@@ -1058,7 +1175,7 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 				E.PutInPack(P.Caster);
 				P.bPutSent = true;
 				P.SentAt = Now;
-				PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: casting item 0x%08X put back in the pack"), uint32(P.Caster)));
+				PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: casting item 0x%08X put back in the pack"), uint32(P.Caster)));
 				break;
 			}
 			if (P.bPutSent && Now - P.SentAt <= WieldWaitSeconds)
@@ -1067,7 +1184,7 @@ void AdvanceMode(const PersonalUIShortcutBars::FWorld& W, double Now)
 			}
 		}
 		++S.Restores;
-		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: what was held is back, %.1f s after the way began"), Now - P.BeganAt));
+		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: what was held is back, %.1f s after the way began"), Now - P.BeganAt));
 		P.bWielded = false;
 		AfterPeace();
 		break;
@@ -1160,7 +1277,7 @@ EBegin Begin(const FBook& Book, int32 Page, int32 Place, const TArray<int32>& Sp
 	const int32 Caster = CasterFor(Book.At(Page, Place), W);
 	if (!Caster)
 	{
-		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence on page %d place %d: no caster held and none of its Casting Items carried"), Page + 1, Place + 1));
+		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff on page %d place %d: no caster held and none of its Casting Items carried"), Page + 1, Place + 1));
 		return EBegin::NoCaster;
 	}
 	const int32 Magic = int32(ACECombatMode::Magic), Peace = int32(ACECombatMode::NonCombat);
@@ -1198,7 +1315,7 @@ EBegin Begin(const FBook& Book, int32 Page, int32 Place, const TArray<int32>& Sp
 	{
 		Held += FString::Printf(TEXT("%s0x%08X"), Held.IsEmpty() ? TEXT("") : TEXT(", "), uint32(H.Guid));
 	}
-	PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence on page %d place %d: %s from mode %d, %s; held before: %s"), Page + 1, Place + 1, bAuto ? TEXT("Autocast") : TEXT("a press"),
+	PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff on page %d place %d: %s from mode %d, %s; held before: %s"), Page + 1, Place + 1, bAuto ? TEXT("Autocast") : TEXT("a press"),
 		Mode, bWield ? *FString::Printf(TEXT("casting item 0x%08X to wield"), uint32(Caster)) : *FString::Printf(TEXT("caster 0x%08X held"), uint32(Caster)),
 		Held.IsEmpty() ? TEXT("nothing") : *Held));
 	if (Mode != Peace)
@@ -1219,7 +1336,7 @@ EBegin Begin(const FBook& Book, int32 Page, int32 Place, const TArray<int32>& Sp
 		}
 		P.bWielded = true;
 		P.Phase = EPeace::Wield;
-		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: casting item 0x%08X wielded for the run"), uint32(Caster)));
+		PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: casting item 0x%08X wielded for the run"), uint32(Caster)));
 	}
 	else
 	{
@@ -1326,16 +1443,21 @@ FString Describe(const FBook& Book, const PersonalUIShortcutBars::FWorld& W, dou
 		{
 			Items += FString::Printf(TEXT("%s0x%08X '%s'%s"), Items.IsEmpty() ? TEXT("") : TEXT(", "), uint32(Entry.Guid), *Entry.Name, PersonalUIShortcutAuto::Find(W, Entry.Guid) ? TEXT("*") : TEXT(""));
 		}
-		Out += FString::Printf(TEXT("; slot page %d place %d: Autocast %s, Buff While Idle %s, held back %.0f s, Casting Items [%s], caster for a run 0x%08X, run of %d slots:"), Page + 1, Place + 1,
-			Slot.bAutocast ? TEXT("on") : TEXT("off"), Slot.bIdle ? TEXT("on") : TEXT("off"), HoldLeft(Page, Place, Now), *Items, uint32(CasterFor(Slot, W)), RunPlaces(Book, Page, Place).Num());
-		for (const int32 Spell : RunSpells(Book, Page, Place, W))
+		const TArray<int32> List = RunList(Slot, W);
+		Out += FString::Printf(TEXT("; slot page %d place %d: Autocast %s, Buff While Idle %s, held back %.0f s, Casting Items [%s], caster for a run 0x%08X, %d added, run of %d:"), Page + 1, Place + 1,
+			Slot.bAutocast ? TEXT("on") : TEXT("off"), Slot.bIdle ? TEXT("on") : TEXT("off"), HoldLeft(Page, Place, Now), *Items, uint32(CasterFor(Slot, W)), Slot.Added.Num(), List.Num());
+		// Plan 51: the planner's list, then the added entries, each with its time left and whether it is due.
+		for (const int32 Entry : List)
 		{
+			const FACEWorldObject* Item = IsItemEntry(Entry) ? PersonalUIShortcutAuto::Find(W, Entry) : nullptr;
+			const int32 Spell = IsItemEntry(Entry) ? (Item ? Item->SpellDID : 0) : Entry;
 			const FSpell Facts2 = SpellOf(Spell);
 			const bool bItem = Facts2.IsArmorBuff();
 			const double Left = bItem ? ItemLeft(Book, Spell) : BuffLeft(Facts2, Facts.Enchantments);
-			const bool bDue = bItem ? IsItemDue(Facts2, Left, LimitSeconds) : IsDue(Facts2, Facts.Enchantments, LimitSeconds);
-			const bool bDueIdle = bItem ? IsItemDue(Facts2, Left, IdleLimitSeconds) : IsDue(Facts2, Facts.Enchantments, IdleLimitSeconds);
-			Out += FString::Printf(TEXT(" %d (category %d, power %d%s: %s%s)"), Spell, Facts2.Category, Facts2.Power, bItem ? TEXT(", on the armor, by its own cast") : TEXT(""),
+			const bool bDue = IsEntryDue(Book, Entry, W, Facts.Enchantments, LimitSeconds, Now);
+			const bool bDueIdle = IsEntryDue(Book, Entry, W, Facts.Enchantments, IdleLimitSeconds, Now);
+			Out += FString::Printf(TEXT(" %s%d (category %d, power %d%s: %s%s)"), IsItemEntry(Entry) ? *FString::Printf(TEXT("item 0x%08X spell "), uint32(Entry)) : TEXT(""), Spell,
+				Facts2.Category, Facts2.Power, bItem ? TEXT(", on the armor, by its own cast") : TEXT(""),
 				Left < 0.0 ? (bItem ? TEXT("not cast by it or ended") : TEXT("not up")) : Left == MAX_dbl ? TEXT("no end") : *FString::Printf(TEXT("%.0f s left"), Left),
 				bDue ? TEXT(", due") : Slot.bIdle && bDueIdle ? TEXT(", due when idle") : TEXT(""));
 		}
@@ -1376,13 +1498,46 @@ void Advance(const PersonalUIShortcutBars::FWorld& W, double Now)
 		return;
 	}
 	const PersonalUIShortcutBars::FUseEnv& E = PersonalUIShortcutBars::UseCalls();
-	const int32 Spell = R.Spells[R.Index];
-	// Automation build 3 changes: a bane or Impenetrability goes out with the character as its target.
-	const TFunction<bool(int32)>& Send = SpellOf(Spell).IsArmorBuff() ? E.CastOnSelf : E.CastSpell;
-	if (!Send || !Send(Spell))
+	const int32 Entry = R.Spells[R.Index];
+	if (IsItemEntry(Entry))
 	{
-		Next(false, TEXT("it could not be sent"));
-		return;
+		// Plan 51: an item of Additional Spells and Items is used (no casting item, no fizzle); its answer is the use's (UseDone).
+		const FACEWorldObject* Item = PersonalUIShortcutAuto::Find(W, Entry);
+		if (!Item)
+		{
+			Next(false, TEXT("not carried"));
+			return;
+		}
+		if (const double* End = Item->CooldownId > 0 ? W.Cooldowns.Find(Item->CooldownId) : nullptr; End && *End > Now)
+		{
+			Next(false, TEXT("its cooldown runs"));
+			return;
+		}
+		if (!E.UseItem)
+		{
+			Next(false, TEXT("it could not be sent"));
+			return;
+		}
+		E.UseItem(Entry);
+		R.SentSpell = Item->SpellDID;
+	}
+	else
+	{
+		// Plan 51: the family's level now (the spells cast before may have raised the skill).
+		const int32 Spell = SpellNow(Entry, W);
+		if (!Spell)
+		{
+			Next(false, TEXT("no level castable"));
+			return;
+		}
+		// Automation build 3 changes: a bane or Impenetrability goes out with the character as its target.
+		const TFunction<bool(int32)>& Send = SpellOf(Spell).IsArmorBuff() ? E.CastOnSelf : E.CastSpell;
+		if (!Send || !Send(Spell))
+		{
+			Next(false, TEXT("it could not be sent"));
+			return;
+		}
+		R.SentSpell = Spell;
 	}
 	R.bWaiting = true;
 	R.SentAt = Now;
@@ -1391,7 +1546,7 @@ void Advance(const PersonalUIShortcutBars::FWorld& W, double Now)
 	{
 		R.FirstSentAt = Now;
 	}
-	PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: spell %d sent (%d of %d%s)"), Spell, R.Index + 1, R.Spells.Num(),
+	PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: %s %d sent (%d of %d%s)"), IsItemEntry(Entry) ? TEXT("item's spell") : TEXT("spell"), R.SentSpell, R.Index + 1, R.Spells.Num(),
 		R.Recasts ? *FString::Printf(TEXT(", cast again %d"), R.Recasts) : TEXT("")));
 }
 
@@ -1410,7 +1565,7 @@ void Answer(uint32 Error, double Now)
 		{
 			++R.Recasts;
 			R.NextAt = Now;
-			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Buff Sequence: spell %d fizzled, cast again (%d of %d)"), R.Spells[R.Index], R.Recasts, MaxRecasts));
+			PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: spell %d fizzled, cast again (%d of %d)"), R.SentSpell, R.Recasts, MaxRecasts));
 			return;
 		}
 		Next(false, TEXT("it fizzled four times"));
@@ -1451,6 +1606,8 @@ void Reset()
 	}
 	S.Run = FRun();
 	S.SpellSource = nullptr;
+	S.TestRuns = nullptr;
+	PersonalUIAutoBuffPlan::Reset();
 	S.TestIcon = 0;
 	if (const TSharedPtr<FACESession> Old = S.FightHeard.Pin())
 	{

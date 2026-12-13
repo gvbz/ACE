@@ -88,7 +88,7 @@ namespace PersonalUIBuffSequenceCommands
 		}
 		else if (Verb == TEXT("bind") && Place != INDEX_NONE)
 		{
-			// <place 1-48>: Buff Sequence on a place of the page shown, as the macro window's button.
+			// <place 1-48>: Auto Buff on a place of the page shown, as the macro window's button.
 			Say(FString::Printf(TEXT("bind place %d: %s"), Place + 1, SB::BindBuffs(Place, TEXT("console")) ? TEXT("bound") : TEXT("not bound")));
 		}
 		else if (Verb == TEXT("autocast") && Args.Num() > 2)
@@ -114,7 +114,7 @@ namespace PersonalUIBuffSequenceCommands
 		else if (Verb == TEXT("shift") && Args.Num() > 1)
 		{
 			// <seconds> | newest <seconds> | off: every buff's time left read as so many seconds less; newest: so that, of the buffs of
-			// the Buff Sequence slots' runs on the page shown, the one with the most time left reads <seconds>.
+			// the Auto Buff slots' runs on the page shown, the one with the most time left reads <seconds>.
 			double Shift = 0.0;
 			if (Args[1].ToLower() == TEXT("newest") && Args.Num() > 2)
 			{
@@ -127,8 +127,9 @@ namespace PersonalUIBuffSequenceCommands
 					{
 						continue;
 					}
-					for (const int32 Spell : RunSpells(SB::Book(), SB::Book().Page, P, W))
+					for (const int32 Entry : RunList(SB::Book().Shown(P), W))
 					{
+						const int32 Spell = IsItemEntry(Entry) ? 0 : Entry;
 						const FSpell Read = SpellOf(Spell);
 						const double Left = Read.IsArmorBuff() ? ItemLeft(SB::Book(), Spell) : BuffLeft(Read, Facts.Enchantments);
 						Newest = Left == MAX_dbl ? Newest : FMath::Max(Newest, Left);
@@ -282,15 +283,43 @@ namespace PersonalUIBuffSequenceCommands
 			Say(FString::Printf(TEXT("spell %d: %s, school %d, category %d, power %d, flags 0x%X, duration %.0f s: %s; %s"), Id, S.bFound ? TEXT("in the table") : TEXT("not in the table"), S.School,
 				S.Category, S.Power, S.Flags, S.Duration, S.IsSelfBuff() ? TEXT("a self buff") : S.IsArmorBuff() ? TEXT("a bane or Impenetrability, cast on the worn armor") : TEXT("not cast in a sequence"), W.KnownSpells.Contains(Id) ? TEXT("known") : TEXT("not known")));
 		}
+		else if (Verb == TEXT("plan"))
+		{
+			// Plan 51, for a test run: what the planner reads (the school skills, the known spells, the item held) and each family with its
+			// level now (0: none castable).
+			namespace P = PersonalUIAutoBuffPlan;
+			const P::FCharacter Ch = CharacterOf(W);
+			FString Skills;
+			for (const int32 Skill : {31, 32, 33, 34, 43, 16})
+			{
+				const P::FSkill* Each = Ch.Skills.Find(Skill);
+				Skills += FString::Printf(TEXT(" %d:%s"), Skill, Each ? *FString::Printf(TEXT("class %d current %d"), Each->Advancement, Each->Current) : TEXT("none"));
+			}
+			Say(FString::Printf(TEXT("plan: %d skills read,%s; %d spells known; held %d"), Ch.Skills.Num(), *Skills, Ch.Known.Num(), int32(Ch.Held)));
+			for (const P::FFamily& F : P::Families(Ch))
+			{
+				const int32 Level = P::LevelFor(F, Ch);
+				Say(FString::Printf(TEXT("plan: %s: %d '%s'"), *P::Describe(F), Level, Level ? *P::NameOf(Level) : TEXT("")));
+			}
+		}
+		else if (Verb == TEXT("enchantments") && C)
+		{
+			// Plan 51, for a test run: the character's active enchantments, the cooldowns too: spell, category, power, duration, caster.
+			for (const FACEActiveEnchantment& E : C->GetActiveEnchantments(true))
+			{
+				Say(FString::Printf(TEXT("enchantment: spell %d, category %d, power %d, duration %.0f s, start %.0f, caster 0x%08X%s%s%s"), E.SpellId, E.SpellCategory, E.PowerLevel,
+					E.Duration, E.StartTime, uint32(E.CasterGuid), E.bBeneficial ? TEXT(", beneficial") : TEXT(""), E.bCooldown ? TEXT(", a cooldown") : TEXT(""), E.bVitae ? TEXT(", vitae") : TEXT("")));
+			}
+		}
 		else
 		{
-			Say(TEXT("verbs: log; bind <place>; autocast <place> <0|1>; idle <place> <0|1>; press <place>; shift <seconds>|newest <seconds>|off; select <wcid>|none; mode peace|melee|missile|magic; item <place> <wcid>; caster [off]; spell <id>; armor; itemleft <spell> <seconds>; wear <wcid>; relog; chat <text>"));
+			Say(TEXT("verbs: log; plan; enchantments; bind <place>; autocast <place> <0|1>; idle <place> <0|1>; press <place>; shift <seconds>|newest <seconds>|off; select <wcid>|none; mode peace|melee|missile|magic; item <place> <wcid>; caster [off]; spell <id>; armor; itemleft <spell> <seconds>; wear <wcid>; relog; chat <text>"));
 		}
 	}
 
 	FAutoConsoleCommand Command(TEXT("personal.UI.Buffs"),
-		TEXT("New interface, automation build 3: Buff Sequence. log (what runs, the Autocast mark, what it waits for, the fight, each Buff Sequence slot with its run's spells and their time left; "
-			"the essence's enemy rule). For a test run: bind <place 1-48> (Buff Sequence on a place of the page shown); autocast <place> <0|1>; idle <place> <0|1> (Buff While Idle); press <place> (a press on the running slot: it stops); "
+		TEXT("New interface, automation build 3: Auto Buff (plan 51). log (what runs, the Autocast mark, what it waits for, the fight, each Auto Buff slot with its run's list and their time left; "
+			"the essence's enemy rule). For a test run: bind <place 1-48> (Auto Buff on a place of the page shown); autocast <place> <0|1>; idle <place> <0|1> (Buff While Idle); press <place> (a press on the running slot: it stops); "
 			"shift <seconds>|newest <seconds>|off (every buff's time left read as that much less, or so that the newest reads <seconds>); select <wcid>|none (a creature of that class selected); "
 			"mode peace|melee|missile|magic; item <place> <wcid> (a carried item of that class on a place); caster (a carried caster wielded when none is held), caster off (the held one put away); "
 			"spell <id> (what the self buff rule reads of a spell). Automation build 3 changes: armor (the worn pieces appraised quietly, the replies' enchantments and the own casts' chat lines logged); "
