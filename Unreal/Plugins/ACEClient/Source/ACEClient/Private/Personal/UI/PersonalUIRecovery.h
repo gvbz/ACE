@@ -149,8 +149,13 @@ namespace PersonalUIRecovery
 	FString CannotAct(const FSlot& Slot, EVital Vital, EMethod Method, const PersonalUIShortcutBars::FWorld& World, const FFacts& Facts, double Now, FChoice* Out = nullptr);
 	/** The first method of the list in force that is on and can act (invalid: none). Why: each method passed over and why. */
 	FChoice Choose(const FSlot& Slot, EVital Vital, const PersonalUIShortcutBars::FWorld& World, const FFacts& Facts, double Now, FString* Why = nullptr);
-	/** Autocast's need: under Combat Threshold in a fight, under Non-Combat Threshold otherwise. */
+	/**
+	 * Autocast's need: under Combat Threshold in a fight, under Non-Combat Threshold otherwise. Kill fix (gvbz, 2026-12-13): while an Auto
+	 * Buff run is due or under way (InBuffRun), under Non-Combat Threshold, also when the run began from a fight.
+	 */
 	bool NeedsAuto(const FSlot& Slot, EVital Vital, const FFacts& Facts);
+	/** Kill fix: an Auto Buff run is under way, or its way there or back (PersonalUIBuffSequence::IsRunning or HasModeWork). */
+	bool InBuffRun();
 
 	// --- The driver -----------------------------------------------------------------------------------------------------------------------
 	enum class EWait : uint8
@@ -194,6 +199,12 @@ namespace PersonalUIRecovery
 	void Look(const FBook& Book, const PersonalUIShortcutBars::FWorld& World, double Now, bool bForce = false);
 	/** Every frame while IsBusy: the answers, the waits' limits, the caster's way. */
 	void Advance(const PersonalUIShortcutBars::FWorld& World, double Now);
+	/**
+	 * Kill fix (gvbz, 2026-12-13): before each spell of an Auto Buff run, a look at once (not paced): every function under its threshold acts
+	 * first, in the queue's order, one action at a time, until each is over it or has nothing left to act with. True while one acts or waits
+	 * to act: the spell waits.
+	 */
+	bool TurnBeforeBuff(const PersonalUIShortcutBars::FWorld& World, double Now);
 	/** A press on a recovery slot (a click or its key): one action for its vital at the next look (a look at once). */
 	bool Press(const FBook& Book, int32 Page, int32 Place, const PersonalUIShortcutBars::FWorld& World, double Now);
 	/** The server's answer to a use or a cast (UseDone; the session's, tests call it), and a chat line heard (the fizzle's). */

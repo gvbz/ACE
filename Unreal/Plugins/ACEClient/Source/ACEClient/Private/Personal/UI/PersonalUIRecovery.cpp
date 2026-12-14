@@ -491,7 +491,13 @@ EList ListInForce(const FSlot& Slot, const FFacts& F)
 
 bool NeedsAuto(const FSlot& Slot, EVital V, const FFacts& F)
 {
-	return IsUnder(F, V, F.bFight ? Slot.Recovery.Combat : Slot.Recovery.NonCombat);
+	// Kill fix: during an Auto Buff run (or its way there or back) the Non-Combat Threshold, fight or not.
+	return IsUnder(F, V, F.bFight && !InBuffRun() ? Slot.Recovery.Combat : Slot.Recovery.NonCombat);
+}
+
+bool InBuffRun()
+{
+	return PersonalUIBuffSequence::IsRunning() || PersonalUIBuffSequence::HasModeWork();
 }
 
 FString CannotAct(const FSlot& Slot, EVital Vital, EMethod Method, const PersonalUIShortcutBars::FWorld& W, const FFacts& F, double Now, FChoice* Out)
@@ -1095,6 +1101,17 @@ void Look(const FBook& Book, const PersonalUIShortcutBars::FWorld& W, double Now
 		S.Press[FoundPress] = INDEX_NONE;
 	}
 	Act(Found, W, Now);
+}
+
+bool TurnBeforeBuff(const PersonalUIShortcutBars::FWorld& W, double Now)
+{
+	if (HoldsQueue())
+	{
+		return true;
+	}
+	// The vitals as they are now (the last buff's cost included), not as the last paced look saw them.
+	Look(PersonalUIShortcutBars::Book(), W, Now, true);
+	return HoldsQueue();
 }
 
 bool Press(const FBook& Book, int32 Page, int32 Place, const PersonalUIShortcutBars::FWorld& W, double Now)

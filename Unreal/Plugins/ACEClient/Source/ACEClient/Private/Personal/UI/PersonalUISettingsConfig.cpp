@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUISettingsConfig.h"
+#include "Personal/UI/PersonalCombatText.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIFilePicker.h"
 #include "Personal/UI/PersonalUIScale.h"
@@ -764,6 +765,12 @@ void Defaults(const TCHAR* Source)
 	Set += PersonalUITerrain::Defaults(Source);
 	// Plan 50: Shortcut Range Indicator on.
 	Set += PersonalUIShortcutBars::SetRangeDefault() ? 1 : 0;
+	// Plan 52: Scrolling Combat Text off.
+	if (PersonalCombatText::IsOn())
+	{
+		PersonalCombatText::SetOn(false, Source);
+		++Set;
+	}
 	// Interface v179 fixes: the five AC2 artwork options off, as his DefaultsVideo (also one not available now).
 	for (const TCHAR* Key : ArtworkKeys)
 	{

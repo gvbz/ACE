@@ -28,6 +28,9 @@
 #include "Personal/UI/PersonalUISplitWindow.h"
 #include "Personal/UI/PersonalCreatureWatch.h"
 #include "Personal/UI/PersonalHealthBars.h"
+#include "Personal/UI/PersonalCombatText.h"
+#include "Personal/PersonalGameRunConsole.h"
+#include "Personal/UI/PersonalCombatTextWidget.h"
 #include "Personal/UI/PersonalUIHud.h"
 #include "Personal/UI/PersonalUIShortcutBars.h"
 #include "Personal/UI/PersonalUIPluginBar.h"
@@ -393,6 +396,8 @@ void UPersonalNewInterfaceSubsystem::Deinitialize()
 	PersonalUIServerWindows::Unregister();
 	PersonalUIServerWindows::SetClientSource(nullptr);
 	PersonalHealthBars::Reset();
+	PersonalCombatText::Reset();
+	PersonalCombatTextView::Reset();
 	PersonalSelectionLog::Unbind();
 	PersonalUIActionDeckHold::Release();
 	PersonalUITargetToolbar::UnregisterReplacedWindows();
@@ -455,6 +460,10 @@ bool UPersonalNewInterfaceSubsystem::Tick(float DeltaTime)
 	PersonalUIActionDeckHold::Tick();
 	// Health bars above monsters: the marks, and the server's subscription while the option is in effect.
 	PersonalHealthBars::Tick();
+	// Scrolling Combat Text: the session's events read while the option is in effect.
+	PersonalCombatText::Tick();
+	// Plan 52: the console key of a game mode run (-PersonalConsoleKey, editor builds only).
+	PersonalGameRunConsole::Tick();
 	// Fixes 2: a log row for every change of the selection (while the new interface is on).
 	PersonalSelectionLog::Tick();
 	PersonalUICharacter::Tick(DeltaTime);
@@ -505,6 +514,7 @@ void UPersonalNewInterfaceSubsystem::SetLayer(bool bShown)
 		PersonalUIWindows::SetLayer(nullptr);
 		PersonalUITargetBar::SetLayer(nullptr);
 		PersonalHealthBars::SetLayer(nullptr);
+		PersonalCombatTextView::SetLayer(nullptr);
 		PersonalUISplitWindow::SetLayer(nullptr);
 		PersonalUIAmountWindow::SetLayer(nullptr);
 		PersonalUIHud::SetLayer(nullptr, nullptr);
@@ -566,6 +576,8 @@ void UPersonalNewInterfaceSubsystem::SetLayer(bool bShown)
 	PersonalUITargetBar::SetLayer(Windows);
 	// Health bars above monsters: under the target bar and the windows.
 	PersonalHealthBars::SetLayer(Windows);
+	// Scrolling Combat Text: beside the health bars.
+	PersonalCombatTextView::SetLayer(Windows);
 	// Stage D5 1b: the split window, over every window.
 	PersonalUISplitWindow::SetLayer(Modal);
 	// Fixes before the merge: the vendor's amount box, over every window as the split window.

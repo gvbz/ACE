@@ -894,6 +894,19 @@ Added 2026-12-13. With a monster selected in a combat mode, an attack slot of th
 
 The held wand or launcher is appraised once, quietly, when its details are not known yet. The console line `personal.UI.Shortcuts range` prints each slot's judgment. In the same change, the Development Dashboard is hidden only at the start of a test run, so it stays open after a click. Tests: `PersonalUIRangeTests.cpp`, `PersonalUIShortcutBarsTests.cpp`, `PersonalDevServiceTests.cpp`.
 
+### Scrolling Combat Text
+
+Added 2026-12-14.
+
+- `Scrolling Combat Text` (Settings, Config, off by default): damage numbers, `EVADE` and `RESIST` rise above a monster and fade; damage taken shows above the character in red; a critical hit is larger, orange to red. The numbers are gold with an even shade from top to foot, drawn in code, at one size whatever the `Interface Scale`.
+- The health bars above monsters and the selection brackets are also drawn at one size whatever the `Interface Scale`.
+- Placement: on a server that sends the health change of each monster with its id (the client asks for it only while the option is on), every monster hit gets its own number, ring spells and damage over time included. On other servers only the selected monster gets numbers: melee and missile hits, and spells when it is the only monster of its name nearby or the spell has one target. Damage over time shows where the server sends its lines.
+- A monster killed by its first hit shows its number where it stood.
+- `Auto Buff` with `Autocast`: a run takes every spell that is due or will be within 5 more minutes, so a series is cast in one run with one change of combat mode each way.
+- During an `Auto Buff` run the recovery functions are measured against the `Non-Combat Threshold` and act before each buff.
+
+Tests: `PersonalCombatTextTests.cpp`, `PersonalHealthBarsTests.cpp`, `PersonalUIShortcutBarsTests.cpp`.
+
 ### Files
 
 - Own code: `Private/Personal/UI/` (343 files), tests `Private/Tests/Personal/PersonalUI*Tests.cpp` (64 files), art, fonts and layout data `Data/Personal/UI`, the atlas places `Data/Personal/Atlas`.

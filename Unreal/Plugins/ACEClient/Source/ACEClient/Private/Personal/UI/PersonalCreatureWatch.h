@@ -93,6 +93,8 @@ namespace PersonalCreatureWatch
 	// --- What it knows -------------------------------------------------------------------------------------------------------------
 	/** Automation build 3: when the player last sent an attack or a harmful spell at a monster (the service's clock); kept past the mark's end. 0: never. */
 	double LastAttackAt();
+	/** Scrolling Combat Text: the monster the last attack or harmful spell was sent at (0: none); kept past the mark's end. */
+	int32 LastAttackGuid();
 	const TMap<int32, FMark>& Marks();
 	const FMark* FindMark(int32 Guid);
 	/** Ends, for the log (the last few, newest last). */
@@ -108,6 +110,10 @@ namespace PersonalCreatureWatch
 	 * selection brackets' square starts), else the top of its visual bounds. False when it is behind the camera or unknown.
 	 */
 	bool ScreenTopPx(AACEPlayerController* PC, int32 Guid, FVector2D& OutPx);
+	/** The point ScreenTopPx projects, in the world (false when unknown). */
+	bool WorldTop(AACEPlayerController* PC, int32 Guid, FVector& OutTop);
+	/** A world point on the screen, in viewport pixels; false when it is behind the camera. */
+	bool ProjectPx(AACEPlayerController* PC, const FVector& Point, FVector2D& OutPx);
 
 	FString Describe();
 }

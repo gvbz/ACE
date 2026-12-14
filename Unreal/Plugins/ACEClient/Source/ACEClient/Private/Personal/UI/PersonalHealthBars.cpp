@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalHealthBars.h"
+#include "Personal/UI/PersonalCombatText.h"
 #include "Personal/UI/PersonalCreatureWatch.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalNewInterfaceSubsystem.h"
@@ -133,7 +134,9 @@ void FPersonalNewInterface::CloseRetailPanel(UACEUIGameplayBinder* Binder)
 
 uint32 PersonalHealthBarsSubscription(bool bHeadset, uint32 ServerCapabilities)
 {
-	return PersonalHealthBars::SubscriptionBits(bHeadset, ServerCapabilities, PersonalHealthBars::IsInEffect());
+	// Scrolling Combat Text asks for its bit (1, the health change message) through the same hook.
+	return PersonalHealthBars::SubscriptionBits(bHeadset, ServerCapabilities, PersonalHealthBars::IsInEffect())
+		| PersonalCombatText::SubscriptionBits(bHeadset, ServerCapabilities, PersonalCombatText::IsInEffect());
 }
 
 namespace PersonalHealthBars
@@ -465,7 +468,7 @@ void SPersonalHealthBars::Collect()
 		LastCandidates = Candidates;
 		LastCandidatesTime = PersonalCreatureWatch::Now();
 		bLastAllCurrent = bAllCurrent;
-		const int32 Step = PersonalUIScale::Step();
+		const int32 Step = PersonalHealthBars::DrawStep;
 		const float Bracket = FPersonalNewInterface::SelectionCornerPx(PC->GetActionDeckBinder(), UWidgetLayoutLibrary::GetViewportScale(PC));
 		for (const PersonalHealthBars::FChosen& Each : PersonalHealthBars::Choose(Candidates, PersonalCreatureWatch::Now(), bAllCurrent))
 		{
@@ -510,10 +513,11 @@ int32 SPersonalHealthBars::OnPaint(const FPaintArgs& Args, const FGeometry& Allo
 	const double Start = FPlatformTime::Seconds();
 	FPersonalUIStyle& Style = FPersonalUIStyle::Get();
 	Style.SyncStep();
-	const int32 Step = PersonalUIScale::Step();
+	// Not scaled with the interface: the 100% set's pictures at every Interface Scale.
+	const int32 Step = PersonalHealthBars::DrawStep;
 	const FIntPoint Size = PersonalHealthBars::ImageSizePx(Step);
-	const FSlateBrush* Empty = Style.GetBrush(TEXT("worldbar_health_empty"));
-	const FSlateBrush* Full = Style.GetBrush(TEXT("worldbar_health_full"));
+	const FSlateBrush* Empty = Style.GetBrushAt(TEXT("worldbar_health_empty"), Step);
+	const FSlateBrush* Full = Style.GetBrushAt(TEXT("worldbar_health_full"), Step);
 	const float Scale = AllottedGeometry.Scale > KINDA_SMALL_NUMBER ? AllottedGeometry.Scale : 1.f;
 	auto Absolute = [&AllottedGeometry, Scale](int32 X, int32 Y)
 	{

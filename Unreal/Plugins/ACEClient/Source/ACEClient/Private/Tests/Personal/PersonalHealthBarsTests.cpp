@@ -473,7 +473,8 @@ bool FPersonalHealthBarsLogicTest::RunTest(const FString& Parameters)
 }
 
 // The bar against the pieces at every step: 100%, 62%, 18% and just above 0; the fill clipped from the right (never stretched), the line
-// untouched; the image centred on the projected point within 1 px and its foot a gap above the selection brackets.
+// untouched; the image centred on the projected point within 1 px and its foot a gap above the selection brackets. The bar does not scale
+// with the interface (pre-merge): at every Interface Scale it is the 100% set's pictures (DrawStep).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalHealthBarsPicturesTest, "ACE.Personal.UI.HealthBars.Pictures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalHealthBarsPicturesTest::RunTest(const FString& Parameters)
@@ -510,14 +511,15 @@ bool FPersonalHealthBarsPicturesTest::RunTest(const FString& Parameters)
 	for (const int32 Step : PersonalUITestSteps::Steps())
 	{
 		PersonalUIScale::SetTestStep(Step);
-		// Plan 48: the pictures as drawn at the step (resampled between the made steps).
+		// The pictures drawn at every step: the 100% set's.
+		const int32 Draw = PersonalHealthBars::DrawStep;
 		FPicture Empty, Full;
-		if (!TestTrue(FString::Printf(TEXT("Pieces at %d%% read"), Step), LoadPng(PersonalUITestTextures::Png(TEXT("worldbar_health_empty"), Step), Empty)
-			&& LoadPng(PersonalUITestTextures::Png(TEXT("worldbar_health_full"), Step), Full)))
+		if (!TestTrue(FString::Printf(TEXT("Pieces at %d%% read"), Draw), LoadPng(PersonalUITestTextures::Png(TEXT("worldbar_health_empty"), Draw), Empty)
+			&& LoadPng(PersonalUITestTextures::Png(TEXT("worldbar_health_full"), Draw), Full)))
 		{
 			continue;
 		}
-		const FIntPoint Size = PersonalHealthBars::ImageSizePx(Step);
+		const FIntPoint Size = PersonalHealthBars::ImageSizePx(Draw);
 		TestTrue(FString::Printf(TEXT("%d%%: the baked size %dx%d"), Step, Size.X, Size.Y), Empty.W == Size.X && Empty.H == Size.Y && Full.W == Size.X && Full.H == Size.Y);
 		for (const float Share : {1.f, .62f, .18f, .001f})
 		{
@@ -527,7 +529,7 @@ bool FPersonalHealthBarsPicturesTest::RunTest(const FString& Parameters)
 			Bar.Guid = 1;
 			Bar.Share = Share;
 			Bar.Anchor = Anchor;
-			Bar.TopLeft = PersonalHealthBars::ImageTopLeftPx(Anchor, Step, 12);
+			Bar.TopLeft = PersonalHealthBars::ImageTopLeftPx(Anchor, Draw, 12);
 			const TSharedRef<SPersonalHealthBars> Bars = SNew(SPersonalHealthBars);
 			Bars->SetBarsForTests(TArray<SPersonalHealthBars::FShown>{Bar});
 			static const FSlateColorBrush GroundBrush(FLinearColor(FColor(0x30, 0x30, 0x34)));
@@ -536,7 +538,7 @@ bool FPersonalHealthBarsPicturesTest::RunTest(const FString& Parameters)
 				+ SOverlay::Slot()[SNew(SBorder).BorderImage(&GroundBrush).Padding(0.f)]
 				+ SOverlay::Slot()[Bars], Canvas);
 			SavePng(PictureDir() / FString::Printf(TEXT("HealthBars/%d_%03d.png"), Step, FMath::RoundToInt(Share * 1000.f)), Pic);
-			const int32 Clip = PersonalHealthBars::FillClipPx(Share, Step, Size.X);
+			const int32 Clip = PersonalHealthBars::FillClipPx(Share, Draw, Size.X);
 			// Every pixel: the full piece left of the clip, the empty one from it on, over the ground (alpha blended).
 			int32 Like = 0, Line = 0, LineKept = 0;
 			for (int32 Y = 0; Y < Size.Y; ++Y)

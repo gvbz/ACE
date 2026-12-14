@@ -858,12 +858,16 @@ void AutoLook(const FBook& Book, const PersonalUIShortcutBars::FWorld& W, double
 		const TArray<int32> Due = DueList(Book, Slot, W, Facts, Limit, Now, true);
 		if (Due.Num())
 		{
+			// Kill fix: the run takes every spell due within AheadSeconds more too (the same rule at the longer limit, in the run's order).
+			const double Ahead = Limit + AheadSeconds;
+			const TArray<int32> Run = DueList(Book, Slot, W, Facts, Ahead, Now, true);
 			// In magic mode with a caster held the run starts at once; else the way to it (AdvanceMode) starts it on the server's answers.
-			const EBegin Began = Begin(Book, Page, Place, Due, W, true, Now);
+			const EBegin Began = Begin(Book, Page, Place, Run, W, true, Now);
 			if (Began == EBegin::Started || Began == EBegin::Preparing)
 			{
-				PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: %s by Autocast (%d due under %.0f min%s)"), Began == EBegin::Started ? TEXT("started") : TEXT("the way to the run begun"),
-					Due.Num(), Limit / 60.0, Limit > LimitSeconds ? TEXT(", idle") : TEXT("")));
+				PersonalUIShortcutBars::Log(FString::Printf(TEXT("Auto Buff: %s by Autocast (%d due under %.0f min%s, %d taken under %.0f min)"),
+					Began == EBegin::Started ? TEXT("started") : TEXT("the way to the run begun"), Due.Num(), Limit / 60.0, Limit > LimitSeconds ? TEXT(", idle") : TEXT(""),
+					Run.Num(), Ahead / 60.0));
 				return;
 			}
 		}
@@ -1494,6 +1498,11 @@ void Advance(const PersonalUIShortcutBars::FWorld& W, double Now)
 	}
 	// Automation build C: between its spells the recovery functions take their turn (one queue: health, stamina, mana, then the buffs).
 	if (Now < R.NextAt || W.ConfirmedMode == 0 || W.bBusy || PersonalUIRecovery::HoldsQueue())
+	{
+		return;
+	}
+	// Kill fix (gvbz, 2026-12-13): before each spell the recovery functions look at once; one under its threshold acts first.
+	if (PersonalUIRecovery::TurnBeforeBuff(W, Now))
 	{
 		return;
 	}

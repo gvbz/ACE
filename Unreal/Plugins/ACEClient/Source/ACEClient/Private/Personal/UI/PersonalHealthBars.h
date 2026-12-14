@@ -20,8 +20,8 @@ class SPersonalHealthBars;
  * - Servers: with the health-bar extension (VR capability 8192) the client asks for every nearby creature's health (VR feature bit 8)
  *   while the option and the new interface are on, and every marked monster has a bar. Without it only the selected monster's health
  *   is current: the bar shows for the selected monster only, if it is marked. Nothing changes for a headset (its bits stay as they are).
- * - Look: worldbar_health_empty, then worldbar_health_full clipped from the right at the share, at the step's baked size at every
- *   distance, centred above the top of the selection sphere (over the selection brackets), on whole pixels. One widget for all bars,
+ * - Look: worldbar_health_empty, then worldbar_health_full clipped from the right at the share, at the 100% set's baked size at every
+ *   Interface Scale (DrawStep) and every distance, centred above the top of the selection sphere (over the selection brackets), on whole pixels. One widget for all bars,
  *   in the new interface's window layer under every window (hidden with the interface), taking no clicks.
  */
 namespace PersonalHealthBars
@@ -80,6 +80,11 @@ namespace PersonalHealthBars
 	FString WhyHidden(const FCandidate& Candidate, double Now, bool bAllCurrent);
 
 	// --- Where and how ------------------------------------------------------------------------------------------------------------
+	/**
+	 * Over the world, the bars do not scale with the interface (gvbz, 2026-12-13): at every Interface Scale they are drawn at this step,
+	 * the 100% set's pictures, sizes and gap.
+	 */
+	inline constexpr int32 DrawStep = 100;
 	/** The gap between the bar's image and the top of the selection brackets, css px. */
 	inline constexpr float GapCss = 4.f;
 	/** The bar's image (its black edge included) in pixels, at a step: the baked size (66 by 10 css px). */
@@ -104,7 +109,8 @@ namespace PersonalHealthBars
 	FString Describe();
 }
 
-/** The global hook the marked line in FACESession::SendVRSubscriptions declares and calls (no include line in Thwargle's file). */
+/** The global hook the marked line in FACESession::SendVRSubscriptions declares and calls (no include line in Thwargle's file): the
+ *  Health Bars' bit 8 and Scrolling Combat Text's bit 1. */
 uint32 PersonalHealthBarsSubscription(bool bHeadset, uint32 ServerCapabilities);
 
 /** All bars in one leaf widget over the whole viewport; it takes no clicks. */

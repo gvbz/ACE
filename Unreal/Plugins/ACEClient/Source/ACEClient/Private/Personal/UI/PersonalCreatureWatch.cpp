@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalCreatureWatch.h"
+#include "Personal/UI/PersonalCombatText.h"
 #include "Personal/UI/PersonalSwapTrace.h"
 #include "ACEClientSubsystem.h"
 #include "ACECharacterAppearanceComponent.h"
@@ -27,6 +28,8 @@ namespace PersonalCreatureWatchData
 		TMap<int32, PersonalCreatureWatch::FMark> Marks;
 		/** Automation build 3: the last attack at a monster (LastAttackAt). */
 		double LastAttackAt = 0.0;
+		/** Scrolling Combat Text: the monster of the last attack (LastAttackGuid). */
+		int32 LastAttackGuid = 0;
 		/** Shares of monsters not marked yet (the subscription sends every nearby creature's): a mark starts from it. */
 		TMap<int32, float> Health;
 		TArray<FString> Ends;
@@ -86,6 +89,8 @@ void PersonalCreatureWatchSent(uint32 ActionType, const TArray<uint8>& Payload)
 		PersonalCreatureWatchSentData::SentSink()(ActionType, Payload);
 	}
 	PersonalCreatureWatch::OnActionSent(ActionType, Payload);
+	// Scrolling Combat Text: the attacks and casts sent (selected mode).
+	PersonalCombatText::OnActionSent(ActionType, Payload);
 	// Research into the weapon swap: the trace's sent lines (nothing while it is off).
 	PersonalSwapTrace::Sent(ActionType, Payload);
 }
@@ -271,6 +276,7 @@ bool OnAttack(int32 Guid, EAttack Attack, int32 SpellId)
 	}
 	Mark->LastAttack = T;
 	S.LastAttackAt = T;
+	S.LastAttackGuid = Guid;
 	++Mark->Attacks;
 	return true;
 }
@@ -278,6 +284,11 @@ bool OnAttack(int32 Guid, EAttack Attack, int32 SpellId)
 double LastAttackAt()
 {
 	return PersonalCreatureWatchData::State().LastAttackAt;
+}
+
+int32 LastAttackGuid()
+{
+	return PersonalCreatureWatchData::State().LastAttackGuid;
 }
 
 void OnHealth(int32 Guid, float Fraction)
@@ -425,6 +436,7 @@ void Reset()
 	S.Health.Reset();
 	S.Ends.Reset();
 	S.LastAttackAt = 0.0;
+	S.LastAttackGuid = 0;
 	S.SeenPlayer = 0;
 	S.SeenTeleport = -1;
 	S.bSeenInWorld = false;
@@ -521,7 +533,7 @@ bool SelectionSphere(AACEPlayerController* PC, int32 Guid, FVector& OutCenter, f
 	return bSetup;
 }
 
-bool ScreenTopPx(AACEPlayerController* PC, int32 Guid, FVector2D& OutPx)
+bool WorldTop(AACEPlayerController* PC, int32 Guid, FVector& OutTop)
 {
 	if (!PC)
 	{
@@ -530,40 +542,55 @@ bool ScreenTopPx(AACEPlayerController* PC, int32 Guid, FVector2D& OutPx)
 	FVector ViewLoc;
 	FRotator ViewRot;
 	PC->GetPlayerViewPoint(ViewLoc, ViewRot);
-	FVector Top;
 	FVector Center;
 	float Radius = 0.f;
 	if (SelectionSphere(PC, Guid, Center, Radius))
 	{
 		// The view-facing square the brackets are drawn around starts at the centre plus the camera's up times the radius.
-		Top = Center + ViewRot.RotateVector(FVector::UpVector) * Radius;
+		OutTop = Center + ViewRot.RotateVector(FVector::UpVector) * Radius;
+		return true;
 	}
-	else if (AACEWorldEntityActor* Actor = FindActor(PC->GetWorld(), Guid))
+	if (AACEWorldEntityActor* Actor = FindActor(PC->GetWorld(), Guid))
 	{
 		FBox Visual(ForceInit);
 		const UACECharacterAppearanceComponent* Appearance = Actor->FindComponentByClass<UACECharacterAppearanceComponent>();
 		if (Appearance && Appearance->GetVisualWorldBounds(Visual))
 		{
-			Top = FVector(Visual.GetCenter().X, Visual.GetCenter().Y, Visual.Max.Z);
+			OutTop = FVector(Visual.GetCenter().X, Visual.GetCenter().Y, Visual.Max.Z);
 		}
 		else if (Radius > 0.f)
 		{
-			Top = Center + FVector(0, 0, Radius);
+			OutTop = Center + FVector(0, 0, Radius);
 		}
 		else
 		{
-			Top = Actor->GetActorLocation() + FVector(0, 0, 180);
+			OutTop = Actor->GetActorLocation() + FVector(0, 0, 180);
 		}
+		return true;
 	}
-	else
+	return false;
+}
+
+bool ProjectPx(AACEPlayerController* PC, const FVector& Point, FVector2D& OutPx)
+{
+	if (!PC)
 	{
 		return false;
 	}
-	if (FVector::DotProduct(Top - ViewLoc, ViewRot.Vector()) <= 0.)
+	FVector ViewLoc;
+	FRotator ViewRot;
+	PC->GetPlayerViewPoint(ViewLoc, ViewRot);
+	if (FVector::DotProduct(Point - ViewLoc, ViewRot.Vector()) <= 0.)
 	{
 		return false;
 	}
-	return PC->ProjectWorldLocationToScreen(Top, OutPx, true);
+	return PC->ProjectWorldLocationToScreen(Point, OutPx, true);
+}
+
+bool ScreenTopPx(AACEPlayerController* PC, int32 Guid, FVector2D& OutPx)
+{
+	FVector Top;
+	return WorldTop(PC, Guid, Top) && ProjectPx(PC, Top, OutPx);
 }
 
 FString Describe()

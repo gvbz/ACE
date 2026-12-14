@@ -205,6 +205,12 @@ namespace PersonalUIBuffSequence
 	/** A buff with less time left than this is cast again; while idle, than IdleLimitSeconds. */
 	inline constexpr double LimitSeconds = 5.0 * 60.0;
 	inline constexpr double IdleLimitSeconds = 20.0 * 60.0;
+	/**
+	 * Kill fix (gvbz, 2026-12-13): a run Autocast starts (a spell under the limit) also takes every spell of the series due within this many
+	 * more seconds: under 10 minutes left (25 with Buff While Idle while idle), in the run's order. A series cast in one pass comes due seconds
+	 * apart and is cast again in one run, with one way there and one way back. A press casts the whole series, as built.
+	 */
+	inline constexpr double AheadSeconds = 5.0 * 60.0;
 	/** A fight: an attack or cast by or at the character within this many seconds. Idle: none for IdleFightSeconds. */
 	inline constexpr double FightSeconds = 10.0;
 	inline constexpr double IdleFightSeconds = 30.0;

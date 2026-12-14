@@ -6553,6 +6553,141 @@ bool FPersonalUIShortcutBarsAutoBuffAutocastTest::RunTest(const FString& Paramet
 	return true;
 }
 
+// Kill fix (gvbz, 2026-12-13): a run started by Autocast takes every spell of the series due within 5 more minutes. A series of five whose
+// spells come under 5 minutes 2 s apart gives one run of five, not five runs; a spell with 30 minutes left is not taken; a press still takes
+// the whole series; with Buff While Idle, the two numbers are 20 and 25 minutes.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffOneRunTest, "ACE.Personal.UI.ShortcutBars.AutoBuffOneRun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIShortcutBarsAutoBuffOneRunTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIShortcutBarsTests;
+	using namespace PersonalUIShortcuts;
+	namespace BS = PersonalUIBuffSequence;
+	namespace CW = PersonalCreatureWatch;
+	FBarsFixture F(TEXT("PersonalUIShortcutBarsBuffOneRun"));
+	RecordCalls(F);
+	BS::SetSpellSourceForTests(&BuffTestSpell);
+	double Now = 1000.0;
+	SB::SetMacroClockForTests(Now);
+	CW::Reset();
+	CW::SetClockForTests([&Now] { return Now; });
+	CW::SetPlayerGuidForTests(Player);
+	ON_SCOPE_EXIT
+	{
+		SB::SetMacroClockForTests({});
+		CW::Reset();
+		CW::SetClockForTests(nullptr);
+		CW::SetPlayerGuidForTests(0);
+	};
+	SB::FWorld W = MagicWorld();
+	W.KnownSpells = {101, 102, 103, 104, 105};
+	W.HeldCaster = 0x80000500;
+	SB::SetWorldForTests(W);
+	SB::SetRows(3);
+	const int32 Place = PlaceOf(1, 0);
+	SB::BindBuffs(Place, TEXT("test"));
+	for (int32 I = 0; I < 5; ++I)
+	{
+		SB::Bind(PlaceOf(1, 1 + I), FSlot::MakeSpell(101 + I, FString::Printf(TEXT("Spell %d"), 101 + I), 0), TEXT("test"));
+	}
+	SB::SetBuffsAutocast(0, Place, true, TEXT("test"));
+	BS::FFacts Facts;
+	Facts.HitAt = -1.e9;
+	Facts.OwnAttackAt = -1.e9;
+	// The five buffs' seconds left, spells 101 to 105.
+	auto Up = [&Facts](std::initializer_list<double> Left)
+	{
+		Facts.Enchantments.Reset();
+		int32 I = 0;
+		for (const double L : Left)
+		{
+			++I;
+			if (L != 0.0)
+			{
+				Facts.Enchantments.Add({I, 100, L});
+			}
+		}
+	};
+	BS::SetFactsSourceForTests([&Facts] { return Facts; });
+	auto Look = [&](double By)
+	{
+		Now += By;
+		SB::SetMacroClockForTests(Now);
+		SB::SetWorldForTests(W);
+		F.Calls.Reset();
+		SB::RunPassForTests();
+		BS::Advance(W, Now);
+		return F.Calls;
+	};
+	auto Finish = [&]
+	{
+		for (int32 I = 0; I < 8 && BS::IsRunning(); ++I)
+		{
+			BS::Answer(0, Now);
+			BS::Advance(W, Now);
+		}
+	};
+	const TArray<FString> None;
+	TestEqual(TEXT("the run's limit: 10 minutes"), BS::LimitSeconds + BS::AheadSeconds, 600.0);
+	TestEqual(TEXT("with Buff While Idle: 25 minutes"), BS::IdleLimitSeconds + BS::AheadSeconds, 1500.0);
+
+	// A series cast in one pass, 2 s apart: none under 5 minutes yet, then the first comes under it: one run of all five.
+	Up({310.0, 312.0, 314.0, 316.0, 318.0});
+	TestEqual(TEXT("none under 5 minutes: nothing"), Look(2.0), None);
+	Up({299.0, 301.0, 303.0, 305.0, 307.0});
+	TestEqual(TEXT("the first under 5 minutes: the run begins with it"), Look(2.0), TArray<FString>({TEXT("cast 101")}));
+	TestEqual(TEXT("one run of the five"), BS::ProgressText(), FString(TEXT("Buffing: 1 of 5")));
+	Finish();
+	TestTrue(TEXT("all five cast in that run"), !BS::IsRunning() && BS::NumCast() == 5);
+	Up({3600.0, 3600.0, 3600.0, 3600.0, 3600.0});
+	TestEqual(TEXT("then no second run"), Look(2.0), None);
+	Now += 100.0;
+
+	// A spell with 30 minutes left is not taken; one with 9 minutes is.
+	Up({299.0, 540.0, 1800.0, 3600.0, 0.0});
+	TestEqual(TEXT("due: the run begins"), Look(2.0), TArray<FString>({TEXT("cast 101")}));
+	TestEqual(TEXT("under 10 minutes and missing taken, 30 and 60 minutes not"), BS::ProgressText(), FString(TEXT("Buffing: 1 of 3")));
+	F.Calls.Reset();
+	BS::Answer(0, Now);
+	BS::Advance(W, Now);
+	BS::Answer(0, Now);
+	BS::Advance(W, Now);
+	TestEqual(TEXT("in the run's order: 102, then 105"), F.Calls, TArray<FString>({TEXT("cast 102"), TEXT("cast 105")}));
+	Finish();
+	Now += 100.0;
+
+	// Nothing under 5 minutes: nothing, though some are under 10.
+	Up({301.0, 540.0, 560.0, 580.0, 590.0});
+	TestEqual(TEXT("none under 5 minutes, all under 10: nothing"), Look(2.0), None);
+	Now += 100.0;
+
+	// A press casts the whole series, as built.
+	Up({3600.0, 3600.0, 3600.0, 3600.0, 3600.0});
+	SB::SetWorldForTests(W);
+	TestTrue(TEXT("a press: the whole series"), SB::Use(Place, TEXT("test")) && BS::ProgressText() == TEXT("Buffing: 1 of 5"));
+	BS::Stop(TEXT("test"));
+	Now += 100.0;
+
+	// Buff While Idle, idle: due under 20 minutes, taken under 25.
+	SB::SetBuffsIdle(0, Place, true, TEXT("test"));
+	Facts.bStill = true;
+	Up({1201.0, 1490.0, 1510.0, 3600.0, 3600.0});
+	TestEqual(TEXT("idle, none under 20 minutes: nothing"), Look(2.0), None);
+	Up({1199.0, 1490.0, 1510.0, 3600.0, 3600.0});
+	TestEqual(TEXT("idle, one under 20 minutes: the run begins"), Look(2.0), TArray<FString>({TEXT("cast 101")}));
+	TestEqual(TEXT("idle: the one under 25 minutes taken, not the one over"), BS::ProgressText(), FString(TEXT("Buffing: 1 of 2")));
+	BS::Stop(TEXT("test"));
+	Now += 100.0;
+	// Not idle (moving): 5 and 10 minutes.
+	Facts.bStill = false;
+	Up({299.0, 590.0, 610.0, 3600.0, 3600.0});
+	TestEqual(TEXT("moving: the run begins"), Look(2.0), TArray<FString>({TEXT("cast 101")}));
+	TestEqual(TEXT("moving: 5 and 10 minutes"), BS::ProgressText(), FString(TEXT("Buffing: 1 of 2")));
+	BS::Stop(TEXT("test"));
+	SB::SetWorldForTests({});
+	return true;
+}
+
 // Automation build 3 changes: Buff While Idle, the second row of a Buff Sequence slot's menu, under Autocast: off at first; not available
 // and not switched while Autocast is off; switched by a click while it is on; turned off with Autocast; kept per character with the
 // slot; its mark with and without the arrow's green. The 20 minute limit while idle only for a slot that has it on: a slot with Autocast
@@ -12184,6 +12319,141 @@ bool FPersonalUIShortcutBarsAutoBuffRecoveryTest::RunTest(const FString& Paramet
 	BS::Stop(TEXT("test"));
 	Pct(RC::EVital::Mana, 5);
 	TestEqual(TEXT("Autocast on, no run: as before"), Look(), FString(TEXT("cast 441")));
+	return true;
+}
+
+// Kill fix (gvbz, 2026-12-13): recovery casts before the buffs do. A run of five with mana and stamina under their Non-Combat Threshold:
+// every recovery cast comes before the first buff, none between two buffs (Stamina to Mana drains stamina; Revitalize follows it, not a
+// buff). A run begun in a fight uses the Non-Combat Threshold; outside a run the fight's Combat Threshold, as before. A function with nothing
+// left to act with ends and the buffs go on.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffRecoveryFirstTest, "ACE.Personal.UI.ShortcutBars.AutoBuffRecoveryFirst",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIShortcutBarsAutoBuffRecoveryFirstTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIRecoveryTests;
+	using namespace PersonalUIShortcuts;
+	FBarsFixture F(TEXT("PersonalUIShortcutBarsAutoBuffRecoveryFirst"));
+	RecordCalls(F);
+	F.Use.SetCombatMode = [&F](int32 Mode) { F.Calls.Add(FString::Printf(TEXT("mode %d"), Mode)); };
+	F.Use.UseOnSelf = [&F](int32 Guid) { F.Calls.Add(FString::Printf(TEXT("kit %08X"), uint32(Guid))); return true; };
+	BS::SetSpellSourceForTests(&RecSpell);
+	RC::SetSpellNamesForTests(&RecName);
+	RC::SetBoostSourceForTests(&TestBoost);
+	RC::FFacts Facts = FullFacts();
+	RC::SetFactsSourceForTests([&Facts] { return Facts; });
+	double Now = 1000.0;
+	SB::SetMacroClockForTests(Now);
+	ON_SCOPE_EXIT
+	{
+		SB::SetMacroClockForTests({});
+		SB::SetWorldForTests({});
+	};
+	SB::FWorld W = RecoveryWorld();
+	W.ConfirmedMode = int32(ACECombatMode::Magic);
+	W.KnownSpells.Append({103, 104, 105});
+	for (FACEWorldObject& O : W.Inventory)
+	{
+		if (O.Guid == Wand)
+		{
+			O.CurrentWieldedLocation = ACEEquipMask::Held;
+			O.WielderId = Player;
+			O.ContainerId = 0;
+		}
+	}
+	W.HeldCaster = Wand;
+	SB::SetWorldForTests(W);
+	const int32 Place = PlaceOf(0, 0);
+	FSlot Buffs = FSlot::MakeBuffs();
+	Buffs.CastingItems.Add(PersonalUIItemList::FromObject(ObjectIn(W, Wand)));
+	SB::Bind(Place, Buffs, TEXT("test"));
+	auto Pct = [&Facts](RC::EVital V, int32 P) { Facts.Current[int32(V)] = P * 10; };
+	auto Add = [&Facts](RC::EVital V, int32 P) { Facts.Current[int32(V)] = FMath::Clamp(Facts.Current[int32(V)] + P * 10, 0, 1000); };
+	// The frames of a run: each sends what it sends; the server answers at once. Stamina to Mana: mana +30%, stamina -10%; Revitalize:
+	// stamina +30%, mana -5%.
+	TArray<FString> Order;
+	auto Run = [&]
+	{
+		Order.Reset();
+		TestTrue(TEXT("a run of five"), BS::Start(0, Place, {101, 102, 103, 104, 105}, Now) && BS::IsRunning());
+		for (int32 I = 0; I < 400 && (BS::IsRunning() || RC::IsBusy()); ++I)
+		{
+			Now += .05;
+			SB::SetMacroClockForTests(Now);
+			SB::SetWorldForTests(W);
+			F.Calls.Reset();
+			// As the Shortcut Menu's pass: recovery's paced look, its action's answers, then the run.
+			RC::Look(SB::Book(), W, Now);
+			if (RC::IsBusy())
+			{
+				RC::Advance(W, Now);
+			}
+			if (BS::IsRunning())
+			{
+				BS::Advance(W, Now);
+			}
+			const TArray<FString> Sent = F.Calls;
+			for (const FString& C : Sent)
+			{
+				Order.Add(C);
+				if (C == TEXT("cast 441"))
+				{
+					Add(RC::EVital::Mana, 30);
+					Add(RC::EVital::Stamina, -10);
+					RC::Answer(0, Now);
+				}
+				else if (C == TEXT("cast 431"))
+				{
+					Add(RC::EVital::Stamina, 30);
+					Add(RC::EVital::Mana, -5);
+					RC::Answer(0, Now);
+				}
+				else if (C.StartsWith(TEXT("cast 10")))
+				{
+					BS::Answer(0, Now);
+				}
+			}
+		}
+		return FString::Join(Order, TEXT(", "));
+	};
+
+	// No recovery slot (the first values: stamina 45%, mana 45% out of a fight). Mana at 20%, stamina at 50%: Stamina to Mana takes stamina
+	// under 45%, so Revitalize comes next; both before the first buff, none between two buffs.
+	Pct(RC::EVital::Mana, 20);
+	Pct(RC::EVital::Stamina, 50);
+	TestEqual(TEXT("recovery first, then the five buffs"), Run(),
+		FString(TEXT("cast 441, cast 431, cast 101, cast 102, cast 103, cast 104, cast 105")));
+	TestTrue(TEXT("each over its threshold before the first buff"), !RC::IsUnder(Facts, RC::EVital::Mana, 45) && !RC::IsUnder(Facts, RC::EVital::Stamina, 45));
+
+	// A run begun in a fight: the Non-Combat Threshold (mana 45%), not the fight's (30%). Outside a run, as before: the fight's.
+	FSlot ManaSlot = RecoverySlot(RC::EVital::Mana, W, {Wand});
+	SB::Bind(PlaceOf(2, 0), ManaSlot, TEXT("test"));
+	SB::SetBuffsAutocast(0, PlaceOf(2, 0), true, TEXT("test"));
+	Facts.bFight = true;
+	Pct(RC::EVital::Mana, 40);
+	Pct(RC::EVital::Stamina, 100);
+	TestFalse(TEXT("outside a run, in a fight, 40% is over the Combat Threshold"), RC::NeedsAuto(SB::Book().At(0, PlaceOf(2, 0)), RC::EVital::Mana, Facts));
+	F.Calls.Reset();
+	RC::Look(SB::Book(), W, Now, true);
+	TestTrue(TEXT("outside a run, in a fight: nothing"), F.Calls.IsEmpty() && !RC::IsBusy());
+	TestEqual(TEXT("a run in a fight: Stamina to Mana first, by the Non-Combat Threshold"), Run(),
+		FString(TEXT("cast 441, cast 101, cast 102, cast 103, cast 104, cast 105")));
+	Facts.bFight = false;
+	Pct(RC::EVital::Mana, 40);
+	F.Calls.Reset();
+	Now += 1.0;
+	RC::Look(SB::Book(), W, Now, true);
+	TestEqual(TEXT("outside a run, no fight: by the Non-Combat Threshold, as before"), F.Joined(), FString(TEXT("cast 441")));
+	RC::Answer(0, Now);
+	Pct(RC::EVital::Mana, 100);
+	SB::SetBuffsAutocast(0, PlaceOf(2, 0), false, TEXT("test"));
+	SB::Clear(PlaceOf(2, 0), TEXT("test"));
+
+	// Nothing left to act with: stamina at 10%, Revitalize not known, no stamina kit or food listed. That function ends; the buffs go on.
+	W.KnownSpells.Remove(431);
+	Pct(RC::EVital::Stamina, 10);
+	const int32 Warnings = RC::NumWarnings();
+	TestEqual(TEXT("nothing to act with: the buffs go on"), Run(), FString(TEXT("cast 101, cast 102, cast 103, cast 104, cast 105")));
+	TestTrue(TEXT("and its notice shown"), RC::NumWarnings() > Warnings);
 	return true;
 }
 
