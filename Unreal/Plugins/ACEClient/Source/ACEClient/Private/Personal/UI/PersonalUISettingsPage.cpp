@@ -11,6 +11,8 @@
 #include "Personal/UI/PersonalUIShortcutBars.h"
 #include "Personal/UI/PersonalUIKeybinds.h"
 #include "Personal/UI/PersonalUILists.h"
+#include "Personal/UI/PersonalUIChatFilters.h"
+#include "Personal/UI/PersonalUIHeadTable.h"
 #include "Personal/UI/PersonalUIMenu.h"
 #include "Personal/UI/PersonalUIMenus.h"
 #include "Personal/UI/PersonalUIScale.h"
@@ -46,6 +48,23 @@ namespace PersonalUISettingsPageData
 		PersonalUIFonts::FSpec S = PersonalUIFonts::Body();
 		S.bBold = bBold;
 		return S;
+	}
+
+	/** Plan 54: a text cut with an ellipsis to fit a width in pixels as it is drawn at the step (whole when it fits). */
+	FString FitText(const FString& Text, const FSlateFontInfo& Font, int32 WidthPx, int32 Step)
+	{
+		if (Text.IsEmpty() || PersonalUIText::DrawnWidthPx(Text, Font, Step) <= WidthPx)
+		{
+			return Text;
+		}
+		const FString Dots = TEXT("...");
+		int32 Lo = 0, Hi = Text.Len();
+		while (Lo < Hi)
+		{
+			const int32 Mid = (Lo + Hi + 1) / 2;
+			if (PersonalUIText::DrawnWidthPx(Text.Left(Mid).TrimEnd() + Dots, Font, Step) <= WidthPx) Lo = Mid; else Hi = Mid - 1;
+		}
+		return Text.Left(Lo).TrimEnd() + Dots;
 	}
 
 	/** A 1 css px line (the table head's thin line). */
@@ -483,6 +502,8 @@ void SPersonalUISettingsPage::Build()
 	Fields.Reset();
 	Placed.Reset();
 	ScrollBox.Reset();
+	HeadTable.Reset();
+	RowTexts.Reset();
 	ConfigSelects.Reset();
 	SelectLabels.Reset();
 	StatusLines.Reset();
@@ -1098,51 +1119,107 @@ void SPersonalUISettingsPage::BuildCharacter()
 
 // --- Chat ---------------------------------------------------------------------------------------------------------------------
 
+FString SPersonalUISettingsPage::FitRowName(const FString& Text, int32 WidthPx, int32 Step)
+{
+	using namespace PersonalUISettingsPageData;
+	return FitText(Text, PersonalUIFonts::Font(SpBody(false)), WidthPx, Step);
+}
+
 void SPersonalUISettingsPage::BuildChat()
 {
 	using namespace PersonalUISettingsPageData;
-	// The table box (516 wide, filling the content area's height): the head's two rows of 29, the thin line, 15 rows of 29.
+	// The table box (516 wide, filling the content area's height): the head's two rows of 29 with the thin line, then the rows of 29:
+	// the 15 channels, and plan 54's chat filters, each heading a row of its own and its filters under it. The head stays in place and
+	// the rows under it scroll (SPersonalUIHeadTable), with the box's scrollbar; the five box columns move left by the bar's width.
 	const float TableW = 516.f, Row = 29.f;
 	// The columns follow their text (settings_rects.json at 15 px text, 2026-11-29): Channel 219, Main 92.73, each window 51.05.
 	const float ColChannel = 219.f, ColMain = 92.73f, ColWindow = 51.05f;
+	const int32 BarPx = SPersonalUIScrollbar::ThicknessPx();
+	const int32 WidthPx = SpCss(TableW, Step) - BarPx;
+	const int32 HeadPx = SpCss(2.f * Row, Step);
+	const int32 NumRows = PersonalUISettings::ChatGroups().Num() + PersonalUIChatFilters::Headings().Num() + PersonalUIChatFilters::Filters().Num();
+	// A box column's rectangle: as the palette places it, moved left by the bar.
+	auto Moved = [BarPx](FIntRect R) { R.Min.X -= BarPx; R.Max.X -= BarPx; return R; };
+	TSharedRef<SPersonalUIPxCanvas> Head = SNew(SPersonalUIPxCanvas);
+	Head->SetSizePx(FIntPoint(WidthPx, HeadPx));
 	TSharedRef<SPersonalUIPxCanvas> Table = SNew(SPersonalUIPxCanvas);
-	const float TableH = 2.f * Row + Row * PersonalUISettings::ChatGroups().Num();
-	Table->SetSizePx(FIntPoint(SpCss(TableW, Step), SpCss(TableH, Step)));
+	Table->SetSizePx(FIntPoint(WidthPx, SpCss(2.f * Row + Row * NumRows, Step)));
 	const FLinearColor HeadColor = SpSrgb(0xCAB06D);
-	AddText(TEXT("head Channel"), TEXT("Channel"), RectCss(8.f, Row, ColChannel - 8.f, Row), true, HeadColor, HAlign_Left, &Table.Get());
-	AddText(TEXT("head Main"), TEXT("Main"), RectCss(ColChannel, Row, ColMain, Row), true, HeadColor, HAlign_Center, &Table.Get());
-	AddText(TEXT("head Chat Window"), TEXT("Chat Window"), RectCss(ColChannel + ColMain, 0.f, 4.f * ColWindow, Row), true, HeadColor, HAlign_Center, &Table.Get());
+	AddText(TEXT("head Channel"), TEXT("Channel"), RectCss(8.f, Row, ColChannel - 8.f, Row), true, HeadColor, HAlign_Left, &Head.Get());
+	AddText(TEXT("head Main"), TEXT("Main"), Moved(RectCss(ColChannel, Row, ColMain, Row)), true, HeadColor, HAlign_Center, &Head.Get());
+	AddText(TEXT("head Chat Window"), TEXT("Chat Window"), Moved(RectCss(ColChannel + ColMain, 0.f, 4.f * ColWindow, Row)), true, HeadColor, HAlign_Center, &Head.Get());
 	for (int32 W = 1; W <= 4; ++W)
 	{
-		AddText(FString::Printf(TEXT("head %d"), W), FString::FromInt(W), RectCss(ColChannel + ColMain + ColWindow * (W - 1), Row, ColWindow, Row), true, HeadColor,
-			HAlign_Center, &Table.Get());
+		AddText(FString::Printf(TEXT("head %d"), W), FString::FromInt(W), Moved(RectCss(ColChannel + ColMain + ColWindow * (W - 1), Row, ColWindow, Row)), true, HeadColor,
+			HAlign_Center, &Head.Get());
 	}
-	Place(TEXT("head line"), SNew(SSpLine), FIntRect(SpCss(0.f, Step), SpCss(2.f * Row, Step) - 1, SpCss(TableW, Step), SpCss(2.f * Row, Step)), &Table.Get());
-	Place(TEXT("head line top"), SNew(SSpLine), FIntRect(SpCss(ColChannel + ColMain, Step), SpCss(Row, Step) - 1, SpCss(TableW, Step), SpCss(Row, Step)), &Table.Get());
+	Place(TEXT("head line"), SNew(SSpLine), FIntRect(0, HeadPx - 1, WidthPx, HeadPx), &Head.Get());
+	Place(TEXT("head line top"), SNew(SSpLine), FIntRect(SpCss(ColChannel + ColMain, Step) - BarPx, SpCss(Row, Step) - 1, WidthPx, SpCss(Row, Step)), &Head.Get());
+	// A row's name: cut with an ellipsis when it is wider than its place (it never runs into the Main box).
+	const FSlateFontInfo NameFont = PersonalUIFonts::Font(SpBody(false));
+	auto Name = [&](const FString& Key, const FString& Text, float Y, const FLinearColor& Color)
+	{
+		FIntRect R = RectCss(8.f, Y, ColChannel - 8.f, Row);
+		R.Max.X -= BarPx;
+		const FString Shown = PersonalUISettingsPageData::FitText(Text, NameFont, R.Width(), Step);
+		RowTexts.Add(Key, Shown);
+		AddText(Key, Shown, R, false, Color, HAlign_Left, &Table.Get());
+	};
+	// One check box of a row in window W (0 the main window).
+	auto Box = [&](const FString& Key, int32 W, float Y, TSharedRef<SPersonalUICheck> C)
+	{
+		const float CellX = W == 0 ? ColChannel : ColChannel + ColMain + ColWindow * (W - 1);
+		const float CellW = W == 0 ? ColMain : ColWindow;
+		Checks.Add(Key, C);
+		CheckKeys.Add(Key);
+		Place(TEXT("check ") + Key, C, Moved(RectCss(CellX + (CellW - 20.f) / 2.f, Y + 4.5f, 20.f, 20.f)), &Table.Get());
+	};
 	for (int32 G = 0; G < PersonalUISettings::ChatGroups().Num(); ++G)
 	{
 		const float Y = 2.f * Row + Row * G;
-		AddText(FString::Printf(TEXT("row %d"), G), PersonalUISettings::ChatGroups()[G].Label, RectCss(8.f, Y, ColChannel - 8.f, Row), false, PersonalUIText::Ink(), HAlign_Left, &Table.Get());
+		Name(FString::Printf(TEXT("row %d"), G), PersonalUISettings::ChatGroups()[G].Label, Y, PersonalUIText::Ink());
 		for (int32 W = 0; W < PersonalUISettings::NumChatWindows; ++W)
 		{
-			const float CellX = W == 0 ? ColChannel : ColChannel + ColMain + ColWindow * (W - 1);
-			const float CellW = W == 0 ? ColMain : ColWindow;
 			if (W == 0 && G == 0)
 			{
 				// The main window always shows Gameplay.
-				AddText(TEXT("Always"), TEXT("Always"), RectCss(CellX, Y, CellW, Row), false, PersonalUIText::InkMuted(), HAlign_Center, &Table.Get());
+				AddText(TEXT("Always"), TEXT("Always"), Moved(RectCss(ColChannel, Y, ColMain, Row)), false, PersonalUIText::InkMuted(), HAlign_Center, &Table.Get());
 				continue;
 			}
-			const FString Key = FString::Printf(TEXT("%d:%d"), W, G);
-			TSharedRef<SPersonalUICheck> C = SNew(SPersonalUICheck)
+			Box(FString::Printf(TEXT("%d:%d"), W, G), W, Y, SNew(SPersonalUICheck)
 				.bChecked_Lambda([W, G] { return PersonalUISettings::HasGroup(PersonalUISettings::ChatFilter(W), G); })
-				.OnChanged(FOnPersonalUIBool::CreateLambda([W, G](bool bOn) { PersonalUISettings::SetChatGroup(W, G, bOn, TEXT("click")); }));
-			Checks.Add(Key, C);
-			CheckKeys.Add(Key);
-			Place(TEXT("check ") + Key, C, RectCss(CellX + (CellW - 20.f) / 2.f, Y + 4.5f, 20.f, 20.f), &Table.Get());
+				.OnChanged(FOnPersonalUIBool::CreateLambda([W, G](bool bOn) { PersonalUISettings::SetChatGroup(W, G, bOn, TEXT("click")); })));
 		}
 	}
-	SAssignNew(ScrollBox, SPersonalUIScrollBox).WidthCss(int32(TableW)).HeightCss(int32(Area.Height())).StepCss(29)[Table];
+	// Plan 54: the filters, under their headings (a heading: its name in the head's gold and the thin line under it, no boxes).
+	int32 Line = PersonalUISettings::ChatGroups().Num();
+	int32 Heading = INDEX_NONE;
+	for (int32 I = 0; I < PersonalUIChatFilters::Filters().Num(); ++I)
+	{
+		const PersonalUIChatFilters::FFilter& F = PersonalUIChatFilters::Filters()[I];
+		if (F.Heading != Heading)
+		{
+			Heading = F.Heading;
+			const float Y = 2.f * Row + Row * Line++;
+			Name(FString::Printf(TEXT("heading row %d"), Heading), PersonalUIChatFilters::Headings()[Heading], Y, HeadColor);
+			const int32 Bottom = SpCss(Y + Row, Step);
+			Place(FString::Printf(TEXT("heading line %d"), Heading), SNew(SSpLine), FIntRect(0, Bottom - 1, WidthPx, Bottom), &Table.Get());
+		}
+		const float Y = 2.f * Row + Row * Line++;
+		Name(FString::Printf(TEXT("filter row %d"), I), F.Name, Y, PersonalUIText::Ink());
+		for (int32 W = 0; W < PersonalUIChatFilters::NumWindows; ++W)
+		{
+			Box(FString::Printf(TEXT("f%d-%d"), W, I), W, Y, SNew(SPersonalUICheck)
+				.bChecked_Lambda([W, I] { return PersonalUIChatFilters::IsShown(W, I); })
+				.OnChanged(FOnPersonalUIBool::CreateLambda([W, I](bool bOn) { PersonalUIChatFilters::SetShown(W, I, bOn, TEXT("click")); })));
+		}
+	}
+	// The box's offset, for the head (the box is made after its content).
+	const TSharedRef<TWeakPtr<SPersonalUIScrollBox>> BoxRef = MakeShared<TWeakPtr<SPersonalUIScrollBox>>();
+	SAssignNew(HeadTable, SPersonalUIHeadTable).HeadPx(HeadPx).Head(Head).Rows(Table)
+		.OffsetPx_Lambda([BoxRef] { const TSharedPtr<SPersonalUIScrollBox> B = BoxRef->Pin(); return B ? B->GetOffsetPx() : 0.f; });
+	SAssignNew(ScrollBox, SPersonalUIScrollBox).WidthCss(int32(TableW)).HeightCss(int32(Area.Height())).StepCss(29)[HeadTable.ToSharedRef()];
+	*BoxRef = ScrollBox;
 	Place(TEXT("table box"), ScrollBox.ToSharedRef(), RectCss(Area.Left(), Area.Top(), TableW, Area.Height()));
 	// Right, from 556 to the content area's right: General Options, the two sliders, the footer. Own chat windows, build 2: the row
 	// Hide Chat Window Inputs that stood under the sliders (drawn not available) is gone; the setting is only in the Chat box's

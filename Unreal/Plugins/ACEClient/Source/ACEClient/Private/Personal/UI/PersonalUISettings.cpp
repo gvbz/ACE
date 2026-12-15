@@ -5,6 +5,8 @@
 #include "Personal/UI/PersonalUISettingsConfig.h"
 #include "Personal/UI/PersonalUISettingsPage.h"
 #include "Personal/UI/PersonalUISettingsSave.h"
+#include "Personal/UI/PersonalUIChatFilters.h"
+#include "Personal/UI/PersonalUIHeadTable.h"
 #include "Personal/UI/PersonalUIConfirm.h"
 #include "Personal/UI/PersonalUIKeybinds.h"
 #include "Personal/UI/PersonalUIControls.h"
@@ -271,8 +273,10 @@ namespace
 				TOptional<float> ContentY;
 				if (Found && Box && Placed)
 				{
+					// Plan 54: on Chat the table's head stays over the box's top; a row under it is out of view.
+					const float Head = Page->GetHeadTable() ? float(Page->GetHeadTable()->GetHeadPx()) : 0.f;
 					const float View = float(Box->ViewPx()), Offset = Box->GetOffsetPx();
-					if (float(Placed->Min.Y) < Offset || float(Placed->Max.Y) > Offset + View)
+					if (float(Placed->Min.Y) < Offset + Head || float(Placed->Max.Y) > Offset + View)
 					{
 						Box->SetOffsetPx(FMath::Clamp(float(Placed->Min.Y) - View / 3.f, 0.f, Box->MaxOffsetPx()));
 						UE_LOG(LogTemp, Display, TEXT("PersonalTestRun: where %s %s = scrolled"), *Kind, *Label);
@@ -695,6 +699,8 @@ void DefaultsChat(const TCHAR* Source)
 	{
 		Env().SetChatOpacity(.5f, 1.f);
 	}
+	// Plan 54: every chat filter box ticked again.
+	PersonalUIChatFilters::Defaults(Source);
 	Log(FString::Printf(TEXT("Chat Defaults (%s)"), Source));
 }
 

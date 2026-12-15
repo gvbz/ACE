@@ -6624,7 +6624,7 @@ void UACEUIGameplayBinder::HandleChatMessage(const FString& Text, const FString&
 	// windows must retain matching messages for when the player opens them again.
 	const auto* Plugins = Client ? Client->GetGameInstance()->GetSubsystem<UACEPluginSubsystem>() : nullptr;
 	const auto Presentation = Plugins ? Plugins->PresentPluginChat(Text, Sender, ChatType) : FACEPluginChatPresentation();
-	const uint8 PluginHidden = Presentation.Hidden;
+	const uint8 PluginHidden = Presentation.Hidden | FPersonalNewInterface::ChatFilterHidden(Plugins, Text, Sender, ChatType); // personal: new-interface
 	if (!(PluginHidden & 1) && ((Presentation.Forced&1) || (PassesChatFilter(FilterType) && (MainChatTypeFilter & (1ull << (static_cast<uint32>(FilterType) & 63))) != 0)))
 	{
 		AppendChatLineToLog(0, Line, Presentation.Colors.Contains(0)?Presentation.Colors[0]:Color, ClickSender);

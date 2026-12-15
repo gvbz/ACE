@@ -907,6 +907,15 @@ Added 2026-12-14.
 
 Tests: `PersonalCombatTextTests.cpp`, `PersonalHealthBarsTests.cpp`, `PersonalUIShortcutBarsTests.cpp`.
 
+### Chat filters
+
+Added 2026-12-15.
+
+- 32 line filters in 7 groups under the channel table on Settings, Chat, each with the table's five check boxes. A ticked box shows the line in that window; all are ticked at first. They are saved per computer, and `Defaults` resets them.
+- Lines are matched as the Chat Filters plugin does. One line of the client's chat handling (`ACEUIGameplayBinder.cpp`) is changed and marked.
+
+Tests: `PersonalUIChatFiltersTests.cpp`, `PersonalUISettingsTests.cpp`, `PersonalUISettingsPicturesTests.cpp`.
+
 ### Files
 
 - Own code: `Private/Personal/UI/` (343 files), tests `Private/Tests/Personal/PersonalUI*Tests.cpp` (64 files), art, fonts and layout data `Data/Personal/UI`, the atlas places `Data/Personal/Atlas`.

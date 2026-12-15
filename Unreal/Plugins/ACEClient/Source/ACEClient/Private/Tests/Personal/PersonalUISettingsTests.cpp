@@ -425,7 +425,9 @@ bool FPersonalUISettingsPagesTest::RunTest(const FString& Parameters)
 		TestEqual(At + TEXT("75 check boxes less the main window's Gameplay"), H->GetCheckKeys().FilterByPredicate([](const FString& K) { return K.Contains(TEXT(":")); }).Num(), 74);
 		TestFalse(At + TEXT("no box for the main window's Gameplay (Always)"), H->GetCheck(TEXT("0:0")).IsValid());
 		TestTrue(At + TEXT("the table fills the column to the bottom line"), FMath::Abs(PlacedRect(H->GetPlaced(), TEXT("table box")).Max.Y - Bottom(H->GetArea())) <= 1);
-		TestTrue(At + TEXT("the table needs no bar"), !H->GetScrollBox()->IsNeeded());
+		// Plan 54: the chat filters' rows under the channels: the table scrolls, with its bar.
+		H->SlatePrepass(1.f);
+		TestTrue(At + TEXT("plan 54: the table scrolls (the filter rows)"), H->GetScrollBox()->IsNeeded());
 		TestTrue(At + TEXT("the footer on the bottom line"), FMath::Abs(PlacedRect(H->GetPlaced(), TEXT("button Defaults")).Max.Y - Bottom(H->GetArea())) <= 1);
 		// Own chat windows, build 2: Hide Chat Window Inputs is no row on the Settings pages any more (the setting is only in the Chat
 		// box's right-click list); the sliders above its old place are where they were.

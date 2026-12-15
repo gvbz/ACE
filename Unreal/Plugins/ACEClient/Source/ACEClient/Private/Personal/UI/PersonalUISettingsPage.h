@@ -14,6 +14,7 @@ class SPersonalUICheck;
 class SPersonalUIHeading;
 class SPersonalUIPxCanvas;
 class SPersonalUIScrollBox;
+class SPersonalUIHeadTable;
 class SPersonalUISelect;
 class SPersonalUISlider;
 class SPersonalUITextInput;
@@ -155,6 +156,11 @@ public:
 	// The pieces (tests and the console).
 	TSharedPtr<SPersonalUIPxCanvas> GetCanvas() const { return Canvas; }
 	TSharedPtr<SPersonalUIScrollBox> GetScrollBox() const { return ScrollBox; }
+	/** Plan 54: Chat's table (its head stays in place), and a row's name as shown (cut with an ellipsis when too long). */
+	TSharedPtr<SPersonalUIHeadTable> GetHeadTable() const { return HeadTable; }
+	FString GetRowText(const FString& Key) const { const FString* T = RowTexts.Find(Key); return T ? *T : FString(); }
+	/** Plan 54: a row's name in the body text, cut with an ellipsis to a width in pixels at a step (whole when it fits). */
+	static FString FitRowName(const FString& Text, int32 WidthPx, int32 Step);
 	TSharedPtr<SPersonalUIButton> GetButton(const FString& Label) const;
 	const TArray<FString>& GetButtonLabels() const { return ButtonLabels; }
 	const TArray<FString>& GetHeadingTexts() const { return HeadingTexts; }
@@ -267,6 +273,8 @@ private:
 	int32 HeightLayouts = 0;
 	TSharedPtr<SPersonalUIPxCanvas> Canvas;
 	TSharedPtr<SPersonalUIScrollBox> ScrollBox;
+	TSharedPtr<SPersonalUIHeadTable> HeadTable;
+	TMap<FString, FString> RowTexts;
 	TMap<FString, TSharedPtr<SPersonalUIButton>> Buttons;
 	TArray<FString> ButtonLabels;
 	TArray<TSharedPtr<SPersonalUIHeading>> Headings;

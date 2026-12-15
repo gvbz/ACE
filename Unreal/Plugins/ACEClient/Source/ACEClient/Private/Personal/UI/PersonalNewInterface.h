@@ -671,6 +671,11 @@ public:
 	static TConstArrayView<FACEChatDisplayLine> ChatLines(const UACEUIGameplayBinder* Binder, int32 Window);
 	/** The lines a chat window keeps (MaxChatLines, 120). */
 	static int32 ChatLineCap();
+	/**
+	 * Plan 54: the windows (bit 0 the main window, 1 to 4 the chat windows) whose chat filters hide a line, from his HandleChatMessage,
+	 * once per line; 0 with the new interface off or every filter box ticked (PersonalUIChatFilters.cpp).
+	 */
+	static uint8 ChatFilterHidden(const class UACEPluginSubsystem* Plugins, const FString& Text, const FString& Sender, int32 ChatType);
 	/** The destination typed text goes to (ChatSendChannel, 0 to 13), and his step that sets it (SetChatSendChannel, with his rules). */
 	static int32 ChatChannel(const UACEUIGameplayBinder* Binder);
 	static void SetChatChannel(UACEUIGameplayBinder* Binder, int32 Channel);

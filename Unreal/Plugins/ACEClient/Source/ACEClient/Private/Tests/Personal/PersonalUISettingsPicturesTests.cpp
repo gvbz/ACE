@@ -358,6 +358,26 @@ bool FPersonalUISettingsPicturesTest::RunTest(const FString& Parameters)
 			const FPicture Client = Crop(Picture, FIntRect(Origin, WindowRect.Max + FIntPoint(M, M)));
 			const FString Base = Out / FString::Printf(TEXT("%d/%s"), Step, Shot.Name);
 			SavePng(Base + TEXT(".png"), Client);
+			if (Shot.Page == EPersonalUISettingsPage::Chat)
+			{
+				// Plan 54: the filter rows under the channels, the head in place, the box columns moved left by the bar. The palette's
+				// rectangles show the table before it; the page is compared whole with its picture at every step, at the top of the list
+				// and scrolled to its last row (Settings_Chat_Scrolled).
+				PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Shot.Name, Client, Base);
+				for (const TSharedRef<SPersonalUISettingsPage>& Each : PersonalUISettings::Pages())
+				{
+					if (Each->GetWindowId() == Id && Each->GetScrollBox())
+					{
+						Each->GetScrollBox()->SetOffsetPx(Each->GetScrollBox()->MaxOffsetPx());
+					}
+				}
+				Render(Root, Screen);
+				const FPicture Scrolled = Crop(Render(Root, Screen), FIntRect(Origin, WindowRect.Max + FIntPoint(M, M)));
+				const FString ScrolledBase = Out / FString::Printf(TEXT("%d/Settings_Chat_Scrolled"), Step);
+				SavePng(ScrolledBase + TEXT(".png"), Scrolled);
+				PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, TEXT("Settings_Chat_Scrolled"), Scrolled, ScrolledBase);
+				continue;
+			}
 			if (PersonalUIWholePicture::Compared(Step))
 			{
 				PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Shot.Name, Client, Base);
