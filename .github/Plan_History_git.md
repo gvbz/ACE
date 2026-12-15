@@ -1,4 +1,4 @@
-# Plan history (gvbz with the Development Dashboard, Fog Colors by Weather, Smooth light direction and the new interface, plus the macOS build, client v179, 2026.12.09.179)
+# Plan history (gvbz with the Development Dashboard, Fog Colors by Weather, Smooth light direction and the new interface, plus the macOS build, client v184, 2026.12.15.184)
 
 How each change in this fork was built: files, settings, how it works, tests, measurements, what it depends on in Thwargle's client, and what is still open. One section per change, oldest first, then an idea that was tried and dropped. Screenshots of each change, on and off, are in [Comparisons.md](Comparisons.md).
 
