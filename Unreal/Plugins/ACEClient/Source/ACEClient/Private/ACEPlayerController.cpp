@@ -331,6 +331,7 @@ void AACEPlayerController::EnsureDatIntroCanvas()
 
 void AACEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	PersonalCamera::Flush();
 	UpdateDesktopWorldView(false);
 	CloseClientHelp();
 	UpdateObjectHighlights(false);
@@ -846,6 +847,13 @@ bool AACEPlayerController::InputKey(const FInputKeyEventArgs& Params)
   if(auto* Deck=GetGameInstance()->GetSubsystem<UACEActionDeckSubsystem>())
    if(Deck->HandleKey(Chord,Params.Event==IE_Repeat)||Deck->ReservesKey(Chord))return true;
  if(Params.Event==IE_Pressed)MovementKeyPressOrder.Add(Params.Key,++MovementKeySequence);
+ if(Params.Event==IE_Pressed && !ACEInputBindings::IsEditing() && ACEInputBindings::Matches(ACEInputBindings::Action(TEXT("ToggleWorldView")),Chord,this)
+  && Client && Client->GetSessionState()==EACESessionState::InWorld && !IsVRActive() && !IsMobileActive()
+  && !(DatGameplayBinder && DatGameplayBinder->IsChatEntryFocused()) && !(GameHUDWidget && GameHUDWidget->IsChatEntryFocused()))
+ {
+  if(auto* Plugins=GetGameInstance()->GetSubsystem<UACEPluginSubsystem>())Plugins->ToggleWorldView();
+  return true;
+ }
  if(Params.Event==IE_Pressed && ACEInputBindings::Matches(ACEInputBindings::Action(TEXT("ToggleUCM")),Chord,this)
   && !ACEInputBindings::IsEditing() && Client && Client->GetSessionState()==EACESessionState::InWorld
   && !(DatGameplayBinder && DatGameplayBinder->IsChatEntryFocused()) && !(GameHUDWidget && GameHUDWidget->IsChatEntryFocused()))
@@ -1590,15 +1598,19 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 	}
 
 	bool bPluginDrivingMovement=false;
+	TOptional<float> DecalTurnBearing;
 	bool bPluginFastBuffMovement=false;
 	if (auto* Plugins = GetGameInstance()->GetSubsystem<UACEPluginSubsystem>())
     {
         const FVector Facing = bVR ? VR->GetBodyForward() : (GetPawn() ? GetPawn()->GetActorForwardVector() : FVector::ForwardVector);
         bPluginFastBuffMovement=Plugins->IsFastBuffMovementActive();
-        Plugins->ApplyMovement(this, F, R, T, bManualKeys || bSpaceDown,
-            (!bVR && bChatFocused) || (bVR && VR->IsMovementBlocked()) || bJumpAirborne || bServerMoveToActive || ReadingMovementSequence!=0, bVR, Facing,
+        const bool bPluginMovementBlocked=(!bVR && bChatFocused) || (bVR && VR->IsMovementBlocked()) || bJumpAirborne || bServerMoveToActive || ReadingMovementSequence!=0;
+        Plugins->ApplyMovement(this, F, R, T, bManualKeys || bSpaceDown, bPluginMovementBlocked, bVR, Facing,
             Client->GetLocomotionSpeed(bRunning) * GetLocalCreatureScale() * WorldScale * DeltaTime);
         bPluginDrivingMovement=Plugins->IsDrivingMovement();
+#if PLATFORM_WINDOWS
+        bPluginDrivingMovement|=Plugins->ApplyDecalMovement(bManualKeys || bSpaceDown,bPluginMovementBlocked || bVR,F,R,T,bRunning,DecalTurnBearing);
+#endif
     }
 
     if(bPluginJumpQueued)
@@ -1681,6 +1693,11 @@ void AACEPlayerController::PlayerTick(float DeltaTime)
 	// Mouse commands explicitly apply HoldRun; keyboard commands inherit the
 	// current hold key. The same raw speed drives prediction and the packet.
 	const float TurnRateDegPerSec=FMath::RadiansToDegrees(1.5f)*((bMouseFacing||bRunning)?1.5f:1.f);
+	if (DecalTurnBearing.IsSet())
+	{
+		const FACEPosition& Pose = bHavePredictedPose ? PredictedPose : Client->GetPlayerPosition();
+		T = ACERetailTurn::LimitKeyTurn(T, Pose.GetAceHeadingDegrees(), *DecalTurnBearing, TurnRateDegPerSec * DeltaTime);
+	}
 	const float ReportedTurn = bMouseTurnSend
 		? FMath::Clamp(PendingMouseTurnDegrees / FMath::Max(TurnRateDegPerSec*DeltaTime, KINDA_SMALL_NUMBER),-1.5f,1.5f) : T;
 	MouseTurnReportSeconds += DeltaTime;
@@ -4563,6 +4580,9 @@ void AACEPlayerController::StepCameraZoom(USpringArmComponent* Boom, bool bClose
 			|| (!bCloser && Next > PersonalCamera::MaxArmLength(Boom->GetRelativeRotation(),ScaleCm))) break; // personal: camera
 		UserCameraArmLength=Next;
 	}
+	// Record wheel, keyboard and mobile pinch changes immediately in memory;
+	// disk writes are delayed until input settles or the player logs out.
+	PersonalCamera::Update(Boom, UserCameraArmLength, ScaleCm, false, 0.f);
 }
 
 bool AACEPlayerController::IsUseMouseTurning() const
@@ -5738,7 +5758,7 @@ void AACEPlayerController::BeginWorldTransition(const TCHAR* Reason, bool bPlayE
 		DatGameplayBinder->CancelPointerGestures();
 		DatGameplayBinder->CancelPendingUseWith();
 		DatGameplayBinder->CancelCombatAttack();
-		DatGameplayBinder->ShowTransientInfo(TEXT("In Portal Space - Please Wait..."));
+		DatGameplayBinder->PostInventorySystemMessage(TEXT("In Portal Space - Please Wait..."));
 	}
 	if (FSlateApplication::IsInitialized()) FSlateApplication::Get().ReleaseAllPointerCapture();
 	ApplyInWorldInputMode();
@@ -6494,7 +6514,7 @@ void AACEPlayerController::TickWorldTransition()
 	if (bGameplayUiAssetsReady && !DatGameplayBinder && !GameHUDWidget)
 	{
 		ShowGameHUD();
-		if (DatGameplayBinder) DatGameplayBinder->ShowTransientInfo(TEXT("In Portal Space - Please Wait..."));
+		if (DatGameplayBinder) DatGameplayBinder->PostInventorySystemMessage(TEXT("In Portal Space - Please Wait..."));
 	}
 
 	if (bWorldRevealActive)
@@ -7400,6 +7420,7 @@ void AACEPlayerController::HandleCharacterList(const TArray<FACECharacterInfo>& 
 
 void AACEPlayerController::HandleSessionStateChanged(EACESessionState NewState)
 {
+	if (NewState != EACESessionState::InWorld) PersonalCamera::Flush();
 	// A saved FPS preference belongs to the gameplay HUD, not the login/lobby.
 	if (NewState != EACESessionState::InWorld) UpdateFrameRateOverlay();
 	if (NewState == EACESessionState::Connecting) WorldEntryFailureReason.Reset();
@@ -7409,6 +7430,7 @@ void AACEPlayerController::HandleSessionStateChanged(EACESessionState NewState)
 		|| NewState == EACESessionState::CharacterSelect
 		|| NewState == EACESessionState::AwaitCharacterList)
 	{
+		bCameraDefaultsCaptured = false;
 		bPendingEnterWorldTransition = false;
 		bDestinationStreamingStarted = false;
 		if (bEnterWorldLoading || bWorldRevealActive || bLogOffPresentationActive)

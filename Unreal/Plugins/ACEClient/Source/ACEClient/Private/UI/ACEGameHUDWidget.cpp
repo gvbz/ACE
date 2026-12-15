@@ -3515,7 +3515,7 @@ void UACEGameHUDWidget::ActivateHotbarSlot(int32 SlotIndex)
 		return;
 	}
 
-	const int32 ObjectGuid = Client->GetShortcutObject(SlotIndex);
+	const int32 ObjectGuid = Client->GetCarriedShortcutObject(SlotIndex);
 	if (ObjectGuid == 0)
 	{
 		return;
@@ -3524,7 +3524,6 @@ void UACEGameHUDWidget::ActivateHotbarSlot(int32 SlotIndex)
 	FACEWorldObject Obj;
 	if (!Client->GetWorldObject(ObjectGuid, Obj))
 	{
-		Client->SendUseItem(ObjectGuid);
 		return;
 	}
 	Client->SelectObject(ObjectGuid);
@@ -4198,7 +4197,7 @@ void UACEGameHUDWidget::AppendChatLine(const FString& Line, const FLinearColor& 
 		return;
 	}
 	UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UACERetailTextBlock::StaticClass());
-	Text->SetText(FText::FromString(Line));
+	Text->SetText(FText::FromString(ACERetailChat::DisplayText(Line)));
 	Text->SetColorAndOpacity(FSlateColor(Color));
 	Text->SetAutoWrapText(true);
 	FSlateFontInfo Font = Text->GetFont();
@@ -4259,7 +4258,7 @@ void UACEGameHUDWidget::HandleChatMessage(const FString& Text, const FString& Se
 		}
 	}
 
-	if (ChatType == ACEChatMessageType::Tell || ChatType == ACEChatMessageType::OutgoingTell)
+	if (ChatType == ACEChatMessageType::Tell || ChatType == ACEChatMessageType::AdminTell || ChatType == ACEChatMessageType::OutgoingTell)
 	{
 		AppendChatLine(FString::Printf(TEXT("%s tells you, \"%s\""), *Sender, *Text), Color);
 		return;

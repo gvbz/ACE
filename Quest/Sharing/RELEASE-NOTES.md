@@ -1,7 +1,8 @@
-# AC:Unreal / AC:VR v179
+# AC:Unreal / AC:VR v184
 
-Windows, PC VR, Linux, Quest and Android share version **2026.12.09.179**.
+Windows, PC VR, Linux, Quest and Android share version **2026.12.15.184**.
 
-- The portal from Coral Tunnels to Aerlinthe Island now finds the indoor landing floor beneath the outdoor terrain. This fixes a loading timeout that could disconnect players.
-- Rynthid Stones in Lugian Assault now visibly fall before they explode, making it easier to dodge them.
-- Cave-in rocks, Eggsploder eggs and other falling items now drop to the floor without blocking players. Fast drops check the full distance travelled each frame so they can land correctly even at low frame rates.
+- Press **Alt+H** on desktop to hide or restore the 3D world while UCM and Decal plugins keep running. Hidden mode caps rendering at 20 FPS and releases unused rendering resources. Rebind **Show / hide 3D world** in Keyboard Options under Camera, or click the on-screen reminder to restore the view. This replaces the UCM-specific checkbox.
+- Windows Decal dropdowns accept clicks beyond the plugin frame. The bridge supplies more complete item, container, equipment and appraisal data for vTank and Mag-Tools, including worn-gear mana and equipment export.
+- Weather and distance fog respond independently to their display options in Classic and enhanced rendering, including when using an imported AC2 sky.
+- Saved mobile touch preferences no longer make the desktop launcher open in mobile mode.
