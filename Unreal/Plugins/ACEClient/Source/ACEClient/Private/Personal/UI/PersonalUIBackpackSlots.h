@@ -65,6 +65,15 @@ public:
 	 * once a frame while the pointer is on it; empty: no tooltip there. A new text starts the delay again, as a new piece does.
 	 */
 	void AddTipSource(const TSharedPtr<SWidget>& Widget, TFunction<FString()> Text);
+	/**
+	 * Plan 56 (Hover Descriptions): the item a piece with a tooltip shows, and for a tip source the item where the pointer is. With the
+	 * option on, the item's card opens in place of the one-line tooltip, after the same rest and at the same place.
+	 */
+	void AddTipItem(const TSharedPtr<SWidget>& Widget, int32 Guid);
+	void AddTipItemSource(const TSharedPtr<SWidget>& Widget, TFunction<int32()> Guid);
+	int32 TipItemFor(const TSharedPtr<SWidget>& Widget) const;
+	/** The tooltip, or the item's card (Guid not 0, the option on), for a pointer. */
+	void OpenTipOrCard(const FString& Text, int32 Guid, FVector2D Pointer);
 	FString TipFor(const TSharedPtr<SWidget>& Widget) const;
 	/** Opens a piece's tooltip now, below its bottom left. False when it has none. */
 	bool ShowTipFor(const TSharedPtr<SWidget>& Widget);
@@ -77,6 +86,8 @@ public:
 private:
 	TArray<TPair<TWeakPtr<SWidget>, FString>> Tips;
 	TArray<TPair<TWeakPtr<SWidget>, TFunction<FString()>>> TipSources;
+	TArray<TPair<TWeakPtr<SWidget>, int32>> TipItems;
+	TArray<TPair<TWeakPtr<SWidget>, TFunction<int32()>>> TipItemSources;
 	TWeakPtr<SWidget> TipWidget;
 	/** The text of the piece the pointer rests on (a tip source's text changes on the same widget). */
 	FString TipText;

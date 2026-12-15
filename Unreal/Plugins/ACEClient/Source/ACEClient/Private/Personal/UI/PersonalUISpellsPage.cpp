@@ -387,6 +387,25 @@ void SPersonalUISpellsPage::Tick(const FGeometry& AllottedGeometry, const double
 		{
 			RevealSpell(Spell);
 		}
+		// Plan 56 (Hover Descriptions): the pointer resting on a spell's row shows that spell's card (the rows have no tooltip of their own).
+		// The row is looked for when the pointer has moved or the list has changed or scrolled, not at each tick.
+		const uint32 Revision = HashCombine(RowsRevision, GetTypeHash(ScrollBox ? FMath::RoundToInt(ScrollBox->GetOffsetPx()) : 0));
+		const FVector2D Pointer = FSlateApplication::IsInitialized() ? FVector2D(FSlateApplication::Get().GetCursorPos()) : FVector2D::ZeroVector;
+		const int32 Over = RowUnder.Get(Pointer, Revision, [this]
+		{
+			if (ScrollBox && ScrollBox->IsHovered())
+			{
+				for (int32 I = 0; I < SpellRows.Num() && I < RowIds.Num(); ++I)
+				{
+					if (SpellRows[I] && SpellRows[I]->IsHovered())
+					{
+						return RowIds[I];
+					}
+				}
+			}
+			return 0;
+		});
+		RowRest.Tick(MenuAnchor, Over, InCurrentTime);
 	}
 }
 
@@ -510,6 +529,7 @@ void SPersonalUISpellsPage::BuildSpellList()
 	}
 	SpellRows.Reset();
 	RowIds.Reset();
+	++RowsRevision;
 	BuiltSpells.Reset();
 	for (const FPersonalUISpell& Spell : Shown.Spells)
 	{

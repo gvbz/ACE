@@ -222,6 +222,7 @@ public:
 		, _Icon(nullptr)
 		, _IconUnder(nullptr)
 		, _Count(0)
+		, _HoverItem(0)
 		, _bSelected(false)
 		, _bProtected(false)
 		, _bDropTarget(false)
@@ -240,6 +241,8 @@ public:
 		/** The tooltip on hover; empty: none. */
 		SLATE_ARGUMENT(FText, TooltipTitle)
 		SLATE_ARGUMENT(TArray<FPersonalUITipLine>, TooltipLines)
+		/** Plan 56: the item the slot shows (0: none). With Hover Descriptions on, its card opens in place of the tooltip. */
+		SLATE_ARGUMENT(int32, HoverItem)
 		SLATE_EVENT(FSimpleDelegate, OnClicked)
 		SLATE_EVENT(FSimpleDelegate, OnDragStarted)
 		/** A right click released over it, at this point in desktop pixels. */
@@ -310,6 +313,7 @@ private:
 	TAttribute<bool> bDropTarget;
 	FText TooltipTitle;
 	TArray<FPersonalUITipLine> TooltipLines;
+	int32 HoverItem = 0;
 	FSimpleDelegate OnDragStarted;
 	FOnPersonalUIPoint OnRightClicked;
 	TSharedPtr<SPersonalUIPopupAnchor> Anchor;

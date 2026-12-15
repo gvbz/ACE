@@ -102,6 +102,27 @@ namespace PersonalUIItemDbStoreData
 		{
 			W.WriteValue(TEXT("inscription"), D.Inscription);
 		}
+		// Plan 56: written only when set, so details from before stay as they were until appraised again.
+		if (D.Format != 0)
+		{
+			W.WriteValue(TEXT("format"), D.Format);
+		}
+		if (D.Nether >= 0.0)
+		{
+			W.WriteValue(TEXT("nether"), D.Nether);
+		}
+		if (D.Raised[0] || D.Raised[1] || D.Raised[2])
+		{
+			W.WriteArrayStart(TEXT("raised"));
+			for (const uint32 R : D.Raised) W.WriteValue(int64(R));
+			W.WriteArrayEnd();
+		}
+		if (!D.EnchantSpells.IsEmpty())
+		{
+			W.WriteArrayStart(TEXT("enchantSpells"));
+			for (const int32 Id : D.EnchantSpells) W.WriteValue(Id);
+			W.WriteArrayEnd();
+		}
 		W.WriteObjectEnd();
 	}
 
@@ -199,6 +220,19 @@ namespace PersonalUIItemDbStoreData
 			D->WeaponMaxVelocity = (*Weapon)->GetNumberField(TEXT("maxVelocity"));
 		}
 		O->TryGetStringField(TEXT("inscription"), D->Inscription);
+		D->Format = int32(Int64Of(O, TEXT("format")));
+		if (!O->TryGetNumberField(TEXT("nether"), D->Nether))
+		{
+			D->Nether = -1.0;
+		}
+		if (O->TryGetArrayField(TEXT("raised"), List))
+		{
+			for (int32 I = 0; I < 3 && I < List->Num(); ++I) D->Raised[I] = uint32(int64((*List)[I]->AsNumber()));
+		}
+		if (O->TryGetArrayField(TEXT("enchantSpells"), List))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *List) D->EnchantSpells.Add(int32(V->AsNumber()));
+		}
 		return D;
 	}
 
@@ -248,6 +282,12 @@ namespace PersonalUIItemDbStoreData
 			{
 				It.bStale = true;
 			}
+			// Plan 56: details from before the nether protection, the enchantment words and the enchantment marks were kept are
+			// appraised once more, at the queue's pace (the old details stay until then).
+			if (It.Details && !It.Details->HasHoverData())
+			{
+				It.bStale = true;
+			}
 		}
 		return true;
 	}
@@ -293,7 +333,8 @@ bool FDetails::operator==(const FDetails& Other) const
 		&& Strings.OrderIndependentCompareEqual(Other.Strings) && Spells == Other.Spells && SpellNames == Other.SpellNames
 		&& ArmorLevels == Other.ArmorLevels && FMemory::Memcmp(Ratings, Other.Ratings, sizeof(Ratings)) == 0 && bWeapon == Other.bWeapon
 		&& WeaponSkill == Other.WeaponSkill && WeaponDamageMod == Other.WeaponDamageMod && WeaponLength == Other.WeaponLength
-		&& WeaponMaxVelocity == Other.WeaponMaxVelocity && Inscription == Other.Inscription;
+		&& WeaponMaxVelocity == Other.WeaponMaxVelocity && Inscription == Other.Inscription && Format == Other.Format && Nether == Other.Nether
+		&& FMemory::Memcmp(Raised, Other.Raised, sizeof(Raised)) == 0 && EnchantSpells == Other.EnchantSpells;
 }
 
 TSharedRef<const FDetails> DetailsOf(const FACEAppraisalInfo& Info, TFunctionRef<FString(int32 SpellId)> SpellName)
@@ -326,6 +367,19 @@ TSharedRef<const FDetails> DetailsOf(const FACEAppraisalInfo& Info, TFunctionRef
 	D->WeaponLength = Info.WeaponLength;
 	D->WeaponMaxVelocity = Info.WeaponMaxVelocity;
 	D->Inscription = Info.Inscription;
+	// Plan 56: the nether protection (the wire's seventh), the three enchantment words, and the spells cast on the item.
+	D->Format = DetailsFormat;
+	D->Nether = Info.ArmorResistances.IsValidIndex(6) ? double(Info.ArmorResistances[6]) : -1.0;
+	D->Raised[0] = uint32(Info.ArmorEnchantments);
+	D->Raised[1] = uint32(Info.WeaponEnchantments);
+	D->Raised[2] = uint32(Info.ResistanceEnchantments);
+	for (const int32 Entry : Info.SpellBookEntries)
+	{
+		if ((uint32(Entry) & 0x80000000u) != 0)
+		{
+			D->EnchantSpells.AddUnique(int32(uint32(Entry) & 0x7FFFFFFFu));
+		}
+	}
 	// Plan 43: the weapon profile and the armor's protections also under Decal's keys, as the client gives them to plugins
 	// (ACEPluginAutomation.cpp) and as Virindi saved them, so the Global Inventory rules read live and imported items alike.
 	if (Info.bHasWeaponProfile)
@@ -509,9 +563,9 @@ bool FromJson(const FString& Text, FCharacter& Out, FString& OutError)
 		return false;
 	}
 	const int64 Version = PersonalUIItemDbStoreData::Int64Of(Root, TEXT("version"));
-	if (Version != FileVersion)
+	if (Version < OldestFileVersion || Version > FileVersion)
 	{
-		OutError = FString::Printf(TEXT("version %lld, not %d"), Version, FileVersion);
+		OutError = FString::Printf(TEXT("version %lld, not %d to %d"), Version, OldestFileVersion, FileVersion);
 		return false;
 	}
 	Out = FCharacter();

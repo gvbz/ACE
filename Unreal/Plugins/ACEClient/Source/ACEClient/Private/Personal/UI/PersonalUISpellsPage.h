@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Personal/UI/PersonalUIHoverCardLive.h"
 #include "Personal/UI/PersonalUILists.h"
 #include "Personal/UI/PersonalUIMenus.h"
 #include "Personal/UI/PersonalUIPageArea.h"
@@ -93,6 +94,8 @@ public:
 	/** The selected spell (the first shown when none is selected yet; 0 with an empty list). */
 	int32 GetSelectedSpell() const;
 	const TArray<TSharedPtr<SPersonalUISpellRow>>& GetSpellRows() const { return SpellRows; }
+	/** Plan 56: how often the row under the pointer was looked for (tests). */
+	int32 GetRowFinds() const { return RowUnder.Finds; }
 	TSharedPtr<SPersonalUISpellRow> GetSpellRow(int32 SpellId) const;
 	/** The five school check boxes (page order: Creature, Item, Life, War, Void) and the eight level check boxes. */
 	const TArray<TSharedPtr<SPersonalUICheck>>& GetSchoolChecks() const { return SchoolChecks; }
@@ -220,6 +223,10 @@ private:
 	double ToggleTipSince = 0.0;
 	bool bToggleHovered = false;
 	bool bToggleTipOpen = false;
+	/** Plan 56: the rest on a spell's row, for its card. The row under the pointer is looked for when the pointer or the list moved. */
+	PersonalUIHoverCard::FRowRest RowRest;
+	PersonalUIHoverCard::FRowUnder RowUnder;
+	uint32 RowsRevision = 0;
 	TSharedPtr<SPersonalUIHeading> RightHeading;
 	/** The page's height in css px (the window's inside less its tab rows). */
 	float PageHeightCss = 614.f;

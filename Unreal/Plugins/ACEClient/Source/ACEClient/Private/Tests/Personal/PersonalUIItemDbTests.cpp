@@ -83,6 +83,11 @@ namespace PersonalUIItemDbTests
 		D->WeaponLength = 1.5;
 		D->WeaponMaxVelocity = 0.0;
 		D->Inscription = TEXT("Line one\nLine two");
+		// Plan 56: details as made now (details from before are appraised once more; PersonalUIHoverCardTests has those).
+		D->Format = DetailsFormat;
+		D->Nether = 0.75;
+		D->Raised[0] = 0x00010001u;
+		D->EnchantSpells = {1483};
 		return D;
 	}
 }
@@ -121,7 +126,8 @@ bool FPersonalUIItemDbStoreTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("file in Root/<server>/<character>.json"), Path.EndsWith(TEXT("/ace-test/Gvbz.json")) && IFileManager::Get().FileExists(*Path));
 	FString Text;
 	FFileHelper::LoadFileToString(Text, *Path);
-	TestTrue(TEXT("the version number at the top"), Text.StartsWith(TEXT("{\"version\":1,")));
+	// Plan 56: version 2 (the nether protection, the enchantment words and marks).
+	TestTrue(TEXT("the version number at the top"), Text.StartsWith(TEXT("{\"version\":2,")));
 
 	FCharacter Back;
 	FString Error;

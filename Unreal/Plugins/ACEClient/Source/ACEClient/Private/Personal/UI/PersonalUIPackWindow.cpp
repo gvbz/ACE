@@ -421,6 +421,7 @@ void SPersonalUIPackWindow::BuildSlot(int32 Slot)
 		const FPersonalUIBackpackItem& Item = ShownPack.Items[Slot];
 		Widget = Host->MakeSlot(EPersonalUISlotKind::Filled, Host->IconsFor(Item), Item.Count, Item.Guid, Target, true, false);
 		Host->AddTip(Widget, Item.Tip);
+		Host->AddTipItem(Widget, Item.Guid);
 	}
 	else
 	{

@@ -927,6 +927,19 @@ Added 2026-12-15.
 
 Tests: `PersonalUINearbyTests.cpp`, `PersonalUIFindTargetTests.cpp`.
 
+### Hover Descriptions
+
+Added 2026-12-15.
+
+- `Hover Descriptions` (Settings, Config, on by default) replaces the small tooltip on items and spells of the new interface with one card: what the item is for, protections, ratings, properties, tags, spells with the mana bar, needs (green when met, red when not), enchantments, value and burden.
+- The card is 351 px wide at 100 %, with the thin brown border and rows at the size of regular text. A value raised by an enchantment is green. Ratings sit in cells a quarter of the row wide (`Dmg`, `Dmg Res`, `Crit Dmg`, `CDR`). Ratings and properties a server puts only in an item's text are shown in their sections.
+- Holding Shift keeps the card: a spell row opens that spell's card beside it, and the `Enchantments` line opens the list with each enchantment's effect. Near the right edge of the screen it opens at the left.
+- The item database keeps nether protection, which values an enchantment raised and which spells are enchantments.
+- An item not yet known shows a short card and is appraised once, quietly.
+- Macro and function slots keep their tooltips.
+
+Tests: `PersonalUIHoverCardTests.cpp`, `PersonalUIItemDbTests.cpp`.
+
 ### Files
 
 - Own code: `Private/Personal/UI/` (343 files), tests `Private/Tests/Personal/PersonalUI*Tests.cpp` (64 files), art, fonts and layout data `Data/Personal/UI`, the atlas places `Data/Personal/Atlas`.

@@ -1028,6 +1028,7 @@ void SPersonalUILoot::Build()
 			if (Guid)
 			{
 				Args.TooltipTitle(FText::FromString(Item.Tip))
+					.HoverItem(Guid)
 					.bSelected_Lambda([Guid] { return PersonalUILoot::Selection().IsSelected(Guid); })
 					.OnPressed(FOnPersonalUIPoint::CreateLambda([Guid](FVector2D)
 					{

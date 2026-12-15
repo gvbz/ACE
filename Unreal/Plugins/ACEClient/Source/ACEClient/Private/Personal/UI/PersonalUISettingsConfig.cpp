@@ -1,5 +1,6 @@
 #include "Personal/UI/PersonalUISettingsConfig.h"
 #include "Personal/UI/PersonalCombatText.h"
+#include "Personal/UI/PersonalUIHoverCardLive.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIFilePicker.h"
 #include "Personal/UI/PersonalUIScale.h"
@@ -771,6 +772,8 @@ void Defaults(const TCHAR* Source)
 		PersonalCombatText::SetOn(false, Source);
 		++Set;
 	}
+	// Plan 56: Hover Descriptions on.
+	Set += PersonalUIHoverCard::SetDefault() ? 1 : 0;
 	// Interface v179 fixes: the five AC2 artwork options off, as his DefaultsVideo (also one not available now).
 	for (const TCHAR* Key : ArtworkKeys)
 	{

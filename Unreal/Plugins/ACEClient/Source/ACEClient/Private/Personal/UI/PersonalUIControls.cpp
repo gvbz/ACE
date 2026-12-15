@@ -293,8 +293,12 @@ namespace PersonalUIControlsData
 	public:
 		virtual void Tick(float, FSlateApplication&, TSharedRef<ICursor>) override {}
 		virtual bool HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent& Event) override;
+		virtual bool HandleKeyDownEvent(FSlateApplication&, const FKeyEvent& Event) override;
+		virtual bool HandleKeyUpEvent(FSlateApplication&, const FKeyEvent& Event) override;
 		virtual const TCHAR* GetDebugName() const override { return TEXT("PersonalUIControls"); }
 	};
+
+	TMap<FName, TFunction<void(const FKey&, bool)>> KeyListeners;
 
 	TArray<TWeakPtr<SPersonalUISelect>> OpenSelects;
 	TArray<TWeakPtr<SPersonalUITextInput>> Inputs;
@@ -322,6 +326,36 @@ namespace PersonalUIControlsData
 	bool FInput::HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent& Event)
 	{
 		PersonalUIControls::HandlePressAt(Event.GetScreenSpacePosition());
+		return false;
+	}
+
+	void TellKey(const FKey& Key, bool bDown)
+	{
+		// A copy: a listener may set another.
+		for (const TPair<FName, TFunction<void(const FKey&, bool)>>& Listener : TMap<FName, TFunction<void(const FKey&, bool)>>(KeyListeners))
+		{
+			if (Listener.Value)
+			{
+				Listener.Value(Key, bDown);
+			}
+		}
+	}
+
+	bool FInput::HandleKeyDownEvent(FSlateApplication&, const FKeyEvent& Event)
+	{
+		if (!KeyListeners.IsEmpty() && !Event.IsRepeat())
+		{
+			TellKey(Event.GetKey(), true);
+		}
+		return false;
+	}
+
+	bool FInput::HandleKeyUpEvent(FSlateApplication&, const FKeyEvent& Event)
+	{
+		if (!KeyListeners.IsEmpty())
+		{
+			TellKey(Event.GetKey(), false);
+		}
 		return false;
 	}
 }
@@ -369,6 +403,12 @@ bool IsListInPlaceForTests()
 void AddPressListener(const TWeakPtr<SWidget>& Owner, TFunction<void(FVector2D)> OnPress)
 {
 	PersonalUIControlsData::PressListeners.Emplace(Owner, MoveTemp(OnPress));
+	PersonalUIControlsData::EnsureInput();
+}
+
+void SetKeyListener(FName Name, TFunction<void(const FKey& Key, bool bDown)> OnKey)
+{
+	PersonalUIControlsData::KeyListeners.Add(Name, MoveTemp(OnKey));
 	PersonalUIControlsData::EnsureInput();
 }
 }

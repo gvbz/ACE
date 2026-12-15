@@ -1,0 +1,4366 @@
+# Short effect lines of spells for the hover card: <spell id><tab><line>.
+# From the spell table of the test server's world database (6266 spells), 2026-12-14. A spell not listed shows the game's sentence.
+1	Strength +10
+2	Strength +10
+3	Strength -10
+4	Strength -10
+15	Melee Defense -10
+16	Melee Defense -10
+17	Melee Defense +10
+18	Melee Defense +10
+19	Fire damage taken -9%
+20	Fire damage taken -9%
+21	Fire damage taken +10%
+22	Fire damage taken +10%
+23	Natural armor +20
+24	Natural armor +20
+25	Natural armor -20
+26	Natural armor -20
+35	Damage +2
+36	Damage -2
+37	Slashing resistance +11.1%
+38	Slashing resistance -11.1%
+49	Weapon speed +10
+50	Weapon speed -10
+51	Armor value +20
+53	Stamina regeneration +10%
+54	Stamina regeneration +10%
+159	Health regeneration +10%
+160	Health regeneration +25%
+161	Health regeneration +40%
+162	Health regeneration +55%
+163	Health regeneration +70%
+164	Health regeneration +85%
+165	Health regeneration +10%
+166	Health regeneration +25%
+167	Health regeneration +40%
+168	Health regeneration +55%
+169	Health regeneration +70%
+170	Health regeneration +85%
+171	Health regeneration -9%
+172	Health regeneration -20%
+173	Health regeneration -29%
+174	Health regeneration -35%
+175	Health regeneration -41%
+176	Health regeneration -46%
+178	Health regeneration -9%
+179	Health regeneration -20%
+180	Health regeneration -29%
+181	Health regeneration -35%
+182	Health regeneration -41%
+183	Health regeneration -46%
+184	Stamina regeneration +25%
+185	Stamina regeneration +40%
+186	Stamina regeneration +55%
+187	Stamina regeneration +70%
+188	Stamina regeneration +85%
+189	Stamina regeneration +25%
+190	Stamina regeneration +40%
+191	Stamina regeneration +55%
+192	Stamina regeneration +70%
+193	Stamina regeneration +85%
+194	Stamina regeneration -9%
+195	Stamina regeneration -20%
+196	Stamina regeneration -29%
+197	Stamina regeneration -35%
+198	Stamina regeneration -41%
+199	Stamina regeneration -46%
+200	Stamina regeneration -9%
+201	Stamina regeneration -20%
+202	Stamina regeneration -29%
+203	Stamina regeneration -35%
+204	Stamina regeneration -41%
+205	Stamina regeneration -46%
+206	Mana regeneration +10%
+207	Mana regeneration +25%
+208	Mana regeneration +40%
+209	Mana regeneration +55%
+210	Mana regeneration +70%
+211	Mana regeneration +85%
+212	Mana regeneration +10%
+213	Mana regeneration +25%
+214	Mana regeneration +40%
+215	Mana regeneration +55%
+216	Mana regeneration +70%
+217	Mana regeneration +85%
+218	Mana regeneration -9%
+219	Mana regeneration -20%
+220	Mana regeneration -29%
+221	Mana regeneration -35%
+222	Mana regeneration -41%
+223	Mana regeneration -46%
+224	Mana regeneration -9%
+225	Mana regeneration -20%
+226	Mana regeneration -29%
+227	Mana regeneration -35%
+228	Mana regeneration -41%
+229	Mana regeneration -46%
+230	Melee Defense -15
+231	Melee Defense -20
+232	Melee Defense -25
+233	Melee Defense -30
+234	Melee Defense -35
+235	Melee Defense -15
+236	Melee Defense -20
+237	Melee Defense -25
+238	Melee Defense -30
+239	Melee Defense -35
+240	Melee Defense +15
+241	Melee Defense +20
+242	Melee Defense +25
+243	Melee Defense +30
+244	Melee Defense +35
+245	Melee Defense +15
+246	Melee Defense +20
+247	Melee Defense +25
+248	Melee Defense +30
+249	Melee Defense +35
+250	Missile Defense +10
+251	Missile Defense +15
+252	Missile Defense +20
+253	Missile Defense +25
+254	Missile Defense +30
+255	Missile Defense +35
+256	Missile Defense +10
+257	Missile Defense +15
+258	Missile Defense +20
+259	Missile Defense +25
+260	Missile Defense +30
+261	Missile Defense +35
+262	Missile Defense -10
+263	Missile Defense -15
+264	Missile Defense -20
+265	Missile Defense -25
+266	Missile Defense -30
+267	Missile Defense -35
+268	Magic Defense +10
+269	Magic Defense +15
+270	Magic Defense +20
+271	Magic Defense +25
+272	Magic Defense +30
+273	Magic Defense +35
+274	Magic Defense +10
+275	Magic Defense +15
+276	Magic Defense +20
+277	Magic Defense +25
+278	Magic Defense +30
+279	Magic Defense +35
+280	Magic Defense -10
+281	Magic Defense -15
+282	Magic Defense -20
+283	Magic Defense -25
+284	Magic Defense -30
+285	Magic Defense -35
+286	Magic Defense -10
+287	Magic Defense -15
+288	Magic Defense -20
+289	Magic Defense -25
+290	Magic Defense -30
+291	Magic Defense -35
+292	Light Weapons +10
+293	Light Weapons +15
+294	Light Weapons +20
+295	Light Weapons +25
+296	Light Weapons +30
+297	Light Weapons +35
+298	Light Weapons +10
+299	Light Weapons +15
+300	Light Weapons +20
+301	Light Weapons +25
+302	Light Weapons +30
+303	Light Weapons +35
+304	Light Weapons -10
+305	Light Weapons -15
+306	Light Weapons -20
+307	Light Weapons -25
+308	Light Weapons -30
+309	Light Weapons -35
+310	Light Weapons -10
+311	Light Weapons -15
+312	Light Weapons -20
+313	Light Weapons -25
+314	Light Weapons -30
+315	Light Weapons -35
+316	Finesse Weapons +10
+317	Finesse Weapons +15
+318	Finesse Weapons +20
+319	Finesse Weapons +25
+320	Finesse Weapons +30
+321	Finesse Weapons +35
+322	Finesse Weapons +10
+323	Finesse Weapons +15
+324	Finesse Weapons +20
+325	Finesse Weapons +25
+326	Finesse Weapons +30
+327	Finesse Weapons +35
+328	Finesse Weapons -10
+329	Finesse Weapons -15
+330	Finesse Weapons -20
+331	Finesse Weapons -25
+332	Finesse Weapons -30
+333	Finesse Weapons -35
+334	Finesse Weapons -10
+335	Finesse Weapons -15
+336	Finesse Weapons -20
+337	Finesse Weapons -25
+338	Finesse Weapons -30
+339	Finesse Weapons -35
+340	Light Weapons +10
+341	Light Weapons +15
+342	Light Weapons +20
+343	Light Weapons +25
+344	Light Weapons +30
+345	Light Weapons +35
+346	Light Weapons +10
+347	Light Weapons +15
+348	Light Weapons +20
+349	Light Weapons +25
+350	Light Weapons +30
+351	Light Weapons +35
+352	Light Weapons -10
+353	Light Weapons -15
+354	Light Weapons -20
+355	Light Weapons -25
+356	Light Weapons -30
+357	Light Weapons -35
+358	Light Weapons -10
+359	Light Weapons -15
+360	Light Weapons -20
+361	Light Weapons -25
+362	Light Weapons -30
+363	Light Weapons -35
+364	Light Weapons +10
+365	Light Weapons +15
+366	Light Weapons +20
+367	Light Weapons +25
+368	Light Weapons +30
+369	Light Weapons +35
+370	Light Weapons +10
+371	Light Weapons +15
+372	Light Weapons +20
+373	Light Weapons +25
+374	Light Weapons +30
+375	Light Weapons +35
+376	Light Weapons -10
+377	Light Weapons -15
+378	Light Weapons -20
+379	Light Weapons -25
+380	Light Weapons -30
+381	Light Weapons -35
+382	Light Weapons -10
+383	Light Weapons -15
+384	Light Weapons -20
+385	Light Weapons -25
+386	Light Weapons -30
+387	Light Weapons -35
+388	Light Weapons +10
+389	Light Weapons +15
+390	Light Weapons +20
+391	Light Weapons +25
+392	Light Weapons +30
+393	Light Weapons +35
+394	Light Weapons +10
+395	Light Weapons +15
+396	Light Weapons +20
+397	Light Weapons +25
+398	Light Weapons +30
+399	Light Weapons +35
+400	Light Weapons -10
+401	Light Weapons -15
+402	Light Weapons -20
+403	Light Weapons -25
+404	Light Weapons -30
+405	Light Weapons -35
+406	Light Weapons -10
+407	Light Weapons -15
+408	Light Weapons -20
+409	Light Weapons -25
+410	Light Weapons -30
+411	Light Weapons -35
+412	Heavy Weapons +10
+413	Heavy Weapons +15
+414	Heavy Weapons +20
+415	Heavy Weapons +25
+416	Heavy Weapons +30
+417	Heavy Weapons +35
+418	Heavy Weapons +10
+419	Heavy Weapons +15
+420	Heavy Weapons +20
+421	Heavy Weapons +25
+422	Heavy Weapons +30
+423	Heavy Weapons +35
+424	Heavy Weapons -10
+425	Heavy Weapons -15
+426	Heavy Weapons -20
+427	Heavy Weapons -25
+428	Heavy Weapons -30
+429	Heavy Weapons -35
+430	Heavy Weapons -10
+431	Heavy Weapons -15
+432	Heavy Weapons -20
+433	Heavy Weapons -25
+435	Heavy Weapons -30
+436	Heavy Weapons -35
+437	Light Weapons +10
+438	Light Weapons +15
+439	Light Weapons +20
+440	Light Weapons +25
+441	Light Weapons +30
+442	Light Weapons +35
+443	Light Weapons +10
+444	Light Weapons +15
+445	Light Weapons +20
+446	Light Weapons +25
+447	Light Weapons +30
+448	Light Weapons +35
+449	Light Weapons -10
+450	Light Weapons -15
+451	Light Weapons -20
+452	Light Weapons -25
+453	Light Weapons -30
+454	Light Weapons -35
+455	Light Weapons -10
+456	Light Weapons -15
+457	Light Weapons -20
+458	Light Weapons -25
+459	Light Weapons -30
+460	Light Weapons -35
+461	Missile Weapons +10
+462	Missile Weapons +15
+463	Missile Weapons +20
+464	Missile Weapons +25
+465	Missile Weapons +30
+466	Missile Weapons +35
+467	Missile Weapons +10
+468	Missile Weapons +15
+469	Missile Weapons +20
+470	Missile Weapons +25
+471	Missile Weapons +30
+472	Missile Weapons +35
+473	Missile Weapons -10
+474	Missile Weapons -15
+475	Missile Weapons -20
+476	Missile Weapons -25
+477	Missile Weapons -30
+478	Missile Weapons -35
+479	Missile Weapons -10
+480	Missile Weapons -15
+481	Missile Weapons -20
+482	Missile Weapons -25
+483	Missile Weapons -30
+484	Missile Weapons -35
+485	Missile Weapons +10
+486	Missile Weapons +15
+487	Missile Weapons +20
+488	Missile Weapons +25
+489	Missile Weapons +30
+490	Missile Weapons +35
+491	Missile Weapons +10
+492	Missile Weapons +15
+493	Missile Weapons +20
+494	Missile Weapons +25
+495	Missile Weapons +30
+496	Missile Weapons +35
+497	Missile Weapons -10
+498	Missile Weapons -15
+499	Missile Weapons -20
+500	Missile Weapons -25
+501	Missile Weapons -30
+502	Missile Weapons -35
+503	Missile Weapons -10
+504	Missile Weapons -15
+505	Missile Weapons -20
+506	Missile Weapons -25
+507	Missile Weapons -30
+508	Missile Weapons -35
+509	Acid damage taken -9%
+510	Acid damage taken -20%
+511	Acid damage taken -33%
+512	Acid damage taken -43%
+513	Acid damage taken -50%
+514	Acid damage taken -60%
+515	Acid damage taken -9%
+516	Acid damage taken -20%
+517	Acid damage taken -33%
+518	Acid damage taken -43%
+519	Acid damage taken -50%
+520	Acid damage taken -60%
+521	Acid damage taken +10%
+522	Acid damage taken +25%
+523	Acid damage taken +50%
+524	Acid damage taken +75%
+525	Acid damage taken +100%
+526	Acid damage taken +150%
+527	Acid damage taken +10%
+528	Acid damage taken +25%
+529	Acid damage taken +50%
+530	Acid damage taken +75%
+531	Acid damage taken +100%
+532	Acid damage taken +150%
+533	Missile Weapons +10
+534	Missile Weapons +15
+535	Missile Weapons +20
+536	Missile Weapons +25
+537	Missile Weapons +30
+538	Missile Weapons +35
+539	Missile Weapons +10
+540	Missile Weapons +15
+541	Missile Weapons +20
+542	Missile Weapons +25
+543	Missile Weapons +30
+544	Missile Weapons +35
+545	Missile Weapons -10
+546	Missile Weapons -15
+547	Missile Weapons -20
+548	Missile Weapons -25
+549	Missile Weapons -30
+550	Missile Weapons -35
+551	Missile Weapons -10
+552	Missile Weapons -15
+553	Missile Weapons -20
+554	Missile Weapons -25
+555	Missile Weapons -30
+556	Missile Weapons -35
+557	Creature Enchantment +10
+558	Creature Enchantment +15
+559	Creature Enchantment +20
+560	Creature Enchantment +25
+561	Creature Enchantment +30
+562	Creature Enchantment +35
+563	Creature Enchantment +10
+564	Creature Enchantment +15
+565	Creature Enchantment +20
+566	Creature Enchantment +25
+567	Creature Enchantment +30
+568	Creature Enchantment +35
+569	Creature Enchantment -10
+570	Creature Enchantment -15
+571	Creature Enchantment -20
+572	Creature Enchantment -25
+573	Creature Enchantment -30
+574	Creature Enchantment -35
+575	Creature Enchantment -10
+576	Creature Enchantment -15
+577	Creature Enchantment -20
+578	Creature Enchantment -25
+579	Creature Enchantment -30
+580	Creature Enchantment -35
+581	Item Enchantment +10
+582	Item Enchantment +15
+583	Item Enchantment +20
+584	Item Enchantment +25
+585	Item Enchantment +30
+586	Item Enchantment +35
+587	Item Enchantment +10
+588	Item Enchantment +15
+589	Item Enchantment +20
+590	Item Enchantment +25
+591	Item Enchantment +30
+592	Item Enchantment +35
+593	Item Enchantment -10
+594	Item Enchantment -15
+595	Item Enchantment -20
+596	Item Enchantment -25
+597	Item Enchantment -30
+598	Item Enchantment -35
+599	Item Enchantment -10
+600	Item Enchantment -15
+601	Item Enchantment -20
+602	Item Enchantment -25
+603	Item Enchantment -30
+604	Item Enchantment -35
+605	Life Magic +10
+606	Life Magic +15
+607	Life Magic +20
+608	Life Magic +25
+609	Life Magic +30
+610	Life Magic +35
+611	Life Magic +10
+612	Life Magic +15
+613	Life Magic +20
+614	Life Magic +25
+615	Life Magic +30
+616	Life Magic +35
+617	Life Magic -10
+618	Life Magic -15
+619	Life Magic -20
+620	Life Magic -25
+621	Life Magic -30
+622	Life Magic -35
+623	Life Magic -10
+624	Life Magic -15
+625	Life Magic -20
+626	Life Magic -25
+627	Life Magic -30
+628	Life Magic -35
+629	War Magic +10
+630	War Magic +15
+631	War Magic +20
+632	War Magic +25
+633	War Magic +30
+634	War Magic +35
+635	War Magic +10
+636	War Magic +15
+637	War Magic +20
+638	War Magic +25
+639	War Magic +30
+640	War Magic +35
+641	War Magic -10
+642	War Magic -15
+643	War Magic -20
+644	War Magic -25
+645	War Magic -30
+646	War Magic -35
+647	War Magic -10
+648	War Magic -15
+649	War Magic -20
+650	War Magic -25
+651	War Magic -30
+652	War Magic -35
+653	Mana Conversion +10
+654	Mana Conversion +15
+655	Mana Conversion +20
+656	Mana Conversion +25
+657	Mana Conversion +30
+658	Mana Conversion +35
+659	Mana Conversion +10
+660	Mana Conversion +15
+661	Mana Conversion +20
+662	Mana Conversion +25
+663	Mana Conversion +30
+664	Mana Conversion +35
+665	Mana Conversion -10
+667	Mana Conversion -15
+668	Mana Conversion -20
+669	Mana Conversion -25
+670	Mana Conversion -30
+671	Mana Conversion -35
+672	Mana Conversion -10
+673	Mana Conversion -15
+674	Mana Conversion -20
+675	Mana Conversion -25
+676	Mana Conversion -30
+677	Mana Conversion -35
+678	Arcane Lore +10
+679	Arcane Lore +15
+680	Arcane Lore +20
+681	Arcane Lore +25
+682	Arcane Lore +30
+683	Arcane Lore +35
+684	Arcane Lore +10
+685	Arcane Lore +15
+686	Arcane Lore +20
+687	Arcane Lore +25
+688	Arcane Lore +30
+689	Arcane Lore +35
+690	Arcane Lore -10
+691	Arcane Lore -15
+692	Arcane Lore -20
+693	Arcane Lore -25
+694	Arcane Lore -30
+695	Arcane Lore -35
+696	Arcane Lore -10
+697	Arcane Lore -15
+698	Arcane Lore -20
+699	Arcane Lore -25
+700	Arcane Lore -30
+701	Arcane Lore -35
+702	Armor Tinkering +10
+703	Armor Tinkering +15
+704	Armor Tinkering +20
+705	Armor Tinkering +25
+706	Armor Tinkering +30
+707	Armor Tinkering +35
+708	Armor Tinkering +10
+709	Armor Tinkering +15
+710	Armor Tinkering +20
+711	Armor Tinkering +25
+712	Armor Tinkering +30
+713	Armor Tinkering +35
+714	Armor Tinkering -10
+715	Armor Tinkering -15
+716	Armor Tinkering -20
+717	Armor Tinkering -25
+718	Armor Tinkering -30
+719	Armor Tinkering -35
+720	Armor Tinkering -10
+721	Armor Tinkering -15
+722	Armor Tinkering -20
+723	Armor Tinkering -25
+724	Armor Tinkering -30
+725	Armor Tinkering -35
+726	Item Tinkering +10
+727	Item Tinkering +15
+728	Item Tinkering +20
+729	Item Tinkering +25
+730	Item Tinkering +30
+731	Item Tinkering +35
+732	Item Tinkering +10
+733	Item Tinkering +15
+734	Item Tinkering +20
+735	Item Tinkering +25
+736	Item Tinkering +30
+737	Item Tinkering +35
+738	Item Tinkering -10
+739	Item Tinkering -15
+740	Item Tinkering -20
+741	Item Tinkering -25
+742	Item Tinkering -30
+743	Item Tinkering -35
+744	Item Tinkering -10
+745	Item Tinkering -15
+746	Item Tinkering -20
+747	Item Tinkering -25
+748	Item Tinkering -30
+749	Item Tinkering -35
+750	Magic Item Tinkering +10
+751	Magic Item Tinkering +15
+752	Magic Item Tinkering +20
+753	Magic Item Tinkering +25
+754	Magic Item Tinkering +30
+755	Magic Item Tinkering +35
+756	Magic Item Tinkering +10
+757	Magic Item Tinkering +15
+758	Magic Item Tinkering +20
+759	Magic Item Tinkering +25
+760	Magic Item Tinkering +30
+761	Magic Item Tinkering +35
+762	Magic Item Tinkering -10
+763	Magic Item Tinkering -15
+764	Magic Item Tinkering -20
+765	Magic Item Tinkering -25
+766	Magic Item Tinkering -30
+767	Magic Item Tinkering -35
+768	Magic Item Tinkering -10
+769	Magic Item Tinkering -15
+770	Magic Item Tinkering -20
+771	Magic Item Tinkering -25
+772	Magic Item Tinkering -30
+773	Magic Item Tinkering -35
+774	Weapon Tinkering +10
+775	Weapon Tinkering +15
+776	Weapon Tinkering +20
+777	Weapon Tinkering +25
+778	Weapon Tinkering +30
+779	Weapon Tinkering +35
+780	Weapon Tinkering +10
+781	Weapon Tinkering +15
+782	Weapon Tinkering +20
+783	Weapon Tinkering +25
+784	Weapon Tinkering +30
+785	Weapon Tinkering +35
+786	Weapon Tinkering -10
+787	Weapon Tinkering -15
+788	Weapon Tinkering -20
+789	Weapon Tinkering -25
+790	Weapon Tinkering -30
+791	Weapon Tinkering -35
+792	Weapon Tinkering -10
+793	Weapon Tinkering -15
+794	Weapon Tinkering -20
+795	Weapon Tinkering -25
+796	Weapon Tinkering -30
+797	Weapon Tinkering -35
+798	Assess Creature +10
+799	Assess Creature +15
+800	Assess Creature +20
+801	Assess Creature +25
+802	Assess Creature +30
+803	Assess Creature +35
+804	Assess Creature +10
+805	Assess Creature +15
+806	Assess Creature +20
+807	Assess Creature +25
+808	Assess Creature +30
+809	Assess Creature +35
+810	Fire damage taken -20%
+811	Assess Creature -10
+812	Assess Creature -15
+813	Assess Creature -20
+814	Assess Creature -25
+815	Assess Creature -30
+816	Assess Creature -35
+817	Assess Creature -10
+818	Assess Creature -15
+819	Assess Creature -20
+820	Assess Creature -25
+821	Assess Creature -30
+822	Assess Creature -35
+824	Assess Person +10
+825	Assess Person +15
+826	Assess Person +20
+827	Assess Person +25
+828	Assess Person +30
+829	Assess Person +35
+830	Assess Person +10
+831	Assess Person +15
+832	Assess Person +20
+833	Assess Person +25
+834	Assess Person +30
+835	Assess Person +35
+836	Fire damage taken -33%
+837	Assess Person -10
+838	Assess Person -15
+839	Assess Person -20
+840	Assess Person -25
+841	Assess Person -30
+842	Assess Person -35
+843	Assess Person -10
+844	Assess Person -15
+845	Assess Person -20
+846	Assess Person -25
+847	Assess Person -30
+848	Assess Person -35
+849	Fire damage taken -43%
+850	Deception +10
+851	Deception +15
+852	Deception +20
+853	Deception +25
+854	Deception +30
+855	Deception +35
+856	Deception +10
+857	Deception +15
+858	Deception +20
+859	Deception +25
+860	Deception +30
+861	Deception +35
+862	Deception -10
+863	Deception -15
+864	Deception -20
+865	Deception -25
+866	Deception -30
+867	Deception -35
+868	Deception -10
+869	Deception -15
+870	Deception -20
+871	Deception -25
+872	Deception -30
+873	Deception -35
+874	Healing +10
+875	Healing +15
+876	Healing +20
+877	Healing +25
+878	Healing +30
+879	Healing +35
+880	Healing +10
+881	Healing +15
+882	Healing +20
+883	Healing +25
+884	Healing +30
+885	Healing +35
+886	Healing -10
+887	Healing -15
+888	Healing -20
+889	Healing -25
+890	Healing -30
+891	Healing -35
+892	Healing -10
+893	Healing -15
+894	Healing -20
+895	Healing -25
+896	Healing -30
+897	Healing -35
+898	Leadership +10
+899	Leadership +15
+900	Leadership +20
+901	Leadership +25
+902	Leadership +30
+903	Leadership +35
+904	Leadership +10
+905	Leadership +15
+906	Leadership +20
+907	Leadership +25
+908	Leadership +30
+909	Leadership +35
+910	Leadership -10
+911	Leadership -15
+912	Leadership -20
+913	Leadership -25
+914	Leadership -30
+915	Leadership -35
+916	Leadership -10
+917	Leadership -15
+918	Leadership -20
+919	Leadership -25
+920	Leadership -30
+921	Leadership -35
+922	Lockpick +10
+923	Lockpick +15
+924	Lockpick +20
+925	Lockpick +25
+926	Lockpick +30
+927	Lockpick +35
+928	Lockpick +10
+929	Lockpick +15
+930	Lockpick +20
+931	Lockpick +25
+932	Lockpick +30
+933	Lockpick +35
+934	Lockpick -10
+935	Lockpick -15
+936	Lockpick -20
+937	Lockpick -25
+938	Lockpick -30
+939	Lockpick -35
+940	Lockpick -10
+941	Lockpick -15
+942	Lockpick -20
+943	Lockpick -25
+944	Lockpick -30
+945	Lockpick -35
+946	Loyalty +10
+947	Loyalty +15
+948	Loyalty +20
+949	Loyalty +25
+950	Loyalty +30
+951	Loyalty +35
+952	Loyalty +10
+953	Loyalty +15
+954	Loyalty +20
+955	Loyalty +25
+956	Loyalty +30
+957	Loyalty +35
+958	Loyalty -10
+959	Loyalty -15
+960	Loyalty -20
+961	Loyalty -25
+962	Loyalty -30
+963	Loyalty -35
+964	Loyalty -10
+965	Loyalty -15
+966	Loyalty -20
+967	Loyalty -25
+968	Loyalty -30
+969	Loyalty -35
+970	Jump +10
+971	Jump +15
+972	Jump +20
+973	Jump +25
+974	Jump +30
+975	Jump +35
+976	Jump +10
+977	Jump +15
+978	Jump +20
+979	Jump +25
+980	Jump +30
+981	Jump +35
+982	Run +10
+983	Run +15
+984	Run +20
+985	Run +25
+986	Run +30
+987	Run +35
+988	Run +10
+989	Run +15
+990	Run +20
+991	Run +25
+992	Run +30
+993	Run +35
+994	Run -10
+995	Run -15
+996	Run -20
+997	Run -25
+998	Run -30
+999	Run -35
+1000	Run -10
+1001	Run -15
+1002	Run -20
+1003	Run -25
+1004	Run -30
+1005	Run -35
+1006	Jump -10
+1007	Jump -15
+1008	Jump -20
+1009	Jump -25
+1010	Jump -30
+1011	Jump -35
+1012	Jump -10
+1013	Jump -15
+1014	Jump -20
+1015	Jump -25
+1016	Jump -30
+1017	Jump -35
+1018	Bludgeoning damage taken -9%
+1019	Bludgeoning damage taken -20%
+1020	Bludgeoning damage taken -33%
+1021	Bludgeoning damage taken -43%
+1022	Bludgeoning damage taken -50%
+1023	Bludgeoning damage taken -60%
+1024	Bludgeoning damage taken -9%
+1025	Bludgeoning damage taken -20%
+1026	Bludgeoning damage taken -33%
+1027	Bludgeoning damage taken -43%
+1028	Bludgeoning damage taken -50%
+1029	Bludgeoning damage taken -60%
+1030	Cold damage taken -9%
+1031	Cold damage taken -20%
+1032	Cold damage taken -33%
+1033	Cold damage taken -43%
+1034	Cold damage taken -50%
+1035	Cold damage taken -60%
+1036	Cold damage taken -9%
+1037	Cold damage taken -20%
+1038	Cold damage taken -33%
+1039	Cold damage taken -43%
+1040	Cold damage taken -50%
+1041	Cold damage taken -60%
+1042	Bludgeoning damage taken +10%
+1043	Bludgeoning damage taken +25%
+1044	Bludgeoning damage taken +50%
+1045	Bludgeoning damage taken +75%
+1046	Bludgeoning damage taken +100%
+1047	Bludgeoning damage taken +150%
+1048	Bludgeoning damage taken +10%
+1049	Bludgeoning damage taken +25%
+1050	Bludgeoning damage taken +50%
+1051	Bludgeoning damage taken +75%
+1052	Bludgeoning damage taken +100%
+1053	Bludgeoning damage taken +150%
+1054	Cold damage taken +10%
+1055	Cold damage taken +25%
+1056	Cold damage taken +50%
+1057	Cold damage taken +75%
+1058	Cold damage taken +100%
+1059	Cold damage taken +150%
+1060	Cold damage taken +10%
+1061	Cold damage taken +25%
+1062	Cold damage taken +50%
+1063	Cold damage taken +75%
+1064	Cold damage taken +100%
+1065	Cold damage taken +150%
+1066	Electric damage taken -9%
+1067	Electric damage taken -20%
+1068	Electric damage taken -33%
+1069	Electric damage taken -43%
+1070	Electric damage taken -50%
+1071	Electric damage taken -60%
+1072	Electric damage taken -9%
+1073	Electric damage taken -20%
+1074	Electric damage taken -33%
+1075	Electric damage taken -43%
+1076	Electric damage taken -50%
+1077	Electric damage taken -60%
+1078	Electric damage taken +10%
+1079	Electric damage taken +25%
+1080	Electric damage taken +50%
+1081	Electric damage taken +75%
+1082	Electric damage taken +100%
+1083	Electric damage taken +150%
+1084	Electric damage taken +10%
+1085	Electric damage taken +25%
+1086	Electric damage taken +50%
+1087	Electric damage taken +75%
+1088	Electric damage taken +100%
+1089	Electric damage taken +150%
+1090	Fire damage taken -20%
+1091	Fire damage taken -33%
+1092	Fire damage taken -43%
+1093	Fire damage taken -50%
+1094	Fire damage taken -60%
+1095	Fire damage taken -50%
+1096	Fire damage taken -60%
+1098	Fire damage taken +25%
+1099	Fire damage taken +50%
+1100	Fire damage taken +75%
+1101	Fire damage taken +100%
+1102	Fire damage taken +150%
+1104	Fire damage taken +25%
+1105	Fire damage taken +50%
+1106	Fire damage taken +75%
+1107	Fire damage taken +100%
+1108	Fire damage taken +150%
+1109	Slashing damage taken -9%
+1110	Slashing damage taken -20%
+1111	Slashing damage taken -33%
+1112	Slashing damage taken -43%
+1113	Slashing damage taken -50%
+1114	Slashing damage taken -60%
+1115	Slashing damage taken -9%
+1116	Slashing damage taken -20%
+1117	Slashing damage taken -33%
+1118	Slashing damage taken -43%
+1119	Slashing damage taken -50%
+1120	Slashing damage taken -60%
+1121	Slashing damage taken +10%
+1122	Slashing damage taken +25%
+1123	Slashing damage taken +50%
+1124	Slashing damage taken +75%
+1125	Slashing damage taken +100%
+1126	Slashing damage taken +150%
+1127	Slashing damage taken +10%
+1128	Slashing damage taken +25%
+1129	Slashing damage taken +50%
+1130	Slashing damage taken +75%
+1131	Slashing damage taken +100%
+1132	Slashing damage taken +150%
+1133	Piercing damage taken -9%
+1134	Piercing damage taken -20%
+1135	Piercing damage taken -33%
+1136	Piercing damage taken -43%
+1137	Piercing damage taken -50%
+1138	Piercing damage taken -60%
+1139	Piercing damage taken -9%
+1140	Piercing damage taken -20%
+1141	Piercing damage taken -33%
+1142	Piercing damage taken -43%
+1143	Piercing damage taken -50%
+1144	Piercing damage taken -60%
+1145	Piercing damage taken +10%
+1146	Piercing damage taken +25%
+1147	Piercing damage taken +50%
+1148	Piercing damage taken +75%
+1149	Piercing damage taken +100%
+1150	Piercing damage taken +150%
+1151	Piercing damage taken +10%
+1152	Piercing damage taken +25%
+1153	Piercing damage taken +50%
+1154	Piercing damage taken +75%
+1155	Piercing damage taken +100%
+1156	Piercing damage taken +150%
+1308	Natural armor +50
+1309	Natural armor +75
+1310	Natural armor +100
+1311	Natural armor +150
+1312	Natural armor +200
+1313	Natural armor +50
+1314	Natural armor +75
+1315	Natural armor +100
+1316	Natural armor +150
+1317	Natural armor +200
+1318	Natural armor -50
+1319	Natural armor -75
+1320	Natural armor -100
+1321	Natural armor -150
+1322	Natural armor -200
+1323	Natural armor -50
+1324	Natural armor -75
+1325	Natural armor -100
+1326	Natural armor -150
+1327	Natural armor -200
+1328	Strength +15
+1329	Strength +20
+1330	Strength +25
+1331	Strength +30
+1332	Strength +35
+1333	Strength +15
+1334	Strength +20
+1335	Strength +25
+1336	Strength +30
+1337	Strength +35
+1339	Strength -15
+1340	Strength -20
+1341	Strength -25
+1342	Strength -30
+1343	Strength -35
+1344	Strength -15
+1345	Strength -20
+1346	Strength -25
+1347	Strength -30
+1348	Strength -35
+1349	Endurance +10
+1350	Endurance +15
+1351	Endurance +20
+1352	Endurance +25
+1353	Endurance +30
+1354	Endurance +35
+1355	Endurance +10
+1356	Endurance +15
+1357	Endurance +20
+1358	Endurance +25
+1359	Endurance +30
+1360	Endurance +35
+1361	Endurance -10
+1362	Endurance -15
+1363	Endurance -20
+1364	Endurance -25
+1365	Endurance -30
+1366	Endurance -35
+1367	Endurance -10
+1368	Endurance -15
+1369	Endurance -20
+1370	Endurance -25
+1371	Endurance -30
+1372	Endurance -35
+1373	Coordination +10
+1374	Coordination +15
+1375	Coordination +20
+1376	Coordination +25
+1377	Coordination +30
+1378	Coordination +35
+1379	Coordination +10
+1380	Coordination +15
+1381	Coordination +20
+1382	Coordination +25
+1383	Coordination +30
+1384	Coordination +35
+1385	Coordination -10
+1386	Coordination -15
+1387	Coordination -20
+1388	Coordination -25
+1389	Coordination -30
+1390	Coordination -35
+1391	Coordination -10
+1392	Coordination -15
+1393	Coordination -20
+1394	Coordination -25
+1395	Coordination -30
+1396	Coordination -35
+1397	Quickness +10
+1398	Quickness +15
+1399	Quickness +20
+1400	Quickness +25
+1401	Quickness +30
+1402	Quickness +35
+1403	Quickness +10
+1404	Quickness +15
+1405	Quickness +20
+1406	Quickness +25
+1407	Quickness +30
+1408	Quickness +35
+1409	Quickness -10
+1410	Quickness -15
+1411	Quickness -20
+1412	Quickness -25
+1413	Quickness -30
+1414	Quickness -35
+1415	Quickness -10
+1416	Quickness -15
+1417	Quickness -20
+1418	Quickness -25
+1419	Quickness -30
+1420	Quickness -35
+1421	Focus +10
+1422	Focus +15
+1423	Focus +20
+1424	Focus +25
+1425	Focus +30
+1426	Focus +35
+1427	Focus +10
+1428	Focus +15
+1429	Focus +20
+1430	Focus +25
+1431	Focus +30
+1432	Focus +35
+1433	Focus -10
+1434	Focus -15
+1435	Focus -20
+1436	Focus -25
+1437	Focus -30
+1438	Focus -35
+1439	Focus -10
+1440	Focus -15
+1441	Focus -20
+1442	Focus -25
+1443	Focus -30
+1444	Focus -35
+1445	Self +10
+1446	Self +15
+1447	Self +20
+1448	Self +25
+1449	Self +30
+1450	Self +35
+1451	Self +10
+1452	Self +15
+1453	Self +20
+1454	Self +25
+1455	Self +30
+1456	Self +35
+1457	Self -10
+1458	Self -15
+1459	Self -20
+1460	Self -25
+1461	Self -30
+1462	Self -35
+1463	Self -10
+1464	Self -15
+1465	Self -20
+1466	Self -25
+1467	Self -30
+1468	Self -35
+1469	Mana conversion -9.1%
+1470	Mana conversion -16.67%
+1471	Mana conversion -23.08%
+1472	Mana conversion -28.57%
+1473	Mana conversion -33.33%
+1474	Mana conversion -37.5%
+1475	Mana conversion +10%
+1476	Mana conversion +20%
+1477	Mana conversion +30%
+1478	Mana conversion +40%
+1479	Mana conversion +50%
+1480	Mana conversion +60%
+1482	Armor value +50
+1483	Armor value +75
+1484	Armor value +100
+1485	Armor value +150
+1486	Armor value +200
+1487	Armor value -20
+1488	Armor value -50
+1489	Armor value -75
+1490	Armor value -100
+1491	Armor value -150
+1492	Armor value -200
+1493	Acid resistance +11.1%
+1494	Acid resistance +25%
+1495	Acid resistance +50%
+1496	Acid resistance +75%
+1497	Acid resistance +100%
+1498	Acid resistance +150%
+1499	Acid resistance -11.1%
+1500	Acid resistance -25%
+1501	Acid resistance -50%
+1502	Acid resistance -75%
+1503	Acid resistance -100%
+1504	Acid resistance -150%
+1505	Bludgeoning resistance -11.1%
+1506	Bludgeoning resistance -25%
+1507	Bludgeoning resistance -50%
+1508	Bludgeoning resistance -75%
+1509	Bludgeoning resistance -100%
+1510	Bludgeoning resistance -150%
+1511	Bludgeoning resistance +11.1%
+1512	Bludgeoning resistance +25%
+1513	Bludgeoning resistance +50%
+1514	Bludgeoning resistance +75%
+1515	Bludgeoning resistance +100%
+1516	Bludgeoning resistance +150%
+1517	Cold resistance -11.1%
+1518	Cold resistance -25%
+1519	Cold resistance -50%
+1520	Cold resistance -75%
+1521	Cold resistance -100%
+1522	Cold resistance -150%
+1523	Cold resistance +11.1%
+1524	Cold resistance +25%
+1525	Cold resistance +50%
+1526	Cold resistance +75%
+1527	Cold resistance +100%
+1528	Cold resistance +150%
+1529	Electric resistance -11.1%
+1530	Electric resistance -25%
+1531	Electric resistance -50%
+1532	Electric resistance -75%
+1533	Electric resistance -100%
+1534	Electric resistance -150%
+1535	Electric resistance +11.1%
+1536	Electric resistance +25%
+1537	Electric resistance +50%
+1538	Electric resistance +75%
+1539	Electric resistance +100%
+1540	Electric resistance +150%
+1541	Fire resistance -11.1%
+1542	Fire resistance -25%
+1543	Fire resistance -50%
+1544	Fire resistance -75%
+1545	Fire resistance -100%
+1546	Fire resistance -150%
+1547	Fire resistance +11.1%
+1548	Fire resistance +25%
+1549	Fire resistance +50%
+1550	Fire resistance +75%
+1551	Fire resistance +100%
+1552	Fire resistance +150%
+1553	Slashing resistance -25%
+1554	Slashing resistance -50%
+1555	Slashing resistance -75%
+1556	Slashing resistance -100%
+1557	Slashing resistance -150%
+1558	Slashing resistance +25%
+1559	Slashing resistance +50%
+1560	Slashing resistance +75%
+1561	Slashing resistance +100%
+1562	Slashing resistance +150%
+1563	Piercing resistance -11.1%
+1564	Piercing resistance -25%
+1565	Piercing resistance -50%
+1566	Piercing resistance -75%
+1567	Piercing resistance -100%
+1568	Piercing resistance -150%
+1569	Piercing resistance +11.1%
+1570	Piercing resistance +25%
+1571	Piercing resistance +50%
+1572	Piercing resistance +75%
+1573	Piercing resistance +100%
+1574	Piercing resistance +150%
+1575	Lockpick resistance +10
+1576	Lockpick resistance +25
+1577	Lockpick resistance +50
+1578	Lockpick resistance +75
+1579	Lockpick resistance +100
+1580	Lockpick resistance +150
+1581	Lockpick resistance -10
+1582	Lockpick resistance -25
+1583	Lockpick resistance -50
+1584	Lockpick resistance -75
+1585	Lockpick resistance -100
+1586	Lockpick resistance -150
+1587	Attack skill +3%
+1588	Attack skill +5%
+1589	Attack skill +7%
+1590	Attack skill +10%
+1591	Attack skill +13%
+1592	Attack skill +15%
+1593	Attack skill -3%
+1594	Attack skill -5%
+1595	Attack skill -7%
+1596	Attack skill -10%
+1597	Attack skill -13%
+1598	Attack skill -15%
+1599	Melee defense +3%
+1601	Melee defense +5%
+1602	Melee defense +7.5%
+1603	Melee defense +10%
+1604	Melee defense +13%
+1605	Melee defense +15%
+1606	Melee defense -3%
+1607	Melee defense -5%
+1608	Melee defense -7.5%
+1609	Melee defense -10%
+1610	Melee defense -13%
+1611	Melee defense -15%
+1612	Damage +4
+1613	Damage +8
+1614	Damage +12
+1615	Damage +16
+1616	Damage +20
+1617	Damage -4
+1618	Damage -8
+1619	Damage -12
+1620	Damage -16
+1621	Damage -20
+1623	Weapon speed +20
+1624	Weapon speed +30
+1625	Weapon speed +40
+1626	Weapon speed +50
+1627	Weapon speed +60
+1629	Weapon speed -20
+1630	Weapon speed -30
+1631	Weapon speed -40
+1632	Weapon speed -50
+1633	Weapon speed -60
+1638	Missile Defense -10
+1639	Missile Defense -15
+1640	Missile Defense -20
+1641	Missile Defense -25
+1642	Missile Defense -30
+1643	Missile Defense -35
+1644	Run +330
+1709	Cooking +10
+1710	Cooking +15
+1711	Cooking +20
+1712	Cooking +25
+1713	Cooking +30
+1714	Cooking +35
+1715	Cooking +10
+1716	Cooking +15
+1717	Cooking +20
+1718	Cooking +25
+1719	Cooking +30
+1720	Cooking +35
+1721	Cooking -10
+1722	Cooking -15
+1723	Cooking -20
+1724	Cooking -25
+1725	Cooking -30
+1726	Cooking -35
+1727	Cooking -10
+1728	Cooking -15
+1729	Cooking -20
+1730	Cooking -25
+1731	Cooking -30
+1732	Cooking -35
+1733	Fletching +10
+1734	Fletching +15
+1735	Fletching +20
+1736	Fletching +25
+1737	Fletching +30
+1738	Fletching +35
+1739	Fletching +10
+1740	Fletching +15
+1741	Fletching +20
+1742	Fletching +25
+1743	Fletching +30
+1744	Fletching +35
+1745	Fletching -10
+1746	Fletching -15
+1747	Fletching -20
+1748	Fletching -25
+1749	Fletching -30
+1750	Fletching -35
+1751	Fletching -10
+1752	Fletching -15
+1753	Fletching -20
+1754	Fletching -25
+1755	Fletching -30
+1756	Fletching -35
+1757	Alchemy +10
+1758	Alchemy +15
+1759	Alchemy +20
+1760	Alchemy +25
+1761	Alchemy +30
+1762	Alchemy +35
+1763	Alchemy +10
+1764	Alchemy +15
+1765	Alchemy +20
+1766	Alchemy +25
+1767	Alchemy +30
+1768	Alchemy +35
+1769	Alchemy -10
+1770	Alchemy -15
+1771	Alchemy -20
+1772	Alchemy -25
+1773	Alchemy -30
+1774	Alchemy -35
+1775	Alchemy -10
+1776	Alchemy -15
+1777	Alchemy -20
+1778	Alchemy -25
+1779	Alchemy -30
+1780	Alchemy -35
+1782	Loyalty -30
+1846	Magic Defense -10
+1992	Alchemy +1
+1993	Alchemy -1
+1994	Damage +25
+1995	Weapon speed +20
+1996	Attack skill +10%
+1997	Maximum health +15
+1998	Maximum stamina +15
+1999	Maximum mana +15
+2003	Maximum health +5
+2004	Maximum health +10
+2005	Maximum health +15
+2006	Maximum health +20
+2007	Maximum stamina +10
+2008	Maximum stamina +20
+2009	Maximum stamina +30
+2010	Maximum stamina +40
+2011	Maximum mana +10
+2012	Maximum mana +15
+2013	Maximum mana +20
+2014	Maximum mana +30
+2015	Armor value +220
+2016	Maximum mana +100
+2043	Strength -800
+2044	Item Enchantment -3500
+2047	Natural armor +2000
+2048	Magic Defense +200
+2049	Damage +60
+2052	Natural armor +225
+2053	Natural armor +225
+2054	Focus -40
+2055	Focus -40
+2056	Coordination -40
+2057	Coordination -40
+2058	Coordination +40
+2059	Coordination +40
+2060	Endurance +40
+2061	Endurance +40
+2064	Self -40
+2065	Self -40
+2066	Focus +40
+2067	Focus +40
+2068	Endurance -40
+2069	Endurance -40
+2074	Natural armor -225
+2075	Natural armor -225
+2080	Quickness +40
+2081	Quickness +40
+2084	Quickness -40
+2085	Quickness -40
+2086	Strength +40
+2087	Strength +40
+2088	Strength -40
+2089	Strength -40
+2090	Self +40
+2091	Self +40
+2092	Acid resistance +170%
+2093	Acid resistance -170%
+2094	Slashing resistance +170%
+2095	Slashing resistance -170%
+2096	Damage +22
+2097	Damage -22
+2098	Bludgeoning resistance +170%
+2099	Bludgeoning resistance -170%
+2100	Armor value -220
+2101	Melee defense +17%
+2102	Fire resistance +170%
+2103	Fire resistance -170%
+2104	Cold resistance +170%
+2105	Cold resistance -170%
+2106	Attack skill +17%
+2107	Mana conversion -41.18%
+2108	Armor value +220
+2109	Weapon speed -70
+2110	Electric resistance +170%
+2111	Electric resistance -170%
+2112	Melee defense -17%
+2113	Piercing resistance +170%
+2114	Piercing resistance -170%
+2115	Lockpick resistance +200
+2116	Weapon speed +70
+2117	Mana conversion +70%
+2118	Attack skill -17%
+2119	Lockpick resistance -200
+2148	Acid damage taken -65%
+2149	Acid damage taken -65%
+2150	Slashing damage taken -65%
+2151	Slashing damage taken -65%
+2152	Bludgeoning damage taken -65%
+2153	Bludgeoning damage taken -65%
+2154	Cold damage taken -65%
+2155	Cold damage taken -65%
+2156	Fire damage taken -65%
+2157	Fire damage taken -65%
+2158	Electric damage taken -65%
+2159	Electric damage taken -65%
+2160	Piercing damage taken -65%
+2161	Piercing damage taken -65%
+2162	Acid damage taken +185%
+2163	Acid damage taken +185%
+2164	Slashing damage taken +185%
+2165	Slashing damage taken +185%
+2166	Bludgeoning damage taken +185%
+2167	Bludgeoning damage taken +185%
+2168	Cold damage taken +185%
+2169	Cold damage taken +185%
+2170	Fire damage taken +185%
+2171	Fire damage taken +185%
+2172	Electric damage taken +185%
+2173	Electric damage taken +185%
+2174	Piercing damage taken +185%
+2175	Piercing damage taken +185%
+2176	Stamina regeneration -60%
+2177	Stamina regeneration -60%
+2178	Health regeneration -60%
+2179	Health regeneration -60%
+2180	Mana regeneration -60%
+2181	Mana regeneration -60%
+2182	Mana regeneration +115%
+2183	Mana regeneration +115%
+2184	Health regeneration +115%
+2185	Health regeneration +115%
+2186	Stamina regeneration +115%
+2187	Stamina regeneration +115%
+2188	Alchemy -40
+2189	Alchemy -40
+2190	Alchemy +40
+2191	Alchemy +40
+2192	Arcane Lore -40
+2193	Arcane Lore -40
+2194	Arcane Lore +40
+2195	Arcane Lore +40
+2196	Armor Tinkering +40
+2197	Armor Tinkering +40
+2198	Armor Tinkering -40
+2199	Armor Tinkering -40
+2200	Light Weapons -40
+2201	Light Weapons -40
+2202	Light Weapons +40
+2203	Light Weapons +40
+2204	Missile Weapons -40
+2205	Missile Weapons -40
+2206	Missile Weapons +40
+2207	Missile Weapons +40
+2208	Cooking -40
+2209	Cooking -40
+2210	Cooking +40
+2211	Cooking +40
+2212	Creature Enchantment -40
+2213	Creature Enchantment -40
+2214	Creature Enchantment +40
+2215	Creature Enchantment +40
+2216	Missile Weapons -40
+2217	Missile Weapons -40
+2218	Missile Weapons +40
+2219	Missile Weapons +40
+2220	Finesse Weapons -40
+2221	Finesse Weapons -40
+2222	Finesse Weapons +40
+2223	Finesse Weapons +40
+2224	Deception -40
+2225	Deception -40
+2226	Deception +40
+2227	Deception +40
+2228	Missile Defense -40
+2229	Missile Defense -40
+2230	Loyalty -40
+2231	Loyalty -40
+2232	Loyalty +40
+2233	Loyalty +40
+2234	Fletching -40
+2235	Fletching -40
+2236	Fletching +40
+2237	Fletching +40
+2238	Healing -40
+2239	Healing -40
+2240	Healing +40
+2241	Healing +40
+2242	Missile Defense +40
+2243	Missile Defense +40
+2244	Melee Defense +40
+2245	Melee Defense +40
+2246	Item Enchantment -40
+2247	Item Enchantment -40
+2248	Item Enchantment +40
+2249	Item Enchantment +40
+2250	Item Tinkering +40
+2251	Item Tinkering +40
+2252	Item Tinkering -40
+2253	Item Tinkering -40
+2254	Jump -40
+2255	Jump -40
+2256	Jump +40
+2257	Jump +40
+2258	Run -40
+2259	Run -40
+2260	Leadership -40
+2261	Leadership -40
+2262	Leadership +40
+2263	Leadership +40
+2264	Life Magic -40
+2265	Life Magic -40
+2266	Life Magic +40
+2267	Life Magic +40
+2268	Lockpick -40
+2269	Lockpick -40
+2270	Lockpick +40
+2271	Lockpick +40
+2272	Light Weapons -40
+2273	Light Weapons -40
+2274	Light Weapons +40
+2275	Light Weapons +40
+2276	Magic Item Tinkering +40
+2277	Magic Item Tinkering +40
+2278	Magic Item Tinkering -40
+2279	Magic Item Tinkering -40
+2280	Magic Defense +40
+2281	Magic Defense +40
+2282	Magic Defense -40
+2283	Magic Defense -40
+2284	Mana Conversion -40
+2285	Mana Conversion -40
+2286	Mana Conversion +40
+2287	Mana Conversion +40
+2288	Assess Creature +40
+2289	Assess Creature +40
+2290	Assess Creature -40
+2291	Assess Creature -40
+2292	Assess Person +40
+2293	Assess Person +40
+2294	Assess Person -40
+2295	Assess Person -40
+2296	Light Weapons -40
+2297	Light Weapons -40
+2298	Light Weapons +40
+2299	Light Weapons +40
+2300	Run +40
+2301	Run +40
+2302	Light Weapons -40
+2303	Light Weapons -40
+2304	Light Weapons +40
+2305	Light Weapons +40
+2306	Heavy Weapons -40
+2307	Heavy Weapons -40
+2308	Heavy Weapons +40
+2309	Heavy Weapons +40
+2310	Missile Weapons -40
+2311	Missile Weapons -40
+2312	Missile Weapons +40
+2313	Missile Weapons +40
+2314	Light Weapons -40
+2315	Light Weapons +40
+2316	Light Weapons +40
+2317	Light Weapons -40
+2318	Melee Defense -40
+2319	Melee Defense -40
+2320	War Magic -40
+2321	War Magic -40
+2322	War Magic +40
+2323	War Magic +40
+2324	Weapon Tinkering +40
+2325	Weapon Tinkering +40
+2326	Weapon Tinkering -40
+2327	Weapon Tinkering -40
+2346	Maximum mana -50
+2347	Focus +25
+2348	Focus +50
+2349	Armor value +170
+2350	Acid resistance +100%
+2351	Fire resistance +100%
+2352	Cold resistance +100%
+2353	Electric resistance +100%
+2354	Piercing resistance +25%
+2355	Slashing resistance +25%
+2356	Bludgeoning resistance +25%
+2357	Assess Creature +60
+2370	Acid damage taken +300%
+2371	Fire damage taken +300%
+2372	Health regeneration -100%
+2373	Maximum health -50
+2374	Maximum stamina -50
+2375	Maximum mana -50
+2376	War Magic +5
+2377	War Magic +10
+2378	Creature Enchantment +10
+2379	Creature Enchantment +5
+2380	Item Enchantment +10
+2381	Item Enchantment +5
+2382	Health regeneration +100%
+2384	Mana regeneration +100%
+2385	Stamina regeneration +100%
+2386	Health regeneration +200%
+2387	Focus +10
+2388	Coordination +10
+2389	Endurance +10
+2390	Quickness +10
+2391	Strength +10
+2392	Self +10
+2393	Natural armor +75
+2394	Acid damage taken -33%
+2395	Electric damage taken -33%
+2396	Fire damage taken -33%
+2397	Cold damage taken -33%
+2398	Bludgeoning damage taken -33%
+2399	Piercing damage taken -33%
+2400	Slashing damage taken -33%
+2402	Mana regeneration -40%
+2403	Strength +35
+2404	Acid damage taken -90%
+2405	Slashing damage taken -90%
+2406	Bludgeoning damage taken -90%
+2407	Cold damage taken -90%
+2408	Fire damage taken -90%
+2409	Electric damage taken -90%
+2410	Piercing damage taken -90%
+2411	Damage +30
+2412	Coordination +35
+2413	Focus +35
+2414	Endurance +35
+2415	Damage modifier +25%
+2416	Damage modifier +20%
+2417	Leadership +10
+2418	Mana regeneration +100%
+2419	Coordination -800
+2420	Natural armor +200
+2421	Quickness -800
+2423	Missile Weapons +10
+2424	Focus +50
+2425	Endurance +50
+2427	Coordination +50
+2428	Magic Defense +10
+2429	Natural armor +30
+2430	Quickness +10
+2431	Health regeneration +100%
+2432	Acid damage taken -20%
+2433	Fire damage taken -20%
+2434	Cold damage taken -20%
+2435	Electric damage taken -20%
+2436	Healing +25
+2437	Attack skill +5%
+2438	Attack skill +1%
+2439	Attack skill +3%
+2440	Melee Defense +15
+2441	Melee Defense +8
+2442	Melee Defense +12
+2443	Strength +15
+2444	Strength +8
+2445	Strength +12
+2446	Health regeneration +75%
+2447	Health regeneration +25%
+2448	Health regeneration +50%
+2449	Coordination +15
+2450	Coordination +8
+2451	Coordination +12
+2452	Damage +6
+2453	Damage +2
+2454	Damage +4
+2455	Light Weapons +15
+2456	Light Weapons +8
+2457	Light Weapons +12
+2458	Finesse Weapons +15
+2459	Finesse Weapons +8
+2460	Finesse Weapons +12
+2461	Light Weapons +15
+2462	Light Weapons +8
+2463	Light Weapons +12
+2464	Light Weapons +15
+2465	Light Weapons +8
+2466	Light Weapons +12
+2467	Light Weapons +15
+2468	Light Weapons +8
+2469	Light Weapons +12
+2470	Endurance +15
+2471	Endurance +8
+2472	Endurance +12
+2473	Quickness +15
+2474	Quickness +8
+2475	Quickness +12
+2486	Damage +2
+2487	Damage +2
+2488	Melee defense +8%
+2501	Alchemy +15
+2502	Arcane Lore +15
+2503	Armor Tinkering +15
+2504	Light Weapons +15
+2505	Missile Weapons +15
+2506	Cooking +15
+2507	Creature Enchantment +15
+2508	Missile Weapons +15
+2509	Finesse Weapons +15
+2510	Deception +15
+2511	Loyalty +15
+2512	Fletching +15
+2513	Healing +15
+2514	Missile Defense +15
+2515	Melee Defense +15
+2516	Item Enchantment +15
+2517	Item Tinkering +15
+2518	Jump +15
+2519	Leadership +15
+2520	Life Magic +15
+2521	Lockpick +15
+2522	Light Weapons +15
+2523	Magic Item Tinkering +15
+2524	Magic Defense +15
+2525	Mana Conversion +15
+2526	Assess Creature +15
+2527	Assess Person +15
+2528	Light Weapons +15
+2529	Run +15
+2530	Light Weapons +15
+2531	Heavy Weapons +15
+2532	Missile Weapons +15
+2533	Light Weapons +15
+2534	War Magic +15
+2535	Weapon Tinkering +15
+2536	Alchemy +5
+2537	Arcane Lore +5
+2538	Armor Tinkering +5
+2539	Light Weapons +5
+2540	Missile Weapons +5
+2541	Cooking +5
+2542	Creature Enchantment +5
+2543	Missile Weapons +5
+2544	Finesse Weapons +5
+2545	Deception +5
+2546	Loyalty +5
+2547	Fletching +5
+2548	Healing +5
+2549	Missile Defense +5
+2550	Melee Defense +5
+2551	Item Enchantment +5
+2552	Item Tinkering +5
+2553	Jump +5
+2554	Leadership +5
+2555	Life Magic +5
+2556	Lockpick +5
+2557	Light Weapons +5
+2558	Magic Item Tinkering +5
+2559	Magic Defense +5
+2560	Mana Conversion +5
+2561	Assess Creature +5
+2562	Assess Person +5
+2563	Light Weapons +5
+2564	Run +5
+2565	Light Weapons +5
+2566	Heavy Weapons +5
+2567	Missile Weapons +5
+2568	Light Weapons +5
+2569	War Magic +5
+2570	Weapon Tinkering +5
+2571	Natural armor +40
+2572	Coordination +15
+2573	Endurance +15
+2574	Focus +15
+2575	Quickness +15
+2576	Strength +15
+2577	Self +15
+2578	Natural armor +20
+2579	Coordination +5
+2580	Endurance +5
+2581	Focus +5
+2582	Quickness +5
+2583	Strength +5
+2584	Self +5
+2585	Acid resistance +15%
+2586	Damage +4
+2587	Bludgeoning resistance +15%
+2588	Melee defense +5%
+2589	Fire resistance +15%
+2590	Cold resistance +15%
+2591	Attack skill +5%
+2592	Armor value +40
+2593	Piercing resistance +15%
+2594	Slashing resistance +15%
+2595	Electric resistance +15%
+2596	Weapon speed +20
+2597	Acid resistance +10%
+2598	Damage +2
+2599	Bludgeoning resistance +10%
+2600	Melee defense +3%
+2601	Fire resistance +10%
+2602	Cold resistance +10%
+2603	Attack skill +3%
+2604	Armor value +20
+2605	Piercing resistance +10%
+2606	Slashing resistance +10%
+2607	Electric resistance +10%
+2608	Weapon speed +10
+2609	Acid damage taken -15%
+2610	Bludgeoning damage taken -15%
+2611	Fire damage taken -15%
+2612	Cold damage taken -15%
+2613	Piercing damage taken -15%
+2614	Slashing damage taken -15%
+2615	Electric damage taken -15%
+2616	Acid damage taken -10%
+2617	Bludgeoning damage taken -10%
+2618	Fire damage taken -10%
+2619	Cold damage taken -10%
+2620	Piercing damage taken -10%
+2621	Slashing damage taken -10%
+2622	Electric damage taken -10%
+2623	Health regeneration +30%
+2624	Mana regeneration +30%
+2625	Stamina regeneration +30%
+2626	Health regeneration +15%
+2627	Mana regeneration +15%
+2628	Stamina regeneration +15%
+2629	Damage +5
+2630	Attack skill +6%
+2636	Lockpick -40
+2638	Self +20
+2639	Maximum mana -20
+2640	Maximum mana -20
+2641	Maximum mana -100
+2642	Maximum mana -20
+2643	Maximum mana -20
+2653	Self +3
+2654	Endurance +3
+2655	Focus +3
+2656	Quickness +3
+2657	Strength +3
+2658	Coordination +3
+2659	Coordination +10
+2660	Endurance +10
+2661	Focus +10
+2662	Quickness +10
+2663	Strength +10
+2664	Self +10
+2665	Maximum health +25
+2666	Maximum health +30
+2667	Maximum health +20
+2668	Magic Defense +5
+2669	Magic Defense +15
+2670	Magic Defense +10
+2675	Light Weapons +3
+2676	Missile Weapons +3
+2677	Missile Weapons +3
+2678	Finesse Weapons +3
+2679	Light Weapons +3
+2680	Mana Conversion +3
+2681	Light Weapons +3
+2682	Light Weapons +3
+2683	Heavy Weapons +3
+2684	Missile Weapons +3
+2685	Light Weapons +3
+2686	Light Weapons +10
+2687	Missile Weapons +10
+2688	Missile Weapons +10
+2689	Finesse Weapons +10
+2690	Light Weapons +10
+2691	Mana Conversion +10
+2692	Light Weapons +10
+2693	Light Weapons +10
+2694	Heavy Weapons +10
+2695	Missile Weapons +10
+2696	Light Weapons +10
+2697	All attributes -45
+2698	All attributes -45
+2705	All skills -45
+2706	All skills -45
+2708	All attributes -50
+2785	All attributes -20
+2786	Focus -5
+2790	Strength -800
+2809	Arcane Lore +10
+2810	Life Magic +10
+2811	Magic Defense +10
+2812	War Magic +10
+2928	Natural armor +200
+2929	Strength +35
+2930	Armor value +200
+2932	Jump +100
+2933	Run +100
+2937	Missile Defense +10
+2938	Melee Defense +10
+2946	Creature Enchantment +10
+2948	Armor value +220
+2949	Damage +21
+2950	Maximum health +30
+2958	Life Magic +5
+2959	Life Magic +10
+2960	Bludgeoning resistance +100%
+2961	Piercing resistance +100%
+2962	Slashing resistance +100%
+2963	Attack skill +18%
+2964	Melee defense +18%
+2965	Mana conversion +80%
+2966	Damage +26
+2967	Weapon speed +30
+2968	Damage modifier +18%
+2969	Maximum health +25
+2975	Item Enchantment +10
+2979	Maximum mana +100
+2980	Maximum stamina +100
+2982	Alchemy +10
+2985	Maximum health +15
+2986	Maximum stamina +15
+2987	Maximum mana +15
+2991	Cold damage taken -13%
+2992	Maximum mana -50%
+2993	Coordination +2
+2994	Maximum health -50%
+2995	Strength +2
+2996	Maximum stamina -50%
+2997	Focus +2
+2999	Endurance +2
+3000	Natural armor -500
+3001	All attributes -25
+3002	Self +2
+3003	Maximum health -50%
+3004	All attributes -25
+3005	Magic Defense +1%
+3006	Missile Defense +1%
+3007	Melee Defense +1%
+3008	Coordination +8
+3009	Strength +8
+3010	Endurance +8
+3011	Missile Weapons +8
+3012	Missile Weapons +8
+3013	Health regeneration +20%
+3014	Mana regeneration +20%
+3015	Stamina regeneration +20%
+3016	Missile Weapons +8
+3034	Maximum health +7
+3035	Item Enchantment +3
+3042	All skills -99%
+3043	Maximum stamina -50%
+3044	Maximum health +3
+3045	Item Enchantment +1
+3046	Natural armor +195
+3048	Maximum health +5
+3049	Item Enchantment +2
+3050	Natural armor +205
+3051	Run -95%
+3052	Natural armor +230
+3053	All attributes -99%
+3055	All attributes -30
+3056	Maximum health -50%
+3057	Maximum stamina -20%
+3058	All attributes -40
+3059	Maximum stamina -30%
+3060	Maximum health -30%
+3061	Maximum mana -30%
+3062	All attributes -20
+3063	Maximum stamina -10%
+3064	Maximum health -10%
+3065	Maximum mana -10%
+3066	Health regeneration +100%
+3067	Maximum mana -50%
+3068	Health regeneration +125%
+3069	Maximum health -20%
+3070	Maximum mana -20%
+3071	Health regeneration +150%
+3074	Bludgeoning damage taken +100%
+3075	Slashing damage taken +100%
+3076	Acid damage taken +100%
+3077	Fire damage taken +100%
+3078	Piercing damage taken +100%
+3079	Natural armor -145
+3080	Bludgeoning damage taken +190%
+3081	Slashing damage taken +160%
+3082	Acid damage taken +190%
+3083	Fire damage taken +190%
+3084	Piercing damage taken +190%
+3085	Bludgeoning damage taken +160%
+3086	Slashing damage taken +160%
+3087	Acid damage taken +160%
+3088	Fire damage taken +160%
+3089	Piercing damage taken +160%
+3090	Natural armor -210
+3091	Natural armor -230
+3092	Armor value +180
+3093	Armor value +205
+3094	Armor value +225
+3124	Maximum mana -20%
+3125	Maximum stamina -20%
+3126	Maximum health -20%
+3127	Maximum stamina -20%
+3128	Maximum health -20%
+3129	Maximum mana -20%
+3152	Slashing damage taken -52%
+3153	Slashing damage taken -45%
+3154	Slashing damage taken -62%
+3155	Coordination +25
+3156	Coordination +30
+3157	Coordination +35
+3158	Coordination +40
+3159	Endurance +25
+3160	Endurance +30
+3161	Endurance +35
+3162	Endurance +40
+3163	Focus +25
+3164	Focus +30
+3165	Focus +35
+3166	Focus +40
+3167	Quickness +25
+3168	Quickness +30
+3169	Quickness +35
+3170	Quickness +40
+3171	Self +25
+3172	Self +30
+3173	Self +35
+3174	Self +40
+3175	Strength +25
+3176	Strength +30
+3177	Strength +35
+3178	Strength +40
+3199	Mana conversion +10%
+3200	Mana conversion +20%
+3201	Mana conversion +5%
+3202	Mana conversion +15%
+3204	Maximum health +50
+3205	Melee Defense +10
+3206	Maximum mana +100
+3207	Magic Defense +10
+3208	Maximum stamina +200
+3209	Missile Defense +10
+3210	Strength -15%
+3211	Endurance -15%
+3212	Coordination -15%
+3213	Self -15%
+3214	Focus -15%
+3215	Quickness -15%
+3217	Missile Weapons +12
+3218	Missile Weapons +15
+3219	Missile Weapons +8
+3220	Missile Weapons +12
+3221	Missile Weapons +15
+3222	Missile Weapons +8
+3223	Mana Conversion +12
+3224	Mana Conversion +15
+3225	Mana Conversion +8
+3226	Heavy Weapons +12
+3227	Heavy Weapons +15
+3228	Heavy Weapons +8
+3229	Light Weapons +12
+3230	Light Weapons +15
+3231	Light Weapons +8
+3232	Missile Weapons +12
+3233	Missile Weapons +15
+3234	Missile Weapons +8
+3235	Self +2
+3237	War Magic +2
+3239	Self +32
+3240	Focus +32
+3242	Magic Defense +2
+3243	Item Enchantment +2
+3244	Creature Enchantment +2
+3245	Life Magic +2
+3246	Health regeneration +50%
+3247	Stamina regeneration +50%
+3248	Mana regeneration +50%
+3249	Mana regeneration +200%
+3250	Elemental damage +3%
+3251	Elemental damage +1%
+3252	Elemental damage +2%
+3253	Elemental damage +1%
+3254	Elemental damage +2%
+3255	Elemental damage +3%
+3256	Elemental damage +4%
+3257	Elemental damage +5%
+3258	Elemental damage +6%
+3259	Elemental damage +7%
+3260	Elemental damage -1%
+3261	Elemental damage -2%
+3262	Elemental damage -3%
+3263	Elemental damage -4%
+3264	Elemental damage -5%
+3265	Elemental damage -6%
+3266	Elemental damage -7%
+3267	Self -75%
+3268	Maximum health -40%
+3269	Natural armor -250
+3308	Bludgeoning damage taken -62%
+3309	Bludgeoning damage taken -52%
+3310	Piercing damage taken -52%
+3311	Piercing damage taken -62%
+3312	Bludgeoning damage taken -45%
+3313	Piercing damage taken -45%
+3314	Jump -50%
+3320	Acid damage taken -43%
+3321	Acid damage taken -50%
+3322	Acid damage taken -60%
+3323	Acid damage taken -65%
+3324	Slashing damage taken -43%
+3325	Slashing damage taken -50%
+3326	Slashing damage taken -60%
+3327	Slashing damage taken -65%
+3328	Bludgeoning damage taken -43%
+3329	Bludgeoning damage taken -50%
+3330	Bludgeoning damage taken -60%
+3331	Bludgeoning damage taken -65%
+3332	Cold damage taken -43%
+3333	Cold damage taken -50%
+3334	Cold damage taken -60%
+3335	Cold damage taken -65%
+3336	Fire damage taken -43%
+3337	Fire damage taken -50%
+3338	Fire damage taken -60%
+3339	Fire damage taken -65%
+3340	Electric damage taken -43%
+3341	Electric damage taken -50%
+3342	Electric damage taken -60%
+3343	Electric damage taken -65%
+3344	Piercing damage taken -43%
+3345	Piercing damage taken -50%
+3346	Piercing damage taken -60%
+3347	Piercing damage taken -65%
+3348	Missile Defense +25
+3349	Missile Defense +30
+3350	Missile Defense +35
+3351	Missile Defense +40
+3352	Melee Defense +25
+3353	Melee Defense +30
+3354	Melee Defense +35
+3355	Melee Defense +40
+3356	Magic Defense +25
+3357	Magic Defense +30
+3358	Magic Defense +35
+3359	Magic Defense +40
+3361	War Magic +11%
+3362	Magic Defense +8
+3363	Melee Defense +8
+3364	Missile Defense +8
+3365	Creature Enchantment +11%
+3366	Life Magic +11%
+3367	Jump +11%
+3368	Mana Conversion +11%
+3369	Run +11%
+3370	Item Enchantment +11%
+3371	Maximum health +25
+3375	Maximum health -50%
+3376	Self +1
+3377	Self +2
+3378	Self +3
+3383	Maximum health -50%
+3384	Creature Enchantment +25
+3385	Creature Enchantment +30
+3386	Creature Enchantment +35
+3387	Creature Enchantment +40
+3388	Item Enchantment +25
+3389	Item Enchantment +30
+3390	Item Enchantment +35
+3391	Item Enchantment +40
+3392	Life Magic +25
+3393	Life Magic +30
+3394	Life Magic +40
+3395	Life Magic +40
+3396	Mana Conversion +25
+3397	Mana Conversion +30
+3398	Mana Conversion +35
+3399	Mana Conversion +40
+3400	War Magic +25
+3401	War Magic +30
+3402	War Magic +35
+3403	War Magic +40
+3404	Maximum health -10
+3405	Maximum mana +15
+3406	Deception +1
+3407	Maximum health -5
+3408	Maximum mana +5
+3409	Maximum health -8
+3410	Maximum mana +10
+3429	Natural armor -200
+3430	Acid damage taken -52%
+3431	Acid damage taken -45%
+3432	Acid damage taken -62%
+3433	Health regeneration -100%
+3434	Creature Enchantment +3
+3435	All skills -50%
+3436	Creature Enchantment +1
+3437	All skills -10%
+3438	Creature Enchantment +2
+3439	All skills -20%
+3440	Health regeneration +125%
+3441	Mana regeneration +125%
+3442	Stamina regeneration +125%
+3461	Bludgeoning damage taken +200%
+3462	Acid damage taken +200%
+3463	Fire damage taken +200%
+3464	Cold damage taken +200%
+3470	Mana regeneration +55%
+3471	Mana regeneration +70%
+3472	Mana regeneration +85%
+3473	Mana regeneration +115%
+3474	Health regeneration +55%
+3475	Health regeneration +70%
+3476	Health regeneration +85%
+3477	Health regeneration +115%
+3478	Stamina regeneration +55%
+3479	Stamina regeneration +70%
+3480	Stamina regeneration +85%
+3481	Stamina regeneration +115%
+3499	Salvaging +10
+3500	Salvaging +15
+3501	Salvaging +20
+3502	Salvaging +25
+3503	Salvaging +30
+3504	Salvaging +35
+3505	Salvaging +40
+3506	Salvaging +10
+3507	Salvaging +15
+3508	Salvaging +20
+3509	Salvaging +25
+3510	Salvaging +30
+3511	Salvaging +35
+3512	Salvaging +40
+3513	Salvaging +10
+3514	Salvaging +15
+3515	Salvaging +20
+3516	Salvaging +25
+3517	Salvaging +30
+3518	Salvaging +35
+3519	Salvaging +40
+3520	Salvaging +10
+3521	Salvaging +15
+3522	Salvaging +20
+3523	Salvaging +25
+3524	Salvaging +30
+3525	Salvaging +35
+3526	Salvaging +40
+3527	Coordination -20
+3528	Coordination -30
+3529	Coordination -40
+3530	Focus +50
+3531	Quickness +50
+3532	Focus +25
+3533	Coordination +50
+3567	Run +15
+3568	Mana Conversion +10
+3569	Maximum mana +10%
+3570	Maximum stamina +10%
+3571	Maximum health +10%
+3572	Focus +12
+3573	Strength +12
+3574	Self +12
+3575	Coordination +12
+3576	Endurance +12
+3577	Quickness +12
+3636	Light Weapons +2
+3637	Missile Weapons +2
+3638	Missile Weapons +2
+3639	Missile Weapons +2
+3640	Creature Enchantment +2
+3641	War Magic +2
+3642	Finesse Weapons +2
+3643	Life Magic +2
+3644	Light Weapons +2
+3645	Light Weapons +2
+3646	Light Weapons +2
+3647	Light Weapons +2
+3648	Heavy Weapons +2
+3649	All attributes -45
+3650	All skills -45
+3651	All skills -45
+3652	All attributes -45
+3679	Acid resistance +500%
+3680	Acid damage taken -99.9%
+3681	Alchemy +250
+3682	Arcane Lore +250
+3683	Armor Tinkering +250
+3684	Natural armor +1000
+3685	Light Weapons +250
+3686	Slashing resistance +500%
+3687	Slashing damage taken -99.9%
+3688	Damage +50
+3689	Bludgeoning resistance +500%
+3690	Bludgeoning damage taken -99.9%
+3691	Missile Weapons +250
+3692	Cold damage taken -99.9%
+3693	Cooking +250
+3694	Coordination +250
+3695	Creature Enchantment +250
+3696	Missile Weapons +250
+3697	Finesse Weapons +250
+3698	Deception +250
+3699	Melee defense +25%
+3700	Endurance +250
+3701	Loyalty +250
+3702	Fire damage taken -99.9%
+3703	Fire resistance +500%
+3704	Fletching +250
+3705	Focus +250
+3706	Cold resistance +500%
+3707	Healing +250
+3708	Attack skill +25%
+3709	Mana conversion +100%
+3710	Armor value +1000
+3711	Missile Defense +250
+3712	Melee Defense +250
+3713	Item Enchantment +250
+3714	Item Tinkering +250
+3715	Jump +250
+3716	Leadership +250
+3717	Life Magic +250
+3718	Electric resistance +500%
+3719	Electric damage taken -99.9%
+3720	Lockpick +250
+3721	Light Weapons +250
+3722	Magic Item Tinkering +250
+3723	Magic Defense +250
+3724	Mana Conversion +250
+3725	Mana regeneration +900%
+3726	Assess Creature +250
+3727	Assess Person +250
+3728	Piercing resistance +500%
+3729	Piercing damage taken -99.9%
+3730	Quickness +250
+3731	Health regeneration +900%
+3732	Stamina regeneration +900%
+3733	Self +250
+3734	Light Weapons +250
+3735	Elemental damage +15%
+3736	Run +250
+3737	Light Weapons +250
+3738	Strength +250
+3739	Weapon speed +1000
+3740	Heavy Weapons +250
+3741	Missile Weapons +250
+3742	Light Weapons +250
+3743	War Magic +250
+3744	Weapon Tinkering +250
+3745	Fire damage taken -52%
+3746	Fire damage taken -62%
+3747	Fire damage taken -45%
+3748	Salvaging +45
+3749	Alchemy +45
+3750	Alchemy +45
+3751	Cooking +45
+3752	Cooking +45
+3753	Fletching +45
+3754	Fletching +45
+3755	Lockpick +45
+3756	Lockpick +45
+3757	Salvaging +45
+3758	Natural armor +5
+3759	Maximum mana +15
+3761	Magic Defense +5
+3800	All attributes +2
+3801	Melee Defense +3
+3802	War Magic +3
+3803	Bow +3
+3804	Missile Weapons +3
+3809	Salvaging +5
+3810	Maximum health +10%
+3811	Natural armor +50
+3816	Missile Weapons +10
+3817	Natural armor +30
+3819	Strength +10
+3820	Natural armor +30
+3821	Self +10
+3822	Focus +10
+3823	Natural armor +30
+3824	Missile Weapons +10
+3825	Missile Weapons +10
+3827	Armor value +500
+3828	Damage +3
+3829	Mana regeneration +25%
+3830	Health regeneration +25%
+3831	Stamina regeneration +25%
+3832	Focus +10
+3833	Salvaging +5
+3834	Salvaging +15
+3848	Health regeneration +130%
+3849	Run +40
+3850	Maximum health -8
+3851	Focus +10
+3852	Maximum health -8
+3853	Melee Defense +5
+3854	Loyalty +15
+3855	Healing +15
+3860	Run +100
+3861	Weapon Tinkering +15
+3862	Self +50
+3863	Endurance +50
+3864	Strength +50
+3866	Run -200
+3867	Cold damage taken -12%
+3869	Attack skill +10%
+3875	Acid damage taken +185%
+3876	Slashing damage taken +185%
+3886	Magic Defense -200
+3890	Self +10
+3891	Loyalty +10
+3894	Endurance +3
+3895	Quickness +3
+3896	Coordination +3
+3897	Self +3
+3909	Mana regeneration -100%
+3910	All skills -50%
+3913	Natural armor +150
+3915	All skills -30%
+3916	Natural armor -500
+3917	Cold damage taken +185%
+3918	Fire damage taken +185%
+3919	Electric damage taken +185%
+3927	Electric damage taken +200%
+3928	Melee Defense -200
+3953	Maximum health +10%
+3955	Bludgeoning damage taken -20%
+3956	Piercing damage taken -20%
+3957	Slashing damage taken -20%
+3960	Damage +60
+3961	Melee defense +60%
+3962	Melee Defense -60
+3963	Coordination +25
+3964	Focus +25
+3965	Strength +25
+3976	Natural armor +250
+3977	Coordination +45
+3978	Focus +45
+3979	Strength +45
+3980	Armor value +240
+3981	Mana regeneration +145%
+3982	Health regeneration +145%
+3983	Stamina regeneration +145%
+3984	Attack skill +4%
+3985	Melee defense +4%
+4015	Natural armor +10
+4016	Healing +15
+4017	Missile Weapons +800
+4018	Armor value +350
+4019	Quickness +25
+4020	Deception +25
+4022	Health regeneration +200%
+4024	Maximum health +10%
+4025	Maximum stamina +50
+4026	Maximum health +25
+4027	Run +30
+4040	Health regeneration +1000%
+4043	Natural armor +150
+4047	Alchemy +30
+4048	Cooking +30
+4049	Fletching +30
+4050	Lockpick +30
+4051	Alchemy +20
+4052	Cooking +20
+4053	Fletching +20
+4054	Lockpick +20
+4055	Alchemy +10
+4056	Cooking +10
+4057	Fletching +10
+4058	Lockpick +10
+4059	Endurance +45
+4060	Quickness +45
+4061	Self +45
+4062	Armor value +500
+4068	Mana regeneration +100%
+4070	Maximum mana +100
+4071	Maximum stamina +100
+4072	Stamina regeneration +20%
+4073	Health regeneration +50%
+4074	Stamina regeneration +50%
+4075	Mana regeneration +50%
+4076	Arcane Lore +60
+4077	Mana Conversion +45
+4086	Natural armor +20
+4087	Natural armor -225
+4088	Health regeneration -75%
+4089	Deception +100
+4090	Natural armor +260
+4093	Bludgeoning damage taken -12%
+4094	Fire damage taken -12%
+4095	Piercing damage taken -12%
+4099	Strength +45
+4101	Melee Defense -125
+4102	Magic Defense -125
+4107	All attributes -10%
+4108	Strength -250
+4109	All attributes -50%
+4111	Natural armor +150
+4112	Damage -2
+4114	Melee Defense -10
+4115	All skills -20%
+4116	Magic Defense -200
+4117	Acid damage taken -33%
+4118	Electric damage taken -50%
+4119	Fire damage taken -9%
+4120	Cold damage taken -9%
+4121	Bludgeoning damage taken -9%
+4122	Piercing damage taken -20%
+4123	Slashing damage taken -43%
+4131	Light Weapons +150
+4132	Damage +30
+4133	Missile Weapons +150
+4134	Missile Weapons +150
+4135	Finesse Weapons +150
+4136	Light Weapons +150
+4137	Light Weapons +150
+4138	Light Weapons +150
+4139	Heavy Weapons +150
+4140	Missile Weapons +150
+4141	Light Weapons +150
+4142	War Magic +150
+4169	Natural armor +300
+4170	Coordination +1
+4171	Endurance +1
+4172	Focus +1
+4173	Quickness +1
+4174	Strength +1
+4175	Self +1
+4189	Acid damage taken -33%
+4190	Cold damage taken -9%
+4191	Fire damage taken -9%
+4192	Electric damage taken -50%
+4193	Magic Defense +10
+4194	Magic Defense -350
+4195	Melee Defense +10
+4196	Missile Defense +30
+4197	Melee Defense -10
+4199	Natural armor +260
+4201	Cold damage taken +100%
+4209	Magic Defense +100
+4210	Missile Defense +100
+4211	Jump +100
+4212	Melee Defense +100
+4215	Armor value +500
+4217	Armor value +300
+4221	Life Magic +150
+4226	Endurance +25
+4227	Self +25
+4231	Leadership +45
+4232	Leadership +25
+4240	Magic Defense +900
+4242	Melee Defense +900
+4244	Missile Defense +900
+4280	Coordination +15
+4281	Focus +15
+4290	Natural armor +250
+4291	Natural armor +250
+4292	Focus -45
+4293	Focus -45
+4294	Coordination -45
+4295	Coordination -45
+4296	Coordination +45
+4297	Coordination +45
+4298	Endurance +45
+4299	Endurance +45
+4302	Self -45
+4303	Self -45
+4304	Focus +45
+4305	Focus +45
+4306	Endurance -45
+4307	Endurance -45
+4312	Natural armor -225
+4313	Natural armor -225
+4318	Quickness +45
+4319	Quickness +45
+4322	Quickness -45
+4323	Quickness -45
+4324	Strength +45
+4325	Strength +45
+4326	Strength -45
+4327	Strength +45
+4328	Self +45
+4329	Self +45
+4351	Coordination +45
+4352	Endurance +45
+4353	Focus +45
+4354	Quickness +45
+4355	Self +45
+4356	Strength +45
+4357	Acid damage taken -70%
+4358	Slashing damage taken -70%
+4359	Bludgeoning damage taken -70%
+4360	Cold damage taken -70%
+4361	Fire damage taken -70%
+4362	Electric damage taken -70%
+4363	Piercing damage taken -70%
+4364	Mana regeneration +115%
+4365	Health regeneration +115%
+4366	Stamina regeneration +115%
+4369	Self +45
+4391	Acid resistance +200%
+4392	Acid resistance -200%
+4393	Slashing resistance +200%
+4394	Slashing resistance -200%
+4395	Damage +24
+4396	Damage -24
+4397	Bludgeoning resistance +200%
+4398	Bludgeoning resistance -200%
+4399	Armor value -300
+4400	Melee defense +20%
+4401	Fire resistance +200%
+4402	Fire resistance -200%
+4403	Cold resistance +200%
+4404	Cold resistance -200%
+4405	Attack skill +20%
+4406	Mana conversion -80%
+4407	Armor value +240
+4408	Weapon speed -80
+4409	Electric resistance +200%
+4410	Electric resistance -200%
+4411	Melee defense -20%
+4412	Piercing resistance +200%
+4413	Piercing resistance -200%
+4414	Elemental damage +8%
+4415	Elemental damage -8%
+4416	Lockpick resistance +250
+4417	Weapon speed +80
+4418	Mana conversion +80%
+4419	Attack skill -20%
+4420	Lockpick resistance -250
+4459	Acid damage taken -68%
+4460	Acid damage taken -68%
+4461	Slashing damage taken -68%
+4462	Slashing damage taken -68%
+4463	Bludgeoning damage taken -68%
+4464	Bludgeoning damage taken -68%
+4465	Cold damage taken -68%
+4466	Cold damage taken -68%
+4467	Fire damage taken -68%
+4468	Fire damage taken -68%
+4469	Electric damage taken -68%
+4470	Electric damage taken -68%
+4471	Piercing damage taken -68%
+4472	Piercing damage taken -68%
+4473	Acid damage taken +210%
+4474	Acid damage taken +210%
+4475	Slashing damage taken +210%
+4476	Slashing damage taken +210%
+4477	Bludgeoning damage taken +210%
+4478	Bludgeoning damage taken +210%
+4479	Cold damage taken +210%
+4480	Cold damage taken +210%
+4481	Fire damage taken +210%
+4482	Fire damage taken +210%
+4483	Electric damage taken +210%
+4484	Electric damage taken +210%
+4485	Piercing damage taken +210%
+4486	Piercing damage taken +210%
+4487	Stamina regeneration -75%
+4488	Stamina regeneration -75%
+4489	Health regeneration -75%
+4490	Health regeneration -75%
+4491	Mana regeneration -75%
+4492	Mana regeneration -75%
+4493	Mana regeneration +145%
+4494	Mana regeneration +145%
+4495	Health regeneration +145%
+4496	Health regeneration +145%
+4497	Stamina regeneration +145%
+4498	Stamina regeneration +145%
+4499	Salvaging +45
+4500	Salvaging +45
+4501	Salvaging +45
+4502	Salvaging +45
+4503	Alchemy -45
+4504	Alchemy -45
+4505	Alchemy +45
+4506	Alchemy +45
+4507	Arcane Lore -45
+4508	Arcane Lore -45
+4509	Arcane Lore +45
+4510	Arcane Lore +45
+4511	Armor Tinkering +45
+4512	Armor Tinkering +45
+4513	Armor Tinkering -45
+4514	Armor Tinkering -45
+4515	Light Weapons -45
+4516	Light Weapons -45
+4517	Light Weapons +45
+4518	Light Weapons +45
+4519	Missile Weapons -45
+4520	Missile Weapons -45
+4521	Missile Weapons +45
+4522	Missile Weapons +45
+4523	Cooking -45
+4524	Cooking -45
+4525	Cooking +45
+4526	Cooking +45
+4527	Creature Enchantment -45
+4528	Creature Enchantment -45
+4529	Creature Enchantment +45
+4530	Creature Enchantment +45
+4531	Missile Weapons -45
+4532	Missile Weapons -45
+4533	Missile Weapons +45
+4534	Missile Weapons +45
+4535	Finesse Weapons -45
+4536	Finesse Weapons -45
+4537	Finesse Weapons +45
+4538	Finesse Weapons +45
+4539	Deception -45
+4540	Deception -45
+4541	Deception +45
+4542	Deception +45
+4543	Missile Defense -45
+4544	Missile Defense -45
+4545	Loyalty -45
+4546	Loyalty -45
+4547	Loyalty +45
+4548	Loyalty +45
+4549	Fletching -45
+4550	Fletching -45
+4551	Fletching +45
+4552	Fletching +45
+4553	Healing -45
+4554	Healing -45
+4555	Healing +45
+4556	Healing +45
+4557	Missile Defense +45
+4558	Missile Defense +45
+4559	Melee Defense +45
+4560	Melee Defense +45
+4561	Item Enchantment -45
+4562	Item Enchantment -45
+4563	Item Enchantment +45
+4564	Item Enchantment +45
+4565	Item Tinkering +45
+4566	Item Tinkering +45
+4567	Item Tinkering -45
+4568	Item Tinkering -45
+4569	Jump -45
+4570	Jump -45
+4571	Jump +45
+4572	Jump +45
+4573	Run -45
+4574	Run -45
+4575	Leadership -45
+4576	Leadership -45
+4577	Leadership +45
+4578	Leadership +45
+4579	Life Magic -45
+4580	Life Magic -45
+4581	Life Magic +45
+4582	Life Magic +45
+4583	Lockpick -45
+4584	Lockpick -45
+4585	Lockpick +45
+4586	Lockpick +45
+4587	Light Weapons -45
+4588	Light Weapons -45
+4589	Light Weapons +45
+4590	Light Weapons +45
+4591	Magic Item Tinkering +45
+4592	Magic Item Tinkering +45
+4593	Magic Item Tinkering -45
+4594	Magic Item Tinkering -45
+4595	Magic Defense +45
+4596	Magic Defense +45
+4597	Magic Defense -45
+4598	Magic Defense -45
+4599	Mana Conversion -45
+4600	Mana Conversion -45
+4601	Mana Conversion +45
+4602	Mana Conversion +45
+4603	Assess Creature +45
+4604	Assess Creature +45
+4605	Assess Creature -45
+4606	Assess Creature -45
+4607	Assess Person +45
+4608	Assess Person +45
+4609	Assess Person -45
+4610	Assess Person -45
+4611	Light Weapons -45
+4612	Light Weapons -45
+4613	Light Weapons +45
+4614	Light Weapons +45
+4615	Run +45
+4616	Run +45
+4617	Light Weapons -45
+4618	Light Weapons -45
+4619	Light Weapons +45
+4620	Light Weapons +45
+4621	Heavy Weapons -45
+4622	Heavy Weapons -45
+4623	Heavy Weapons +45
+4624	Heavy Weapons +45
+4625	Missile Weapons -45
+4626	Missile Weapons -45
+4627	Missile Weapons +45
+4628	Missile Weapons +45
+4629	Light Weapons -45
+4630	Light Weapons +45
+4631	Light Weapons +45
+4632	Light Weapons -45
+4633	Melee Defense -45
+4634	Melee Defense -45
+4635	War Magic -45
+4636	War Magic -45
+4637	War Magic +45
+4638	War Magic +45
+4639	Weapon Tinkering +45
+4640	Weapon Tinkering +45
+4641	Weapon Tinkering -45
+4642	Weapon Tinkering -45
+4660	Acid resistance +20%
+4661	Damage +7
+4662	Bludgeoning resistance +20%
+4663	Melee defense +7%
+4664	Fire resistance +20%
+4665	Cold resistance +20%
+4666	Attack skill +7%
+4667	Armor value +60
+4668	Piercing resistance +20%
+4669	Slashing resistance +20%
+4670	Elemental damage +5%
+4671	Electric resistance +20%
+4672	Weapon speed +30
+4673	Acid damage taken -20%
+4674	Bludgeoning damage taken -20%
+4675	Fire damage taken -20%
+4676	Cold damage taken -20%
+4677	Piercing damage taken -20%
+4678	Slashing damage taken -20%
+4679	Electric damage taken -20%
+4680	Health regeneration +45%
+4681	Mana regeneration +45%
+4682	Stamina regeneration +45%
+4683	Alchemy +25
+4684	Arcane Lore +25
+4685	Armor Tinkering +25
+4686	Light Weapons +25
+4687	Missile Weapons +25
+4688	Cooking +25
+4689	Creature Enchantment +25
+4690	Missile Weapons +25
+4691	Finesse Weapons +25
+4692	Loyalty +25
+4693	Fletching +25
+4694	Healing +25
+4695	Missile Defense +25
+4696	Melee Defense +25
+4697	Item Enchantment +25
+4698	Item Tinkering +25
+4699	Jump +25
+4700	Life Magic +25
+4701	Lockpick +25
+4702	Light Weapons +25
+4703	Magic Item Tinkering +25
+4704	Magic Defense +25
+4705	Mana Conversion +25
+4706	Assess Creature +25
+4707	Assess Person +25
+4708	Salvaging +25
+4709	Light Weapons +25
+4710	Run +25
+4711	Light Weapons +25
+4712	Heavy Weapons +25
+4713	Missile Weapons +25
+4714	Light Weapons +25
+4715	War Magic +25
+4722	Damage over time +10
+4723	Jump -20
+4726	Maximum health -15%
+4727	Maximum health -15%
+4728	Maximum health -15%
+4730	Coordination +3
+4731	Coordination +5
+4732	Coordination +10
+4733	Coordination +20
+4734	Endurance +3
+4735	Endurance +5
+4736	Endurance +10
+4737	Endurance +20
+4738	Focus +3
+4739	Focus +5
+4740	Focus +10
+4741	Focus +20
+4742	Quickness +3
+4743	Quickness +5
+4744	Quickness +10
+4745	Quickness +20
+4746	Strength +3
+4747	Strength +5
+4748	Strength +10
+4749	Strength +20
+4750	Self +3
+4751	Self +5
+4752	Self +10
+4753	Self +20
+4754	Maximum health +3
+4755	Maximum health +10
+4756	Maximum mana +6
+4757	Maximum mana +20
+4758	Maximum stamina +6
+4759	Maximum stamina +20
+4760	Acid damage taken -2%
+4761	Acid damage taken -5%
+4762	Acid damage taken -10%
+4763	Acid damage taken -20%
+4764	Bludgeoning damage taken -2%
+4765	Bludgeoning damage taken -5%
+4766	Bludgeoning damage taken -10%
+4767	Bludgeoning damage taken -20%
+4768	Fire damage taken -2%
+4769	Fire damage taken -5%
+4770	Fire damage taken -10%
+4771	Fire damage taken -20%
+4772	Cold damage taken -2%
+4773	Cold damage taken -5%
+4774	Cold damage taken -10%
+4775	Cold damage taken -20%
+4776	Electric damage taken -2%
+4777	Electric damage taken -5%
+4778	Electric damage taken -10%
+4779	Electric damage taken -20%
+4780	Piercing damage taken -2%
+4781	Piercing damage taken -5%
+4782	Piercing damage taken -10%
+4783	Piercing damage taken -20%
+4784	Slashing damage taken -2%
+4785	Slashing damage taken -5%
+4786	Slashing damage taken -10%
+4787	Slashing damage taken -20%
+4788	Alchemy +3
+4789	Alchemy +5
+4790	Alchemy +10
+4791	Alchemy +20
+4792	Armor Tinkering +3
+4793	Armor Tinkering +5
+4794	Armor Tinkering +10
+4795	Armor Tinkering +20
+4796	Light Weapons +3
+4797	Light Weapons +5
+4798	Light Weapons +10
+4799	Light Weapons +20
+4800	Missile Weapons +3
+4801	Missile Weapons +5
+4802	Missile Weapons +10
+4803	Missile Weapons +20
+4804	Cooking +3
+4805	Cooking +5
+4806	Cooking +10
+4807	Cooking +20
+4808	Creature Enchantment +3
+4809	Creature Enchantment +5
+4810	Creature Enchantment +10
+4811	Creature Enchantment +20
+4812	Missile Weapons +3
+4813	Missile Weapons +5
+4814	Missile Weapons +10
+4815	Missile Weapons +20
+4816	Finesse Weapons +3
+4817	Finesse Weapons +5
+4818	Finesse Weapons +10
+4819	Finesse Weapons +20
+4820	Fletching +3
+4821	Fletching +5
+4822	Fletching +10
+4823	Fletching +20
+4824	Item Enchantment +3
+4825	Item Enchantment +5
+4826	Item Enchantment +10
+4827	Item Enchantment +20
+4828	Item Tinkering +3
+4829	Item Tinkering +5
+4830	Item Tinkering +10
+4831	Item Tinkering +20
+4832	Jump +3
+4833	Jump +5
+4834	Jump +10
+4835	Jump +20
+4836	Life Magic +3
+4837	Life Magic +5
+4838	Life Magic +10
+4839	Life Magic +20
+4840	Lockpick +3
+4841	Lockpick +5
+4842	Lockpick +10
+4843	Lockpick +20
+4844	Loyalty +3
+4845	Loyalty +5
+4846	Light Weapons +3
+4847	Light Weapons +5
+4848	Light Weapons +10
+4849	Light Weapons +20
+4850	Magic Defense +3
+4851	Magic Defense +5
+4852	Magic Defense +10
+4853	Magic Defense +20
+4854	Magic Item Tinkering +3
+4855	Magic Item Tinkering +5
+4856	Magic Item Tinkering +10
+4857	Magic Item Tinkering +20
+4858	Melee Defense +3
+4859	Melee Defense +5
+4860	Melee Defense +10
+4861	Melee Defense +20
+4862	Missile Defense +3
+4863	Missile Defense +5
+4864	Missile Defense +10
+4865	Missile Defense +20
+4866	Salvaging +3
+4867	Salvaging +5
+4868	Light Weapons +3
+4869	Light Weapons +5
+4870	Light Weapons +10
+4871	Light Weapons +20
+4872	Run +3
+4873	Run +5
+4874	Run +10
+4875	Run +20
+4876	Light Weapons +3
+4877	Light Weapons +5
+4878	Light Weapons +10
+4879	Light Weapons +20
+4880	Heavy Weapons +3
+4881	Heavy Weapons +5
+4882	Heavy Weapons +10
+4883	Heavy Weapons +20
+4884	Missile Weapons +3
+4885	Missile Weapons +5
+4886	Missile Weapons +10
+4887	Missile Weapons +20
+4888	Light Weapons +3
+4889	Light Weapons +5
+4890	Light Weapons +10
+4891	Light Weapons +20
+4892	War Magic +3
+4893	War Magic +5
+4894	War Magic +10
+4895	War Magic +20
+4896	Weapon Tinkering +3
+4897	Weapon Tinkering +5
+4898	Weapon Tinkering +10
+4899	Weapon Tinkering +20
+4900	All attributes +3
+4901	All attributes +6
+4902	All attributes +9
+4903	All attributes +12
+4904	All attributes +15
+4905	Stamina regeneration +30%
+4906	Stamina regeneration +100%
+4911	Natural armor +60
+4912	Weapon Tinkering +25
+4925	Jump -20
+4933	Quickness -10
+4934	Quickness -10
+4935	Quickness -10
+4944	Quickness -10
+4958	Missile Weapons +10
+4959	Missile Weapons +10
+4960	Missile Weapons +10
+4961	Missile Weapons +10
+4962	Missile Weapons +10
+4963	Missile Weapons +10
+4964	Missile Weapons +10
+4965	Missile Weapons +10
+4966	Missile Weapons +10
+4968	Missile Weapons +3
+4969	Missile Weapons +3
+4970	Missile Weapons +3
+4971	Creature Enchantment +2
+4972	War Magic +2
+4973	Finesse Weapons +2
+4974	Life Magic +2
+4975	Light Weapons +2
+4976	Light Weapons +2
+4977	Light Weapons +2
+4978	Light Weapons +2
+4979	Heavy Weapons +2
+4980	Light Weapons +2
+4982	Lockpick +5
+4983	Alchemy +5
+4984	Cooking +5
+4985	Fletching +5
+4986	Alchemy +1%
+4998	Maximum stamina +25
+4999	Maximum health +25
+5000	Maximum mana +25
+5001	Piercing damage taken -20%
+5002	Acid damage taken -33%
+5003	Slashing damage taken -43%
+5004	Bludgeoning damage taken -9%
+5005	Cold damage taken -9%
+5006	Fire damage taken -9%
+5007	Electric damage taken -50%
+5009	Armor value +400
+5023	Two Handed Combat +150
+5024	Item Tinkering +150
+5025	Item Tinkering +250
+5026	Two Handed Combat +250
+5027	Two Handed Combat +15
+5028	Two Handed Combat +8
+5029	Two Handed Combat +12
+5030	Two Handed Combat +2
+5031	Two Handed Combat +15
+5032	Two Handed Combat +45
+5033	Item Tinkering +25
+5034	Two Handed Combat +25
+5035	Two Handed Combat +3
+5036	Two Handed Combat +3
+5037	Item Tinkering -10
+5038	Item Tinkering -15
+5039	Item Tinkering -20
+5040	Item Tinkering -25
+5041	Item Tinkering -30
+5042	Item Tinkering -35
+5043	Item Tinkering -40
+5044	Item Tinkering -45
+5045	Item Tinkering -10
+5046	Item Tinkering -15
+5047	Item Tinkering -20
+5048	Item Tinkering -25
+5049	Item Tinkering -30
+5050	Item Tinkering -35
+5051	Item Tinkering -40
+5052	Item Tinkering -45
+5053	Item Tinkering +10
+5054	Item Tinkering +15
+5055	Item Tinkering +20
+5056	Item Tinkering +25
+5057	Item Tinkering +30
+5058	Item Tinkering +35
+5059	Item Tinkering +40
+5060	Item Tinkering +45
+5061	Item Tinkering +10
+5062	Item Tinkering +15
+5063	Item Tinkering +20
+5064	Item Tinkering +25
+5065	Item Tinkering +30
+5066	Item Tinkering +35
+5067	Item Tinkering +40
+5068	Item Tinkering +45
+5069	Item Tinkering +15
+5070	Two Handed Combat +15
+5071	Item Tinkering +5
+5072	Two Handed Combat +5
+5073	Item Tinkering +10
+5074	Two Handed Combat +10
+5075	Two Handed Combat -10
+5076	Two Handed Combat -15
+5077	Two Handed Combat -20
+5078	Two Handed Combat -25
+5079	Two Handed Combat -30
+5080	Two Handed Combat -35
+5081	Two Handed Combat -40
+5082	Two Handed Combat -45
+5083	Two Handed Combat -10
+5084	Two Handed Combat -15
+5085	Two Handed Combat -20
+5086	Two Handed Combat -25
+5087	Two Handed Combat -30
+5088	Two Handed Combat -35
+5089	Two Handed Combat -40
+5090	Two Handed Combat -45
+5091	Two Handed Combat +10
+5092	Two Handed Combat +15
+5093	Two Handed Combat +20
+5094	Two Handed Combat +25
+5095	Two Handed Combat +30
+5096	Two Handed Combat +35
+5097	Two Handed Combat +40
+5098	Two Handed Combat +45
+5099	Two Handed Combat +10
+5100	Two Handed Combat +15
+5101	Two Handed Combat +20
+5102	Two Handed Combat +25
+5103	Two Handed Combat +30
+5104	Two Handed Combat +35
+5105	Two Handed Combat +40
+5106	Item Tinkering +20
+5107	Two Handed Combat +3
+5108	Two Handed Combat +5
+5109	Two Handed Combat +10
+5110	Two Handed Combat +20
+5111	Item Tinkering +3
+5112	Item Tinkering +5
+5113	Item Tinkering +10
+5114	Natural armor -225
+5115	Natural armor -20
+5116	Natural armor -50
+5117	Natural armor -75
+5118	Natural armor -100
+5119	Natural armor -150
+5120	Natural armor -200
+5121	Natural armor -225
+5122	Maximum health +10
+5123	Maximum mana +2
+5124	Maximum mana +4
+5125	Maximum mana +6
+5126	Maximum mana +8
+5127	Maximum mana +10
+5128	Maximum stamina +2
+5129	Maximum stamina +4
+5130	Maximum stamina +6
+5131	Maximum stamina +8
+5132	Maximum stamina +10
+5133	Maximum health +2
+5134	Maximum health +4
+5135	Maximum health +6
+5136	Maximum health +8
+5137	Experience gain +6%
+5138	Damage rating +1
+5139	Damage rating +2
+5140	Damage rating +3
+5141	Damage resist rating +1
+5142	Damage resist rating +2
+5143	Damage resist rating +3
+5144	Maximum health +5
+5145	Maximum health +10
+5146	Maximum health +15
+5147	Maximum mana +10
+5148	Maximum mana +20
+5149	Maximum mana +30
+5150	Maximum stamina +10
+5151	Maximum stamina +20
+5152	Maximum stamina +30
+5153	Experience gain +2%
+5154	Experience gain +4%
+5155	Arcane Lore +32
+5156	Arcane Lore +40
+5157	Arcane Lore +8
+5158	Arcane Lore +16
+5159	Arcane Lore +24
+5171	Heal over time +10
+5172	Heal over time -10
+5173	Heal over time -20
+5174	Jump -20
+5182	Elemental damage +8%
+5183	Damage +24
+5184	Damage rating +7
+5185	Damage rating +8
+5186	Damage rating +9
+5187	Damage rating +10
+5188	Damage resist rating +1
+5189	Damage resist rating +2
+5190	Damage resist rating +3
+5191	Damage resist rating +4
+5192	Damage resist rating +5
+5193	Damage resist rating +5
+5194	Damage resist rating +5
+5195	Damage resist rating +5
+5196	Damage resist rating +5
+5197	Damage resist rating +5
+5198	Damage rating +1
+5199	Damage rating +2
+5200	Damage rating +3
+5201	Damage rating +4
+5202	Damage rating +5
+5203	Damage rating +6
+5204	Damage rating +20
+5205	Damage over time +30
+5206	Damage resist rating +20
+5207	Healing resist rating +20
+5208	Heal over time +30
+5209	Crit damage rating +1
+5210	Crit damage rating +2
+5211	Crit damage rating +3
+5212	Crit damage rating +4
+5213	Crit damage rating +5
+5214	Crit damage rating +6
+5215	Crit damage rating +7
+5216	Crit damage rating +8
+5217	Crit damage rating +9
+5218	Crit damage rating +10
+5219	Crit damage rating +11
+5220	Crit damage rating +12
+5221	Crit damage rating +13
+5222	Crit damage rating +14
+5223	Crit damage rating +15
+5224	Damage rating +1
+5225	Damage rating +2
+5226	Damage rating +3
+5227	Damage rating +4
+5228	Damage rating +5
+5229	Damage rating +6
+5230	Damage rating +7
+5231	Damage rating +8
+5232	Damage rating +9
+5233	Damage rating +10
+5234	Damage rating +11
+5235	Damage rating +12
+5236	Damage rating +13
+5237	Damage rating +14
+5238	Damage rating +15
+5239	Damage resist rating +1
+5240	Damage resist rating +2
+5241	Damage resist rating +3
+5242	Damage resist rating +4
+5243	Damage resist rating +5
+5244	Damage resist rating +6
+5245	Damage resist rating +7
+5246	Damage resist rating +8
+5247	Damage resist rating +9
+5248	Damage resist rating +10
+5249	Damage resist rating +11
+5250	Damage resist rating +12
+5251	Damage resist rating +13
+5252	Damage resist rating +14
+5253	Damage resist rating +15
+5254	Healing boost rating +1
+5255	Healing boost rating +2
+5256	Healing boost rating +3
+5257	Healing boost rating +4
+5258	Healing boost rating +5
+5259	Healing boost rating +6
+5260	Healing boost rating +7
+5261	Healing boost rating +8
+5262	Healing boost rating +9
+5263	Healing boost rating +10
+5264	Healing boost rating +11
+5265	Healing boost rating +12
+5266	Healing boost rating +13
+5267	Healing boost rating +14
+5268	Healing boost rating +15
+5269	Maximum health +1
+5270	Maximum health +2
+5271	Maximum health +3
+5272	Maximum health +4
+5273	Maximum health +5
+5274	Maximum health +6
+5275	Maximum health +7
+5276	Maximum health +8
+5277	Maximum health +9
+5278	Maximum health +10
+5279	Maximum health +11
+5280	Maximum health +12
+5281	Maximum health +13
+5282	Maximum health +14
+5283	Maximum health +15
+5284	Maximum mana +5
+5285	Maximum mana +10
+5286	Maximum mana +15
+5287	Maximum mana +20
+5288	Maximum mana +25
+5289	Maximum mana +30
+5290	Maximum mana +35
+5291	Maximum mana +40
+5292	Maximum mana +45
+5293	Maximum mana +50
+5294	Maximum mana +55
+5295	Maximum mana +60
+5296	Maximum mana +65
+5297	Maximum mana +70
+5298	Maximum mana +75
+5299	Maximum stamina +5
+5300	Maximum stamina +10
+5301	Maximum stamina +15
+5302	Maximum stamina +20
+5303	Maximum stamina +25
+5304	Maximum stamina +30
+5305	Maximum stamina +35
+5306	Maximum stamina +40
+5307	Maximum stamina +45
+5308	Maximum stamina +50
+5309	Maximum stamina +55
+5310	Maximum stamina +60
+5311	Maximum stamina +65
+5312	Maximum stamina +70
+5313	Maximum stamina +75
+5314	Heal over time +10
+5315	Endurance +1
+5316	Endurance +2
+5317	Endurance +3
+5318	Endurance +4
+5319	Endurance +5
+5320	Endurance +6
+5321	Endurance +7
+5322	Endurance +8
+5323	Endurance +9
+5324	Endurance +10
+5325	Endurance +11
+5326	Endurance +12
+5327	Endurance +13
+5328	Endurance +14
+5329	Endurance +15
+5334	Damage over time +600
+5335	Damage over time +700
+5336	Healing resist rating +90
+5337	Nether damage over time +42
+5338	Nether damage over time +51
+5339	Nether damage over time +8
+5340	Nether damage over time +13
+5341	Nether damage over time +18
+5342	Nether damage over time +22
+5343	Nether damage over time +27
+5344	Nether damage over time +33
+5371	Healing resist rating +5
+5372	Healing resist rating +10
+5373	Healing resist rating +15
+5374	Healing resist rating +20
+5375	Healing resist rating +25
+5376	Healing resist rating +30
+5377	Healing resist rating +35
+5378	Healing resist rating +45
+5379	Weakness rating +1
+5380	Weakness rating +2
+5381	Weakness rating +4
+5382	Weakness rating +6
+5383	Weakness rating +8
+5384	Weakness rating +10
+5385	Weakness rating +12
+5386	Weakness rating +15
+5387	Nether damage over time +19
+5388	Nether damage over time +29
+5389	Nether damage over time +38
+5390	Nether damage over time +48
+5391	Nether damage over time +51
+5392	Nether damage over time +72
+5393	Nether damage over time +90
+5394	Nether damage over time +112
+5395	Nether damage over time +8
+5396	Nether damage over time +13
+5397	Nether damage over time +18
+5398	Nether damage over time +22
+5399	Nether damage over time +27
+5400	Nether damage over time +33
+5401	Nether damage over time +42
+5402	Nether damage over time +51
+5403	Void Magic +10
+5404	Void Magic +15
+5405	Void Magic +20
+5406	Void Magic +25
+5407	Void Magic +30
+5408	Void Magic +35
+5409	Void Magic +40
+5410	Void Magic +45
+5411	Void Magic +10
+5412	Void Magic +15
+5413	Void Magic +20
+5414	Void Magic +25
+5415	Void Magic +30
+5416	Void Magic +35
+5417	Void Magic +40
+5418	Void Magic +45
+5419	Void Magic -10
+5420	Void Magic -15
+5421	Void Magic -20
+5422	Void Magic -25
+5423	Void Magic -30
+5424	Void Magic -35
+5425	Void Magic -40
+5426	Void Magic -45
+5427	Void Magic +5
+5428	Void Magic +15
+5429	Void Magic +25
+5430	Void Magic +10
+5431	Void Magic +3
+5432	Void Magic +5
+5433	Void Magic +10
+5434	Void Magic +20
+5435	Void Magic +150
+5436	Void Magic +250
+5437	Void Magic +2
+5438	Void Magic +15
+5449	Damage rating +20
+5450	Damage resist rating +30
+5451	Maximum health +5
+5452	Self +45
+5453	Natural armor +250
+5454	Coordination +45
+5455	Endurance +45
+5456	Focus +45
+5457	Quickness +45
+5458	Strength +45
+5459	Piercing damage taken -68%
+5460	Acid damage taken -68%
+5461	Slashing damage taken -68%
+5462	Bludgeoning damage taken -68%
+5463	Cold damage taken -68%
+5464	Fire damage taken -68%
+5465	Electric damage taken -68%
+5466	Stamina regeneration +145%
+5467	Mana regeneration +145%
+5468	Health regeneration +145%
+5469	Missile Defense +45
+5470	Melee Defense +45
+5471	Magic Defense +45
+5472	Mana Conversion +45
+5473	Salvaging +45
+5474	Run +45
+5475	Light Weapons +45
+5476	War Magic +45
+5477	Crit damage rating +2
+5478	Crit damage rating +4
+5479	Crit damage rating +6
+5480	Crit damage rating +8
+5481	Crit damage rating +10
+5482	Crit damage rating +12
+5483	Crit damage rating +14
+5484	Crit damage rating +16
+5485	Crit damage rating +20
+5486	Crit damage rating +24
+5487	Crit damage rating +30
+5489	Crit damage resist rating +2
+5490	Crit damage resist rating +4
+5491	Crit damage resist rating +6
+5492	Crit damage resist rating +8
+5493	Crit damage resist rating +10
+5494	Crit damage resist rating +12
+5495	Crit damage resist rating +14
+5496	Crit damage resist rating +16
+5497	Crit damage resist rating +20
+5498	Crit damage resist rating +24
+5499	Crit damage resist rating +30
+5500	Damage rating +1
+5501	Damage rating +2
+5502	Damage rating +3
+5503	Damage rating +4
+5504	Damage rating +5
+5505	Damage rating +6
+5506	Damage rating +7
+5507	Damage rating +8
+5508	Damage rating +10
+5509	Damage rating +12
+5510	Damage rating +15
+5511	Damage resist rating +1
+5512	Damage resist rating +2
+5513	Damage resist rating +3
+5514	Damage resist rating +4
+5515	Damage resist rating +5
+5516	Damage resist rating +6
+5517	Damage resist rating +7
+5518	Damage resist rating +8
+5519	Damage resist rating +10
+5520	Damage resist rating +12
+5521	Damage resist rating +15
+5522	Acid damage taken +185%
+5523	Acid damage taken +210%
+5538	Void Magic +2
+5542	Damage over time +51
+5543	Healing resist rating +45
+5552	DoT resist rating +36
+5553	Life resist rating +4
+5554	Life resist rating +40
+5555	Life resist rating +44
+5556	Life resist rating +48
+5557	Life resist rating +52
+5558	Life resist rating +56
+5559	Life resist rating +60
+5560	Life resist rating +8
+5561	Life resist rating +12
+5562	Life resist rating +16
+5563	Life resist rating +20
+5564	Life resist rating +24
+5565	Life resist rating +28
+5566	Life resist rating +32
+5567	Life resist rating +36
+5568	DoT resist rating +4
+5569	DoT resist rating +40
+5570	DoT resist rating +48
+5571	DoT resist rating +56
+5572	DoT resist rating +64
+5573	DoT resist rating +72
+5574	DoT resist rating +80
+5575	DoT resist rating +8
+5576	DoT resist rating +12
+5577	DoT resist rating +16
+5578	DoT resist rating +20
+5579	DoT resist rating +24
+5580	DoT resist rating +28
+5581	DoT resist rating +32
+5583	Alchemy +2
+5584	Alchemy +4
+5585	Alchemy +6
+5586	Alchemy +8
+5587	Alchemy +10
+5588	Arcane Lore +2
+5589	Arcane Lore +4
+5590	Arcane Lore +6
+5591	Arcane Lore +8
+5592	Arcane Lore +10
+5593	Armor Tinkering +2
+5594	Armor Tinkering +4
+5595	Armor Tinkering +6
+5596	Armor Tinkering +8
+5597	Armor Tinkering +10
+5598	Assess Person +2
+5599	Assess Person +4
+5600	Assess Person +6
+5601	Assess Person +8
+5602	Assess Person +10
+5603	Light Weapons +2
+5604	Light Weapons +4
+5605	Light Weapons +6
+5606	Light Weapons +8
+5607	Light Weapons +10
+5608	Missile Weapons +2
+5609	Missile Weapons +4
+5610	Missile Weapons +6
+5611	Missile Weapons +8
+5612	Missile Weapons +10
+5613	Cooking +2
+5614	Cooking +4
+5615	Cooking +6
+5616	Cooking +8
+5617	Cooking +10
+5618	Creature Enchantment +2
+5619	Creature Enchantment +4
+5620	Creature Enchantment +6
+5621	Creature Enchantment +8
+5622	Creature Enchantment +10
+5623	Missile Weapons +2
+5624	Missile Weapons +4
+5625	Missile Weapons +6
+5626	Missile Weapons +8
+5627	Missile Weapons +10
+5628	Finesse Weapons +2
+5629	Finesse Weapons +4
+5630	Finesse Weapons +6
+5631	Finesse Weapons +8
+5632	Finesse Weapons +10
+5633	Deception +2
+5634	Deception +4
+5635	Deception +6
+5636	Deception +8
+5637	Deception +10
+5638	Fletching +2
+5639	Fletching +4
+5640	Fletching +6
+5641	Fletching +8
+5642	Fletching +10
+5643	Healing +2
+5644	Healing +4
+5645	Healing +6
+5646	Healing +8
+5647	Healing +10
+5648	Item Enchantment +2
+5649	Item Enchantment +4
+5650	Item Enchantment +6
+5651	Item Enchantment +8
+5652	Item Enchantment +10
+5653	Item Tinkering +2
+5654	Item Tinkering +4
+5655	Item Tinkering +6
+5656	Item Tinkering +8
+5657	Item Tinkering +10
+5658	Leadership +2
+5659	Leadership +4
+5660	Leadership +6
+5661	Leadership +8
+5662	Leadership +10
+5663	Life Magic +2
+5664	Life Magic +4
+5665	Life Magic +6
+5666	Life Magic +8
+5667	Life Magic +10
+5668	Loyalty +2
+5669	Loyalty +4
+5670	Loyalty +6
+5671	Loyalty +8
+5672	Loyalty +10
+5673	Light Weapons +2
+5674	Light Weapons +4
+5675	Light Weapons +6
+5676	Light Weapons +8
+5677	Light Weapons +10
+5678	Magic Defense +2
+5679	Magic Defense +4
+5680	Magic Defense +6
+5681	Magic Defense +8
+5682	Magic Defense +10
+5683	Magic Item Tinkering +2
+5684	Magic Item Tinkering +4
+5685	Magic Item Tinkering +6
+5686	Magic Item Tinkering +8
+5687	Magic Item Tinkering +10
+5688	Mana Conversion +2
+5689	Mana Conversion +4
+5690	Mana Conversion +6
+5691	Mana Conversion +8
+5692	Mana Conversion +10
+5693	Melee Defense +2
+5694	Melee Defense +4
+5695	Melee Defense +6
+5696	Melee Defense +8
+5697	Melee Defense +10
+5698	Missile Defense +2
+5699	Missile Defense +4
+5700	Missile Defense +6
+5701	Missile Defense +8
+5702	Missile Defense +10
+5703	Salvaging +2
+5704	Salvaging +4
+5705	Salvaging +6
+5706	Salvaging +8
+5707	Salvaging +10
+5708	Light Weapons +2
+5709	Light Weapons +4
+5710	Light Weapons +6
+5711	Light Weapons +8
+5712	Light Weapons +10
+5713	Light Weapons +2
+5714	Light Weapons +4
+5715	Light Weapons +6
+5716	Light Weapons +8
+5717	Light Weapons +10
+5718	Heavy Weapons +2
+5719	Heavy Weapons +4
+5720	Heavy Weapons +6
+5721	Heavy Weapons +8
+5722	Heavy Weapons +10
+5723	Missile Weapons +2
+5724	Missile Weapons +4
+5725	Missile Weapons +6
+5726	Missile Weapons +8
+5727	Missile Weapons +10
+5728	Two Handed Combat +2
+5729	Two Handed Combat +4
+5730	Two Handed Combat +6
+5731	Two Handed Combat +8
+5732	Two Handed Combat +10
+5733	Light Weapons +2
+5734	Light Weapons +4
+5735	Light Weapons +6
+5736	Light Weapons +8
+5737	Light Weapons +10
+5738	Void Magic +2
+5739	Void Magic +4
+5740	Void Magic +6
+5741	Void Magic +8
+5742	Void Magic +10
+5743	War Magic +2
+5744	War Magic +4
+5745	War Magic +6
+5746	War Magic +8
+5747	War Magic +10
+5748	Weapon Tinkering +2
+5749	Weapon Tinkering +4
+5750	Weapon Tinkering +6
+5751	Weapon Tinkering +8
+5752	Weapon Tinkering +10
+5753	All skills +20
+5754	Magic Defense -50%
+5755	Melee Defense -50%
+5756	Missile Defense -50%
+5757	Assess Creature +6
+5758	Assess Creature +8
+5759	Assess Creature +10
+5760	Assess Creature +2
+5761	Assess Creature +4
+5763	Dirty Fighting -10
+5764	Dirty Fighting -15
+5765	Dirty Fighting -20
+5766	Dirty Fighting -25
+5767	Dirty Fighting -30
+5768	Dirty Fighting -35
+5769	Dirty Fighting -40
+5770	Dirty Fighting -45
+5771	Dirty Fighting +10
+5772	Dirty Fighting +15
+5773	Dirty Fighting +20
+5774	Dirty Fighting +25
+5775	Dirty Fighting +30
+5776	Dirty Fighting +35
+5777	Dirty Fighting +40
+5778	Dirty Fighting +45
+5779	Dirty Fighting +10
+5780	Dirty Fighting +15
+5781	Dirty Fighting +20
+5782	Dirty Fighting +25
+5783	Dirty Fighting +30
+5784	Dirty Fighting +35
+5785	Dirty Fighting +40
+5786	Dirty Fighting +45
+5787	Dual Wield -10
+5788	Dual Wield -15
+5789	Dual Wield -20
+5790	Dual Wield -25
+5791	Dual Wield -30
+5792	Dual Wield -35
+5793	Dual Wield -40
+5794	Dual Wield -45
+5795	Dual Wield +10
+5796	Dual Wield +15
+5797	Dual Wield +20
+5798	Dual Wield +25
+5799	Dual Wield +30
+5800	Dual Wield +35
+5801	Dual Wield +40
+5802	Dual Wield +45
+5803	Dual Wield +10
+5804	Dual Wield +15
+5805	Dual Wield +20
+5806	Dual Wield +25
+5807	Dual Wield +30
+5808	Dual Wield +35
+5809	Dual Wield +40
+5810	Dual Wield +45
+5811	Recklessness -10
+5812	Recklessness -15
+5813	Recklessness -20
+5814	Recklessness -25
+5815	Recklessness -30
+5816	Recklessness -35
+5817	Recklessness -40
+5818	Recklessness -45
+5819	Recklessness +10
+5820	Recklessness +15
+5821	Recklessness +20
+5822	Recklessness +25
+5823	Recklessness +30
+5824	Recklessness +35
+5825	Recklessness +40
+5826	Recklessness +45
+5827	Recklessness +10
+5828	Recklessness +15
+5829	Recklessness +20
+5830	Recklessness +25
+5831	Recklessness +30
+5832	Recklessness +35
+5833	Recklessness +40
+5834	Recklessness +45
+5835	Shield -10
+5836	Shield -15
+5837	Shield -20
+5838	Shield -25
+5839	Shield -30
+5840	Shield -35
+5841	Shield -40
+5842	Shield -45
+5843	Shield +10
+5844	Shield +15
+5845	Shield +20
+5846	Shield +25
+5847	Shield +30
+5848	Shield +35
+5849	Shield +40
+5850	Shield +45
+5851	Shield +10
+5852	Shield +15
+5853	Shield +20
+5854	Shield +25
+5855	Shield +30
+5856	Shield +35
+5857	Shield +40
+5858	Shield +45
+5859	Sneak Attack -10
+5860	Sneak Attack -15
+5861	Sneak Attack -20
+5862	Sneak Attack -25
+5863	Sneak Attack -30
+5864	Sneak Attack -35
+5865	Sneak Attack -40
+5866	Sneak Attack -45
+5867	Sneak Attack +10
+5868	Sneak Attack +15
+5869	Sneak Attack +20
+5870	Sneak Attack +25
+5871	Sneak Attack +30
+5872	Sneak Attack +35
+5873	Sneak Attack +40
+5874	Sneak Attack +45
+5875	Sneak Attack +10
+5876	Sneak Attack +15
+5877	Sneak Attack +20
+5878	Sneak Attack +25
+5879	Sneak Attack +30
+5880	Sneak Attack +35
+5881	Sneak Attack +40
+5882	Sneak Attack +45
+5883	Dirty Fighting +5
+5884	Dual Wield +5
+5885	Recklessness +5
+5886	Shield +5
+5887	Sneak Attack +5
+5888	Dirty Fighting +15
+5889	Dual Wield +15
+5890	Recklessness +15
+5891	Shield +15
+5892	Sneak Attack +15
+5893	Dirty Fighting +25
+5894	Dual Wield +25
+5895	Recklessness +25
+5896	Shield +25
+5897	Sneak Attack +25
+5898	Dirty Fighting +10
+5899	Dual Wield +10
+5900	Recklessness +10
+5901	Shield +10
+5902	Sneak Attack +10
+5903	Dual Wield +250
+5904	Dual Wield +150
+5905	Recklessness +250
+5906	Recklessness +150
+5907	Shield +250
+5908	Shield +150
+5909	Sneak Attack +250
+5910	Sneak Attack +150
+5911	Dirty Fighting +250
+5912	Dirty Fighting +150
+5913	Dirty Fighting +2
+5914	Dirty Fighting +4
+5915	Dirty Fighting +6
+5916	Dirty Fighting +8
+5917	Dirty Fighting +10
+5918	Dual Wield +2
+5919	Dual Wield +4
+5920	Dual Wield +6
+5921	Dual Wield +8
+5922	Dual Wield +10
+5923	Recklessness +2
+5924	Recklessness +4
+5925	Recklessness +6
+5926	Recklessness +8
+5927	Recklessness +10
+5928	Shield +2
+5929	Shield +4
+5930	Shield +6
+5931	Shield +8
+5932	Shield +10
+5933	Sneak Attack +2
+5934	Sneak Attack +4
+5935	Sneak Attack +6
+5936	Sneak Attack +8
+5937	Sneak Attack +10
+5939	Damage over time +24
+5941	Healing resist rating +20
+5943	Damage over time +12
+5945	Healing resist rating +10
+5946	Dirty Fighting +3
+5947	Dirty Fighting +5
+5948	Dirty Fighting +10
+5949	Dirty Fighting +20
+5950	Dual Wield +3
+5951	Dual Wield +5
+5952	Dual Wield +10
+5953	Dual Wield +20
+5954	Recklessness +3
+5955	Recklessness +5
+5956	Recklessness +10
+5957	Recklessness +20
+5958	Shield +3
+5959	Shield +5
+5960	Shield +10
+5961	Shield +20
+5962	Sneak Attack +3
+5963	Sneak Attack +5
+5964	Sneak Attack +10
+5965	Sneak Attack +20
+5966	Maximum health +20
+5973	Cold damage taken -15%
+5974	Damage rating +1
+5975	Damage rating +2
+5976	Damage rating +3
+5977	Damage rating +4
+5978	Damage rating +5
+5979	Maximum health -20%
+5980	Damage over time +51
+5981	Healing resist rating +50
+5982	Mana conversion +10%
+5983	Mana conversion +20%
+5984	Mana conversion +30%
+5985	Mana conversion +40%
+5986	Mana conversion +50%
+5987	Mana conversion +60%
+5988	Mana conversion +70%
+5989	Mana conversion +80%
+5990	Damage +2
+5991	Damage +4
+5992	Damage +8
+5993	Damage +12
+5994	Damage +16
+5995	Damage +20
+5996	Damage +22
+5997	Damage +24
+5998	Damage +22
+5999	Melee defense +3%
+6000	Melee defense +5%
+6001	Melee defense +5%
+6002	Melee defense +10%
+6003	Melee defense +13%
+6004	Melee defense +15%
+6005	Melee defense +17%
+6006	Melee defense +17%
+6007	Attack skill +2.5%
+6008	Attack skill +5%
+6009	Attack skill +7.5%
+6010	Attack skill +10%
+6011	Attack skill +12.5%
+6012	Attack skill +15%
+6013	Attack skill +17%
+6014	Attack skill +20%
+6015	Elemental damage +1%
+6016	Elemental damage +2%
+6017	Elemental damage +3%
+6018	Elemental damage +4%
+6019	Elemental damage +5%
+6020	Elemental damage +6%
+6021	Elemental damage +7%
+6022	Elemental damage +8%
+6023	Elemental damage +7%
+6024	Weapon speed +10
+6025	Weapon speed +20
+6026	Weapon speed +30
+6027	Weapon speed +40
+6028	Weapon speed +50
+6029	Weapon speed +60
+6030	Weapon speed +70
+6031	Weapon speed +80
+6035	Elemental damage +1%
+6036	Run -95%
+6037	Self -10
+6038	Maximum stamina +10%
+6039	Weapon Tinkering +35
+6040	Alchemy +35
+6041	Arcane Lore +35
+6042	Armor Tinkering +35
+6043	Light Weapons +35
+6044	Missile Weapons +35
+6045	Cooking +35
+6046	Creature Enchantment +35
+6047	Finesse Weapons +35
+6048	Deception +35
+6049	Dirty Fighting +35
+6050	Dual Wield +35
+6051	Loyalty +35
+6052	Fletching +35
+6053	Healing +35
+6054	Missile Defense +35
+6055	Melee Defense +35
+6056	Item Enchantment +35
+6057	Item Tinkering +35
+6058	Jump +35
+6059	Leadership +35
+6060	Life Magic +35
+6061	Lockpick +35
+6062	Magic Item Tinkering +35
+6063	Magic Defense +35
+6064	Mana Conversion +35
+6065	Assess Creature +35
+6066	Assess Person +35
+6067	Recklessness +35
+6068	Salvaging +35
+6069	Shield +35
+6070	Sneak Attack +35
+6071	Run +35
+6072	Heavy Weapons +35
+6073	Two Handed Combat +35
+6074	Void Magic +35
+6075	War Magic +35
+6076	Stamina regeneration +60%
+6077	Health regeneration +60%
+6078	Mana regeneration +60%
+6079	Electric damage taken -25%
+6080	Acid damage taken -25%
+6081	Bludgeoning damage taken -25%
+6082	Fire damage taken -25%
+6083	Cold damage taken -25%
+6084	Piercing damage taken -25%
+6085	Slashing damage taken -25%
+6086	Mana conversion +25%
+6087	Mana conversion +30%
+6088	Acid resistance +25%
+6089	Damage +10
+6090	Bludgeoning resistance +25%
+6091	Melee defense +9%
+6092	Fire resistance +25%
+6093	Cold resistance +25%
+6094	Attack skill +9%
+6095	Armor value +80
+6096	Piercing resistance +25%
+6097	Slashing resistance +25%
+6098	Elemental damage +7%
+6099	Electric resistance +25%
+6100	Weapon speed +40
+6101	Self +35
+6102	Natural armor +80
+6103	Coordination +35
+6104	Endurance +35
+6105	Focus +35
+6106	Quickness +35
+6107	Strength +35
+6108	Summoning +10
+6109	Summoning +15
+6110	Summoning +20
+6111	Summoning +25
+6112	Summoning +30
+6113	Summoning +35
+6114	Summoning +40
+6115	Summoning +45
+6116	Summoning +10
+6117	Summoning +15
+6118	Summoning +20
+6119	Summoning +25
+6120	Summoning +30
+6121	Summoning +35
+6122	Summoning +40
+6123	Summoning +45
+6124	Summoning +25
+6125	Summoning +35
+6126	Summoning +15
+6127	Summoning +5
+6128	Summoning +10
+6129	Summoning -10
+6130	Summoning -15
+6131	Summoning -20
+6132	Summoning -25
+6133	Summoning -30
+6134	Summoning -35
+6135	Summoning -40
+6136	Summoning -45
+6137	Summoning +4
+6138	Summoning +6
+6139	Summoning +8
+6140	Summoning +10
+6141	Summoning +2
+6142	Summoning +3
+6143	Summoning +5
+6144	Summoning +10
+6145	Summoning +20
+6146	Electric damage taken -70%
+6153	Quickness -99%
+6166	Jump -20
+6167	Maximum health -50%
+6170	Maximum health +20
+6171	Maximum mana +50
+6172	Maximum stamina +50
+6173	Maximum health +30
+6174	Crit damage rating +10
+6175	Damage rating +10
+6176	Focus +50
+6177	Item Tinkering +150
+6178	Weapon Tinkering +150
+6179	Magic Item Tinkering +150
+6180	Armor Tinkering +150
+6200	Dual Wield +5
+6201	Finesse Weapons +1
+6202	Finesse Weapons +2
+6203	Finesse Weapons +3
+6204	Finesse Weapons +4
+6205	Finesse Weapons +5
+6206	Heavy Weapons +1
+6207	Heavy Weapons +2
+6208	Heavy Weapons +3
+6209	Heavy Weapons +4
+6210	Heavy Weapons +5
+6211	Life Magic +1
+6212	Life Magic +2
+6213	Life Magic +3
+6214	Life Magic +4
+6215	Life Magic +5
+6216	Light Weapons +1
+6217	Light Weapons +2
+6218	Light Weapons +3
+6219	Light Weapons +4
+6220	Light Weapons +5
+6221	Missile Weapons +1
+6222	Missile Weapons +2
+6223	Missile Weapons +3
+6224	Missile Weapons +4
+6225	Missile Weapons +5
+6226	Recklessness +1
+6227	Recklessness +2
+6228	Recklessness +3
+6229	Recklessness +4
+6230	Recklessness +5
+6231	Sneak Attack +1
+6232	Sneak Attack +2
+6233	Sneak Attack +3
+6234	Sneak Attack +4
+6235	Sneak Attack +5
+6236	Two Handed Combat +1
+6237	Two Handed Combat +2
+6238	Two Handed Combat +3
+6239	Two Handed Combat +4
+6240	Two Handed Combat +5
+6241	Void Magic +1
+6242	Void Magic +2
+6243	Void Magic +3
+6244	Void Magic +4
+6245	Void Magic +5
+6246	War Magic +1
+6247	War Magic +2
+6248	War Magic +3
+6249	War Magic +4
+6250	War Magic +5
+6251	Dirty Fighting +1
+6252	Dirty Fighting +2
+6253	Dirty Fighting +3
+6254	Dirty Fighting +4
+6255	Dirty Fighting +5
+6256	Dual Wield +1
+6257	Dual Wield +2
+6258	Dual Wield +3
+6259	Dual Wield +4
+6260	Self +5
+6261	Coordination +1
+6262	Coordination +2
+6263	Coordination +3
+6264	Coordination +4
+6265	Coordination +5
+6266	Endurance +1
+6267	Endurance +2
+6268	Endurance +3
+6269	Endurance +4
+6270	Endurance +5
+6271	Focus +1
+6272	Focus +2
+6273	Focus +3
+6274	Focus +4
+6275	Focus +5
+6276	Quickness +1
+6277	Quickness +2
+6278	Quickness +3
+6279	Quickness +4
+6280	Quickness +5
+6281	Strength +1
+6282	Strength +2
+6283	Strength +3
+6284	Strength +4
+6285	Strength +5
+6286	Self +1
+6287	Self +2
+6288	Self +3
+6289	Self +4
+6290	Maximum stamina +10
+6291	Crit damage rating +1
+6292	Crit damage rating +2
+6293	Crit damage rating +3
+6294	Crit damage rating +4
+6295	Crit damage rating +5
+6296	Crit damage resist rating +1
+6297	Crit damage resist rating +2
+6298	Crit damage resist rating +3
+6299	Crit damage resist rating +4
+6300	Crit damage resist rating +5
+6301	Damage rating +1
+6302	Damage rating +2
+6303	Damage rating +3
+6304	Damage rating +4
+6305	Damage rating +5
+6306	Damage resist rating +1
+6307	Damage resist rating +2
+6308	Damage resist rating +3
+6309	Damage resist rating +4
+6310	Damage resist rating +5
+6311	Maximum mana +2
+6312	Maximum mana +4
+6313	Maximum mana +6
+6314	Maximum mana +8
+6315	Maximum mana +10
+6316	Maximum stamina +2
+6317	Maximum stamina +4
+6318	Maximum stamina +6
+6319	Maximum stamina +8
+6323	Natural armor -300
+6324	Fire damage taken +110%
+6328	Crit damage rating +1
+6329	Crit damage rating +2
+6330	Damage rating +1
+6331	Damage rating +2
+6332	Damage resist rating +1
+6333	Damage resist rating +2
+6334	Crit damage resist rating +1
+6335	Crit damage resist rating +2
+6336	Healing boost rating +1
+6337	Healing boost rating +2
+6338	Maximum health +1
+6339	Maximum health +2
+6340	Maximum health +3

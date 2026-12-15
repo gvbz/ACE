@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Layout/Children.h"
+#include "Personal/UI/PersonalUIHoverCardLive.h"
 #include "Personal/UI/PersonalUIHud.h"
 #include "Personal/UI/PersonalUIPress.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
@@ -290,6 +291,8 @@ public:
 	void SetHeightPx(int32 HeightPx);
 	/** How often the content was built, and how often a new height moved its pieces (tests). */
 	int32 GetBuildCount() const { return BuildCount; }
+	/** Plan 56: how often the row under the pointer was looked for (tests). */
+	int32 GetRowFinds() const { return RowUnder.Finds; }
 	int32 GetHeightLayouts() const { return HeightLayouts; }
 	int32 GetExtraHeightPx() const { return ExtraPx; }
 	TSharedPtr<SPersonalUIPxCanvas> GetCanvas() const { return Canvas; }
@@ -329,6 +332,9 @@ private:
 	double Now() const;
 
 	PersonalUIHud::EEffects List = PersonalUIHud::EEffects::Beneficial;
+	PersonalUIHoverCard::FRowRest RowRest;
+	/** Plan 56: the row under the pointer is looked for when the pointer or the list moved, not at each tick. */
+	PersonalUIHoverCard::FRowUnder RowUnder;
 	TOptional<EPersonalUIPressLook> ForceLook;
 	TOptional<double> FixedNow;
 	TOptional<FVector2D> ForceThumbCss;

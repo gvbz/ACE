@@ -3,6 +3,7 @@
 #include "Personal/UI/PersonalUITipPlace.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIFadePieces.h"
+#include "Personal/UI/PersonalUIHoverCardLive.h"
 #include "Personal/UI/PersonalUILists.h"
 #include "Personal/UI/PersonalUIFrame.h"
 #include "Personal/UI/PersonalUIScale.h"
@@ -598,6 +599,7 @@ void SPersonalUIItemSlot::Construct(const FArguments& InArgs)
 	bNoDrag = InArgs._bNoDrag;
 	TooltipTitle = InArgs._TooltipTitle;
 	TooltipLines = InArgs._TooltipLines;
+	HoverItem = InArgs._HoverItem;
 	const int32 Step = PersonalUIScale::Step();
 	const int32 S = PersonalUIScale::Px(ESize::ItemSlot);
 	const int32 Border = PersonalUISizes::CssPx(2.f, Step);
@@ -666,6 +668,11 @@ void SPersonalUIItemSlot::ShowTooltip(FVector2D AbsoluteAt)
 	{
 		return;
 	}
+	// Plan 56: Hover Descriptions on, the item's card in place of the tooltip (AbsoluteAt is the pointer and the tooltip's offset).
+	if (HoverItem != 0 && PersonalUIHoverCard::OpenItem(Anchor, HoverItem, AbsoluteAt - PersonalUITipPlace::OffsetPx(PersonalUIScale::Step()), AsShared()))
+	{
+		return;
+	}
 	Anchor->Open(SNew(SPersonalUITooltip).Title(TooltipTitle).Lines(TooltipLines), AbsoluteAt, false);
 }
 
@@ -705,6 +712,12 @@ void SPersonalUIItemSlot::OnMouseEnter(const FGeometry& MyGeometry, const FPoint
 void SPersonalUIItemSlot::OnMouseLeave(const FPointerEvent& MouseEvent)
 {
 	SPersonalUIPressable::OnMouseLeave(MouseEvent);
+	// Plan 56: a card held with Shift stays when the pointer leaves its slot.
+	if (PersonalUIHoverCard::KeepOnLeave(Anchor, AsShared()))
+	{
+		HoverSince = -1.0;
+		return;
+	}
 	CloseTooltip();
 }
 

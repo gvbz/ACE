@@ -3,6 +3,7 @@
 #include "Personal/UI/PersonalUISummon.h"
 #include "Personal/UI/PersonalUIThinBorder.h"
 #include "Personal/UI/PersonalUITipPlace.h"
+#include "Personal/UI/PersonalUIHoverCardLive.h"
 #include "ACEClientSubsystem.h"
 #include "ACEDatSubsystem.h"
 #include "ACESession.h"
@@ -1425,7 +1426,8 @@ void SPersonalUIShortcutSlot::OnMouseLeave(const FPointerEvent& MouseEvent)
 {
 	SPersonalUIPressable::OnMouseLeave(MouseEvent);
 	HoverSince = -1.0;
-	if (const TSharedPtr<SPersonalUIShortcutBar> B = Bar.Pin())
+	// Plan 56: a card held with Shift stays when the pointer leaves its slot.
+	if (const TSharedPtr<SPersonalUIShortcutBar> B = Bar.Pin(); B && !PersonalUIHoverCard::KeepOnLeave(B->GetAnchor(), AsShared()))
 	{
 		B->CloseTip();
 	}
@@ -2090,11 +2092,38 @@ TSharedPtr<SWidget> SPersonalUIShortcutBar::GetMenu() const
 	return M && Anchor && Anchor->IsMenuOpen() && Anchor->GetPopup() == M ? M : nullptr;
 }
 
+PersonalUIShortcutBarsWidgets::FCardOf PersonalUIShortcutBarsWidgets::CardOf(const PersonalUIShortcuts::FSlot& Slot, int32 Carried)
+{
+	FCardOf Out;
+	if (Slot.Kind == PersonalUIShortcuts::EKind::Item)
+	{
+		Out.Item = Carried;
+	}
+	else if (Slot.Kind == PersonalUIShortcuts::EKind::Spell)
+	{
+		Out.Spell = Slot.Spell;
+	}
+	return Out;
+}
+
 void SPersonalUIShortcutBar::ShowTip(const SPersonalUIShortcutSlot& Slot, FVector2D Absolute)
 {
-	if (!Anchor || Anchor->IsMenuOpen())
+	// Plan 56: no other tooltip while a card is held with Shift on this bar.
+	if (!Anchor || Anchor->IsMenuOpen() || PersonalUIHoverCard::IsHeldOn(Anchor))
 	{
 		return;
+	}
+	// Plan 56: Hover Descriptions on, an item slot shows its item's card (the item a use of the slot takes) and a spell slot its
+	// spell's; a macro's or a function's slot, and an item that is not carried, keep the tooltip.
+	{
+		const PersonalUIShortcuts::FSlot S = Slot.GetSlot();
+		const PersonalUIShortcutBarsWidgets::FCardOf Of = PersonalUIShortcutBarsWidgets::CardOf(S,
+			S.Kind == PersonalUIShortcuts::EKind::Item && PersonalUIHoverCard::IsInEffect() ? PersonalUIShortcutBars::Ready(S).Guid : 0);
+		if ((Of.Item != 0 && PersonalUIHoverCard::OpenItem(Anchor, Of.Item, Absolute, Slot.AsShared())) || (Of.Spell != 0 && PersonalUIHoverCard::OpenSpell(Anchor, Of.Spell, Absolute)))
+		{
+			OpenTip = Slot.TipTitle();
+			return;
+		}
 	}
 	TArray<FPersonalUITipLine> Lines;
 	for (const FString& Line : Slot.TipLines())

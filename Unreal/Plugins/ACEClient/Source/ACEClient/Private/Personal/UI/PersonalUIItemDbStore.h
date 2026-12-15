@@ -18,7 +18,15 @@ struct FACEAppraisalInfo;
  */
 namespace PersonalUIItemDb
 {
-	inline constexpr int32 FileVersion = 1;
+	/**
+	 * 2 since plan 56 (2026-12-14, Hover Descriptions): an item's details also hold the nether protection, the three bit words that say
+	 * which values an enchantment changed, and which of its spells are enchantments cast on it. A file of version 1 is still read (another
+	 * character's file is not refused); its details are appraised once more (FDetails::Format).
+	 */
+	inline constexpr int32 FileVersion = 2;
+	inline constexpr int32 OldestFileVersion = 1;
+	/** FDetails::Format of details made now. */
+	inline constexpr int32 DetailsFormat = 2;
 
 	/** The appraisal of an item, as the client had it (FACEAppraisalInfo) or as Virindi saved it (the import). Kept shared: an
 	 *  item's copy for saving costs a pointer. */
@@ -42,7 +50,18 @@ namespace PersonalUIItemDb
 		double WeaponLength = 0.0;
 		double WeaponMaxVelocity = 0.0;
 		FString Inscription;
+		/**
+		 * Plan 56. Format: DetailsFormat when the three things below were kept (0: details from before, or from the Virindi import).
+		 * Nether: the armor's nether protection (below 0: none sent). Raised: the appraisal's armor, weapon and resistance enchantment
+		 * words (low word: the value was changed; high word: for the better; the bits in ACEAppraisalFormatting::ItemTextColors).
+		 * EnchantSpells: the ids among Spells that are enchantments cast on the item (the spell book's high bit).
+		 */
+		int32 Format = 0;
+		double Nether = -1.0;
+		uint32 Raised[3] = {0, 0, 0};
+		TArray<int32> EnchantSpells;
 
+		bool HasHoverData() const { return Format >= DetailsFormat; }
 		bool operator==(const FDetails& Other) const;
 	};
 

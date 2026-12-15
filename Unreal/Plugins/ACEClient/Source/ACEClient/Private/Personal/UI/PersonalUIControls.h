@@ -70,6 +70,11 @@ namespace PersonalUIControls
 	bool IsListInPlaceForTests();
 	/** Every press (as HandlePressAt) also goes to OnPress while Owner lives: pop-ups that a press outside closes. */
 	void AddPressListener(const TWeakPtr<SWidget>& Owner, TFunction<void(FVector2D)> OnPress);
+	/**
+	 * Plan 56 (holding Shift): every key press and release also goes to OnKey, from the same input processor as the presses (bDown:
+	 * pressed). One listener a name; a second with that name replaces the first. The key goes on as usual.
+	 */
+	void SetKeyListener(FName Name, TFunction<void(const FKey& Key, bool bDown)> OnKey);
 }
 
 /** Drawing the baked pieces, in physical pixels from a widget's top left. */

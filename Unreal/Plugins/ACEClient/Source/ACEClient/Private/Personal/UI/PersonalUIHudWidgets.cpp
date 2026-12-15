@@ -1352,6 +1352,27 @@ void SPersonalUIEffects::Tick(const FGeometry& AllottedGeometry, const double In
 	{
 		BuildDescription();
 	}
+	// Plan 56 (Hover Descriptions): the pointer resting on a row shows that spell's card (the rows have no tooltip of their own).
+	{
+		// The row is looked for when the pointer has moved or the list has changed or scrolled, not at each tick.
+		const uint32 Revision = HashCombine(GetTypeHash(BuildCount), GetTypeHash(ScrollBox ? FMath::RoundToInt(ScrollBox->GetOffsetPx()) : 0));
+		const FVector2D Pointer = FSlateApplication::IsInitialized() ? FVector2D(FSlateApplication::Get().GetCursorPos()) : FVector2D::ZeroVector;
+		const int32 Over = RowUnder.Get(Pointer, Revision, [this]
+		{
+			if (ScrollBox && ScrollBox->IsHovered())
+			{
+				for (int32 I = 0; I < RowWidgets.Num() && I < Rows.Num(); ++I)
+				{
+					if (RowWidgets[I] && RowWidgets[I]->IsHovered())
+					{
+						return Rows[I].SpellId;
+					}
+				}
+			}
+			return 0;
+		});
+		RowRest.Tick(MenuAnchor, Over, InCurrentTime);
+	}
 	// The list looked at four times a second (stage F run 1: every frame cost the game thread 0.6 ms with 40 spells): built again
 	// when it changed (a spell came or went, a name, a time shown or not); the times count down by themselves.
 	const double Clock = FPlatformTime::Seconds();

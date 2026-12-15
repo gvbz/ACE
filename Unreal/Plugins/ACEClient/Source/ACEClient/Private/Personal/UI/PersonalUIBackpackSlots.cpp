@@ -1,6 +1,7 @@
 #include "Personal/UI/PersonalUIBackpackSlots.h"
 #include "Personal/UI/PersonalUITipPlace.h"
 #include "Personal/UI/PersonalUIBackpackControl.h"
+#include "Personal/UI/PersonalUIHoverCardLive.h"
 #include "Personal/UI/PersonalUIMenus.h"
 #include "Personal/UI/PersonalUISizes.h"
 #include "Personal/UI/PersonalUISplitWindow.h"
@@ -297,6 +298,58 @@ FString FPersonalUIBackpackSlotHost::TipFor(const TSharedPtr<SWidget>& Widget) c
 	return FString();
 }
 
+void FPersonalUIBackpackSlotHost::AddTipItem(const TSharedPtr<SWidget>& Widget, int32 Guid)
+{
+	if (!Widget || Guid == 0)
+	{
+		return;
+	}
+	if (TipItems.Num() >= 256 && (TipItems.Num() % 64) == 0)
+	{
+		TipItems.RemoveAll([](const TPair<TWeakPtr<SWidget>, int32>& Each) { return !Each.Key.IsValid(); });
+	}
+	TipItems.Add(TPair<TWeakPtr<SWidget>, int32>(Widget, Guid));
+}
+
+void FPersonalUIBackpackSlotHost::AddTipItemSource(const TSharedPtr<SWidget>& Widget, TFunction<int32()> Guid)
+{
+	if (Widget && Guid)
+	{
+		TipItemSources.Add(TPair<TWeakPtr<SWidget>, TFunction<int32()>>(Widget, MoveTemp(Guid)));
+	}
+}
+
+int32 FPersonalUIBackpackSlotHost::TipItemFor(const TSharedPtr<SWidget>& Widget) const
+{
+	for (const TPair<TWeakPtr<SWidget>, TFunction<int32()>>& Source : TipItemSources)
+	{
+		if (Widget && Source.Key.Pin() == Widget)
+		{
+			return Source.Value();
+		}
+	}
+	// The last one added for a widget, as its text.
+	for (int32 I = TipItems.Num() - 1; I >= 0; --I)
+	{
+		if (Widget && TipItems[I].Key.Pin() == Widget)
+		{
+			return TipItems[I].Value;
+		}
+	}
+	return 0;
+}
+
+void FPersonalUIBackpackSlotHost::OpenTipOrCard(const FString& Text, int32 Guid, FVector2D Pointer)
+{
+	if (TipAnchor && !Text.IsEmpty() && Guid != 0 && PersonalUIHoverCard::OpenItem(TipAnchor, Guid, Pointer, TipWidget.Pin()))
+	{
+		// The card is the piece's tooltip now: it closes as one.
+		OpenTipText = Text;
+		return;
+	}
+	OpenTip(Text, Pointer + PersonalUITipPlace::OffsetPx(Step));
+}
+
 void FPersonalUIBackpackSlotHost::OpenTip(const FString& Text, FVector2D AbsoluteAt)
 {
 	if (TipAnchor && !Text.IsEmpty())
@@ -375,6 +428,11 @@ void FPersonalUIBackpackSlotHost::TickTips(double Now)
 		}
 	}
 	const bool bPressed = FSlateApplication::Get().GetPressedMouseButtons().Num() > 0;
+	// Plan 56: a card held with Shift stays when the pointer leaves its piece (a press closes it as before); nothing else opens meanwhile.
+	if (!bPressed && !OpenTipText.IsEmpty() && Hovered != TipWidget.Pin() && PersonalUIHoverCard::KeepOnLeave(TipAnchor, TipWidget.Pin()))
+	{
+		return;
+	}
 	if (Hovered != TipWidget.Pin() || bPressed || (bSource && Text != TipText))
 	{
 		if (!OpenTipText.IsEmpty() && TipWidget.IsValid())
@@ -388,7 +446,8 @@ void FPersonalUIBackpackSlotHost::TickTips(double Now)
 	}
 	else if (Hovered && !bTipDone && Now - TipSince > 0.5)
 	{
-		OpenTip(Text, FVector2D(FSlateApplication::Get().GetCursorPos()) + PersonalUITipPlace::OffsetPx(Step));
+		// Plan 56: an item's card in place of its tooltip while Hover Descriptions is on.
+		OpenTipOrCard(Text, TipItemFor(Hovered), FVector2D(FSlateApplication::Get().GetCursorPos()));
 		bTipDone = true;
 	}
 }

@@ -191,6 +191,7 @@ void SPersonalUIServerRow::Construct(const FArguments& InArgs)
 			const FOnPersonalUIGuidPoint OnRight = InArgs._OnRightClicked;
 			const FOnPersonalUIGuidPoint OnDrag = InArgs._OnDragBegun;
 			Args.TooltipTitle(FText::FromString(Item.Tip))
+				.HoverItem(Guid)
 				.bSelected_Lambda([IsSelected, Guid] { return IsSelected && IsSelected(Guid); })
 				.OnClicked(FSimpleDelegate::CreateLambda([OnClicked, Guid] { OnClicked.ExecuteIfBound(Guid); }))
 				.OnDoubleClicked(FSimpleDelegate::CreateLambda([OnDouble, Guid] { OnDouble.ExecuteIfBound(Guid); }))

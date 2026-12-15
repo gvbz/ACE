@@ -78,6 +78,16 @@ namespace PersonalUIShortcutBarsWidgets
 		bool bSpell = false;
 	};
 	FIcons IconsFor(const PersonalUIShortcuts::FSlot& Slot);
+	/**
+	 * Plan 56 (Hover Descriptions): what a slot shows a card of: an item slot its carried item (Carried: the item a use of the slot
+	 * takes, 0 when none is carried), a spell slot its spell. A macro's, a function's and an empty slot: nothing (they keep their tooltips).
+	 */
+	struct FCardOf
+	{
+		int32 Item = 0;
+		int32 Spell = 0;
+	};
+	FCardOf CardOf(const PersonalUIShortcuts::FSlot& Slot, int32 Carried);
 
 	// Automation build 2 (2026-12-05): an attack slot is a picture (attack_melee, attack_missile) centered in the slot with the
 	// height's letter over it at the slot's left, in place of the gold arrow and the M or R letter.

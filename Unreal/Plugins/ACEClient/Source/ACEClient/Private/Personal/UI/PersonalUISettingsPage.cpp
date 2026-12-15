@@ -3,6 +3,7 @@
 #include "Personal/UI/PersonalUIWiki.h"
 #include "Personal/UI/PersonalHealthBars.h"
 #include "Personal/UI/PersonalCombatText.h"
+#include "Personal/UI/PersonalUIHoverCardLive.h"
 #include "Personal/UI/PersonalUIHud.h"
 #include "Personal/UI/PersonalUIBackpackPage.h"
 #include "Personal/UI/PersonalUIControls.h"
@@ -952,6 +953,10 @@ void SPersonalUISettingsPage::BuildInterfaceGroups(SPersonalUIPxCanvas* On, cons
 		// Plan 52 (gvbz, 2026-12-13): Scrolling Combat Text, directly after Health Bars Above Mobs; off at first, at once, per computer.
 		AddToggle(TEXT("Scrolling Combat Text"), X, Y, [] { return PersonalCombatText::IsOn(); },
 			[](bool bOn) { PersonalCombatText::SetOn(bOn, TEXT("Settings")); }, true, On);
+		Y += 22.f + 10.f;
+		// Plan 56 (gvbz, 2026-12-14): Hover Descriptions, directly after Scrolling Combat Text; on at first, at once, per computer.
+		AddToggle(PersonalUIHoverCard::OptionLabel, X, Y, [] { return PersonalUIHoverCard::IsOn(); },
+			[](bool bOn) { PersonalUIHoverCard::SetOn(bOn, TEXT("Settings")); }, true, On);
 		Y += 22.f + 10.f;
 		// Map build 3: the Compass's map and letters turn so the character's facing is up. Off by default; it acts at once.
 		AddToggle(TEXT("Rotate Compass with Character"), X, Y, [] { return PersonalUICompass::IsRotating(); },

@@ -532,6 +532,12 @@ void SPersonalUIBackpackPage::BuildFixed()
 		const TSharedPtr<SPersonalUIBackpackPage> Page = Weak.Pin();
 		return Page ? Page->ModelTipText() : FString();
 	});
+	// Plan 56: and with Hover Descriptions on, that item's card.
+	Host->AddTipItemSource(ModelBox, [Weak]
+	{
+		const TSharedPtr<SPersonalUIBackpackPage> Page = Weak.Pin();
+		return Page && Page->ModelHit ? Page->ModelHit->HoverItem() : 0;
+	});
 	Canvas->Add(ModelBox.ToSharedRef(), Rect(Pad, Pad, ModelW, ModelH));
 
 	// The equipment places, empty until Show.
@@ -805,6 +811,7 @@ void SPersonalUIBackpackPage::BuildPlace(int32 Place)
 	{
 		using namespace PersonalUIBackpackPageData;
 		AddTip(PlaceSlots[Place], Item.Tip);
+		Host->AddTipItem(PlaceSlots[Place], Item.Guid);
 	}
 	++Stats.Worn;
 }
@@ -996,6 +1003,7 @@ void SPersonalUIBackpackPage::BuildBlockSlot(FBlock& Block, const FPersonalUIBac
 		const FPersonalUIBackpackIcons Icons = Art.Item ? Art.Item(Item) : FPersonalUIBackpackIcons();
 		Widget = MakeSlot(EPersonalUISlotKind::Filled, Icons, Item.Count, Item.Guid, Target, true, false);
 		AddTip(Widget, Item.Tip);
+		Host->AddTipItem(Widget, Item.Guid);
 		Block.Counts[Slot] = Item.Count;
 	}
 	else
