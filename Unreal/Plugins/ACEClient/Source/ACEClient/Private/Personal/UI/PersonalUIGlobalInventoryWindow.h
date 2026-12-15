@@ -22,7 +22,7 @@ class SPersonalUIGlobalInventoryWindow;
  * Inventory window (GlobalInventoryWindow). Built as Find Target's (standards 5.21) and sized as the wiki window's (5.20):
  * - The thin frame, folder tabs Global Inventory, Characters, Settings on the title line, Close at the right; no Pin, no title text. Moved
  *   by its tab row, it snaps, Escape closes it. 1280 by 768 at first (100%), sized on every edge and corner from 1120 by 500 up to the
- *   screen; place and size per computer (UIWindows.json), the last tab per computer.
+ *   screen, at most 1720 wide (plan 57; a saved wider size is cut to it); place and size per computer (UIWindows.json), the last tab per computer.
  * - Opened and closed by the Backpack's pyreal gem (lit while open) and the key command Global Inventory (Keybinds group UI, after
  *   Autopack, no key). Enable Global Inventory off: the gem is drawn not available, the window closes, the key does nothing.
  * - Every piece is made once; a tab, a category, a box, the sort or a new size changes only what shows and where (standards 3.8). The
@@ -41,6 +41,8 @@ namespace PersonalUIGlobalInventoryWindow
 	inline constexpr float DefaultHeightCss = 768.f;
 	inline constexpr float MinWidthCss = 1120.f;
 	inline constexpr float MinHeightCss = 500.f;
+	/** Plan 57 (gvbz, 2026-12-15): the widest the whole window gets, css px at 100% (times Interface Scale); never wider than the screen. */
+	inline constexpr float MaxWidthCss = 1720.f;
 	inline constexpr float TabRowCss = 36.f;
 
 	bool IsOpen();
@@ -85,6 +87,11 @@ public:
 		TFunction<int32(bool& bAscending)> Sorted;
 		/** Goes up when the rows change (the cut texts are made again then). */
 		TFunction<int32()> Serial;
+		/**
+		 * Plan 57: a row's hover card (Hover Descriptions on): opened on the anchor after the rest, in place of the cut cells' tooltips.
+		 * False: no card (the cells' tooltips stay).
+		 */
+		TFunction<bool(int32 Row, const TSharedPtr<class SPersonalUIPopupAnchor>& Anchor, FVector2D Pointer)> OpenCard;
 	};
 
 	SLATE_BEGIN_ARGS(SPersonalUIGlobalInventoryTable) : _IconCss(0.f) {}
@@ -124,6 +131,13 @@ public:
 	const FString& OpenTip() const { return TipText; }
 	/** Tests and the run: the tooltip of a cell now (empty when its text is not cut). */
 	bool ShowTipFor(int32 Row, int32 Column);
+	/** Plan 57: the rows show hover cards now (a card source, and Hover Descriptions in effect). */
+	bool ShowsCards() const;
+	/** Tests and the run: a row's hover card now, as after the rest on it. */
+	bool ShowCardFor(int32 Row);
+	/** Tests: the rest's pass (Tick's) with the pointer over a row (INDEX_NONE: off the rows), a button down or not, at a time. */
+	void RestForTests(int32 Row, bool bPressed, double Now);
+	TSharedPtr<SPersonalUIPopupAnchor> GetAnchor() const { return Anchor; }
 	TSharedPtr<SPersonalUIScrollbar> GetScrollbar() const { return Bar; }
 	/** The table's last size in pixels. */
 	FIntPoint LastSizePx() const { return LastSize; }
@@ -164,6 +178,10 @@ private:
 	FHit TipOver;
 	double TipSince = 0.0;
 	FString TipText;
+	/** Plan 57: the row a card rests on (or is open for). */
+	int32 CardRow = INDEX_NONE;
+	double CardSince = 0.0;
+	void Rest(int32 Row, bool bPressed, double Now, FVector2D Pointer);
 };
 
 class SPersonalUIGlobalInventoryWindow : public SPanel

@@ -2,6 +2,7 @@
 #include "Tests/Personal/PersonalUIChatTestSetup.h"
 #include "ACERetailChat.h"
 #include "Personal/UI/PersonalUIChatFilters.h"
+#include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIHeadTable.h"
 #include "Personal/UI/PersonalUIMenu.h"
 #include "Personal/UI/PersonalUIPageArea.h"
@@ -215,6 +216,77 @@ bool FPersonalUIChatFiltersRulesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("case ignored where the plugin ignores it"), Match(TEXT("you_evaded"), L(TEXT("YOU EVADED Ivory Gromnie!"), T::CombatEnemy)));
 	TestFalse(TEXT("Your Damage Spells: \"You \" case sensitive, as the plugin has it"), Match(TEXT("you_dmg_spell"), L(TEXT("you blast Drudge Ravener for 120 points with Flame Bolt VII."), T::Magic)));
 	TestFalse(TEXT("Healing Kits: \" heal \" case sensitive, as the plugin has it"), Match(TEXT("heal_kit"), L(TEXT("You Heal yourself for 60 Health points."), T::Magic)));
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Plan 57 (gvbz, 2026-12-15): You Cast and Others Cast decide their lines; All Casts only the cast lines none of them matches. The other
+// pairs of filters that match one line, each with its example (both hide it, as before).
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIChatFiltersCastGroupsTest, "ACE.Personal.UI.ChatFilters.CastGroups",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIChatFiltersCastGroupsTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIChatFiltersTests;
+	FIni Ini(TEXT("PersonalUIChatFiltersCastGroups.ini"));
+	const bool bWasActive = FPersonalNewInterface::IsActive();
+	FPersonalNewInterface::SetActive(true);
+	ON_SCOPE_EXIT { FPersonalNewInterface::SetActive(bWasActive); };
+	const int32 AllCasts = CF::FindFilter(TEXT("all_casts")), YouCast = CF::FindFilter(TEXT("you_cast")), Regen = CF::FindFilter(TEXT("regen"));
+	const FLine Own = L(TEXT("You cast Strength Other VI on Gvbz."), T::Magic);
+	const FLine OwnSelf = L(TEXT("You cast Strength Self VI on yourself."), T::Magic);
+	const FLine Other = L(TEXT("Olthoi Warrior casts Imperil Other VI on Gvbz."), T::Magic);
+	const FLine Healed = L(TEXT("Gvbz casts Heal Other VI on you and restores 80 points of your Health."), T::Magic);
+	const FLine Resist = L(TEXT("You resist the spell cast by Olthoi Warrior."), T::Magic);
+	auto Hidden = [](const FLine& Line) { return int32(CF::HiddenWindows(nullptr, Line.Text, Line.Sender, Line.Type)); };
+	TestTrue(TEXT("the character's own cast matches both All Casts and You Cast (the overlap)"), Match(TEXT("all_casts"), Own) && Match(TEXT("you_cast"), Own));
+
+	// You Cast ticked, All Casts unticked (Main): the character's own casts show.
+	CF::SetShown(0, AllCasts, false, TEXT("test"));
+	TestEqual(TEXT("You Cast ticked, All Casts unticked: the own cast shows in Main"), Hidden(Own), 0);
+	TestEqual(TEXT("the same for a self buff (Self Buffs, ticked)"), Hidden(OwnSelf), 0);
+	TestEqual(TEXT("an Others Cast line (Regen Spells, ticked) shows"), Hidden(Healed), 0);
+	TestEqual(TEXT("a cast no You Cast or Others Cast filter matches: All Casts hides it"), Hidden(Other), 1);
+	TestEqual(TEXT("another pair is unchanged: You Resist a Spell ticked, All Casts unticked, the line hidden"), Hidden(Resist), 1);
+	// The reverse: All Casts ticked, You Cast unticked: the own casts are hidden.
+	CF::SetShown(0, AllCasts, true, TEXT("test"));
+	CF::SetShown(0, YouCast, false, TEXT("test"));
+	TestEqual(TEXT("All Casts ticked, You Cast unticked: the own cast hidden in Main"), Hidden(Own), 1);
+	TestEqual(TEXT("an other's cast still shows"), Hidden(Other), 0);
+	// An Others Cast filter unticked hides its line whatever All Casts says.
+	CF::SetShown(0, YouCast, true, TEXT("test"));
+	CF::SetShown(0, Regen, false, TEXT("test"));
+	TestEqual(TEXT("Regen Spells unticked: its line hidden with All Casts ticked"), Hidden(Healed), 1);
+	CF::SetShown(0, AllCasts, false, TEXT("test"));
+	CF::SetShown(0, Regen, true, TEXT("test"));
+	TestEqual(TEXT("Regen Spells ticked, All Casts unticked: its line shows"), Hidden(Healed), 0);
+	// Windows apart: All Casts unticked in window 2 only, You Cast unticked in window 3 only.
+	CF::Defaults(TEXT("test"));
+	CF::SetShown(2, AllCasts, false, TEXT("test"));
+	CF::SetShown(3, YouCast, false, TEXT("test"));
+	TestEqual(TEXT("per window: the own cast hidden only where You Cast is unticked"), Hidden(Own), 1 << 3);
+	TestEqual(TEXT("per window: an other's cast hidden only where All Casts is unticked"), Hidden(Other), 1 << 2);
+	CF::Defaults(TEXT("test"));
+
+	// The other pairs that can match one line (the report's list): both filters match the example.
+	struct FPair
+	{
+		const TCHAR* A;
+		const TCHAR* B;
+		FLine Line;
+	};
+	const FPair Pairs[] = {
+		{TEXT("all_casts"), TEXT("you_resist"), Resist},
+		{TEXT("you_cast"), TEXT("self_buffs"), OwnSelf},
+		{TEXT("you_cast"), TEXT("heal_self"), L(TEXT("You cast Heal Self VI and restore 80 points of your Health."), T::Magic)},
+		{TEXT("regen"), TEXT("stam_regen"), L(TEXT("Gvbz casts Revitalize Other VI on you and restores 80 points of your Stamina."), T::Magic)},
+		{TEXT("stam_regen"), TEXT("consumable"), L(TEXT("The Stamina Elixir restores 50 points of your Stamina."), T::Magic)},
+		{TEXT("heal_kit"), TEXT("you_dmg_spell"), L(TEXT("You heal yourself for 35 Health points with Treated Healing Kit."), T::Magic)},
+	};
+	for (const FPair& P : Pairs)
+	{
+		TestTrue(FString::Printf(TEXT("%s and %s both match \"%s\""), P.A, P.B, *P.Line.Text), Match(P.A, P.Line) && Match(P.B, P.Line));
+	}
 	return true;
 }
 

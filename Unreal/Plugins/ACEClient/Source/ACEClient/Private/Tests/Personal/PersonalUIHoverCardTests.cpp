@@ -545,7 +545,7 @@ bool FPersonalUIHoverCardKindsTest::RunTest(const FString& Parameters)
 	Same(*this, TEXT("tunic"), Card(Tunic()),
 		TEXT("Dragon Lord's Tunic\nCovers Chest, Upper Arms, Lower Arms\n[Main]\nArmor Level = 320 {green}\n[Protections]\n0 Unparalleled {green} = 640 {green}\n1 Unparalleled {green} = 640 {green}\n")
 		TEXT("2 Unparalleled {green} = 640 {green}\n3 Unparalleled {green} = 640 {green}\n4 Unparalleled {green} = 640 {green}\n5 Unparalleled {green} = 640 {green}\n")
-		TEXT("6 Unparalleled {green} = 640 {green}\n7 Average = 320\n[Ratings]\nRatings\nDmg = 2 | Dmg Res = 1 | Crit Dmg = 1 | CDR = 1\nVitality = +7 {green}\n")
+		TEXT("6 Unparalleled {green} = 640 {green}\n7 Average = 320\n[Ratings]\nRatings\nDmg = 2 | Dmg Res = 1 | Crit Dmg = 1 | CDR = 1\nVitality = 7\n")
 		TEXT("[Spells]\nSpells | Spellcraft 200\nMajor Sprint\nApprentice Messenger's Sprint Aptitude\nLegendary Invulnerability\nLegendary Coordination\n")
 		TEXT("Mana = 3,392 / 3,650 (1 point per 30 seconds)\n[Requires]\nRequires\nArcane Lore to activate = 50 {green}\n[Enchantments]\nEnchantments | 8 active\n")
 		TEXT("Banes (7), Impenetrability {green}\n[Foot]\nValue = 1,800 | Burden = 650\n"));
@@ -1219,7 +1219,7 @@ bool FPersonalUIHoverCardFixesTest::RunTest(const FString& Parameters)
 	Same(*this, TEXT("gvbz's boots"), GvbzCard(GvbzBoots()),
 		TEXT("Gromnie Hide Alduressa Boots\nCovers Feet\n[Main]\nArmor Level = 934 {green}\n[Protections]\n0 Unparalleled {green} = 1,868 {green}\n1 Unparalleled {green} = 1,868 {green}\n")
 		TEXT("2 Unparalleled {green} = 1,868 {green}\n3 Unparalleled {green} = 1,868 {green}\n4 Unparalleled {green} = 1,868 {green}\n5 Unparalleled {green} = 1,868 {green}\n")
-		TEXT("6 Unparalleled {green} = 1,868 {green}\n7 Average = 934\n[Ratings]\nRatings\nCrit Dmg = 1 | CDR = 1\nVitality = +5 {green}\n[Properties]\nProperties\nMagic Defense = +1\n")
+		TEXT("6 Unparalleled {green} = 1,868 {green}\n7 Average = 934\n[Ratings]\nRatings\nCrit Dmg = 1 | CDR = 1 | Vitality = 5\n[Properties]\nProperties\nMagic Defense = +1\n")
 		TEXT("[Tags]\nDyeable | Imbued | Tinkered: 19 | Rubies: 2 | Set: Adept's\n[Spells]\nSpells | Spellcraft 370\nOlthoi's Bane\nAstyrrian's Bane\nIncantation of Coordination Self\n")
 		TEXT("Incantation of Flame Bane\nIncantation of Impenetrability\nIncantation of Piercing Bane\nLegendary Life Magic Aptitude\nLegendary Focus\n")
 		TEXT("Mana = 173 / 747 (1 point per 15 seconds)\n[Requires]\nRequires\nLevel to wield = 180 {green}\nArcane Lore to activate = 202 {green}\nMelee Defense to activate = 390 {green}\n")
@@ -1348,8 +1348,11 @@ bool FPersonalUIHoverCardFixesTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("the text at its right 14"), FontOf(Boots, TEXT("Spellcraft 370")), int32(EFont::Regular14));
 		TestEqual(TEXT("a tag 14 bold"), FontOf(Boots, TEXT("Dyeable")), int32(EFont::Bold14));
 		TestEqual(TEXT("a protection's word 14"), FontOf(Boots, TEXT("Average")), int32(EFont::Regular14));
-		TestEqual(TEXT("a row's label 15"), FontOf(Boots, TEXT("Vitality")), int32(EFont::Regular15));
-		TestEqual(TEXT("a row's value 15 bold"), FontOf(Boots, TEXT("+5")), int32(EFont::Bold15));
+		// Plan 57: Vitality is a Ratings cell (its label 12, its value 17 bold); a Properties row stands for a row.
+		TestEqual(TEXT("a row's label 15"), FontOf(Boots, TEXT("Magic Defense")), int32(EFont::Regular15));
+		TestEqual(TEXT("a row's value 15 bold"), FontOf(Boots, TEXT("+1")), int32(EFont::Bold15));
+		TestEqual(TEXT("Vitality's cell: its label 12"), FontOf(Boots, TEXT("Vitality")), int32(EFont::Regular12));
+		TestEqual(TEXT("Vitality's cell: its value 17 bold"), FontOf(Boots, TEXT("5")), int32(EFont::Bold17));
 		TestEqual(TEXT("a spell name 15"), FontOf(Boots, TEXT("Olthoi's Bane")), int32(EFont::Regular15));
 		TestEqual(TEXT("the line under the mana bar 13"), FontOf(Boots, TEXT("1 point per 15 seconds")), int32(EFont::Regular13));
 		TestEqual(TEXT("the Enchantments line 14"), FontOf(Boots, TEXT("Banes (7), Impenetrability")), int32(EFont::Regular14));
@@ -1392,14 +1395,15 @@ bool FPersonalUIHoverCardFixesTest::RunTest(const FString& Parameters)
 	{
 		const FCard Boots = GvbzCard(GvbzBoots());
 		const FSection* Ratings = Boots.Find(ESection::Ratings);
-		TestTrue(TEXT("two ratings in one row of four"), Ratings && Ratings->Rows.Num() == 3 && Ratings->Rows[1].Kind == ERow::Cells && Ratings->Rows[1].Items.Num() == 2
-			&& Ratings->Rows[1].Across == 4);
+		// Plan 57: Vitality is the third cell, after the other ratings; no row under them.
+		TestTrue(TEXT("three ratings in one row of four, Vitality the last; no row under them"), Ratings && Ratings->Rows.Num() == 2 && Ratings->Rows[1].Kind == ERow::Cells
+			&& Ratings->Rows[1].Items.Num() == 3 && Ratings->Rows[1].Across == 4 && Ratings->Rows[1].Items2.Last() == TEXT("Vitality") && Ratings->Rows[1].Items.Last() == TEXT("5"));
 		// The row's inside is 351 - 2 * 14 = 323: a quarter is 80.75, less 2 design px at each side.
 		const TArray<FIntRect> Cells = CellPlates(Lay(Boots, 100, FakeMeasure));
-		TestTrue(TEXT("two cells, each a quarter of the row wide (not half)"), Cells.Num() == 2 && Cells[0].Width() >= 75 && Cells[0].Width() <= 78 && Cells[1].Width() >= 75
-			&& Cells[1].Width() <= 78);
-		TestTrue(TEXT("side by side from the left; the right half of the row stays empty"), Cells.Num() == 2 && Cells[0].Min.X == 16 && Cells[1].Min.X > Cells[0].Max.X
-			&& Cells[1].Max.X < 351 / 2 + 4);
+		TestTrue(TEXT("three cells, each a quarter of the row wide"), Cells.Num() == 3 && Cells[0].Width() >= 75 && Cells[0].Width() <= 78 && Cells[2].Width() >= 75
+			&& Cells[2].Width() <= 78);
+		TestTrue(TEXT("side by side from the left; the last quarter of the row stays empty"), Cells.Num() == 3 && Cells[0].Min.X == 16 && Cells[1].Min.X > Cells[0].Max.X
+			&& Cells[2].Min.X > Cells[1].Max.X && Cells[2].Max.X < 351 * 3 / 4 + 4);
 		// A caster's two damage cells still share the row.
 		int32 Halves = 0;
 		for (const FIntRect& Cell : CellPlates(Lay(GvbzCard(GvbzStaff()), 100, FakeMeasure)))
@@ -1421,13 +1425,13 @@ bool FPersonalUIHoverCardFixesTest::RunTest(const FString& Parameters)
 	{
 		// The boots: the text's crit damage rating is a second rating beside the data's crit damage resist (int 375), not the same one.
 		const FString Boots = GvbzCard(GvbzBoots()).Describe();
-		TestTrue(TEXT("boots: the text's rating as a cell beside the data's"), Boots.Contains(TEXT("[Ratings]\nRatings\nCrit Dmg = 1 | CDR = 1\n")));
+		TestTrue(TEXT("boots: the text's rating as a cell beside the data's"), Boots.Contains(TEXT("[Ratings]\nRatings\nCrit Dmg = 1 | CDR = 1 | Vitality = 5\n")));
 		TestFalse(TEXT("boots: the text itself is not shown"), Boots.Contains(TEXT("PVE Ratings")) || Boots.Contains(TEXT("[Text]")));
-		TestTrue(TEXT("boots without the text: the data's rating alone"), GvbzCard(GvbzBoots(TEXT(""))).Describe().Contains(TEXT("[Ratings]\nRatings\nCDR = 1\n")));
+		TestTrue(TEXT("boots without the text: the data's rating alone"), GvbzCard(GvbzBoots(TEXT(""))).Describe().Contains(TEXT("[Ratings]\nRatings\nCDR = 1 | Vitality = 5\n")));
 		// The same with the text on lines of its own, as the server sends it.
 		TestTrue(TEXT("boots, the text on lines: the same card"), GvbzCard(GvbzBoots(TEXT("PVE Ratings:\n\n- PvE Crit Damage Rating: +1\n"))).Describe() == Boots);
 		// A rating the data has already is not shown twice.
-		TestTrue(TEXT("a rating the data has: once"), GvbzCard(GvbzBoots(TEXT("PVE Ratings: - PvE Crit Damage Resist Rating: +1"))).Describe().Contains(TEXT("[Ratings]\nRatings\nCDR = 1\n")));
+		TestTrue(TEXT("a rating the data has: once"), GvbzCard(GvbzBoots(TEXT("PVE Ratings: - PvE Crit Damage Resist Rating: +1"))).Describe().Contains(TEXT("[Ratings]\nRatings\nCDR = 1 | Vitality = 5\n")));
 		// The staff: the slayer's value from the text; the three the data has already stay as they are; the text is not shown.
 		const FString Staff_ = GvbzCard(GvbzStaff()).Describe();
 		TestTrue(TEXT("staff: Fae Slayer with its value at the right"), Staff_.Contains(TEXT("Fae Slayer = 2.2x Damage\n")));

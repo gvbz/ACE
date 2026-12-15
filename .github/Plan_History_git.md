@@ -940,6 +940,20 @@ Added 2026-12-15.
 
 Tests: `PersonalUIHoverCardTests.cpp`, `PersonalUIItemDbTests.cpp`.
 
+### Final fixes
+
+Added 2026-12-15, from the final testing of the interface.
+
+- The Autopack window is as tall as the main menu window.
+- The Global Inventory window is at most 1,720 px wide. Its rows show the hover card, and a click on a row also selects the item's slot.
+- A second click on the Compass's `Enter Coordinates` clears the destination.
+- `Clear Page` sits in the Shortcut Menu's head and asks before it clears the page.
+- The side packs no longer have windows of their own: the main pack's window shows a side pack in its place, sized by its top edge, with a scrollbar in the last column when the items do not fit.
+- `Vitality` is a rating cell on the hover card.
+- The chat filter `All Casts` no longer decides lines that `You Cast` or `Others Cast` match.
+
+Tests: `PersonalUIAutopackTests.cpp`, `PersonalUIBackpackTests.cpp`, `PersonalUIChatFiltersTests.cpp`, `PersonalUICompassTests.cpp`, `PersonalUIGlobalInventoryWindowTests.cpp`, `PersonalUIHoverCardTests.cpp`, `PersonalUIShortcutBarsTests.cpp`, `PersonalUITextSizeTests.cpp`.
+
 ### Files
 
 - Own code: `Private/Personal/UI/` (343 files), tests `Private/Tests/Personal/PersonalUI*Tests.cpp` (64 files), art, fonts and layout data `Data/Personal/UI`, the atlas places `Data/Personal/Atlas`.

@@ -525,6 +525,19 @@ void SyncClientSelection()
 	Log(Next ? FString::Printf(TEXT("the client's selected object follows the selection: 0x%08X"), uint32(Next)) : FString(TEXT("the client's selected object cleared (nothing selected)")));
 }
 
+bool SelectCarried(int32 Guid, const TCHAR* Why)
+{
+	FActionState& S = A();
+	if (Guid == 0 || !FindItem(Current(), Guid).IsValid())
+	{
+		return false;
+	}
+	S.Selection.Set(MakeArrayView(&Guid, 1));
+	RedrawPages();
+	Log(FString::Printf(TEXT("0x%08X selected from %s"), uint32(Guid), Why));
+	return true;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // The right-click menu
 

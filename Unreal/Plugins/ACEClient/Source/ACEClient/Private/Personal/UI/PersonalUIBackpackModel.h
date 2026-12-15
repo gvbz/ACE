@@ -225,8 +225,6 @@ namespace PersonalUIBackpack
 		/** A pack window's place, size and pin (the desk's saved state), or null. */
 		const FPersonalUIWindowSaved* PackWindowState(int32 PackGuid) const;
 		void SetPackWindowState(int32 PackGuid, const FPersonalUIWindowSaved& State);
-		/** 2026-11-30: forgets the saved size of every pack window of the character now (places and pins stay); how many had one. */
-		int32 ForgetPackWindowSizes();
 		/** Drops the names and pack windows of packs that are no longer in the snapshot. True when one was dropped. */
 		bool DropMissingPackState(const FPersonalUIBackpackSnapshot& Snapshot);
 

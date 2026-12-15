@@ -18,31 +18,26 @@ class SPersonalUIWindowButton;
 class SPersonalUIRightClickBox;
 
 /**
- * New interface, stage D4: a pack window (decided by gvbz, 2026-11-26; the palette's PackWindow card, the texture README's section
- * "Stage D4", pack_rects.json). One pack on screen, in a stage C window of slots (the desk's rules: moving, resizing by whole
- * slots on every edge and corner, Pin, Quick-show, snapping, Escape), drawn from colors:
- * - the ground (2026-11-29: the stone ground, PersonalUIStoneGround.h, at Pack Window Opacity, 60% by default; was black at 60%), a
- *   1 css px thin-line around it and 1 css px black at 85% outside that (the desk's frame: 2 css px);
- * - 6 css px in at the top, 8 at the sides and the bottom: the head row (24 css px: the pack's name in bold 15/20 gold-100 with
- *   .02em spacing and a black shadow, cut with an ellipsis; Pin and Close, 24 css px, 4 apart), 6 css px, then the slots (40
- *   css px, 2 apart); when the rows do not all fit, the scrollbar (14 css px) 4 css px right of the slots; the wheel scrolls;
- * - pinned: the head (the name, Pin and Close) and the scrollbar are hidden; Quick-show shows them again. 2026-11-29: the ground and
- *   the thin-line stay, over the whole window (before: the ground only, under the head row).
- * - Stage D5 1b, sizes: 2 to 17 slots across and 2 to 17 rows, at least 16 slots showing (the smallest shapes 2 by 8, 8 by 2
- *   and 4 by 4); never more rows than the pack needs at that width, never off the screen. In a narrow window Pin and Close keep
- *   their place and size and the name takes the room left (cut with an ellipsis); under 4 across it has no right-click menu.
- * 2026-11-30 (gvbz): a pack window and the main pack's window have no Pin; the head always shows, a saved pinned state is ignored
- *   (the pinned looks above are no longer used), and Escape never closes them.
- * The slots are the Backpack page's (FPersonalUIBackpackSlotHost): selecting, the menu, dragging, tooltips and outlines act as on
- * the page, with one selection for the page and every pack window; a Shift range runs along this window's slots only.
- *
- * 2026-11-30 (gvbz, MainPack_window.png version A; the texture README's "The main pack's pack window", mainpack_rects.json): the main
- * pack's window has one fixed size, 8 across and 13 rows (102 slots), never sized and never a scrollbar; a saved size is ignored.
- * 6 css px under the head the packs row (8 places on the slot grid: the side packs as the Backpack page's packs column has them, in
- * its order, through the slot host's MakePackPlace; a place with no pack an empty slot), 6 css px under it the line (1 css px of the
- * thin line's color with 1 css px of black at 85% under it, the window's whole inside wide, so it meets the thin line at both sides),
- * 6 css px under the line the slots. A click on a pack opens or closes its own pack window; the blue marker is on while that window is
- * open. Pinned, the row is part of the body and stays.
+ * New interface, stage D4: the main pack's window (decided by gvbz, 2026-11-26 and 2026-11-30; the palette's PackWindow card, the
+ * texture README's sections "Stage D4" and "The main pack's pack window", mainpack_rects.json). Plan 57 (gvbz, 2026-12-15): the side
+ * packs' own windows are gone (with the Backpack heading's Pack Window gem and every other way to open one); this window shows a side
+ * pack in its place instead.
+ * - Drawn from colors: the stone ground (PersonalUIStoneGround.h) at Pack Window Opacity, a 1 css px thin-line around it and 1 css px
+ *   black at 85% outside that (the desk's frame: 2 css px); 6 css px in at the top, 8 at the sides and the bottom: the head row (24 css
+ *   px: the main pack's name in bold 16/21 gold-100, cut with an ellipsis; Close, 24 css px), 6 css px, the packs row (8 places on the
+ *   slot grid: the side packs as the Backpack page's packs column has them, in its order, through the slot host's MakePackPlace; a
+ *   place with no pack shows the empty-pack symbol), 6 css px, the line (1 css px of the thin line's color with 1 css px of black at 85%
+ *   under it, the window's whole inside wide), 6 css px, then the slots (40 css px, 2 apart). No Pin; Escape never closes it.
+ * - Plan 57: a click on a side pack in the row shows that pack's slots in place of the main pack's, with the blue marker of the packs
+ *   column on its icon; a second click shows the main pack again; a click on another pack shows that one. One at a time; the title
+ *   stays the main pack's. A focus opens nothing. The slots act on the pack shown as on the main pack. Where the pack shown has no
+ *   places the window's ground shows, with no slot boxes.
+ * - Plan 57: sized by its top edge only, in whole slot rows from 13 down to 3 (MainMinDown); the bottom edge and the width never move.
+ *   The rows are kept with the window's place. When the pack shown has more places than the rows show at 8 columns, the eighth column
+ *   gives way to the chain scrollbar, flush with the slots' right edge, and the slots flow into 7 columns; otherwise 8 columns and no
+ *   part of a scrollbar. The wheel scrolls by rows.
+ * The slots are the Backpack page's (FPersonalUIBackpackSlotHost): selecting, the menu, dragging, tooltips and outlines act as on the
+ * page, with one selection for the page and the window; a Shift range runs along this window's slots only.
  */
 class SPersonalUIPackWindow : public SCompoundWidget
 {
@@ -62,10 +57,17 @@ public:
 
 	/** Shows the pack as the snapshot has it (only what differs is built again). */
 	void Show(const FPersonalUIBackpackSnapshot& Snapshot);
+	/** The main pack (the window's own). */
 	int32 GetPack() const { return Pack; }
+	/** Plan 57: the pack whose slots show: a side pack picked in the row, else the main pack. */
+	int32 GetShownPack() const { return ShownPack.Guid != 0 ? ShownPack.Guid : Pack; }
+	/** Plan 57: the side pack shown (0: the main pack). */
+	int32 GetSidePack() const { return SidePack; }
+	/** Plan 57: a click on a pack of the row: that pack shown, or the main pack again on its second click; a focus does nothing. */
+	void ClickRowPack(int32 Guid);
 	const FString& GetWindowId() const { return WindowId; }
 	TSharedPtr<FPersonalUIBackpackSlotHost> GetHost() const { return Host; }
-	/** The pack's items in slot order (the window's list for a Shift range). */
+	/** The shown pack's items in slot order (the window's list for a Shift range). */
 	TArray<int32> ListOrder() const;
 
 	// The pieces, for tests and pictures.
@@ -74,7 +76,7 @@ public:
 	/** The piece that takes the right click on the name (null while the field shows). */
 	TSharedPtr<SPersonalUIRightClickBox> GetNameClick() const { return NameClick; }
 	bool IsFieldShown() const { return bFieldShown; }
-	FString GetName() const { return ShownPack.Name; }
+	FString GetName() const { return MainName; }
 	TSharedPtr<SPersonalUIWindowButton> GetCloseButton() const { return CloseButton; }
 	/** The whole grid (also the part scrolled out of view). */
 	TSharedPtr<SPersonalUIPxCanvas> GetGrid() const { return Grid; }
@@ -83,23 +85,20 @@ public:
 	TSharedPtr<SPersonalUIItemSlot> GetSlot(int32 Slot) const { return Slots.IsValidIndex(Slot) ? Slots[Slot] : nullptr; }
 	/** Stage D5 1b: the slot an item is drawn in, or null. */
 	TSharedPtr<SPersonalUIItemSlot> FindItemSlot(int32 Guid) const;
-	/** Stage D5 1b: the slot area (the slots showing and the scrollbar's place; pixels in the window), the ground pinned. */
+	/** The slot area (plan 57: the 8 columns' run, the scrollbar in the eighth when it shows, and the rows' height; pixels in the window). */
 	FIntRect GetSlotAreaPx() const { return SlotAreaPx; }
 	/** Stage D5 1c: the unpinned window's outer edge (the thin-line's outer edge; pixels in the window). */
 	FIntRect GetLineOuterPx() const;
 	/** The ground pinned (2026-11-29): the whole window, as unpinned; only the head is hidden. */
 	FIntRect GetPinnedGroundPx() const;
-	/** The name takes a right click (Rename Pack): 4 or more across. */
-	bool HasNameMenu() const { return NameClick.IsValid(); }
-	/** Slots across and rows showing now. */
+	/** Slots across (8, or 7 beside the scrollbar) and rows showing now. */
 	FIntPoint GetLayout() const { return Layout; }
 	bool IsScrolling() const;
 	/** How many slots were built since the window was made (tests). */
 	int32 GetSlotsBuilt() const { return SlotsBuilt; }
 
-	// 2026-11-30: the main pack's window.
-	bool IsMain() const { return bMain; }
-	/** The packs row (null for another pack's window) and its places (8): a pack's place, or an empty slot. */
+	// 2026-11-30: the packs row.
+	/** The packs row and its places (8): a pack's place, or an empty slot. */
 	TSharedPtr<SWidget> GetRow() const { return RowHolder; }
 	int32 NumRowPlaces() const { return RowPlaces.Num(); }
 	TSharedPtr<SPersonalUIItemSlot> GetRowPlace(int32 Index) const { return RowPlaces.IsValidIndex(Index) ? RowPlaces[Index] : nullptr; }
@@ -133,7 +132,9 @@ private:
 	void BuildRow(const FPersonalUIBackpackSnapshot& Snapshot);
 
 	int32 Pack = 0;
-	bool bMain = false;
+	/** Plan 57: the side pack shown in place of the main pack's slots (0: none), and the main pack's name (the title). */
+	int32 SidePack = 0;
+	FString MainName;
 	TSharedPtr<SPersonalUIPxCanvas> RowCanvas;
 	TSharedPtr<SWidget> RowHolder;
 	TArray<TSharedPtr<SPersonalUIItemSlot>> RowPlaces;
@@ -151,6 +152,8 @@ private:
 	FPersonalUIBackpackPack ShownPack;
 	FIntPoint Layout = FIntPoint::ZeroValue;
 	bool bScroll = false;
+	/** Plan 57: another pack was shown: its slots from the top at the next layout. */
+	bool bTopAgain = false;
 	bool bFieldShown = false;
 	FIntRect NameRect;
 	FIntRect HeadRect;
@@ -173,77 +176,57 @@ private:
 	TArray<TSharedPtr<SPersonalUIItemSlot>> Slots;
 };
 
-/** The pack windows: one per pack at most, opened from the Pack Window gem, kept per server and character with the open packs. */
+/** The main pack's window: opened from the target window's pack picture, kept per server and character with the open packs. */
 namespace PersonalUIPackWindows
 {
-	/** PackWindow_<id in hex>. */
+	/** PackWindow_<id in hex> (the main pack's). */
 	FString IdFor(int32 Pack);
 	/** The pack of a pack window's id, or 0. */
 	int32 PackOf(const FString& Id);
 
-	// The window's size by whole slots (pixels at a step; the inside is the ground, inside the 2 css px frame).
 	/** Rows a pack of Slots needs at Cols across. */
 	int32 RowsNeeded(int32 Slots, int32 Cols);
-	/** The inside for slots across and rows showing: the scrollbar's room when the rows showing are fewer than the pack needs. */
-	FIntPoint StepsInsidePx(int32 Step, FIntPoint Steps, int32 Slots);
-	/** Stage D5 1b: the limits (slots across, rows, and the slots showing at least). */
-	inline constexpr int32 MinAcross = 2;
-	inline constexpr int32 MaxAcross = 17;
-	inline constexpr int32 MinDown = 2;
-	inline constexpr int32 MaxDown = 17;
-	inline constexpr int32 MinShowing = 16;
-	/** Below this many across the name has no right-click menu (Rename Pack is done from the page's heading). */
-	inline constexpr int32 NameMenuAcross = 4;
-	/** The fewest rows at a width: 2, and enough for 16 slots showing. */
-	int32 MinRowsFor(int32 Across);
-	/**
-	 * Slots across and rows for a wanted inside (stage D5 1b): 2 to 17 across, 2 to 17 rows, at least 16 showing; never more
-	 * rows than the pack needs at that width (which wins over 2 rows and 16 showing for a pack that small), never more than fit
-	 * on the screen (when the rows needed for 16 do not fit, the window gets wider). Any wanted size (a saved one too) comes to
-	 * the nearest allowed one.
-	 */
-	FIntPoint InsideToSteps(int32 Step, FIntPoint WantedInsidePx, FIntPoint MaxInsidePx, int32 Slots);
-	/** The first time: 8 across, as many rows as the pack needs (2026-11-30: no scrollbar; 17 at most, as the limits). */
-	FIntPoint DefaultSteps(int32 Slots);
 
-	// 2026-11-30: the main pack's window.
 	/** The main backpack's id (the player's), or a pack the snapshot has as the main backpack. */
 	bool IsMainPack(int32 Pack);
-	/** Its places in the packs row, and its one size by slots. */
+	/** Its places in the packs row, and its size by slots: 8 across, 13 rows at most and at first, 3 at least (plan 57). */
 	inline constexpr int32 RowPlaceCount = 8;
 	inline constexpr int32 MainAcross = 8;
 	inline constexpr int32 MainDown = 13;
+	inline constexpr int32 MainMinDown = 3;
 	/** The band the row and its line add above the slots: the row (a slot), 6 css px, the line (1 css px), 6 css px. */
 	int32 RowBandPx(int32 Step);
-	/** The main pack's window's inside at a step (350 by 641 css px at 100%). */
-	FIntPoint MainInsidePx(int32 Step);
-	/** Forgets the saved sizes of every pack window of this character (they open at DefaultSteps again); how many were forgotten. */
-	int32 ResetSizes();
-	/** The desk's spec for a pack's window. */
+	/** The main pack's window's inside at a step with this many rows (350 by 641 css px at 100% with 13). */
+	FIntPoint MainInsidePx(int32 Step, int32 Rows = MainDown);
+	/** Plan 57: the rows for a wanted inside height (pixels): whole rows from 3 to 13, never more than MaxInsideY holds. */
+	int32 MainRowsFor(int32 Step, int32 WantedInsideY, int32 MaxInsideY);
+	/** Plan 57: the slots across for a pack of Slots places at Rows: 8, or 7 beside the scrollbar when they do not all show at 8. */
+	int32 MainColumnsFor(int32 Slots, int32 Rows);
+	/** The desk's spec for the main pack's window. */
 	FPersonalUIWindowSpec MakeSpec(int32 Pack);
 	/** The frame (the thin-line and the black outside it), pixels at a step. */
 	int32 FramePx(int32 Step);
 
 	bool IsOpen(int32 Pack);
-	/** Opens it in front (with its saved place and size) and keeps it open per character. False when the pack is not there. */
-	bool Open(int32 Pack, TOptional<EPersonalUIPressLook> ForceButtonLook = TOptional<EPersonalUIPressLook>());
 	/**
-	 * Closes it. Source: close, escape, gem, console, target bar, packs row (the player closed it: it is not opened again at the next
-	 * login), or hidden.
+	 * Opens the main pack's window in front (with its saved place and rows) and keeps it open per character. False when the pack is not
+	 * the main pack or is not there (plan 57: a side pack has no window).
 	 */
+	bool Open(int32 Pack, TOptional<EPersonalUIPressLook> ForceButtonLook = TOptional<EPersonalUIPressLook>());
+	/** Closes it. Source: close, escape, command, target bar (the player closed it: it is not opened again at the next login), or hidden. */
 	void Close(int32 Pack, const TCHAR* Source);
-	/** The Pack Window gem. */
-	void Toggle(int32 Pack);
 	TArray<TSharedRef<SPersonalUIPackWindow>> Windows();
 	TSharedPtr<SPersonalUIPackWindow> Find(int32 Pack);
+	/** The main pack's window, if open. */
+	TSharedPtr<SPersonalUIPackWindow> FindMain();
 
-	/** Once a frame: opens the windows kept for the character, closes those of packs no longer there, shows the snapshot. */
+	/** Once a frame: opens the window kept for the character, closes it when its pack is gone, shows the snapshot. */
 	void Tick();
-	/** The snapshot changed (or a name): every window shows it. */
+	/** The snapshot changed (or a name): the window shows it. */
 	void ShowAll();
 	void RedrawAll();
 	void CloseTips();
-	/** Closes every pack window, keeping them for the next login (logging out, the new interface off, tests). */
+	/** Closes the window, keeping it for the next login (logging out, the new interface off, tests). */
 	void HideAll();
 	/** One log line per open window. */
 	FString Describe();

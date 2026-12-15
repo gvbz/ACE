@@ -16,6 +16,8 @@
 #include "ACEClientSubsystem.h"
 #include "ACESession.h"
 #include "Personal/UI/PersonalUIFeatures.h"
+#include "Personal/UI/PersonalUIHoverCardLive.h"
+#include "Personal/UI/PersonalUIHoverCardWidget.h"
 #include "Personal/UI/PersonalUIItemDb.h"
 #include "Personal/UI/PersonalUILists.h"
 #include "Personal/UI/PersonalUIMenus.h"
@@ -489,6 +491,54 @@ bool SPersonalUIGlobalInventoryTable::ShowTipFor(int32 Row, int32 Column)
 	return true;
 }
 
+bool SPersonalUIGlobalInventoryTable::ShowsCards() const
+{
+	return Source.OpenCard && PersonalUIHoverCard::IsInEffect();
+}
+
+bool SPersonalUIGlobalInventoryTable::ShowCardFor(int32 Row)
+{
+	if (!Anchor || !ShowsCards() || Row < 0 || !Source.NumRows || Row >= Source.NumRows())
+	{
+		return false;
+	}
+	const FVector2D At = FSlateApplication::IsInitialized() ? FVector2D(FSlateApplication::Get().GetCursorPos()) : LastMouse;
+	// As after the rest on the row: leaving it closes the card.
+	CardRow = Row;
+	CardSince = TNumericLimits<double>::Max();
+	return Source.OpenCard(Row, Anchor, At);
+}
+
+void SPersonalUIGlobalInventoryTable::RestForTests(int32 Row, bool bPressed, double Now)
+{
+	Rest(Row, bPressed, Now, LastMouse);
+}
+
+void SPersonalUIGlobalInventoryTable::Rest(int32 Row, bool bPressed, double Now, FVector2D Pointer)
+{
+	// Plan 57: the pointer resting half a second on a row opens its hover card (as on a slot). Leaving the row or a press closes it; a
+	// card held with Shift stays when the pointer leaves (PersonalUIHoverCardLive.h), and closes when its row goes.
+	const TSharedPtr<SPersonalUIHoverCard> Card = PersonalUIHoverCard::CardOn(Anchor);
+	if (Row != CardRow || bPressed)
+	{
+		CardRow = Row;
+		CardSince = bPressed ? TNumericLimits<double>::Max() : Now;
+		if (Card)
+		{
+			if (bPressed || !PersonalUIHoverCard::KeepOnLeave(Anchor, nullptr))
+			{
+				Anchor->Close();
+			}
+		}
+		return;
+	}
+	if (Row != INDEX_NONE && !Card && Now - CardSince >= 0.5)
+	{
+		CardSince = TNumericLimits<double>::Max();
+		Source.OpenCard(Row, Anchor, Pointer);
+	}
+}
+
 void SPersonalUIGlobalInventoryTable::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
 {
 	SPanel::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
@@ -501,6 +551,29 @@ void SPersonalUIGlobalInventoryTable::Tick(const FGeometry& AllottedGeometry, co
 	const double Now = FPlatformTime::Seconds();
 	const bool bPressed = FSlateApplication::Get().GetPressedMouseButtons().Num() > 0;
 	const FHit Over = IsHovered() ? HitAt(AllottedGeometry, FVector2D(FSlateApplication::Get().GetCursorPos())) : FHit();
+	// Plan 57: with Hover Descriptions on, a row shows its hover card in place of the cut cells' tooltips.
+	if (ShowsCards())
+	{
+		if (!TipText.IsEmpty())
+		{
+			TipText.Reset();
+			if (Anchor->IsOpen() && !PersonalUIHoverCard::CardOn(Anchor))
+			{
+				Anchor->Close();
+			}
+		}
+		Rest(Over.bHead ? INDEX_NONE : Over.Row, bPressed, Now, FVector2D(FSlateApplication::Get().GetCursorPos()));
+		return;
+	}
+	if (CardRow != INDEX_NONE)
+	{
+		// The option went off while a card was open.
+		CardRow = INDEX_NONE;
+		if (PersonalUIHoverCard::CardOn(Anchor))
+		{
+			Anchor->Close();
+		}
+	}
 	if (Over.Row != TipOver.Row || Over.Column != TipOver.Column || bPressed)
 	{
 		TipOver = Over;
@@ -818,6 +891,21 @@ void SPersonalUIGlobalInventoryWindow::Build()
 		};
 		Src.Selected = [](int32 R) { const FResult& Res = Result(); return Res.Shown.IsValidIndex(R) && IsSelected(Res.Rows[Res.Shown[R]]); };
 		Src.Clicked = [](int32 R) { ClickRow(R); };
+		// Plan 57: a row's hover card, from the item database's record; held, it closes when its row is no longer shown.
+		Src.OpenCard = [](int32 R, const TSharedPtr<SPersonalUIPopupAnchor>& Anchor, FVector2D Pointer)
+		{
+			const FResult& Res = Result();
+			PersonalUIItemDb::FItem Record;
+			bool bLive = false;
+			if (!Res.Shown.IsValidIndex(R) || !RecordOf(R, Record, bLive))
+			{
+				return false;
+			}
+			const FRow& Row = Res.Rows[Res.Shown[R]];
+			const FString Character = Row.Character, Storage = Row.Storage;
+			const int32 Guid = Row.Guid;
+			return PersonalUIHoverCard::OpenRecord(Anchor, Record, bLive, Pointer, [Character, Storage, Guid] { return IsShown(Character, Storage, Guid); });
+		};
 		Src.HeadClicked = [](int32 C) { ClickHead(EColumn(FMath::Clamp(C, 0, NumColumns - 1))); };
 		Src.Sorted = [](bool& bUp) { return int32(SortedColumn(Sort(), bUp)); };
 		TArray<SPersonalUIGlobalInventoryTable::FColumn> Cols;
@@ -987,6 +1075,8 @@ FPersonalUIWindowSpec Spec()
 	const double Frame = 2.0 * PersonalUISizes::Px(PersonalUISizes::ESize::FrameThin, 100);
 	S.DefaultInsideCss = FVector2D(DefaultWidthCss - Frame, DefaultHeightCss - Frame);
 	S.MinInsideCss = FVector2D(MinWidthCss - Frame, MinHeightCss - Frame);
+	// Plan 57: at most 1720 wide (no limit down); the desk cuts a saved wider size to it, and to the screen, when the window opens.
+	S.MaxInsideCss = FVector2D(MaxWidthCss - Frame, 0.0);
 	// Long check fixes (plan 46): never narrower than the longest row of check boxes needs: it ends as far from the right frame as the
 	// row starts from the left (16 css px), worked out at each step.
 	S.MinInsideWidthPx = [](int32 Step) { return SPersonalUIGlobalInventoryWindow::MinInsideWidthPx(Step); };

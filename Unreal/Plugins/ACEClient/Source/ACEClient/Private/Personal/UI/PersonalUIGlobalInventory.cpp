@@ -9,6 +9,7 @@
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Personal/UI/PersonalUIBackpackControl.h"
 #include "Personal/UI/PersonalUIConfirm.h"
 #include "Personal/UI/PersonalUIFilePicker.h"
 #include "Personal/UI/PersonalUIFindTarget.h"
@@ -31,7 +32,29 @@ namespace PersonalUIGlobalInventoryModelData
 		int64 Updated = 0;
 		bool bImported = false;
 		TArray<FRow> Rows;
+		/** Plan 57: the file as read, for a row's hover card. */
+		PersonalUIItemDb::FCharacter Data;
 	};
+
+	/** Plan 57: a character's record of a row: its packs and worn items, or the storage of the row's name ("Storage" when unnamed). */
+	const PersonalUIItemDb::FItem* FindRecord(const PersonalUIItemDb::FCharacter& C, const FString& Storage, int32 Guid)
+	{
+		if (Storage.IsEmpty())
+		{
+			return C.FindItem(Guid);
+		}
+		for (const PersonalUIItemDb::FStorage& Box : C.Storages)
+		{
+			if ((Box.Name.IsEmpty() ? FString(TEXT("Storage")) : Box.Name) == Storage)
+			{
+				if (const PersonalUIItemDb::FItem* It = Box.Items.FindByPredicate([Guid](const PersonalUIItemDb::FItem& Each) { return Each.Guid == Guid; }))
+				{
+					return It;
+				}
+			}
+		}
+		return nullptr;
+	}
 
 	struct FState
 	{
@@ -466,10 +489,12 @@ void Update()
 						if (bLoaded)
 						{
 							RowsOf(C, Other->Rows);
+							Other->Data = MoveTemp(C);
 						}
 						else
 						{
 							Other->Rows.Reset();
+							Other->Data = PersonalUIItemDb::FCharacter();
 						}
 						++S2.DataSerial;
 						Log(FString::Printf(TEXT("'%s' read: %d items, %d rows built in %.2f ms"), *Name, Other->Items, Other->Rows.Num(), (FPlatformTime::Seconds() - T0) * 1000.0));
@@ -535,6 +560,9 @@ void ClickRow(int32 ShownIndex)
 	if (Row.Character == St.Me && Row.Storage.IsEmpty() && Row.Guid != 0)
 	{
 		St.TestSelected = Row.Guid;
+		// Plan 57: the Backpack's own selection too (standards 4.6), first, so the client's selected object agrees with it. Before, only
+		// the client's selected object was set (the target window followed), and the slots draw the Backpack's selection, which nothing set.
+		PersonalUIBackpack::SelectCarried(Row.Guid, TEXT("a Global Inventory row"));
 		PersonalUIFindTarget::SelectInWorld(Row.Guid, TEXT("Global Inventory row"));
 	}
 	Log(FString::Printf(TEXT("row %d: '%s' of %s 0x%08X"), ShownIndex, *Row.Name, *Row.CharacterText(), uint32(Row.Guid)));
@@ -544,6 +572,47 @@ bool IsSelected(const FRow& Row)
 {
 	const FState& St = S();
 	return St.SelGuid != 0 && Row.Guid == St.SelGuid && Row.Character == St.SelChar && Row.Storage == St.SelStorage;
+}
+
+bool RecordOf(int32 ShownIndex, PersonalUIItemDb::FItem& Out, bool& bLive)
+{
+	const FState& St = S();
+	if (!St.Result.Shown.IsValidIndex(ShownIndex))
+	{
+		return false;
+	}
+	const FRow& Row = St.Result.Rows[St.Result.Shown[ShownIndex]];
+	const PersonalUIItemDb::FItem* Found = nullptr;
+	if (Row.Character == St.Me)
+	{
+		const PersonalUIItemDb::FCharacter* Mine = PersonalUIItemDb::Current();
+		Found = Mine ? FindRecord(*Mine, Row.Storage, Row.Guid) : nullptr;
+	}
+	else if (const FOther* O = St.Others.Find(Row.Character))
+	{
+		Found = FindRecord(O->Data, Row.Storage, Row.Guid);
+	}
+	if (!Found)
+	{
+		return false;
+	}
+	Out = *Found;
+	bLive = Row.Character == St.Me && Row.Storage.IsEmpty();
+	return true;
+}
+
+bool IsShown(const FString& Character, const FString& Storage, int32 Guid)
+{
+	const FState& St = S();
+	for (const int32 I : St.Result.Shown)
+	{
+		const FRow& Row = St.Result.Rows[I];
+		if (Row.Guid == Guid && Row.Character == Character && Row.Storage == Storage)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 FString ExportShown(const TCHAR* Why)

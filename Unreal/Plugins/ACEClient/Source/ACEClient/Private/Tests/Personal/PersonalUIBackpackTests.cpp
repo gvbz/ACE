@@ -912,7 +912,7 @@ bool FPersonalUIBackpackPageTest::RunTest(const FString& Parameters)
 	// toggles are available (Show Protected Items, Pack Window) and Sort; every other gem is drawn not available and does nothing.
 	{
 		const TArray<TSharedPtr<SPersonalUIGem>> Gems = Page->GetAllGems();
-		TestEqual(TEXT("gems: 2 on Ratings, Select Target, 5 large, 2 on the block"), Gems.Num(), 10);
+		TestEqual(TEXT("gems: 2 on Ratings, Select Target, 5 large, 1 on the block (plan 57: Sort alone)"), Gems.Num(), 9);
 		TArray<FString> Names;
 		for (const TSharedPtr<SPersonalUIGem>& Gem : Gems)
 		{
@@ -924,7 +924,7 @@ bool FPersonalUIBackpackPageTest::RunTest(const FString& Parameters)
 			Names.Add(Name);
 		}
 		TestEqual(TEXT("the gems' tooltips"), FString::Join(Names, TEXT(", ")),
-			FString(TEXT("Auto Combine, Recharge Equipment, Select Target, Autopack, Global Inventory, Give Selected, Give All, Show Protected Items, Sort by: Item Type, Pack Window")));
+			FString(TEXT("Auto Combine, Recharge Equipment, Select Target, Autopack, Global Inventory, Give Selected, Give All, Show Protected Items, Sort by: Item Type")));
 		const int32 Before = PersonalUIBackpack::OpenPacks().Blocks(S).Num();
 		for (const TSharedPtr<SPersonalUIGem>& Gem : Gems)
 		{
@@ -955,7 +955,7 @@ bool FPersonalUIBackpackPageTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("two packs opened: the blocks in the column's order"), Ids(Page->GetBlocks()), Ids({Player, S.Packs[2].Guid, S.Packs[4].Guid}));
 	TestEqual(TEXT("a side pack's block: 24 slots"), Page->NumBlockSlots(S.Packs[2].Guid), 24);
 	TestEqual(TEXT("its heading: the pack's name"), Page->GetBlockName(S.Packs[2].Guid), FString(TEXT("Pack 2")));
-	TestEqual(TEXT("gems: two more per block"), Page->GetAllGems().Num(), 14);
+	TestEqual(TEXT("gems: one more per block (plan 57)"), Page->GetAllGems().Num(), 11);
 	ClickPack(0);
 	TestEqual(TEXT("the main backpack closed"), Ids(Page->GetBlocks()), Ids({S.Packs[2].Guid, S.Packs[4].Guid}));
 	{
@@ -1421,10 +1421,10 @@ bool FPersonalUIBackpackPicturesTest::RunTest(const FString& Parameters)
 					Check(Name + TEXT(" first_slot"), Local(RectOf(Page->GetBlockSlot(Blocks[B], 0))), RefRects(RB, TEXT("first_slot"))[0], true);
 					Check(Name + TEXT(" grid"), Local(RectOf(Page->GetBlockGrid(Blocks[B]))), RefRects(RB, TEXT("grid"))[0], true);
 					const TArray<FRefRect> Gems = RefRects(RB, TEXT("gems"));
-					// Automation build 1 (2026-12-05): two gems where the reference has four; they sit in its last two places (Sort in the third).
+					// Automation build 1 (2026-12-05): two gems where the reference has four. Plan 57: one (Sort), in its last place.
 					const TArray<TSharedPtr<SPersonalUIGem>>& Built = Page->GetBlockHeading(Blocks[B])->GetGems();
 					const int32 Gone = Gems.Num() - Built.Num();
-					TestEqual(At + TEXT(": two gems fewer than the reference on ") + Name, Gone, 2);
+					TestEqual(At + TEXT(": three gems fewer than the reference on ") + Name, Gone, 3);
 					for (int32 G = 0; G < Built.Num() && Gems.IsValidIndex(G + Gone); ++G)
 					{
 						Check(FString::Printf(TEXT("%s gems %d"), *Name, G + 1), Local(RectOf(Built[G])), Gems[G + Gone], true);
@@ -4149,17 +4149,28 @@ namespace PersonalUIBackpackTests
 		return Out;
 	}
 
-	/** A pack window of the made-up inventory, at a place, painted. */
+	/**
+	 * The main pack's window of the made-up inventory, at a place, painted, showing a pack (plan 57: a side pack is shown in it by a
+	 * click on its place in the packs row; the side packs have no windows of their own).
+	 */
 	TSharedPtr<SPersonalUIPackWindow> OpenPackWindow(FActionScene& A, int32 Pack, FIntPoint At)
 	{
-		if (!PersonalUIPackWindows::Open(Pack))
+		const int32 Main = Current().PlayerGuid;
+		if (!PersonalUIPackWindows::Open(Main))
 		{
 			return nullptr;
 		}
-		PersonalUIWindows::Desk().MoveTo(PersonalUIPackWindows::IdFor(Pack), At);
+		PersonalUIWindows::Desk().MoveTo(PersonalUIPackWindows::IdFor(Main), At);
+		A.Scene->Paint();
+		const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Main);
+		if (W && W->GetShownPack() != Pack)
+		{
+			// A click on the side pack shows it; the main pack again by a second click on the side pack shown.
+			W->ClickRowPack(Pack != Main ? Pack : W->GetSidePack());
+		}
 		A.Scene->Paint();
 		A.Scene->Paint();
-		return PersonalUIPackWindows::Find(Pack);
+		return W && W->GetShownPack() == Pack ? W : nullptr;
 	}
 
 	FIntPoint MidOf(const FIntRect& R)
@@ -4229,201 +4240,110 @@ bool FPersonalUIPackWindowSalvageTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// The window's size by whole slots: the references' sizes, the three limits, the scrollbar's room, every edge and corner.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowStepsTest, "ACE.Personal.UI.PackWindow.Steps",
+// Plan 57 (gvbz, 2026-12-15): the side packs' windows are gone and the main pack's window shows a side pack. The Backpack page's
+// headings have Sort alone; nothing opens a side pack's window (Open, a saved window); the four states through real clicks on the
+// packs row (the main pack, a side pack with the blue marker and its own places, the main pack again on the second click, another
+// pack on a click on it); a focus opens nothing; the title stays the main pack's; the slots act on the pack shown (a click, Shift
+// inside it, the menu, a double click, drags from and to it, a drop on a pack's icon, its ground); the main pack again when the
+// shown pack leaves.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowSidePackTest, "ACE.Personal.UI.PackWindow.SidePack",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIPackWindowStepsTest::RunTest(const FString& Parameters)
-{
-	using namespace PersonalUIBackpackTests;
-	using namespace PersonalUIPackWindows;
-	FFixture Fixture(TEXT("Steps.json"));
-	// pack_rects.json at 100%: the ground of 8 by 3 is 350 by 168, 12 by 2 is 518 by 126, 4 by 4 with the scrollbar 200 by 210.
-	TestEqual(TEXT("8 by 3 of 24 slots"), StepsInsidePx(100, FIntPoint(8, 3), 24), FIntPoint(350, 168));
-	TestEqual(TEXT("12 by 2 of 24 slots"), StepsInsidePx(100, FIntPoint(12, 2), 24), FIntPoint(518, 126));
-	TestEqual(TEXT("4 by 4 of 24 slots: the scrollbar 4 css px right of the slots"), StepsInsidePx(100, FIntPoint(4, 4), 24), FIntPoint(200, 210));
-	TestEqual(TEXT("the frame: the thin-line and the black outside it"), FramePx(100), 2);
-	TestEqual(TEXT("the first time: 8 across, the rows the pack needs"), DefaultSteps(24), FIntPoint(8, 3));
-	// 2026-11-30: as many rows as the pack needs (no cap of 12; the main backpack's own window is fixed at 8 by 13, MainPack).
-	TestEqual(TEXT("the first time, 102 slots: 8 across, the 13 rows they need"), DefaultSteps(102), FIntPoint(8, 13));
-	const FIntPoint Big(100000, 100000);
-	// Stage D5 1b: 2 to 17 across and rows, at least 16 showing.
-	TestEqual(TEXT("as large as asked: 17 across, no more rows than 24 slots need there"), InsideToSteps(100, Big, Big, 24), FIntPoint(17, 2));
-	TestEqual(TEXT("the main backpack: 17 by 6 at most (102 slots)"), InsideToSteps(100, Big, Big, 102), FIntPoint(17, 6));
-	TestEqual(TEXT("a 300-slot pack: 17 by 17 at most"), InsideToSteps(100, Big, Big, 300), FIntPoint(17, 17));
-	TestEqual(TEXT("as small as asked: 2 by 8 (16 showing)"), InsideToSteps(100, FIntPoint(1, 1), Big, 24), FIntPoint(2, 8));
-	TestEqual(TEXT("8 across and 10 rows asked: 3, all the pack needs"), InsideToSteps(100, StepsInsidePx(100, FIntPoint(8, 10), 24), Big, 24), FIntPoint(8, 3));
-	TestEqual(TEXT("the narrow reference back to its steps"), InsideToSteps(100, FIntPoint(200, 210), Big, 24), FIntPoint(4, 4));
-	TestEqual(TEXT("a screen that holds 5 rows"), InsideToSteps(100, Big, StepsInsidePx(100, FIntPoint(12, 5), 300) + FIntPoint(20, 20), 300).Y, 5);
-	for (const int32 Step : PersonalUITestSteps::Steps())
-	{
-		for (const FIntPoint Steps : {FIntPoint(2, 8), FIntPoint(8, 2), FIntPoint(8, 3), FIntPoint(12, 2), FIntPoint(4, 4), FIntPoint(5, 5), FIntPoint(17, 2)})
-		{
-			TestEqual(FString::Printf(TEXT("%d%%: %dx%d to pixels and back"), Step, Steps.X, Steps.Y), InsideToSteps(Step, StepsInsidePx(Step, Steps, 24), Big, 24), Steps);
-		}
-	}
-
-	// On the desk: every edge and corner by whole slots (Quick-show held), the slots reflowing, the rows scrolling.
-	FActionScene A;
-	const int32 Sack = Current().Packs[1].Guid;
-	// Room on every side for the corners (the screen stops a drag).
-	const TSharedPtr<SPersonalUIPackWindow> W = OpenPackWindow(A, Sack, FIntPoint(500, 250));
-	if (!TestTrue(TEXT("the window opened"), W.IsValid()))
-	{
-		return true;
-	}
-	FPersonalUIDesk& D = PersonalUIWindows::Desk();
-	const FString Id = IdFor(Sack);
-	TestEqual(TEXT("opened at 8 by 3 (24 slots)"), W->GetLayout(), FIntPoint(8, 3));
-	TestEqual(TEXT("the window: the ground and the frame"), D.Rect(Id).Size(), FIntPoint(354, 172));
-	TestFalse(TEXT("UI locked, no Quick-show: no resizing"), D.BeginDrag(Id, EPersonalUIZone::Right));
-	D.Options.bQuickShow = true;
-	struct FCase
-	{
-		EPersonalUIZone Zone;
-		FIntPoint Delta;
-		FIntPoint Want;
-	};
-	const FCase Cases[] = {
-		// Stage D5 1b: at 4 across at least 4 rows (16 showing).
-		{EPersonalUIZone::Right, FIntPoint(4 * 42, 0), FIntPoint(12, 2)},
-		{EPersonalUIZone::Left, FIntPoint(8 * 42, 0), FIntPoint(4, 4)},
-		{EPersonalUIZone::Bottom, FIntPoint(0, 10 * 42), FIntPoint(4, 6)},
-		{EPersonalUIZone::Top, FIntPoint(0, 3 * 42), FIntPoint(4, 4)},
-		{EPersonalUIZone::TopLeft, FIntPoint(-2 * 42, -42), FIntPoint(6, 4)},
-		{EPersonalUIZone::TopRight, FIntPoint(42, 42), FIntPoint(7, 3)},
-		{EPersonalUIZone::BottomLeft, FIntPoint(-42, 2 * 42), FIntPoint(8, 3)},
-		{EPersonalUIZone::BottomRight, FIntPoint(-4 * 42, -2 * 42), FIntPoint(4, 4)},
-	};
-	for (const FCase& C : Cases)
-	{
-		if (TestTrue(FString::Printf(TEXT("%d: a resize starts"), int32(C.Zone)), D.BeginDrag(Id, C.Zone)))
-		{
-			D.DragTo(C.Delta, false);
-			D.EndDrag();
-		}
-		A.Scene->Paint();
-		TestEqual(FString::Printf(TEXT("zone %d: by whole slots (%d x %d, at %d,%d)"), int32(C.Zone), W->GetLayout().X, W->GetLayout().Y, D.Rect(Id).Min.X, D.Rect(Id).Min.Y), W->GetLayout(), C.Want);
-		const bool bScroll = C.Want.Y < RowsNeeded(24, C.Want.X);
-		TestEqual(FString::Printf(TEXT("zone %d: the scrollbar while rows do not fit"), int32(C.Zone)), W->IsScrolling(), bScroll);
-		TestEqual(FString::Printf(TEXT("zone %d: the window's size"), int32(C.Zone)), D.Rect(Id).Size(), StepsInsidePx(100, C.Want, 24) + FIntPoint(4, 4));
-	}
-	// The slots reflow: at 4 across the fifth item is on the second row (the last case left it at 4 by 4).
-	A.Scene->Paint();
-	TestEqual(TEXT("4 by 4"), W->GetLayout(), FIntPoint(4, 4));
-	const FIntRect First = RectOf(W->GetSlot(0)), Fifth = RectOf(W->GetSlot(4));
-	TestTrue(TEXT("reflow: slot 5 is under slot 1"), Fifth.Min.X == First.Min.X && Fifth.Min.Y == First.Min.Y + 42);
-	// The wheel scrolls the rows that do not fit.
-	TestTrue(TEXT("scrolls (24 slots, 4 rows of 4)"), W->IsScrolling() && W->GetScrollBox()->IsNeeded());
-	TestTrue(TEXT("the wheel over the slots is the window's"), A.Scene->IsOverWheel(A.CenterOf(W->GetSlot(0))));
-	W->GetScrollBox()->SetOffsetPx(84.f);
-	A.Scene->Paint();
-	TestEqual(TEXT("scrolled two rows"), RectOf(W->GetSlot(8)).Min.Y, First.Min.Y);
-	D.Options.bQuickShow = false;
-	return true;
-}
-
-// The Pack Window gem as a toggle; several windows; every item action from a window; one selection across the page and the
-// windows; Shift inside a window and not across; pin and Quick-show; the state per character and the windows back after a login;
-// a pack that leaves the character; Escape's order.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowWindowsTest, "ACE.Personal.UI.PackWindow.Windows",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIPackWindowWindowsTest::RunTest(const FString& Parameters)
+bool FPersonalUIPackWindowSidePackTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIBackpackTests;
 	using namespace PersonalUIBackpack;
-	FFixture Fixture(TEXT("Windows.json"));
+	FFixture Fixture(TEXT("SidePack.json"));
 	FActionScene A;
-	FPersonalUIDesk& D = PersonalUIWindows::Desk();
-	const int32 Sack = Current().Packs[1].Guid, Pack2 = Current().Packs[2].Guid;
+	const int32 Sack = Current().Packs[1].Guid, Pack2 = Current().Packs[2].Guid, Pack3 = Current().Packs[3].Guid;
 	SetPackOpen(Sack, true);
 	A.Scene->Paint();
 
-	// The gem: a toggle, drawn on while the window is open.
-	const TSharedPtr<SPersonalUIGem> Gem = A.Page->GetBlockHeading(Sack)->GetGems()[1];
-	TestEqual(TEXT("the fourth gem is Pack Window"), A.Page->TipFor(Gem), FString(TEXT("Pack Window")));
-	A.Scene->Paint();
-	TestTrue(TEXT("Pack Window is available"), Gem->IsEnabled());
-	A.Scene->Click(A.CenterOf(Gem));
-	TestTrue(TEXT("a press on the gem opens the pack's window"), PersonalUIPackWindows::IsOpen(Sack));
-	A.Scene->Paint();
-	TestTrue(TEXT("the gem is drawn on while the window is open"), Gem->IsOn() && Gem->GetBodyName().ToString().Contains(TEXT("on")));
-	A.Scene->Click(A.CenterOf(Gem));
-	TestFalse(TEXT("a press on the gem again closes it"), PersonalUIPackWindows::IsOpen(Sack));
-	A.Scene->Paint();
-	TestFalse(TEXT("the gem is drawn off"), Gem->IsOn());
-	TestFalse(TEXT("closed by the gem: not kept open"), OpenPacks().IsPackWindowOpen(Sack));
+	// Step 8: no Pack Window gem; no window of a side pack.
+	const TSharedPtr<SPersonalUIHeading> Heading = A.Page->GetBlockHeading(Sack);
+	TestTrue(TEXT("a pack heading has one gem, Sort"), Heading && Heading->GetGems().Num() == 1 && SPersonalUIBackpackPage::BlockGemNames().Num() == 1
+		&& FString(SPersonalUIBackpackPage::BlockGemNames()[0]) == TEXT("Sort"));
+	TestFalse(TEXT("a side pack has no window"), PersonalUIPackWindows::Open(Sack));
+	TestFalse(TEXT("none opened"), PersonalUIPackWindows::IsOpen(Sack));
+	OpenPacks().SetPackWindowOpen(Pack2, true);
+	PersonalUIPackWindows::Tick();
+	TestFalse(TEXT("a side pack's window saved before is ignored"), PersonalUIPackWindows::IsOpen(Pack2));
+	TestEqual(TEXT("no window open"), PersonalUIPackWindows::Windows().Num(), 0);
 
-	// Two windows (and the main backpack's): each its own, several at once.
-	const TSharedPtr<SPersonalUIPackWindow> W1 = OpenPackWindow(A, Sack, FIntPoint(1050, 450));
-	const TSharedPtr<SPersonalUIPackWindow> W2 = OpenPackWindow(A, Pack2, FIntPoint(1050, 700));
-	if (!TestTrue(TEXT("two windows"), W1.IsValid() && W2.IsValid()))
+	// State 1: the main pack.
+	const TSharedPtr<SPersonalUIPackWindow> W = OpenPackWindow(A, Player, FIntPoint(1150, 100));
+	if (!TestTrue(TEXT("the main pack's window"), W.IsValid()))
 	{
 		return true;
 	}
-	TestEqual(TEXT("the head shows the pack's name"), W1->GetName(), FString(TEXT("Pack")));
-	TestTrue(TEXT("the main backpack has one too"), PersonalUIPackWindows::Open(Player));
-	TestEqual(TEXT("three windows open"), PersonalUIPackWindows::Windows().Num(), 3);
-	PersonalUIPackWindows::Close(Player, TEXT("close"));
-	A.Scene->Paint();
-	TestEqual(TEXT("the slots: every slot of the pack"), W1->NumSlots(), 24);
+	TestTrue(TEXT("state 1: the main pack, 8 by 13, no scrollbar"), W->GetShownPack() == Player && W->GetSidePack() == 0 && W->NumSlots() == 102
+		&& W->GetLayout() == FIntPoint(8, 13) && !W->IsScrolling());
+	TestEqual(TEXT("the row's first place is the Sack"), W->GetRowPack(0), Sack);
+	TestTrue(TEXT("no marker in the row"), W->GetRowPlace(0)->GetOutlineName().IsNone() && W->GetRowPlace(1)->GetOutlineName().IsNone());
+	const FIntRect Before = PersonalUIWindows::Desk().Rect(W->GetWindowId());
 
-	// Selecting in a window: a click, Ctrl, Shift inside the window; a Shift range does not cross into another window.
-	const int32 S0 = A.ItemAt(Sack, 0), S1 = A.ItemAt(Sack, 1), S3 = A.ItemAt(Sack, 3), P0 = A.ItemAt(Pack2, 0), P2 = A.ItemAt(Pack2, 2);
-	A.Scene->Click(CenterOfWindowSlot(A, W1, 0));
-	TestEqual(TEXT("a click in a window: the item alone"), Selection().Get(), TArray<int32>({S0}));
-	TestEqual(TEXT("the window's slot shows the selection"), W1->GetSlot(0)->GetOutlineName(), FName(TEXT("slot_selected")));
-	W1->PressItemForTests(S3, false, true);
-	TestEqual(TEXT("Shift in the window: the range along its slots"), Selection().Num(), 4);
-	W2->PressItemForTests(P2, false, true);
-	TestEqual(TEXT("Shift in another window: a plain click there (no range across windows)"), Selection().Get(), TArray<int32>({P2}));
-	W2->PressItemForTests(P0, true, false);
-	TestEqual(TEXT("Ctrl in a window adds"), Selection().Num(), 2);
-	// One selection: a Ctrl click on the page adds to it.
-	ItemClicked(A.ItemAt(Player, 0), true, false);
-	TestEqual(TEXT("one selection across the page and the windows"), Selection().Num(), 3);
+	// State 2: a click on the Sack shows its slots, with the marker on its icon; the title and the size stay.
+	A.Scene->Click(A.CenterOf(W->GetRowPlace(0)));
 	A.Scene->Paint();
-	TestEqual(TEXT("the page draws the same selection"), A.Page->GetBlockSlot(Player, 0)->GetOutlineName(), FName(TEXT("slot_selected")));
-	TestEqual(TEXT("the second window draws it"), W2->GetSlot(0)->GetOutlineName(), FName(TEXT("slot_selected")));
-	// A Shift range on the page runs along the page's blocks, not into the windows.
-	ItemClicked(A.ItemAt(Player, 2), false, false);
-	ItemClicked(A.ItemAt(Sack, 1), false, true);
-	TestTrue(TEXT("Shift on the page: along the page's blocks (the main backpack and Pack)"), Selection().Num() == 36 + 2);
-	// Protected items: the orange outline in the window too.
-	EmptyClicked();
-	OpenPacks().SetItemProtected(S1, true);
+	TestTrue(TEXT("state 2: the Sack shown"), W->GetShownPack() == Sack && W->GetSidePack() == Sack);
+	TestEqual(TEXT("its places, and no slot box past them (the window's ground)"), W->NumSlots(), 24);
+	TestTrue(TEXT("its items in its slots"), W->FindItemSlot(A.ItemAt(Sack, 0)) == W->GetSlot(0) && W->GetSlot(0).IsValid());
+	TestEqual(TEXT("the blue marker on its icon"), W->GetRowPlace(0)->GetOutlineName(), FName(TEXT("slot_selected")));
+	TestTrue(TEXT("no marker on the others"), W->GetRowPlace(1)->GetOutlineName().IsNone());
+	TestEqual(TEXT("the title stays the main pack's"), W->GetName(), FString(TEXT("Backpack")));
+	TestEqual(TEXT("the window keeps its size and place"), PersonalUIWindows::Desk().Rect(W->GetWindowId()), Before);
+	TestTrue(TEXT("8 columns, no scrollbar (24 places fit)"), W->GetLayout() == FIntPoint(8, 13) && !W->IsScrolling() && !W->GetScrollBox()->IsNeeded());
+	TestFalse(TEXT("the side pack still has no window of its own"), PersonalUIPackWindows::IsOpen(Sack));
+
+	// State 3: a second click shows the main pack again.
+	A.Scene->Click(A.CenterOf(W->GetRowPlace(0)));
 	A.Scene->Paint();
-	TestTrue(TEXT("a protected item in a window: the protection mark"), W1->GetSlot(1)->IsMarkShown() && W1->GetSlot(1)->GetOutlineName().IsNone());
-	OpenPacks().SetItemProtected(S1, false);
-	// A double click uses the item.
+	TestTrue(TEXT("state 3: the main pack again, no marker"), W->GetShownPack() == Player && W->GetSidePack() == 0 && W->NumSlots() == 102
+		&& W->GetRowPlace(0)->GetOutlineName().IsNone());
+
+	// State 4: a click on another pack shows that one; one at a time.
+	A.Scene->Click(A.CenterOf(W->GetRowPlace(0)));
+	A.Scene->Click(A.CenterOf(W->GetRowPlace(1)));
+	A.Scene->Paint();
+	TestTrue(TEXT("state 4: Pack 2 shown, the marker moved to it"), W->GetShownPack() == Pack2 && W->GetRowPlace(1)->GetOutlineName() == FName(TEXT("slot_selected"))
+		&& W->GetRowPlace(0)->GetOutlineName().IsNone());
+
+	// A focus opens nothing (and shows nothing).
 	{
-		const TSharedPtr<SPersonalUIItemSlot> Slot = W1->GetSlot(0);
+		FPersonalUIBackpackSnapshot Focus = A.Server.S;
+		Focus.Packs[3].bFocus = true;
+		A.Server.S = Focus;
+		A.Server.Show();
 		A.Scene->Paint();
-		const FGeometry G = Slot->GetPaintSpaceGeometry();
-		Slot->OnMouseButtonDoubleClick(G, FHitScene::Event(A.CenterOf(Slot), EKeys::LeftMouseButton));
-		TestEqual(TEXT("a double click in a window uses the item"), A.Server.Used.Num() ? A.Server.Used.Last() : 0, S0);
+		W->ClickRowPack(Pack3);
+		TestEqual(TEXT("a focus: nothing changes"), W->GetShownPack(), Pack2);
+		TestEqual(TEXT("a focus opens no window"), PersonalUIPackWindows::Windows().Num(), 1);
 	}
-	// The menu: the same rows as on the page.
-	A.Scene->Click(CenterOfWindowSlot(A, W1, 0), EKeys::RightMouseButton);
-	{
-		const TSharedPtr<SPersonalUIMenu> Menu = W1->GetHost()->GetMenu();
-		if (TestTrue(TEXT("a right click in a window opens the menu"), Menu.IsValid()))
-		{
-			TArray<FString> Rows;
-			for (const FPersonalUIMenuItem& It : Menu->GetItems())
-			{
-				Rows.Add(It.Text);
-			}
-			TestEqual(TEXT("the full menu (a stack of a kind)"), FString::Join(Rows, TEXT(", ")), FString(TEXT("Examine, Select All, Split Stack, Move to Pack, Protect Items")));
-			Menu->Pick(0);
-			TestEqual(TEXT("Examine from a window"), A.Server.Examined.Num() ? A.Server.Examined.Last() : 0, S0);
-		}
-	}
-	// Drops: between windows, from a window to the page and back, to the world, to a retail window.
-	A.Server.RetailRects.Add({FIntRect(1450, 100, 1550, 200), ERetailKind::Container});
-	A.EnvCopy = A.Server.Env();
-	SetEnvForTests(&A.EnvCopy);
-	A.Server.Show();
+
+	// The slots act on the pack shown: the Sack.
+	W->ClickRowPack(Sack);
 	A.Scene->Paint();
+	const int32 S0 = A.ItemAt(Sack, 0), S3 = A.ItemAt(Sack, 3);
+	A.Scene->Click(CenterOfWindowSlot(A, W, 0));
+	TestEqual(TEXT("a click: the item alone"), Selection().Get(), TArray<int32>({S0}));
+	A.Scene->Paint();
+	TestEqual(TEXT("its slot shows the selection"), W->GetSlot(0)->GetOutlineName(), FName(TEXT("slot_selected")));
+	TestEqual(TEXT("the page draws the same selection"), A.Page->GetBlockSlot(Sack, 0)->GetOutlineName(), FName(TEXT("slot_selected")));
+	W->PressItemForTests(S3, false, true);
+	TestEqual(TEXT("Shift: the range along the shown pack's slots"), Selection().Num(), 4);
+	{
+		const TSharedPtr<SPersonalUIItemSlot> Slot = W->GetSlot(0);
+		A.Scene->Paint();
+		Slot->OnMouseButtonDoubleClick(Slot->GetPaintSpaceGeometry(), FHitScene::Event(A.CenterOf(Slot), EKeys::LeftMouseButton));
+		TestEqual(TEXT("a double click uses the item"), A.Server.Used.Num() ? A.Server.Used.Last() : 0, S0);
+	}
+	EmptyClicked();
+	A.Scene->Click(CenterOfWindowSlot(A, W, 0), EKeys::RightMouseButton);
+	if (const TSharedPtr<SPersonalUIMenu> Menu = W->GetHost()->GetMenu(); TestTrue(TEXT("a right click opens the item's menu"), Menu.IsValid()))
+	{
+		TestEqual(TEXT("the item's menu starts with Examine"), Menu->GetItems().Num() ? Menu->GetItems()[0].Text : FString(), FString(TEXT("Examine")));
+		Menu->Pick(0);
+		TestEqual(TEXT("Examine"), A.Server.Examined.Num() ? A.Server.Examined.Last() : 0, S0);
+	}
 	auto DragOne = [&](int32 Guid, FIntPoint From, FIntPoint To)
 	{
 		EmptyClicked();
@@ -4434,96 +4354,136 @@ bool FPersonalUIPackWindowWindowsTest::RunTest(const FString& Parameters)
 		return StepsOf(A.Server.Sent);
 	};
 	{
+		// A drop on a pack's icon in the row: into that pack.
 		const int32 Item = A.ItemAt(Sack, 1);
-		BeginDrag(Item, FVector2D(CenterOfWindowSlot(A, W1, 1)));
-		DragTo(FVector2D(CenterOfWindowSlot(A, W2, 10)));
-		A.Scene->Paint();
-		TestEqual(TEXT("the drop outline on the other window's slot"), W2->GetSlot(10)->GetOutlineName(), FName(TEXT("slot_drop")));
-		TestTrue(TEXT("no tooltip while dragging"), W1->GetHost()->GetOpenTipText().IsEmpty());
-		CancelDrag();
-		const FString Want = MakeStep(EStepKind::Move, Item, Pack2, FMath::Min(10, Current().FindPack(Pack2)->Items.Num())).Describe();
-		TestEqual(TEXT("a window to another window's slot"), DragOne(Item, CenterOfWindowSlot(A, W1, 1), CenterOfWindowSlot(A, W2, 10)), Want);
+		const FString Sent = DragOne(Item, CenterOfWindowSlot(A, W, 1), A.CenterOf(W->GetRowPlace(1)));
+		TestTrue(TEXT("the shown pack's item onto Pack 2's icon: into Pack 2 (") + Sent + TEXT(")"), FindItem(Current(), Item).IsValid() && FindItem(Current(), Item).Pack == Pack2);
 	}
 	{
-		const int32 Item = A.ItemAt(Sack, 0);
-		TestEqual(TEXT("a window to the page"), DragOne(Item, CenterOfWindowSlot(A, W1, 0), A.CenterOfSlot(Player, 40)),
-			MakeStep(EStepKind::Move, Item, Player, 38).Describe());
-		const int32 Back = A.ItemAt(Player, 38);
-		const FString Want = MakeStep(EStepKind::Move, Back, Sack, Current().FindPack(Sack)->Items.Num()).Describe();
-		TestEqual(TEXT("the page to a window"), DragOne(Back, A.CenterOfSlot(Player, 38), CenterOfWindowSlot(A, W1, 20)), Want);
+		// From the page to a slot of the shown pack.
+		const int32 Item = A.ItemAt(Player, 2);
+		const FString Sent = DragOne(Item, A.CenterOfSlot(Player, 2), CenterOfWindowSlot(A, W, 20));
+		TestTrue(TEXT("the page to the shown pack's slot: into the Sack (") + Sent + TEXT(")"), FindItem(Current(), Item).IsValid() && FindItem(Current(), Item).Pack == Sack);
 	}
-	{
-		const int32 Item = A.ItemAt(Sack, 0);
-		FStep World = MakeStep(EStepKind::World, Item, 0, 0, 0, FMath::Max(1, FindItem(Current(), Item).Item->Count));
-		World.Point = FVector2D(1300, 960);
-		TestEqual(TEXT("a window to the world: retail's world drop"), DragOne(Item, CenterOfWindowSlot(A, W1, 0), FIntPoint(1300, 960)), World.Describe());
-		const int32 Next = A.ItemAt(Sack, 0);
-		FStep Retail = MakeStep(EStepKind::Retail, Next, 0, 0, 0, FMath::Max(1, FindItem(Current(), Next).Item->Count));
-		Retail.Point = FVector2D(1500, 150);
-		TestEqual(TEXT("a window to a retail window: retail's drop there"), DragOne(Next, CenterOfWindowSlot(A, W1, 0), FIntPoint(1500, 150)), Retail.Describe());
-	}
-
-	// 2026-11-30 (gvbz, audit): a pack window has no Pin: it cannot be pinned and its head always shows (before: pinned, only the slots).
-	const FString Id1 = PersonalUIPackWindows::IdFor(Sack);
-	const FIntRect Before = RectOf(W1->GetSlot(0));
-	PersonalUIWindows::SetPinned(Id1, true);
-	A.Scene->Paint();
-	TestFalse(TEXT("no Pin: it cannot be pinned"), D.IsPinned(Id1));
-	TestTrue(TEXT("no Pin: the head (the name, Close) always shows"), D.IsChromeShown(Id1) && W1->GetNameBox()->GetVisibility().IsVisible() && W1->GetCloseButton()->GetVisibility().IsVisible());
-	TestEqual(TEXT("no Pin: the slots in the same place"), RectOf(W1->GetSlot(0)), Before);
 	{
 		FDropTarget Out;
-		TestTrue(TEXT("the head row is the window's"), W1->TargetAt(FVector2D(D.Rect(Id1).Min + FIntPoint(20, 12)), Out));
-		TestTrue(TEXT("the slots are"), W1->TargetAt(FVector2D(A.CenterOf(W1->GetSlot(0))), Out) && Out.Kind == EDropKind::PackSlot);
+		TestTrue(TEXT("its slot is the shown pack's"), W->TargetAt(FVector2D(CenterOfWindowSlot(A, W, 5)), Out) && Out.Kind == EDropKind::PackSlot && Out.Pack == Sack && Out.Slot == 5);
+		const FIntRect Area = RectOf(W->GetGrid());
+		const FIntPoint Ground(Area.Min.X + 20, PersonalUIWindows::Desk().Rect(W->GetWindowId()).Max.Y - 20);
+		TestTrue(TEXT("its ground under the places is the shown pack (a ground drop)"), W->TargetAt(FVector2D(Ground), Out, true) && Out.Kind == EDropKind::Pack && Out.Pack == Sack);
 	}
 
-	// Escape: the selection first; Escape never closes a pack window (2026-11-30; before: the front pack window that was not pinned).
-	FPersonalNewInterface::SetActive(true);
-	ON_SCOPE_EXIT { FPersonalNewInterface::SetActive(false); };
-	TickActions();
-	PersonalUIWindows::Raise(PersonalUIPackWindows::IdFor(Pack2));
-	ItemClicked(A.ItemAt(Pack2, 0), false, false);
-	TestTrue(TEXT("Escape: taken"), FPersonalNewInterface::HandleEscape(false));
-	TestTrue(TEXT("Escape: the selection first"), Selection().IsEmpty() && PersonalUIPackWindows::IsOpen(Pack2));
-	FPersonalNewInterface::HandleEscape(false);
-	FPersonalNewInterface::HandleEscape(false);
-	TestTrue(TEXT("Escape again, and again: no pack window closes"), PersonalUIPackWindows::IsOpen(Pack2) && PersonalUIPackWindows::IsOpen(Sack));
-	// Its Close closes it for the character.
-	PersonalUIPackWindows::Close(Pack2, TEXT("close"));
-	TestFalse(TEXT("closed by Close"), PersonalUIPackWindows::IsOpen(Pack2));
-	TestFalse(TEXT("closed by Close: not kept open"), OpenPacks().IsPackWindowOpen(Pack2));
-
-	// Kept per server and character: a login comes back to the same windows, places and sizes; another character has none.
-	const FIntRect Place = D.Rect(Id1);
-	TestTrue(TEXT("kept open for the character"), OpenPacks().IsPackWindowOpen(Sack));
-	PersonalUIPackWindows::HideAll();
-	TestFalse(TEXT("logged out: the window goes"), PersonalUIPackWindows::IsOpen(Sack));
-	TestTrue(TEXT("still kept for the next login"), OpenPacks().IsPackWindowOpen(Sack));
-	{
-		// Read from the file again, as at the next start.
-		FOpenPacks Fresh;
-		Fresh.Load(PersonalUIBackpack::SavePath());
-		Fresh.SetCharacter(FOpenPacks::Key(Current().Server, Current().Character));
-		TestTrue(TEXT("the file keeps the window"), Fresh.IsPackWindowOpen(Sack));
-		Fresh.SetCharacter(FOpenPacks::Key(Current().Server, TEXT("Someone Else")));
-		TestEqual(TEXT("another character has no pack windows"), Fresh.PackWindows().Num(), 0);
-		Fresh.SetCharacter(FOpenPacks::Key(TEXT("Another Server"), Current().Character));
-		TestEqual(TEXT("the same name on another server has none"), Fresh.PackWindows().Num(), 0);
-	}
-	PersonalUIPackWindows::Tick();
-	A.Scene->Paint();
-	TestTrue(TEXT("after the login the window is back"), PersonalUIPackWindows::IsOpen(Sack));
-	TestEqual(TEXT("in the same place and size"), D.Rect(Id1), Place);
-	TestFalse(TEXT("not pinned"), D.IsPinned(Id1));
-
-	// A pack that leaves the character: its window closes, and once the inventory has settled it is no longer kept.
+	// The shown pack leaves the character: the main pack again.
 	FPersonalUIBackpackSnapshot Gone = A.Server.S;
 	Gone.Packs.RemoveAll([Sack](const FPersonalUIBackpackPack& P) { return P.Guid == Sack; });
 	A.Server.S = Gone;
 	A.Server.Show();
-	PersonalUIPackWindows::Tick();
-	TestFalse(TEXT("the pack left: its window closed"), PersonalUIPackWindows::IsOpen(Sack));
-	TestTrue(TEXT("dropped from the saved state once the inventory settled"), OpenPacks().DropMissingPackState(Current()) && !OpenPacks().IsPackWindowOpen(Sack));
+	A.Scene->Paint();
+	TestTrue(TEXT("the shown pack left: the main pack again"), W->GetShownPack() == Player && W->GetSidePack() == 0);
+	return true;
+}
+
+// Plan 57: the main pack's window sized by its top edge only, in whole slot rows from 13 to 3: the bottom edge and the width never move,
+// no other edge or corner sizes it; 13 rows is the window as before (350 by 641 css px inside at 100%); the rows kept with its place.
+// The scrollbar's two cases: the main pack at 6 rows (102 places in 48: 7 columns and the chain scrollbar in the eighth, flush with the
+// slots' right edge) and the Sack at 6 rows (24 places: 8 columns, no part of a scrollbar), at every step.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowRowsTest, "ACE.Personal.UI.PackWindow.Rows",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIPackWindowRowsTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIBackpackTests;
+	using namespace PersonalUIBackpack;
+	FFixture Fixture(TEXT("Rows.json"));
+	FActionScene A(FIntPoint(1600, 1200));
+	FPersonalUIDesk& D = PersonalUIWindows::Desk();
+	D.Options.bQuickShow = true;
+	ON_SCOPE_EXIT { PersonalUIWindows::Desk().Options.bQuickShow = false; };
+	const int32 Sack = Current().Packs[1].Guid;
+	TestEqual(TEXT("13 rows: 350 by 641 css px inside at 100%, as before"), PersonalUIPackWindows::MainInsidePx(100, 13), FIntPoint(350, 641));
+	const TSharedPtr<SPersonalUIPackWindow> W = OpenPackWindow(A, Player, FIntPoint(1150, 100));
+	if (!TestTrue(TEXT("the main pack's window"), W.IsValid()))
+	{
+		return true;
+	}
+	const FString Id = W->GetWindowId();
+	const FIntRect Tall = D.Rect(Id);
+	const int32 Pitch = PersonalUISlotGrid::PitchPx(100);
+	TestEqual(TEXT("13 rows at first"), W->GetLayout().Y, 13);
+	const FIntPoint Size = Tall.Size();
+	TestEqual(TEXT("the zone on the top edge sizes it"), D.ZoneAt(Id, FIntPoint(Size.X / 2, 1)), EPersonalUIZone::Top);
+	for (const FIntPoint P : {FIntPoint(Size.X / 2, Size.Y - 2), FIntPoint(1, Size.Y / 2), FIntPoint(Size.X - 2, Size.Y / 2), FIntPoint(1, 1), FIntPoint(Size.X - 2, Size.Y - 2)})
+	{
+		const EPersonalUIZone Z = D.ZoneAt(Id, P);
+		TestTrue(FString::Printf(TEXT("no other edge or corner sizes it (%d,%d)"), P.X, P.Y), Z != EPersonalUIZone::Bottom && Z != EPersonalUIZone::Left && Z != EPersonalUIZone::Right
+			&& Z != EPersonalUIZone::TopLeft && Z != EPersonalUIZone::TopRight && Z != EPersonalUIZone::BottomLeft && Z != EPersonalUIZone::BottomRight);
+	}
+	TestFalse(TEXT("a drag on the bottom edge does not begin"), D.BeginDrag(Id, EPersonalUIZone::Bottom));
+	auto DragTop = [&](int32 Dy)
+	{
+		if (D.BeginDrag(Id, EPersonalUIZone::Top))
+		{
+			D.DragTo(FIntPoint(0, Dy), false);
+			D.EndDrag();
+		}
+		A.Scene->Paint();
+		A.Scene->Paint();
+	};
+	// Down by 7 rows and a bit: 6 rows (whole rows).
+	DragTop(7 * Pitch + Pitch / 3);
+	TestEqual(TEXT("6 rows: whole rows"), W->GetLayout().Y, 6);
+	TestEqual(TEXT("the bottom edge stays"), D.Rect(Id).Max.Y, Tall.Max.Y);
+	TestTrue(TEXT("the width and the sides stay"), D.Rect(Id).Min.X == Tall.Min.X && D.Rect(Id).Max.X == Tall.Max.X);
+	TestEqual(TEXT("the top moved by 7 rows"), D.Rect(Id).Min.Y, Tall.Min.Y + 7 * Pitch);
+	// The main pack at 6 rows: 102 places do not fit 48: 7 columns and the chain scrollbar in the eighth.
+	TestTrue(TEXT("the main pack at 6 rows: 7 columns, the scrollbar"), W->GetLayout() == FIntPoint(7, 6) && W->IsScrolling() && W->GetScrollBox()->IsNeeded());
+	{
+		const FIntRect Area = RectOf(W->GetGrid()), Bar = RectOf(W->GetScrollBox()->GetBar()), Box = RectOf(W->GetScrollBox());
+		const FIntRect Eighth(RectOf(W->GetSlot(0)).Min.X + 7 * Pitch, Box.Min.Y, RectOf(W->GetSlot(0)).Min.X + 7 * Pitch + PersonalUISlotGrid::SlotPx(100), Box.Max.Y);
+		TestEqual(TEXT("the slots flow into 7 columns"), RectOf(W->GetSlot(7)).Min.Y, RectOf(W->GetSlot(0)).Min.Y + Pitch);
+		TestEqual(TEXT("the grid is 7 columns wide"), Area.Width(), PersonalUISlotGrid::RunPx(7, 100));
+		TestEqual(TEXT("the scrollbar flush with the eighth column's right edge"), Bar.Max.X, Eighth.Max.X);
+		TestTrue(TEXT("the scrollbar inside the eighth column"), Bar.Min.X >= Eighth.Min.X && Bar.Max.X <= Eighth.Max.X);
+		TestTrue(TEXT("the scrollbar as tall as the rows"), Bar.Min.Y >= Box.Min.Y && Bar.Max.Y <= Box.Max.Y && Bar.Height() >= Box.Height() - 2);
+		TestEqual(TEXT("a wheel step is a row"), W->GetScrollBox()->MaxOffsetPx(), float((PersonalUIPackWindows::RowsNeeded(102, 7) - 6) * Pitch));
+	}
+	// The Sack at 6 rows: 24 places fit at 8 columns: no scrollbar.
+	W->ClickRowPack(Sack);
+	A.Scene->Paint();
+	A.Scene->Paint();
+	TestTrue(TEXT("the Sack at 6 rows: 8 columns, no scrollbar"), W->GetLayout() == FIntPoint(8, 6) && !W->IsScrolling() && !W->GetScrollBox()->IsNeeded()
+		&& !W->GetScrollBox()->GetBar()->IsDrawn());
+	W->ClickRowPack(Sack);
+	// 3 rows at least; 13 at most.
+	DragTop(20 * Pitch);
+	TestEqual(TEXT("never under 3 rows"), W->GetLayout().Y, 3);
+	TestEqual(TEXT("the bottom edge stays at 3 rows too"), D.Rect(Id).Max.Y, Tall.Max.Y);
+	TestEqual(TEXT("3 rows: the inside"), D.InsidePx(Id), PersonalUIPackWindows::MainInsidePx(100, 3));
+	DragTop(-30 * Pitch);
+	TestEqual(TEXT("never over 13 rows"), W->GetLayout().Y, 13);
+	TestEqual(TEXT("13 rows: the window as at first"), D.Rect(Id), Tall);
+	// Kept with its place: 5 rows, closed and opened again.
+	DragTop(8 * Pitch);
+	TestEqual(TEXT("5 rows"), W->GetLayout().Y, 5);
+	A.Scene->Paint();
+	const FIntRect Five = D.Rect(Id);
+	PersonalUIWindows::Save();
+	PersonalUIPackWindows::Close(Player, TEXT("close"));
+	TestTrue(TEXT("kept with the place: 5 rows"), OpenPacks().PackWindowState(Player) && OpenPacks().PackWindowState(Player)->Steps.Y == 5);
+	const TSharedPtr<SPersonalUIPackWindow> Again = OpenPackWindow(A, Player, Five.Min);
+	TestTrue(TEXT("opened again: 5 rows, the same place"), Again.IsValid() && Again->GetLayout().Y == 5 && D.Rect(Id) == Five);
+	// At every step: 13 and 3 rows and the scrollbar's two cases (6 rows).
+	for (const int32 Step : PersonalUITestSteps::Steps())
+	{
+		const FString At = FString::Printf(TEXT("%d%%: "), Step);
+		const FIntPoint In13 = PersonalUIPackWindows::MainInsidePx(Step, 13), In3 = PersonalUIPackWindows::MainInsidePx(Step, 3);
+		TestEqual(At + TEXT("13 rows: the rows' run more than 3"), In13.Y - In3.Y, 10 * PersonalUISlotGrid::PitchPx(Step));
+		TestEqual(At + TEXT("the width does not change with the rows"), In13.X, In3.X);
+		TestEqual(At + TEXT("the rows for the 13-row inside"), PersonalUIPackWindows::MainRowsFor(Step, In13.Y, MAX_int32 / 4), 13);
+		TestEqual(At + TEXT("the rows for the 3-row inside"), PersonalUIPackWindows::MainRowsFor(Step, In3.Y, MAX_int32 / 4), 3);
+		TestEqual(At + TEXT("the main pack at 6 rows: 7 columns"), PersonalUIPackWindows::MainColumnsFor(102, 6), 7);
+		TestEqual(At + TEXT("a 24-place pack at 6 rows: 8 columns"), PersonalUIPackWindows::MainColumnsFor(24, 6), 8);
+		TestEqual(At + TEXT("the main pack at 13 rows: 8 columns"), PersonalUIPackWindows::MainColumnsFor(102, 13), 8);
+	}
 	return true;
 }
 
@@ -4542,8 +4502,9 @@ bool FPersonalUIPackWindowRenameTest::RunTest(const FString& Parameters)
 	FPersonalNewInterface::SetActive(true);
 	ON_SCOPE_EXIT { FPersonalNewInterface::SetActive(false); };
 	const int32 Sack = Current().Packs[1].Guid;
-	const TSharedPtr<SPersonalUIPackWindow> W = OpenPackWindow(A, Sack, FIntPoint(1050, 450));
-	if (!TestTrue(TEXT("the Sack's window"), W.IsValid()))
+	// Plan 57: the only pack window is the main pack's; its head renames the main pack.
+	const TSharedPtr<SPersonalUIPackWindow> W = OpenPackWindow(A, Player, FIntPoint(1050, 450));
+	if (!TestTrue(TEXT("the main pack's window"), W.IsValid()))
 	{
 		return true;
 	}
@@ -4593,7 +4554,7 @@ bool FPersonalUIPackWindowRenameTest::RunTest(const FString& Parameters)
 	A.Scene->Paint();
 	TestFalse(TEXT("Enter: the field goes"), PersonalUIPackNames::IsRenaming());
 	TestEqual(TEXT("the heading"), A.Page->GetBlockName(Sack), FString(TEXT("Loot")));
-	TestEqual(TEXT("at once in the window's head"), W->GetName(), FString(TEXT("Loot")));
+	TestEqual(TEXT("the main pack's window keeps the main pack's name"), W->GetName(), FString(TEXT("Backpack")));
 	TestEqual(TEXT("the column's tooltip"), A.Page->TipFor(A.Page->GetPackSlot(1)), FString::Printf(TEXT("Loot (%d/24 items)"), Current().Packs[1].Items.Num()));
 	{
 		const TArray<FMenuRowSpec> Rows = MenuRows(Current(), OpenPacks(), {A.ItemAt(Player, 0)});
@@ -4602,8 +4563,8 @@ bool FPersonalUIPackWindowRenameTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("kept in the file"), [&] { FOpenPacks F; F.Load(SavePath()); F.SetCharacter(FOpenPacks::Key(Current().Server, Current().Character)); return F.PackName(Sack); }(), FString(TEXT("Loot")));
 
-	// The window's name, with the pack's block closed: the block stays closed.
-	SetPackOpen(Sack, false);
+	// The window's name (the main pack's), with the main pack's block closed: the block stays closed.
+	SetPackOpen(Player, false);
 	A.Scene->Paint();
 	{
 		const FIntRect Name = RectOf(W->GetNameBox());
@@ -4619,47 +4580,50 @@ bool FPersonalUIPackWindowRenameTest::RunTest(const FString& Parameters)
 	}
 	A.Scene->Paint();
 	A.Scene->Paint();
-	TestTrue(TEXT("renaming in the window's head"), PersonalUIPackNames::IsRenamingIn(Sack, true) && W->IsFieldShown());
-	TestFalse(TEXT("nothing opened the closed block"), A.Page->GetBlocks().Contains(Sack));
+	TestTrue(TEXT("renaming in the window's head"), PersonalUIPackNames::IsRenamingIn(Player, true) && W->IsFieldShown());
+	TestFalse(TEXT("nothing opened the closed block"), A.Page->GetBlocks().Contains(Player));
 	{
 		const FIntRect Head = RectOf(W->GetHead()), Field = RectOf(W->GetNameBox()), Close = RectOf(W->GetCloseButton());
 		TestEqual(TEXT("the field is as high as the head"), Field.Height(), Head.Height());
 		TestTrue(FString::Printf(TEXT("the field: at most 162 css px, not past Close (%d wide, ends %d, Close at %d)"), Field.Width(), Field.Max.X, Close.Min.X), Field.Width() <= 162 && Field.Max.X <= Close.Min.X);
-		TestTrue(TEXT("the field has the name"), PersonalUIPackNames::GetEditable().IsValid() && PersonalUIPackNames::GetEditable()->GetText().ToString() == TEXT("Loot"));
+		TestTrue(TEXT("the field has the name"), PersonalUIPackNames::GetEditable().IsValid() && PersonalUIPackNames::GetEditable()->GetText().ToString() == TEXT("Backpack"));
 	}
 	PersonalUIPackNames::Commit(TEXT("Spare"));
 	A.Scene->Paint();
 	TestFalse(TEXT("Enter in the window: the field goes"), W->IsFieldShown());
 	TestEqual(TEXT("the window's head"), W->GetName(), FString(TEXT("Spare")));
-	TestTrue(TEXT("the column's tooltip at once"), A.Page->TipFor(A.Page->GetPackSlot(1)).StartsWith(TEXT("Spare (")));
-	SetPackOpen(Sack, true);
+	TestEqual(TEXT("the column's tooltip at once"), A.Page->TipFor(A.Page->GetPackSlot(0)), FString(TEXT("Spare")));
+	SetPackOpen(Player, true);
 	A.Scene->Paint();
-	TestEqual(TEXT("the heading when the block opens"), A.Page->GetBlockName(Sack), FString(TEXT("Spare")));
+	TestEqual(TEXT("the heading when the block opens"), A.Page->GetBlockName(Player), FString(TEXT("Spare")));
+	PersonalUIPackNames::BeginRename(Player, false);
+	PersonalUIPackNames::Commit(FString());
+	A.Scene->Paint();
 
 	// Escape keeps the old name.
 	PersonalUIPackNames::BeginRename(Sack, false);
 	A.Scene->Paint();
 	TestTrue(TEXT("Escape: taken"), FPersonalNewInterface::HandleEscape(false));
 	TestFalse(TEXT("Escape ends the rename"), PersonalUIPackNames::IsRenaming());
-	TestEqual(TEXT("Escape: the old name"), Current().FindPack(Sack)->Name, FString(TEXT("Spare")));
-	TestTrue(TEXT("Escape did not close the window"), PersonalUIMenu::IsOpen(A.Id) && PersonalUIPackWindows::IsOpen(Sack));
+	TestEqual(TEXT("Escape: the old name"), Current().FindPack(Sack)->Name, FString(TEXT("Loot")));
+	TestTrue(TEXT("Escape did not close the window"), PersonalUIMenu::IsOpen(A.Id) && PersonalUIPackWindows::IsOpen(Player));
 	// A click elsewhere keeps the old name (in the window too).
-	PersonalUIPackNames::BeginRename(Sack, true);
+	PersonalUIPackNames::BeginRename(Player, true);
 	A.Scene->Paint();
 	PersonalUIControls::HandlePressAt(FVector2D(A.CenterOfSlot(Player, 60)));
 	TestFalse(TEXT("a click elsewhere ends the rename"), PersonalUIPackNames::IsRenaming());
-	TestEqual(TEXT("a click elsewhere: the old name"), Current().FindPack(Sack)->Name, FString(TEXT("Spare")));
+	TestEqual(TEXT("a click elsewhere: the old name"), Current().FindPack(Player)->Name, FString(TEXT("Backpack")));
 	// 24 characters at most.
 	PersonalUIPackNames::BeginRename(Sack, false);
 	PersonalUIPackNames::Commit(TEXT("A Very Long Name For A Small Sack"));
 	TestEqual(TEXT("24 characters at most"), Current().FindPack(Sack)->Name.Len(), 24);
 	// An empty name: the default again.
-	PersonalUIPackNames::BeginRename(Sack, true);
+	PersonalUIPackNames::BeginRename(Sack, false);
 	PersonalUIPackNames::Commit(TEXT("   "));
 	A.Scene->Paint();
 	TestEqual(TEXT("an empty name: the server's name again"), Current().FindPack(Sack)->Name, FString(TEXT("Pack")));
 	TestEqual(TEXT("the heading too"), A.Page->GetBlockName(Sack), FString(TEXT("Pack")));
-	TestEqual(TEXT("the window too"), W->GetName(), FString(TEXT("Pack")));
+	TestEqual(TEXT("the window keeps the main pack's name"), W->GetName(), FString(TEXT("Backpack")));
 	// The main backpack, from its heading's name.
 	A.Scene->Click(A.CenterOf(A.Page->GetBlockHeading(Player)->GetName()), EKeys::RightMouseButton);
 	if (const TSharedPtr<SPersonalUIMenu> MainMenu = A.Page->GetMenu())
@@ -4794,9 +4758,9 @@ bool FPersonalUIPackWindowPackDropTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Pictures (-RenderOffscreen): the five pack window references and Heading_Rename with pack_rects.json at every step (strict at
-// 100%); the Pack Window gem drawn on; a window with selected and protected items and the drop outline; the dragged item during
-// a retail drag over a window; the name's capitals centered as stage B measures them.
+// Pictures (-RenderOffscreen): Heading_Rename with pack_rects.json at every step (strict at 100%); the main pack's window showing a
+// side pack with selected and protected items and the drop outline; the dragged item during a retail drag over it; the name's capitals
+// centered as stage B measures them. Plan 57: the side packs' window references (PackWindow_Default, _Wide, _Narrow) are gone.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowPicturesTest, "ACE.Personal.UI.PackWindow.Pictures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
@@ -4848,19 +4812,18 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	struct FShot
+	// Plan 57: the main pack's window, opened at a place and showing a side pack (none: the main pack), for the pieces below.
+	auto OpenMainShowing = [&D](int32 Pack, FIntPoint At)
 	{
-		const TCHAR* Name;
-		int32 PackIndex;
-		FIntPoint Steps;
-		bool bPinned;
-		bool bQuickShow;
-	};
-	const FShot Shots[] = {
-		{TEXT("PackWindow_Default"), 1, FIntPoint(8, 3), false, false},
-		{TEXT("PackWindow_Wide"), 2, FIntPoint(12, 2), false, false},
-		{TEXT("PackWindow_Narrow"), 3, FIntPoint(4, 4), false, false},
-		// 2026-11-30 (gvbz, audit): PackWindow_Pinned and PackWindow_PinnedQuickshow are not compared any more (a pack window has no Pin).
+		const int32 Main = PersonalUIBackpack::Current().PlayerGuid;
+		PersonalUIPackWindows::Open(Main, EPersonalUIPressLook::Ready);
+		D.MoveTo(PersonalUIPackWindows::IdFor(Main), At);
+		const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Main);
+		if (W && Pack != Main)
+		{
+			W->ClickRowPack(Pack);
+		}
+		return W;
 	};
 
 	for (const int32 Step : PersonalUITestSteps::Steps())
@@ -4877,181 +4840,17 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 		const TSharedPtr<FJsonObject>* StepObject = nullptr;
 		const bool bRef = Rects && Rects->TryGetObjectField(FString::FromInt(Step), StepObject);
 
-		for (const FShot& Shot : Shots)
+		// The name's capitals on the middle of the head row (stage B's measure), in the window and in Rename Pack's field.
 		{
 			PersonalUIPackWindows::HideAll();
 			D.Options = FPersonalUIDeskOptions();
 			D.SetScreen(Screen, Step);
-			const int32 Pack = S.Packs[Shot.PackIndex].Guid;
-			const FString Id = PersonalUIPackWindows::IdFor(Pack);
-			// Its size by slots, kept for the character as a resize leaves it.
-			FPersonalUIWindowSaved Saved;
-			Saved.bHasSize = true;
-			Saved.Steps = Shot.Steps;
-			OpenPacks().SetPackWindowState(Pack, Saved);
-			PersonalUIPackWindows::Open(Pack, EPersonalUIPressLook::Ready);
-			const int32 F = PersonalUIPackWindows::FramePx(Step);
-			D.MoveTo(Id, FIntPoint(M - F, M - F));
-			PersonalUIWindows::SetPinned(Id, Shot.bPinned);
-			D.Options.bQuickShow = Shot.bQuickShow;
-			Render(Root, Screen);
-			const FPicture Picture = Render(Root, Screen);
-			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Pack);
-			if (!TestTrue(At + TEXT(": the window opened"), W.IsValid()))
-			{
-				continue;
-			}
-			// Plan 48: the thin border's rounded corners, at the made steps.
-			if (FCString::Strcmp(Shot.Name, TEXT("PackWindow_Default")) == 0 && (Step == 80 || Step == 100 || Step == 120))
-			{
-				TArray<FString> Lines;
-				const bool bCorners = PersonalUICornerCheck::AllCorners(Picture, D.Rect(Id), Lines);
-				for (const FString& Line : Lines)
-				{
-					AddInfo(At + TEXT(": pack window corner ") + Line);
-				}
-				TestTrue(At + TEXT(": the pack window's four corners are the plan's 2 px rounding"), bCorners);
-			}
-			const FIntRect Ground(D.Rect(Id).Min + FIntPoint(F, F), D.Rect(Id).Max - FIntPoint(F, F));
-			const FIntRect Canvas(Ground.Min - FIntPoint(M, M), Ground.Max + FIntPoint(M, M));
-			const FPicture Client = Crop(Picture, Canvas);
-			const FString Base = Out / FString::Printf(TEXT("%d/%s"), Step, Shot.Name);
-			SavePng(Base + TEXT(".png"), Client);
-			TestEqual(At + TEXT(": ") + Shot.Name + TEXT(" by slots"), W->GetLayout(), Shot.Steps);
-			auto Local = [&Canvas](const FIntRect& R) { return FIntRect(R.Min - Canvas.Min, R.Max - Canvas.Min); };
-			TArray<TPair<FString, FIntRect>> Pieces;
-			Pieces.Add({TEXT("window"), Local(Ground)});
-			Pieces.Add({TEXT("head"), Local(RectOf(W->GetHead()))});
-			Pieces.Add({TEXT("name"), Local(RectOf(W->GetNameBox()))});
-			Pieces.Add({TEXT("close"), Local(RectOf(W->GetCloseButton()))});
-			Pieces.Add({TEXT("grid"), Local(RectOf(W->GetGrid()))});
-			Pieces.Add({TEXT("first_slot"), Local(RectOf(W->GetSlot(0)))});
-			Pieces.Add({TEXT("second_slot"), Local(RectOf(W->GetSlot(1)))});
-			if (W->IsScrolling())
-			{
-				Pieces.Add({TEXT("scrollbar"), Local(RectOf(W->GetScrollBox()->GetBar()))});
-			}
-			// Pinned: the head is hidden, so its pieces are not on the picture (the json gives them for the Quick-show one).
-			const bool bHead = !Shot.bPinned || Shot.bQuickShow;
-
-			// The made-up items' slots.
-			TArray<FIntRect> MadeUp;
-			for (int32 I = 0; I < 14; ++I)
-			{
-				MadeUp.Add(Local(RectOf(W->GetSlot(I))));
-			}
-			if (PersonalUIWholePicture::Compared(Step))
-			{
-				PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Shot.Name, Client, Base, MadeUp);
-			}
-			if (PersonalUIWholePicture::At(Step))
-			{
-				// Plan 48 fixes: no palette rectangles at this step.
-				continue;
-			}
-			FPicture Reference;
-			if (!bRef || !LoadPng(ThemeDir() / FString::Printf(TEXT("Reference/%d/%s.png"), Step, Shot.Name), Reference))
-			{
-				AddInfo(At + TEXT(": no reference for ") + Shot.Name);
-				continue;
-			}
-			SavePng(Base + TEXT("_pair.png"), Pair(Reference, Client));
-			const TSharedPtr<FJsonObject>* RefObject = nullptr;
-			if (!TestTrue(At + TEXT(": the json has ") + Shot.Name, (*StepObject)->TryGetObjectField(Shot.Name, RefObject)))
-			{
-				continue;
-			}
-			const TSharedPtr<FJsonObject>& Ref = *RefObject;
-			TestEqual(At + TEXT(": ") + Shot.Name + TEXT(" columns"), Shot.Steps.X, int32(Ref->GetNumberField(TEXT("columns"))));
-			double Worst = 0.0;
-			FString WorstPiece;
-			for (const TPair<FString, FIntRect>& Piece : Pieces)
-			{
-				if (!bHead && (Piece.Key == TEXT("head") || Piece.Key == TEXT("name") || Piece.Key == TEXT("pin") || Piece.Key == TEXT("close")))
-				{
-					continue;
-				}
-				const TArray<FRefRect> R = RefRects(Ref, Piece.Key);
-				if (!TestTrue(At + TEXT(": the reference has ") + Piece.Key, R.Num() == 1))
-				{
-					continue;
-				}
-				const FIntRect& C = Piece.Value;
-				const double Diffs[] = {C.Min.X - R[0].X, C.Min.Y - R[0].Y, C.Width() - R[0].W, C.Height() - R[0].H};
-				double Largest = 0.0;
-				for (const double V : Diffs)
-				{
-					Largest = FMath::Max(Largest, FMath::Abs(V));
-				}
-				if (Largest > Worst)
-				{
-					Worst = Largest;
-					WorstPiece = Piece.Key;
-				}
-				const FString Text = FString::Printf(TEXT("%s: %s %s within 2 px (client %d,%d %dx%d, reference %.2f,%.2f %.2fx%.2f)"), *At, Shot.Name, *Piece.Key,
-					C.Min.X, C.Min.Y, C.Width(), C.Height(), R[0].X, R[0].Y, R[0].W, R[0].H);
-				TestTrue(Text, Largest <= 2.0);
-			}
-			// Pixels, leaving out the item icons (examples in the reference), the name (another font engine) and the scrollbar's
-			// handle (a fixed example).
-			TArray<FIntRect> Skip;
-			auto SkipRect = [&](const FIntRect& R, int32 Grow) { Skip.Add(FIntRect(R.Min - FIntPoint(Grow, Grow), R.Max + FIntPoint(Grow, Grow))); };
-			for (int32 I = 0; I < 14; ++I)
-			{
-				SkipRect(Local(RectOf(W->GetSlot(I))), 2);
-			}
-			SkipRect(Local(RectOf(W->GetNameBox())), 2);
-			// 2026-11-29: pinned, the reference shows the window's ground and line (only the head hidden), compared as the others.
-			if (W->IsScrolling())
-			{
-				const FIntRect Bar = Local(RectOf(W->GetScrollBox()->GetBar()));
-				const int32 Cap = PersonalUISizes::Px(ESize::ScrollArrow, Step);
-				Skip.Add(FIntRect(Bar.Min.X, Bar.Min.Y + Cap, Bar.Max.X, Bar.Max.Y - Cap));
-			}
-			double Sum = 0;
-			int64 Count = 0, Over = 0;
-			FPicture Diff = Client;
-			for (int32 Y = 0; Y < FMath::Min(Client.H, Reference.H); ++Y)
-			{
-				for (int32 X = 0; X < FMath::Min(Client.W, Reference.W); ++X)
-				{
-					const FIntPoint P(X, Y);
-					const bool bSkip = Skip.ContainsByPredicate([&P](const FIntRect& R) { return R.Contains(P); });
-					const FColor A = Client.At(X, Y), B = Reference.At(X, Y);
-					const int32 DR = FMath::Abs(A.R - B.R), DG = FMath::Abs(A.G - B.G), DB = FMath::Abs(A.B - B.B);
-					const uint8 V = uint8(FMath::Min(255, FMath::Max3(DR, DG, DB) * 4));
-					Diff.Pixels[Y * Diff.W + X] = bSkip ? FColor(0, 0, 60) : FColor(V, V, V);
-					if (bSkip)
-					{
-						continue;
-					}
-					Sum += (DR + DG + DB) / 3.0;
-					++Count;
-					Over += FMath::Max3(DR, DG, DB) > 24 ? 1 : 0;
-				}
-			}
-			SavePng(Base + TEXT("_diff.png"), Diff);
-			const double Mean = Count ? Sum / Count : 0.0, Share = Count ? double(Over) / Count : 0.0;
-			Summary.Add(FString::Printf(TEXT("%s | %d | %.2f (%s) | %.2f, %.2f%% | %dx%d, %dx%d"), Shot.Name, Step, Worst, *WorstPiece, Mean, Share * 100.0, Client.W, Client.H, Reference.W, Reference.H));
-			AddInfo(Summary.Last());
-			TestTrue(At + TEXT(": ") + Shot.Name + TEXT(": the client's size is the reference's"), Client.W == Reference.W && Client.H == Reference.H);
-			TestTrue(FString::Printf(TEXT("%s: %s: pixels match the reference (mean %.2f, share > 24 %.2f%%)"), *At, Shot.Name, Mean, Share * 100.0), Mean <= 1.5 && Share <= 0.01);
-		}
-		D.Options = FPersonalUIDeskOptions();
-
-		// The name's capitals on the middle of the head row (stage B's measure), in the window and in Rename Pack's field.
-		{
-			PersonalUIPackWindows::HideAll();
 			FPersonalUIBackpackSnapshot H = S;
-			H.Packs[1].Name = TEXT("HHHH");
+			H.Packs[0].Name = TEXT("HHHH");
 			PersonalUIBackpack::SetSnapshotForTests(&H);
-			const int32 Pack = H.Packs[1].Guid;
-			PersonalUIPackWindows::Open(Pack, EPersonalUIPressLook::Ready);
-			PersonalUIWindows::SetPinned(PersonalUIPackWindows::IdFor(Pack), false);
-			D.MoveTo(PersonalUIPackWindows::IdFor(Pack), FIntPoint(M, M));
+			const TSharedPtr<SPersonalUIPackWindow> W = OpenMainShowing(H.Packs[0].Guid, FIntPoint(M, M));
 			Render(Root, Screen);
 			const FPicture Shot = Render(Root, Screen);
-			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Pack);
 			if (W)
 			{
 				const FIntRect Head = RectOf(W->GetHead());
@@ -5065,24 +4864,19 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 			PersonalUIBackpack::SetSnapshotForTests(&S);
 		}
 
-		// Stage D4 1b: Rename Pack's field in a pack window's head (as high as the head, up to Pin, at most 162 css px), its text centered.
+		// Stage D4 1b: Rename Pack's field in the main pack's window's head (as high as the head, up to Close, at most 162 css px), its text
+		// centered (plan 57: the main pack's window is the only pack window).
 		{
 			PersonalUIPackWindows::HideAll();
 			FPersonalUIBackpackSnapshot H = S;
-			H.Packs[1].Name = TEXT("HHHH");
+			H.Packs[0].Name = TEXT("HHHH");
 			PersonalUIBackpack::SetSnapshotForTests(&H);
-			const int32 Pack = H.Packs[1].Guid;
-			FPersonalUIWindowSaved Saved;
-			Saved.bHasSize = true;
-			Saved.Steps = FIntPoint(8, 3);
-			OpenPacks().SetPackWindowState(Pack, Saved);
-			PersonalUIPackWindows::Open(Pack, EPersonalUIPressLook::Ready);
-			D.MoveTo(PersonalUIPackWindows::IdFor(Pack), FIntPoint(M, M));
+			const int32 Pack = H.Packs[0].Guid;
+			const TSharedPtr<SPersonalUIPackWindow> W = OpenMainShowing(Pack, FIntPoint(M, M));
 			PersonalUIPackNames::BeginRename(Pack, true);
 			Render(Root, Screen);
 			Render(Root, Screen);
 			const FPicture Shot = Render(Root, Screen);
-			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Pack);
 			if (TestTrue(At + TEXT(": the window's field shows"), W.IsValid() && W->IsFieldShown()))
 			{
 				const FIntRect Head = RectOf(W->GetHead()), Field = RectOf(W->GetNameBox()), Close = RectOf(W->GetCloseButton());
@@ -5143,8 +4937,8 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 				TArray<TPair<FString, FIntRect>> Pieces = {{TEXT("heading"), HeadingRect}, {TEXT("name_field"), Field}};
 				for (int32 G = 0; G < Heading->GetGems().Num(); ++G)
 				{
-					// Automation build 1: two gems in the last two of the reference's four places.
-					Pieces.Add({FString::Printf(TEXT("gems %d"), G + 3), RectOf(Heading->GetGems()[G])});
+					// Plan 57: one gem (Sort) in the last of the reference's four places.
+					Pieces.Add({FString::Printf(TEXT("gems %d"), G + 4), RectOf(Heading->GetGems()[G])});
 				}
 				double Worst = 0.0;
 				for (const TPair<FString, FIntRect>& Piece : Pieces)
@@ -5170,10 +4964,11 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 				// Pixels, leaving out the field's text and the gems' symbols (the reference draws the four gems as examples).
 				TArray<FIntRect> Skip = {FIntRect(Field.Min + FIntPoint(Css(4.f, Step), Css(3.f, Step)), Field.Max - FIntPoint(Css(4.f, Step), Css(3.f, Step)))};
 				// Inventory sort (2026-12-05): the reference's first gem (Sort by Item Type's old place) is the line now.
-				// Automation build 1 (2026-12-05): its second gem's place too (two gems in the last two places).
+				// Automation build 1 (2026-12-05): its second gem's place too (two gems in the last two places). Plan 57: the third too (one gem,
+				// Sort, in the last place).
 				if (const TArray<FRefRect> Old = RefRects(Ref, TEXT("gems")); Old.Num() == 4)
 				{
-					for (int32 G = 0; G < 2; ++G)
+					for (int32 G = 0; G < 3; ++G)
 					{
 						Skip.Add(FIntRect(FMath::FloorToInt(Old[G].X) - 3, FMath::FloorToInt(Old[G].Y) - 3, FMath::CeilToInt(Old[G].X + Old[G].W) + 3, FMath::CeilToInt(Old[G].Y + Old[G].H) + 3));
 					}
@@ -5215,19 +5010,11 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 			Summary.Add(FString::Printf(TEXT("Field capitals | %d | off the field's middle %+.2f px"), Step, Caps.Middle() - Middle));
 		}
 
-		// A window with selected and protected items and the drop outline (a drag from the page held over its slot), and the
-		// Pack Window gem drawn on.
+		// The main pack's window showing a side pack, with selected and protected items and the drop outline (a drag held over its slot).
 		{
 			PersonalUIPackWindows::HideAll();
-			const int32 Pack = S.Packs[1].Guid;
-			FPersonalUIWindowSaved Saved;
-			Saved.bHasSize = true;
-			Saved.Steps = FIntPoint(8, 3);
-			OpenPacks().SetPackWindowState(Pack, Saved);
-			PersonalUIPackWindows::Open(Pack, EPersonalUIPressLook::Ready);
-			D.MoveTo(PersonalUIPackWindows::IdFor(Pack), FIntPoint(M, M));
+			const TSharedPtr<SPersonalUIPackWindow> W = OpenMainShowing(S.Packs[1].Guid, FIntPoint(M, M));
 			Render(Root, Screen);
-			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Pack);
 			if (W)
 			{
 				Selection().Set({S.Packs[1].Items[0].Guid, S.Packs[1].Items[1].Guid});
@@ -5264,20 +5051,6 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 				const FPersonalUIBackpackEnv None;
 				SetEnvForTests(&None);
 				PersonalUIBackpack::SetPointerForTests(TOptional<FVector2D>());
-			}
-			// The gem drawn on: the page's Pack Window gem while the window is open.
-			OpenPacks().SetOpen(S.Packs[1], true);
-			const FString PageId = PersonalUIMenu::OpenNew(PersonalUIMenu::FindSection(TEXT("Backpack")), INDEX_NONE, FString(), TEXT("test"));
-			D.MoveTo(PageId, FIntPoint(Css(100.f, Step), Css(150.f, Step)));
-			Render(Root, Screen);
-			const FPicture Shot = Render(Root, Screen);
-			const TSharedRef<SPersonalUIBackpackPage> Page = PersonalUIBackpack::Pages().Last();
-			if (const TSharedPtr<SPersonalUIHeading> Heading = Page->GetBlockHeading(S.Packs[1].Guid))
-			{
-				const TSharedPtr<SPersonalUIGem> Gem = Heading->GetGems()[1];
-				TestTrue(At + TEXT(": the Pack Window gem drawn on"), Gem->IsOn() && Gem->GetBodyName().ToString().Contains(TEXT("on")));
-				const FIntRect H = RectOf(Heading);
-				SavePng(Out / FString::Printf(TEXT("%d/Heading_PackWindowOn.png"), Step), Crop(Shot, FIntRect(H.Min - FIntPoint(M / 2, M / 2), H.Max + FIntPoint(M / 2, M / 2))));
 			}
 			PersonalUIMenu::CloseAll(TEXT("test"));
 			PersonalUIPackWindows::HideAll();
@@ -5417,7 +5190,7 @@ bool FPersonalUITargetBarBarTest::RunTest(const FString& Parameters)
 
 // 2026-11-29 (gvbz): an 8-slot pack window, the target window and the Auxiliary Menu lined up. Snapped one under another (real drags, in
 // each order, at every step), their left and right edges and their thin lines are on the same pixel columns and nothing shows between
-// them; the Shortcut Menu at 100% snapped over a 12-slot pack window has its twelve slots on the pack window's columns.
+// them (plan 57: the 8-slot pack window is the main pack's window; the 12-slot pack window under the Shortcut Menu is gone).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUILineUpTest, "ACE.Personal.UI.ShortcutBars.LineUp",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUILineUpTest::RunTest(const FString& Parameters)
@@ -5436,8 +5209,9 @@ bool FPersonalUILineUpTest::RunTest(const FString& Parameters)
 	PersonalUIBackpack::SetArtForTests(&Art);
 	FPersonalUIBackpackSnapshot S = MakeInventory(2);
 	PersonalUIBackpack::SetSnapshotForTests(&S);
-	const int32 Pack8 = S.Packs[1].Guid, Pack12 = S.Packs[2].Guid;
-	const FString Id8 = PersonalUIPackWindows::IdFor(Pack8), Id12 = PersonalUIPackWindows::IdFor(Pack12);
+	// Plan 57: the 8-slot pack window is the main pack's window (at 3 rows); a 12-slot pack window no longer exists.
+	const int32 Pack8 = S.Packs[0].Guid;
+	const FString Id8 = PersonalUIPackWindows::IdFor(Pack8);
 	const FString HudPath = FPaths::ProjectSavedDir() / TEXT("Automation/PersonalUIBackpack/LineUp.hud.json");
 	IFileManager::Get().Delete(*HudPath, false, true, true);
 	PersonalUIHud::SetSavePathForTests(HudPath);
@@ -5474,8 +5248,6 @@ bool FPersonalUILineUpTest::RunTest(const FString& Parameters)
 			Saved.bHasSize = true;
 			Saved.Steps = FIntPoint(8, 3);
 			OpenPacks().SetPackWindowState(Pack8, Saved);
-			Saved.Steps = FIntPoint(12, 2);
-			OpenPacks().SetPackWindowState(Pack12, Saved);
 		}
 		PersonalUIPackWindows::Open(Pack8, EPersonalUIPressLook::Ready);
 		SB::SyncWindowsForTests();
@@ -5574,37 +5346,9 @@ bool FPersonalUILineUpTest::RunTest(const FString& Parameters)
 			TestEqual(FString::Printf(TEXT("%s: %s: the thin lines on the edges' columns"), *At, *Name), LineMisses, 0);
 			TestEqual(FString::Printf(TEXT("%s: %s: nothing of the world between them"), *At, *Name), SeamWorld, 0);
 		}
-		// The Shortcut Menu (its own scale 100%) snapped over a 12-slot pack window, right edges in line: the twelve slots on the same columns.
+		// Plan 57: the Shortcut Menu over a 12-slot pack window is gone with the side packs' windows (no pack window is 12 wide).
 		PersonalUIWindows::Close(SB::AuxId, TEXT("test"));
 		PersonalUIPackWindows::Close(Pack8, TEXT("hidden"));
-		PersonalUIPackWindows::Open(Pack12, EPersonalUIPressLook::Ready);
-		SB::SetMenuScale(100, TEXT("test"));
-		SB::SyncWindowsForTests();
-		Scene.Paint();
-		DragTo(Id12, FIntPoint(Css(300.f, Step), Css(400.f, Step)));
-		const FIntRect P12 = D.Rect(Id12);
-		const FIntPoint MenuSize = D.Rect(SB::MainId).Size();
-		DragTo(SB::MainId, FIntPoint(P12.Max.X - MenuSize.X - Css(3.f, Step), P12.Min.Y - MenuSize.Y - Css(4.f, Step)));
-		const FIntRect M = D.Rect(SB::MainId);
-		TestEqual(At + TEXT(": the Shortcut Menu snapped over the pack window, right edges in line"), FIntPoint(M.Max.X, M.Max.Y), FIntPoint(P12.Max.X, P12.Min.Y));
-		const TSharedPtr<SPersonalUIPackWindow> W12 = PersonalUIPackWindows::Find(Pack12);
-		const TSharedPtr<SPersonalUIShortcutBar> Menu = SPersonalUIShortcutBar::FindIn(PersonalUIWindows::Find(SB::MainId)->GetContent());
-		if (TestTrue(At + TEXT(": both windows"), W12.IsValid() && Menu.IsValid()))
-		{
-			Scene.Paint();
-			FString ColumnList;
-			int32 Off = 0;
-			for (int32 C = 0; C < 12; ++C)
-			{
-				// The bottom row of the menu (row 1: places 0 to 11) and the pack window's first row.
-				const FIntRect A = RectOf(Menu->GetSlot(C)), B = RectOf(W12->GetSlot(C));
-				ColumnList += FString::Printf(TEXT("%s%d/%d"), C ? TEXT(" ") : TEXT(""), A.Min.X, B.Min.X);
-				Off += A.Min.X == B.Min.X && A.Max.X == B.Max.X ? 0 : 1;
-			}
-			Summary.Add(At + TEXT(": the twelve columns (menu/pack): ") + ColumnList);
-			TestEqual(At + TEXT(": the twelve slots on the same columns (") + ColumnList + TEXT(")"), Off, 0);
-		}
-		PersonalUIPackWindows::Close(Pack12, TEXT("hidden"));
 	}
 	FFileHelper::SaveStringToFile(FString::Join(Summary, TEXT("\n")), *(Out / TEXT("Summary.txt")));
 	for (const FString& Line : Summary)
@@ -6046,7 +5790,7 @@ bool FPersonalUISplitWindowPlaceTest::RunTest(const FString& Parameters)
 		const FIntRect Slot = RectOf(W->GetSlot(0));
 		const FSlateRect R = SW::RectAbsolute();
 		TestTrue(TEXT("under the pack window's slot"), FMath::IsNearlyEqual(R.Left, float(Slot.Min.X)) && FMath::IsNearlyEqual(R.Top, float(Slot.Max.Y + 4)));
-		TestEqual(TEXT("over the pack window"), SW::WindowId(), PersonalUIPackWindows::IdFor(PackGuid));
+		TestEqual(TEXT("over the pack window"), SW::WindowId(), W->GetWindowId());
 		A.Scene->Paint();
 		// The window covers the pack window's second row: a press there is the split window's, not the pack window's slot.
 		const FIntPoint Inside(FMath::RoundToInt(R.Left) + 30, FMath::RoundToInt(R.Top) + 20);
@@ -6057,8 +5801,16 @@ bool FPersonalUISplitWindowPlaceTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("and a press there is the split window's"), Path.Num() && Path.ContainsByPredicate([Box](const FWidgetAndPointer& Each) { return &Each.Widget.Get() == Box; })
 			&& !Path.ContainsByPredicate([Under](const FWidgetAndPointer& Each) { return &Each.Widget.Get() == Under; }));
 		SW::Close(TEXT("test"));
-		// Near the bottom right of the screen: above the slot, shifted left.
-		PersonalUIWindows::Desk().MoveTo(PersonalUIPackWindows::IdFor(PackGuid), FIntPoint(1600 - 100, 1000 - 120));
+		// Near the bottom right of the screen: above the slot, shifted left. Plan 57: the main pack's window at 3 rows, so the shown pack's
+		// last slot is in its last row.
+		{
+			FPersonalUIDesk& Desk = PersonalUIWindows::Desk();
+			FPersonalUIWindowSaved Rows3 = Desk.FindSaved(W->GetWindowId()) ? *Desk.FindSaved(W->GetWindowId()) : FPersonalUIWindowSaved();
+			Rows3.bHasSize = true;
+			Rows3.Steps = FIntPoint(8, 3);
+			Desk.SetSaved(W->GetWindowId(), &Rows3);
+			Desk.MoveTo(W->GetWindowId(), FIntPoint(1600 - 100, 1000 - 120));
+		}
 		A.Scene->Paint();
 		// The last slot (the bottom right of a window kept on screen at the corner): no room under it, nor right of it.
 		A.Server.S.Packs[1].Items[0].Count = 1;
@@ -6170,15 +5922,15 @@ bool FPersonalUISplitWindowCloseTest::RunTest(const FString& Parameters)
 	A.Server.S.Packs[1].Items[0].MaxStack = 100;
 	A.Server.Show();
 	const TSharedPtr<SPersonalUIPackWindow> W = OpenPackWindow(A, PackGuid, FIntPoint(900, 300));
-	if (TestTrue(TEXT("a pack window"), W.IsValid()))
+	if (TestTrue(TEXT("the main pack's window showing the side pack (plan 57)"), W.IsValid()))
 	{
-		const FString Id = PersonalUIPackWindows::IdFor(PackGuid);
+		const FString Id = W->GetWindowId();
 		TestTrue(TEXT("open over the pack window"), OpenSplitFromMenu(A, CenterOfWindowSlot(A, W, 0), W->GetHost()));
 		PersonalUIWindows::SetPinned(Id, true);
 		A.Scene->Paint();
 		SW::Tick();
 		TestTrue(TEXT("a pack window cannot be pinned: the split window stays"), SW::IsOpen() && !PersonalUIWindows::Desk().IsPinned(Id));
-		PersonalUIPackWindows::Close(PackGuid, TEXT("close"));
+		PersonalUIPackWindows::Close(W->GetPack(), TEXT("close"));
 		A.Scene->Paint();
 		SW::Tick();
 		TestTrue(TEXT("the pack window closed: it closes"), !SW::IsOpen() && Reason() == TEXT("the window under it closed"));
@@ -6463,7 +6215,7 @@ bool FPersonalUIBackpackPackOrderTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("its block stays open"), OpenPacks().IsOpen(*Current().FindPack(Sack)) && A.Page->GetBlocks().Contains(Sack));
 	TestTrue(TEXT("its name stays"), Current().FindPack(Sack)->Name == TEXT("Loot"));
 	TestTrue(TEXT("its protection stays"), IsPackProtected(Sack));
-	TestTrue(TEXT("its pack window stays"), PersonalUIPackWindows::IsOpen(Sack) && W.IsValid() && W->GetName() == TEXT("Loot"));
+	TestTrue(TEXT("the main pack's window still shows it (plan 57)"), W.IsValid() && W->GetShownPack() == Sack);
 	TestEqual(TEXT("the page's blocks in the column's new order"), A.Page->GetBlocks(), TArray<int32>({Player, Sack}));
 	// Onto an empty place: last.
 	A.Server.Sent.Reset();
@@ -6594,81 +6346,6 @@ bool FPersonalUIBackpackUsePackTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Stage D5 1b, point 8: the pack window's new limits: 2 to 17 across and rows, at least 16 slots showing, no more rows than the pack
-// needs, the screen; a saved size outside them comes to the nearest; the head at 2, 3 and 4 across (Pin and Close in place, the
-// name the room left, its menu only from 4 across). The old limits were where gvbz saw the window stop.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowLimitsTest, "ACE.Personal.UI.PackWindow.Limits",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIPackWindowLimitsTest::RunTest(const FString& Parameters)
-{
-	using namespace PersonalUIBackpackTests;
-	using namespace PersonalUIPackWindows;
-	FFixture Fixture(TEXT("Limits.json"));
-	const FIntPoint Big(100000, 100000);
-	for (const int32 Step : PersonalUITestSteps::Steps())
-	{
-		const FString At = FString::Printf(TEXT("%d%%: "), Step);
-		auto Asked = [Step, &Big](FIntPoint Steps, int32 Slots) { return InsideToSteps(Step, StepsInsidePx(Step, Steps, Slots), Big, Slots); };
-		TestEqual(At + TEXT("the smallest: 2 by 8"), Asked(FIntPoint(2, 1), 102), FIntPoint(2, 8));
-		TestEqual(At + TEXT("8 by 2"), Asked(FIntPoint(8, 1), 102), FIntPoint(8, 2));
-		TestEqual(At + TEXT("4 by 4"), Asked(FIntPoint(4, 1), 102), FIntPoint(4, 4));
-		TestEqual(At + TEXT("3 across: 6 rows (18 showing)"), Asked(FIntPoint(3, 2), 102), FIntPoint(3, 6));
-		TestEqual(At + TEXT("1 across asked: 2"), Asked(FIntPoint(1, 16), 102).X, 2);
-		TestEqual(At + TEXT("17 across by 2 rows"), Asked(FIntPoint(17, 2), 102), FIntPoint(17, 2));
-		TestEqual(At + TEXT("2 across by 17 rows"), Asked(FIntPoint(2, 17), 102), FIntPoint(2, 17));
-		TestEqual(At + TEXT("the main backpack whole at 6 across: 17 rows"), Asked(FIntPoint(6, 17), 102), FIntPoint(6, 17));
-		TestEqual(At + TEXT("never more than 17 across"), Asked(FIntPoint(25, 2), 102).X, 17);
-		TestEqual(At + TEXT("never more than 17 rows"), Asked(FIntPoint(4, 30), 300).Y, 17);
-		TestEqual(At + TEXT("never more rows than the pack needs (24 slots at 17: 2)"), Asked(FIntPoint(17, 9), 24), FIntPoint(17, 2));
-		TestEqual(At + TEXT("a saved 4 by 1: the nearest allowed, 4 by 4"), Asked(FIntPoint(4, 1), 24), FIntPoint(4, 4));
-		TestEqual(At + TEXT("a saved 12 by 1 (24 slots): 12 by 2"), Asked(FIntPoint(12, 1), 24), FIntPoint(12, 2));
-		// The screen: when 16 showing do not fit in its height, the window is wider.
-		const FIntPoint Low = StepsInsidePx(Step, FIntPoint(17, 3), 300) + FIntPoint(4, 4);
-		const FIntPoint OnLow = InsideToSteps(Step, StepsInsidePx(Step, FIntPoint(2, 8), 300), Low, 300);
-		TestTrue(At + FString::Printf(TEXT("a screen 3 rows high: wider for 16 showing (%d by %d)"), OnLow.X, OnLow.Y), OnLow.Y <= 3 && OnLow.X * OnLow.Y >= 16);
-		TestEqual(At + TEXT("the first time: 8 by 3 (24 slots)"), DefaultSteps(24), FIntPoint(8, 3));
-	}
-	TestEqual(TEXT("the spec's limits"), FString::Printf(TEXT("%s %s"), *MakeSpec(0x80000101).MinSteps.ToString(), *MakeSpec(0x80000101).MaxSteps.ToString()), FString(TEXT("X=2 Y=2 X=17 Y=17")));
-
-	// On the desk: a saved 4 by 1 opens at 4 by 4; the head at 2, 3 and 4 across.
-	FActionScene A;
-	FPersonalUIDesk& D = PersonalUIWindows::Desk();
-	const int32 Sack = Current().Packs[1].Guid;
-	FPersonalUIWindowSaved Saved;
-	Saved.bHasSize = true;
-	Saved.Steps = FIntPoint(4, 1);
-	PersonalUIBackpack::OpenPacks().SetPackWindowState(Sack, Saved);
-	const TSharedPtr<SPersonalUIPackWindow> W = OpenPackWindow(A, Sack, FIntPoint(600, 200));
-	if (!TestTrue(TEXT("the window"), W.IsValid()))
-	{
-		return true;
-	}
-	TestEqual(TEXT("a saved 4 by 1 opens at 4 by 4"), W->GetLayout(), FIntPoint(4, 4));
-	const FString Id = PersonalUIPackWindows::IdFor(Sack);
-	const int32 Button = PersonalUISizes::Px(ESize::WindowButton, 100);
-	for (const int32 Across : {2, 3, 4})
-	{
-		D.Options.bQuickShow = true;
-		if (D.BeginDrag(Id, EPersonalUIZone::Right))
-		{
-			D.DragTo(FIntPoint((Across - W->GetLayout().X) * 42, 0), false);
-			D.EndDrag();
-		}
-		D.Options.bQuickShow = false;
-		A.Scene->Paint();
-		A.Scene->Paint();
-		const FString At = FString::Printf(TEXT("%d across: "), Across);
-		TestEqual(At + TEXT("the layout"), W->GetLayout().X, Across);
-		TestTrue(At + TEXT("16 or more slots showing"), W->GetLayout().X * W->GetLayout().Y >= 16 || W->GetLayout().Y == RowsNeeded(24, Across));
-		const FIntRect Head = RectOf(W->GetHead()), Close = RectOf(W->GetCloseButton()), Name = RectOf(W->GetNameBox());
-		TestTrue(At + TEXT("Close at the head's right, 24 css px"), Close.Max.X == Head.Max.X && Close.Width() == Button && Close.Height() == Button);
-		// 2026-11-30 (gvbz, audit): no Pin; the name runs to 4 css px before Close.
-		TestTrue(At + FString::Printf(TEXT("the name takes the room left, up to Close (%d px)"), Name.Width()), Name.Min.X == Head.Min.X && Name.Max.X == Close.Min.X - 4 && Name.Width() > 0);
-		TestEqual(At + TEXT("the name's right-click menu only from 4 across"), W->HasNameMenu(), Across >= 4);
-	}
-	return true;
-}
-
 // Stage D5 1b, point 9: dragging the target bar writes no file and builds nothing per mouse move; the place is saved once when the
 // drag ends (D5 wrote the windows' file, and with it the pack windows' state, at every mouse move).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUITargetBarDragTest, "ACE.Personal.UI.TargetBar.Drag",
@@ -6717,9 +6394,8 @@ bool FPersonalUITargetBarDragTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Pictures (-RenderOffscreen), stage D5 1b: the split window under an item of a pack window (its name and number centered); a
-// pinned pack window with a part-filled last row (the ground behind the whole slot area, none behind the head row); pack
-// windows at 2 by 8 and 17 by 2 (the head's name centered); at every step.
+// Pictures (-RenderOffscreen), stage D5 1b: the split window under an item of the main pack's window showing a side pack (its name and
+// number centered), at every step. Plan 57: the side packs' window shapes (2 by 8, 17 by 2, pinned with a part-filled row) are gone.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowShapesTest, "ACE.Personal.UI.PackWindow.Shapes",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIPackWindowShapesTest::RunTest(const FString& Parameters)
@@ -6750,7 +6426,7 @@ bool FPersonalUIPackWindowShapesTest::RunTest(const FString& Parameters)
 	Pack.Items[0].Tip = TEXT("HHHH");
 	Pack.Items[0].Count = 250;
 	const int32 PackGuid = Pack.Guid;
-	const FString Id = PersonalUIPackWindows::IdFor(PackGuid);
+	const FString Id = PersonalUIPackWindows::IdFor(S.PlayerGuid);
 
 	for (const int32 Step : PersonalUITestSteps::Steps())
 	{
@@ -6763,128 +6439,27 @@ bool FPersonalUIPackWindowShapesTest::RunTest(const FString& Parameters)
 			+ SOverlay::Slot()[SNew(SPersonalUIScaler)[PersonalUIWindows::DeskWidget()]]
 			+ SOverlay::Slot()[SW::Host()];
 		PersonalUIBackpack::SetSnapshotForTests(&S);
-		auto OpenAt = [&](FIntPoint Steps, bool bPinned)
+		// Plan 57: the main pack's window showing the side pack (the side packs have no windows of their own).
+		auto OpenAt = [&]()
 		{
 			PersonalUIPackWindows::HideAll();
 			D.Options = FPersonalUIDeskOptions();
 			D.SetScreen(Screen, Step);
-			FPersonalUIWindowSaved Saved;
-			Saved.bHasSize = true;
-			Saved.Steps = Steps;
-			OpenPacks().SetPackWindowState(PackGuid, Saved);
-			PersonalUIPackWindows::Open(PackGuid, EPersonalUIPressLook::Ready);
+			PersonalUIPackWindows::Open(S.PlayerGuid, EPersonalUIPressLook::Ready);
 			D.MoveTo(Id, FIntPoint(M, M));
-			PersonalUIWindows::SetPinned(Id, bPinned);
+			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(S.PlayerGuid);
+			if (W)
+			{
+				W->ClickRowPack(PackGuid);
+			}
 			Render(Root, Screen);
-			return PersonalUIPackWindows::Find(PackGuid);
+			return W;
 		};
-		auto NameCaps = [&](const FPicture& P, const TSharedPtr<SPersonalUIPackWindow>& W, const TCHAR* What)
-		{
-			const FIntRect Head = RectOf(W->GetHead()), Name = RectOf(W->GetNameBox());
-			const FCaps Caps = MeasureCaps(P, FIntRect(Name.Min.X, Head.Min.Y, Name.Max.X, Head.Max.Y));
-			const double Middle = Head.Min.Y + Head.Height() / 2.0;
-			TestTrue(At + FString::Printf(TEXT(": %s: the name centered on the head row (off %+.2f px)"), What, Caps.Middle() - Middle), Caps.bFound && FMath::Abs(Caps.Middle() - Middle) <= 0.6);
-			Summary.Add(FString::Printf(TEXT("%s name | %d | off %+.2f px"), What, Step, Caps.Middle() - Middle));
-		};
-
-		// 2 by 8 and 17 by 2.
-		for (const FIntPoint Steps : {FIntPoint(2, 8), FIntPoint(17, 2)})
-		{
-			// At 2 across the name has room for two capitals (more are cut with an ellipsis, which the measure would count).
-			Pack.Name = Steps.X == 2 ? TEXT("HH") : TEXT("HHHH");
-			PersonalUIBackpack::SetSnapshotForTests(&S);
-			const TSharedPtr<SPersonalUIPackWindow> W = OpenAt(Steps, false);
-			if (!TestTrue(At + TEXT(": the window"), W.IsValid()))
-			{
-				continue;
-			}
-			const FPicture P = Render(Root, Screen);
-			const FString What = FString::Printf(TEXT("%d by %d"), Steps.X, Steps.Y);
-			TestEqual(At + TEXT(": ") + What, W->GetLayout(), Steps);
-			const FIntRect R = D.Rect(Id);
-			SavePng(Out / FString::Printf(TEXT("%d/PackWindow_%dx%d.png"), Step, Steps.X, Steps.Y), Crop(P, FIntRect(R.Min - FIntPoint(M / 2, M / 2), R.Max + FIntPoint(M / 2, M / 2))));
-			NameCaps(P, W, *What);
-		}
-
-		// 5 across: the last row has 4 slots; the ground behind the whole slot area, with the thin-line kept (the stone ground's model,
-		// PersonalUIStoneGroundCheck.h). 2026-11-30 (gvbz, audit): a pack window has no Pin, so the window opened "pinned" below is as the
-		// other one: its head and its scrollbar show.
-		{
-			PersonalUIStoneGroundCheck::FTiles Tiles;
-			TestTrue(At + TEXT(": the stone tiles"), Tiles.Load(Step));
-			const float GroundA = PersonalUIInterfaceLook::Alpha(PersonalUIInterfaceLook::EOpacity::PackWindow);
-			auto NearModel = [&](const FPicture& Pic, FIntPoint Pt, FColor Under, FIntPoint Origin)
-			{
-				const FVector3d Want = PersonalUIStoneGroundCheck::Model(Tiles, Under, PersonalUIInterfaceLook::BackgroundSrgb(PersonalUIInterfaceLook::GetBackground()), Pt.X - Origin.X, Pt.Y - Origin.Y, GroundA);
-				const FColor C = Pic.At(Pt.X, Pt.Y);
-				return FMath::Max3(FMath::Abs(C.R - Want.X), FMath::Abs(C.G - Want.Y), FMath::Abs(C.B - Want.Z)) <= 3.0;
-			};
-			const TSharedPtr<SPersonalUIPackWindow> Open = OpenAt(FIntPoint(5, 5), false);
-			const FPicture Unpinned = Render(Root, Screen);
-			const TSharedPtr<SPersonalUIPackWindow> W = OpenAt(FIntPoint(5, 5), true);
-			if (!TestTrue(At + TEXT(": the pinned window"), W.IsValid() && Open.IsValid()))
-			{
-				continue;
-			}
-			const FPicture P = Render(Root, Screen);
-			// The world's color as drawn (the ground under the windows).
-			const FColor GroundColor = P.At(2, 2);
-			const FIntRect R = D.Rect(Id);
-			SavePng(Out / FString::Printf(TEXT("%d/PackWindow_PinnedPartRow.png"), Step), Crop(P, FIntRect(R.Min - FIntPoint(M / 2, M / 2), R.Max + FIntPoint(M / 2, M / 2))));
-			const FIntRect Last = RectOf(W->GetSlot(23));
-			// The empty part of the last row: right of its fourth slot.
-			const FIntPoint Empty(Last.Max.X + Css(20.f, Step), Last.Min.Y + Last.Height() / 2);
-			const FColor Got = P.At(Empty.X, Empty.Y), Before = Unpinned.At(Empty.X, Empty.Y);
-			// The ground: black at 60% over the world.
-			auto Darkened = [&GroundColor](const FColor& C) { return C.R + 10 < GroundColor.R && C.G + 10 < GroundColor.G && C.B + 10 < GroundColor.B; };
-			TestTrue(At + FString::Printf(TEXT(": pinned: the ground behind the empty part of the last row (%d,%d,%d; the world %d,%d,%d)"), Got.R, Got.G, Got.B, GroundColor.R, GroundColor.G, GroundColor.B),
-				Darkened(Got));
-			TestTrue(At + TEXT(": the same ground as unpinned there"), FMath::Abs(Got.R - Before.R) <= 2 && FMath::Abs(Got.G - Before.G) <= 2 && FMath::Abs(Got.B - Before.B) <= 2);
-			// 5 by 3 scrolled to the end: the part-filled last row shows, and the scrollbar's place (pinned, the bar is hidden).
-			{
-				// Stage D5 1d: pinned, the scrollbar is hidden again: its place is the ground, where unpinned it is drawn.
-				const TSharedPtr<SPersonalUIPackWindow> ScrolledUn = OpenAt(FIntPoint(5, 3), false);
-				FPicture QU;
-				if (ScrolledUn)
-				{
-					ScrolledUn->GetScrollBox()->SetOffsetPx(ScrolledUn->GetScrollBox()->MaxOffsetPx());
-					Render(Root, Screen);
-					QU = Render(Root, Screen);
-				}
-				const TSharedPtr<SPersonalUIPackWindow> Scrolled = OpenAt(FIntPoint(5, 3), true);
-				if (TestTrue(At + TEXT(": 5 by 3 scrolls"), Scrolled.IsValid() && Scrolled->IsScrolling()))
-				{
-					Scrolled->GetScrollBox()->SetOffsetPx(Scrolled->GetScrollBox()->MaxOffsetPx());
-					Render(Root, Screen);
-					const FPicture Q = Render(Root, Screen);
-					const FIntRect Box = RectOf(Scrolled->GetScrollBox());
-					const FIntRect LastSlot = RectOf(Scrolled->GetSlot(23));
-					const FColor AfterLast = Q.At(LastSlot.Max.X + Css(20.f, Step), LastSlot.Min.Y + LastSlot.Height() / 2);
-					TestTrue(At + FString::Printf(TEXT(": scrolled pinned: the ground after the last slot (%d,%d,%d)"), AfterLast.R, AfterLast.G, AfterLast.B), Darkened(AfterLast));
-					const FIntPoint BarAt(Box.Max.X - Css(5.f, Step), Box.Min.Y + Box.Height() / 2);
-					const FColor Bar = Q.At(BarAt.X, BarAt.Y), BarUn = QU.W > 0 ? QU.At(BarAt.X, BarAt.Y) : FColor::Black;
-					TestTrue(At + TEXT(": no Pin: the scrollbar shows"), Scrolled->GetScrollBox()->GetBar()->GetVisibility().IsVisible());
-					const FIntPoint GroundOrigin = D.Rect(Id).Min + FIntPoint(2 * PersonalUISizes::Px(PersonalUISizes::ESize::Outline, Step));
-					TestTrue(At + FString::Printf(TEXT(": the scrollbar is drawn at its place (%d,%d,%d)"), Bar.R, Bar.G, Bar.B), !NearModel(Q, BarAt, GroundColor, GroundOrigin));
-					TestTrue(At + FString::Printf(TEXT(": and the same as in the other window (%d,%d,%d)"), BarUn.R, BarUn.G, BarUn.B), QU.W > 0 && !NearModel(QU, BarAt, GroundColor, GroundOrigin));
-					SavePng(Out / FString::Printf(TEXT("%d/PackWindow_PinnedScrolled.png"), Step), Crop(Q, FIntRect(D.Rect(Id).Min - FIntPoint(M / 2, M / 2), D.Rect(Id).Max + FIntPoint(M / 2, M / 2))));
-				}
-				OpenAt(FIntPoint(5, 5), true);
-			}
-			// 2026-11-30: the head row always shows (no Pin); the thin-line and the dark edge outside it.
-			const int32 One = PersonalUISizes::Px(PersonalUISizes::ESize::Outline, Step);
-			TestTrue(At + TEXT(": the head's name and Close show"), W->GetCloseButton()->GetVisibility().IsVisible() && W->GetNameBox()->GetVisibility().IsVisible());
-			const FColor Line = P.At(R.Min.X + One, R.Min.Y + R.Height() / 2);
-			const FColor Want = PersonalUIPaint::ThinLine().ToFColor(true);
-			TestTrue(At + FString::Printf(TEXT(": the thin-line kept (%d,%d,%d)"), Line.R, Line.G, Line.B), FMath::Abs(Line.R - Want.R) <= 3 && FMath::Abs(Line.G - Want.G) <= 3 && FMath::Abs(Line.B - Want.B) <= 3);
-			const FColor Outer = P.At(R.Min.X, R.Min.Y + R.Height() / 2);
-			TestTrue(At + FString::Printf(TEXT(": the dark edge outside it (%d,%d,%d)"), Outer.R, Outer.G, Outer.B), Outer.R + 20 < GroundColor.R && Outer.G + 20 < GroundColor.G);
-		}
 
 		// The split window under an item of the pack window, its name's and number's capitals centered.
 		{
-			const TSharedPtr<SPersonalUIPackWindow> W = OpenAt(FIntPoint(8, 3), false);
-			if (!TestTrue(At + TEXT(": the pack window for the split window"), W.IsValid()))
+			const TSharedPtr<SPersonalUIPackWindow> W = OpenAt();
+			if (!TestTrue(At + TEXT(": the main pack's window showing the pack, for the split window"), W.IsValid() && W->GetShownPack() == PackGuid))
 			{
 				continue;
 			}
@@ -8283,23 +7858,25 @@ bool FPersonalUIPackWindowStepChangeTest::RunTest(const FString& Parameters)
 	auto ScreenAt = [](int32 Step) { return FIntPoint(Css(1600.f, Step), Css(1000.f, Step)); };
 	PersonalUIScale::SetTestStep(100);
 	D.SetScreen(ScreenAt(100), 100);
+	// Plan 57: the main pack's window at 3 rows, showing the side pack.
 	FPersonalUIWindowSaved Saved;
 	Saved.bHasSize = true;
-	Saved.Steps = FIntPoint(4, 3);
-	OpenPacks().SetPackWindowState(A, Saved);
-	PersonalUIPackWindows::Open(A, EPersonalUIPressLook::Ready);
-	const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(A);
-	if (!TestTrue(TEXT("The pack window"), W.IsValid()))
+	Saved.Steps = FIntPoint(8, 3);
+	OpenPacks().SetPackWindowState(S.PlayerGuid, Saved);
+	PersonalUIPackWindows::Open(S.PlayerGuid, EPersonalUIPressLook::Ready);
+	const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(S.PlayerGuid);
+	if (!TestTrue(TEXT("The main pack's window"), W.IsValid()))
 	{
 		return false;
 	}
+	W->ClickRowPack(A);
 	auto Check = [&](int32 Step)
 	{
 		const FString At = FString::Printf(TEXT("%d%%"), Step);
 		W->Tick(FGeometry(), 0.0, 0.f);
-		TestTrue(At + TEXT(": the same window, still open"), PersonalUIPackWindows::Find(A) == W);
+		TestTrue(At + TEXT(": the same window, still open, the side pack still shown"), PersonalUIPackWindows::Find(S.PlayerGuid) == W && W->GetShownPack() == A);
 		TestEqual(At + TEXT(": its slots' host at the step"), W->GetHost()->Step, Step);
-		TestEqual(At + TEXT(": its layout kept (4 across)"), W->GetLayout().X, 4);
+		TestEqual(At + TEXT(": its layout kept (8 across, 3 rows)"), W->GetLayout(), FIntPoint(8, 3));
 		const int32 SlotPx = PersonalUISizes::Px(PersonalUISizes::ESize::ItemSlot, Step);
 		const int32 Pitch = SlotPx + PersonalUISizes::Px(PersonalUISizes::ESize::Space1, Step);
 		const TSharedPtr<SPersonalUIPxCanvas> Grid = W->GetGrid();
@@ -8307,12 +7884,12 @@ bool FPersonalUIPackWindowStepChangeTest::RunTest(const FString& Parameters)
 		for (int32 I = 0; Grid && I < W->NumSlots(); ++I)
 		{
 			const FIntRect R = Grid->RectAtWidth(I, Grid->GetSizePx().X);
-			const FIntPoint Want((I % 4) * Pitch, (I / 4) * Pitch);
+			const FIntPoint Want((I % 8) * Pitch, (I / 8) * Pitch);
 			Wrong += (R.Width() != SlotPx || R.Height() != SlotPx || R.Min != Want || !W->GetSlot(I).IsValid()) ? 1 : 0;
 		}
 		TestEqual(At + FString::Printf(TEXT(": every slot (%d) at the step's size (%d px) and place"), W->NumSlots(), SlotPx), Wrong, 0);
-		const FIntPoint Inside = PersonalUIPackWindows::StepsInsidePx(Step, W->GetLayout(), W->NumSlots());
-		TestEqual(At + TEXT(": the window's size at the step"), D.Rect(PersonalUIPackWindows::IdFor(A)).Size(), Inside + FIntPoint(2 * PersonalUIPackWindows::FramePx(Step), 2 * PersonalUIPackWindows::FramePx(Step)));
+		const FIntPoint Inside = PersonalUIPackWindows::MainInsidePx(Step, W->GetLayout().Y);
+		TestEqual(At + TEXT(": the window's size at the step"), D.Rect(PersonalUIPackWindows::IdFor(S.PlayerGuid)).Size(), Inside + FIntPoint(2 * PersonalUIPackWindows::FramePx(Step), 2 * PersonalUIPackWindows::FramePx(Step)));
 		const int32 Rows = W->GetLayout().Y;
 		TestEqual(At + TEXT(": the slot area's height at the step"), W->GetSlotAreaPx().Height(), Rows * SlotPx + (Rows - 1) * PersonalUISizes::Px(PersonalUISizes::ESize::Space1, Step));
 	};
@@ -8387,19 +7964,21 @@ bool FPersonalUIPackWindowStoneGroundTest::RunTest(const FString& Parameters)
 		PersonalUIPackWindows::HideAll();
 		D.Options = FPersonalUIDeskOptions();
 		D.SetScreen(Screen, Step);
+		// Plan 57: the main pack's window at 3 rows, showing the side pack (the side packs have no windows of their own).
 		const int32 Pack = S.Packs[1].Guid;
-		const FString Id = PersonalUIPackWindows::IdFor(Pack);
+		const FString Id = PersonalUIPackWindows::IdFor(S.PlayerGuid);
 		FPersonalUIWindowSaved Saved;
 		Saved.bHasSize = true;
 		Saved.Steps = FIntPoint(8, 3);
-		OpenPacks().SetPackWindowState(Pack, Saved);
-		PersonalUIPackWindows::Open(Pack, EPersonalUIPressLook::Ready);
+		OpenPacks().SetPackWindowState(S.PlayerGuid, Saved);
+		PersonalUIPackWindows::Open(S.PlayerGuid, EPersonalUIPressLook::Ready);
 		D.MoveTo(Id, FIntPoint(Css(40.f, Step), Css(40.f, Step)));
-		const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Pack);
+		const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(S.PlayerGuid);
 		if (!TestTrue(At + TEXT(": the window"), W.IsValid()))
 		{
 			continue;
 		}
+		W->ClickRowPack(Pack);
 		const int32 One = PersonalUISizes::Px(PersonalUISizes::ESize::Outline, Step);
 		const FColor Want = PersonalUIPaint::ThinLine().ToFColor(true);
 		// 2026-11-30 (gvbz, audit): not pinned only (a pack window has no Pin).
@@ -8435,6 +8014,12 @@ bool FPersonalUIPackWindowStoneGroundTest::RunTest(const FString& Parameters)
 					else
 					{
 						TestFalse(Where + TEXT(": pinned, the head hidden"), PersonalUIWindows::Desk().IsChromeShown(Id) || W->GetCloseButton()->GetVisibility().IsVisible());
+					}
+					// Plan 57: the packs row's band, the window's whole width from the row's top to the line's dark edge (the row's places and
+					// the solid line; not the ground).
+					{
+						const FIntRect L = W->GetLinePx();
+						Skip.Add(FIntRect(Whole.Min.X, RectOf(W->GetRow()).Min.Y - Pad.Y, Whole.Max.X, Whole.Min.Y + L.Max.Y + One + Pad.Y));
 					}
 					const PersonalUIStoneGroundCheck::FResult R = PersonalUIStoneGroundCheck::Compare(P, GroundRect, GroundRect.Min, Skip, Under,
 						PersonalUIInterfaceLook::BackgroundSrgb(Background), Tiles, Percent / 100.f);
@@ -8486,7 +8071,7 @@ bool FPersonalUIPackWindowStoneGroundTest::RunTest(const FString& Parameters)
 
 // The target window's pack picture (2026-11-29, gvbz), through the widget's input path and the live pack windows: a click opens the
 // main pack's pack window (its place, size and pin as kept), not the Backpack page; a second click closes it; the picture is the open
-// one exactly while that window is open, however it was opened or closed (the picture, the Pack Window gem's toggle, its Close
+// one exactly while that window is open, however it was opened or closed (the picture, the console, its Close
 // button clicked); the Backpack page open leaves it closed; the tooltip.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIToolbarMainPackWindowTest, "ACE.Personal.UI.Toolbar.MainPackWindow",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -8561,11 +8146,11 @@ bool FPersonalUIToolbarMainPackWindowTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("closed by its Close button"), PersonalUIPackWindows::IsOpen(Player));
 		TestFalse(TEXT("the picture follows: closed"), IsOpenPicture());
 	}
-	// Opened and closed another way (the Pack Window gem's toggle): the picture follows.
-	PersonalUIPackWindows::Toggle(Player);
-	TestTrue(TEXT("opened by the gem: the open picture"), PersonalUIPackWindows::IsOpen(Player) && IsOpenPicture());
-	PersonalUIPackWindows::Toggle(Player);
-	TestFalse(TEXT("closed by the gem: the closed picture"), IsOpenPicture());
+	// Opened and closed another way (the console's main 1 and main 0; plan 57: there is no Pack Window gem): the picture follows.
+	PersonalUIPackWindows::Open(Player);
+	TestTrue(TEXT("opened another way: the open picture"), PersonalUIPackWindows::IsOpen(Player) && IsOpenPicture());
+	PersonalUIPackWindows::Close(Player, TEXT("command"));
+	TestFalse(TEXT("closed another way: the closed picture"), IsOpenPicture());
 	// The Backpack page is not the picture's: it open, the picture stays closed.
 	PersonalUIMenu::OpenNew(Backpack, 0, FString(), TEXT("test"));
 	TestTrue(TEXT("the Backpack page open (its own way in)"), !PersonalUIMenu::FindShowing(Backpack, INDEX_NONE).IsEmpty());
@@ -8752,14 +8337,14 @@ namespace PersonalUIBackpackTests
 	}
 }
 
-// The main pack's window through the widgets and the input path (gvbz, 2026-11-30): one fixed size, 8 by 13, at every step (350 by 641
-// css px inside at 100%), a saved size ignored, no resize zone on any edge or corner (locked, unlocked, Quick-show) and no resize by
-// a drag there, no scrollbar with 0, 50 and 102 items; the packs row: the same packs as the Backpack page's column below the main
-// pack, in its order, with the column's tooltips and pieces (same targets, no menu), an empty slot where there is no pack; a click
-// opens a pack's own window (its marker), a second click closes it, two open at once, the marker following the window however it was
-// opened or closed (the row, its Close button, the Backpack page's Pack Window gem, the console, Escape, a logout); an item dropped on
-// a pack in the row goes into it (a full pack takes nothing, a protected item moves as on the column); a pack dragged within the row
-// and between the row and the column moves as the column allows; pinned, the row stays and works.
+// The main pack's window through the widgets and the input path (gvbz, 2026-11-30; plan 57, 2026-12-15): 8 by 13 at most and at first
+// at every step (350 by 641 css px inside at 100%), a saved size giving its rows (5: 7 columns and the scrollbar), no resize zone but the
+// top edge's (locked, unlocked, Quick-show) and no resize by a drag of another edge or corner, no scrollbar at 13 rows with 0, 50 and
+// 102 items; the packs row: the same packs as the Backpack page's column below the main pack, in its order, with the column's tooltips
+// and pieces (same targets, the same menu), an empty slot where there is no pack; a click shows a pack in the window (its marker), a
+// second click the main pack again, another pack's click that one, the console's show; an item dropped on a pack in the row goes into
+// it (a full pack takes nothing, a protected item moves as on the column); a pack dragged within the row and between the row and the
+// column moves as the column allows; no Pin, the row stays and works; a focus shows nothing.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowMainPackTest, "ACE.Personal.UI.PackWindow.MainPack",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIPackWindowMainPackTest::RunTest(const FString& Parameters)
@@ -8770,7 +8355,7 @@ bool FPersonalUIPackWindowMainPackTest::RunTest(const FString& Parameters)
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
 	const FString MainId = PersonalUIPackWindows::IdFor(Player);
 
-	// 1. The size at every step: fixed, a saved size ignored, never sized, never a scrollbar.
+	// 1. The size at every step: a saved size gives its rows (plan 57), 13 rows at most; sized by the top edge only; no scrollbar at 13 rows.
 	{
 		FPersonalUIBackpackSnapshot S = MakeInventory(7);
 		PersonalUIBackpack::SetSnapshotForTests(&S);
@@ -8782,18 +8367,30 @@ bool FPersonalUIPackWindowMainPackTest::RunTest(const FString& Parameters)
 			D.Options = FPersonalUIDeskOptions();
 			D.SetScreen(FIntPoint(Css(1600.f, Step), Css(1200.f, Step)), Step);
 			PersonalUIPackWindows::HideAll();
-			// A size saved for it (a resize before this change): ignored.
+			// Plan 57: a size saved for it gives its rows (5 here); the width is its own, 8 slots.
 			FPersonalUIWindowSaved Saved;
 			Saved.bHasSize = true;
 			Saved.Steps = FIntPoint(4, 5);
 			OpenPacks().SetPackWindowState(Player, Saved);
 			TestTrue(At + TEXT("the main pack's window opens"), PersonalUIPackWindows::Open(Player));
-			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Player);
+			TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Player);
 			if (!TestTrue(At + TEXT("the window"), W.IsValid()))
 			{
 				continue;
 			}
-			TestTrue(At + TEXT("it is the main pack's window"), W->IsMain() && PersonalUIPackWindows::IsMainPack(Player));
+			W->Tick(W->GetCachedGeometry(), 0.0, 0.f);
+			TestEqual(At + TEXT("a saved size: its rows, 8 slots wide"), D.InsidePx(MainId), PersonalUIPackWindows::MainInsidePx(Step, 5));
+			TestTrue(At + TEXT("5 rows of the main pack's 102 places: 7 columns and the scrollbar"), W->GetLayout() == FIntPoint(7, 5) && W->IsScrolling());
+			PersonalUIPackWindows::HideAll();
+			Saved.Steps = FIntPoint(8, 13);
+			OpenPacks().SetPackWindowState(Player, Saved);
+			PersonalUIPackWindows::Open(Player);
+			W = PersonalUIPackWindows::Find(Player);
+			if (!TestTrue(At + TEXT("the window at 13 rows"), W.IsValid()))
+			{
+				continue;
+			}
+			TestTrue(At + TEXT("it is the main pack's window"), PersonalUIPackWindows::IsMainPack(Player));
 			const FIntPoint Inside = PersonalUIPackWindows::MainInsidePx(Step);
 			const FIntPoint WantInside(PersonalUISlotGrid::EightWidePx(Step),
 				PersonalUISlotGrid::SlotsTopPx(Step) + PersonalUIPackWindows::RowBandPx(Step) + PersonalUISlotGrid::RunPx(13, Step) + PersonalUISlotGrid::PadBottomPx(Step));
@@ -8802,11 +8399,12 @@ bool FPersonalUIPackWindowMainPackTest::RunTest(const FString& Parameters)
 			{
 				TestEqual(At + TEXT("350 by 641 css px at 100%"), Inside, FIntPoint(350, 641));
 			}
-			TestEqual(At + TEXT("the desk's inside is that, whatever was saved"), D.InsidePx(MainId), Inside);
+			TestEqual(At + TEXT("the desk's inside is that"), D.InsidePx(MainId), Inside);
 			TestEqual(At + TEXT("8 by 13"), W->GetLayout(), FIntPoint(8, 13));
 			const FPersonalUIWindowSpec* Spec = D.FindSpec(MainId);
-			TestTrue(At + TEXT("never sized: no resize edge"), Spec && Spec->Resize == EPersonalUIResize::None && !Spec->ResizesX() && !Spec->ResizesY());
-			// No resize zone on any pixel of its edge band, locked, unlocked and with Quick-show held.
+			TestTrue(At + TEXT("sized by its top edge only"), Spec && Spec->Resize == EPersonalUIResize::Top && Spec->ResizesTop() && !Spec->ResizesX() && !Spec->ResizesLeft()
+				&& !Spec->ResizesBottom());
+			// No resize zone but the top's on any pixel of its edge band, locked, unlocked and with Quick-show held.
 			const FIntPoint Whole = D.Rect(MainId).Size();
 			const TArray<FIntPoint> Edge = EdgePoints(Whole, Css(8.f, Step));
 			for (const int32 Mode : {0, 1, 2})
@@ -8817,11 +8415,12 @@ bool FPersonalUIPackWindowMainPackTest::RunTest(const FString& Parameters)
 				int32 Resizing = 0;
 				for (const FIntPoint& P : Edge)
 				{
-					Resizing += IsResizeZone(D.ZoneAt(MainId, P)) ? 1 : 0;
+					const EPersonalUIZone Z = D.ZoneAt(MainId, P);
+					Resizing += IsResizeZone(Z) && Z != EPersonalUIZone::Top ? 1 : 0;
 				}
 				const TCHAR* ModeName = Mode == 0 ? TEXT("locked") : Mode == 1 ? TEXT("unlocked") : TEXT("Quick-show held");
-				TestEqual(At + FString::Printf(TEXT("%s: no resize zone on any of the %d edge pixels"), ModeName, Edge.Num()), Resizing, 0);
-				for (const EPersonalUIZone Zone : {EPersonalUIZone::Right, EPersonalUIZone::Bottom, EPersonalUIZone::BottomRight, EPersonalUIZone::Left, EPersonalUIZone::Top, EPersonalUIZone::TopLeft})
+				TestEqual(At + FString::Printf(TEXT("%s: no resize zone but the top edge's on any of the %d edge pixels"), ModeName, Edge.Num()), Resizing, 0);
+				for (const EPersonalUIZone Zone : {EPersonalUIZone::Right, EPersonalUIZone::Bottom, EPersonalUIZone::BottomRight, EPersonalUIZone::Left, EPersonalUIZone::TopLeft, EPersonalUIZone::TopRight})
 				{
 					if (D.BeginDrag(MainId, Zone))
 					{
@@ -8829,10 +8428,10 @@ bool FPersonalUIPackWindowMainPackTest::RunTest(const FString& Parameters)
 						D.EndDrag();
 					}
 				}
-				TestEqual(At + FString::Printf(TEXT("%s: a drag of any edge or corner does not size it"), ModeName), D.Rect(MainId).Size(), Whole);
+				TestEqual(At + FString::Printf(TEXT("%s: a drag of any other edge or corner does not size it"), ModeName), D.Rect(MainId).Size(), Whole);
 			}
 			D.Options = FPersonalUIDeskOptions();
-			// No scrollbar with 0, 50 and 102 items.
+			// No scrollbar at 13 rows with 0, 50 and 102 items (its 102 places fit 8 by 13).
 			for (const int32 Items : {0, 50, 102})
 			{
 				S.Packs[0].Items.Reset();
@@ -8933,62 +8532,24 @@ bool FPersonalUIPackWindowMainPackTest::RunTest(const FString& Parameters)
 	const int32 Pack1 = W->GetRowPack(0), Pack2 = W->GetRowPack(1), Pack3 = W->GetRowPack(2);
 	auto Marked = [&W](int32 R) { return MarkerOf(W->GetRowPlace(R)) == TEXT("slot_selected"); };
 	auto ClickRow = [&](int32 R) { A.Scene->Click(A.CenterOf(W->GetRowPlace(R))); A.Scene->Paint(); };
-	// A click opens its window and marks it; a second click closes it; two at once.
+	// Plan 57: a click shows that pack in the window with the marker; a second click shows the main pack again; another pack's click shows
+	// that one; one at a time; no window of its own.
 	TestFalse(TEXT("at first no marker"), Marked(0) || Marked(1) || Marked(2));
 	ClickRow(2);
-	TestTrue(TEXT("a click on the third pack opens its own window"), PersonalUIPackWindows::IsOpen(Pack3));
+	TestTrue(TEXT("a click on the third pack shows it in the window"), W->GetShownPack() == Pack3 && !PersonalUIPackWindows::IsOpen(Pack3));
 	TestTrue(TEXT("and marks it (the blue marker)"), Marked(2) && !Marked(0) && !Marked(1));
-	TestTrue(TEXT("the main pack's window stays open"), PersonalUIPackWindows::IsOpen(Player));
 	ClickRow(2);
-	TestFalse(TEXT("a second click closes it"), PersonalUIPackWindows::IsOpen(Pack3));
-	TestFalse(TEXT("and the marker goes"), Marked(2));
-	PersonalUIPackWindows::Tick();
-	TestFalse(TEXT("closed by the row it stays closed (the player's close)"), PersonalUIPackWindows::IsOpen(Pack3));
+	TestTrue(TEXT("a second click: the main pack again, no marker"), W->GetShownPack() == Player && !Marked(2));
 	ClickRow(0);
 	ClickRow(1);
-	TestTrue(TEXT("two open at once, each marked"), PersonalUIPackWindows::IsOpen(Pack1) && PersonalUIPackWindows::IsOpen(Pack2) && Marked(0) && Marked(1));
-	// The marker follows the window, however it is closed or opened.
-	{
-		const TSharedPtr<SPersonalUIPackWindow> W1 = PersonalUIPackWindows::Find(Pack1);
-		if (W1)
-		{
-			A.Scene->Click(A.CenterOf(W1->GetCloseButton()));
-		}
-		A.Scene->Paint();
-		TestTrue(TEXT("closed by its Close button: no marker"), !PersonalUIPackWindows::IsOpen(Pack1) && !Marked(0) && Marked(1));
-		// The Backpack page's Pack Window gem (its block open first, by a click on the column).
-		A.Scene->Click(A.CenterOf(A.Page->GetPackSlot(2)));
-		A.Scene->Paint();
-		const TSharedPtr<SPersonalUIHeading> Heading = A.Page->GetBlockHeading(Pack2);
-		if (TestTrue(TEXT("the second pack's block on the page"), Heading.IsValid() && Heading->GetGems().Num() >= 2))
-		{
-			A.Scene->Click(A.CenterOf(Heading->GetGems()[1]));
-			A.Scene->Paint();
-			TestTrue(TEXT("closed by the page's Pack Window gem: no marker"), !PersonalUIPackWindows::IsOpen(Pack2) && !Marked(1));
-			A.Scene->Click(A.CenterOf(Heading->GetGems()[1]));
-			A.Scene->Paint();
-			TestTrue(TEXT("opened by the gem: the marker"), PersonalUIPackWindows::IsOpen(Pack2) && Marked(1));
-		}
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("personal.UI.Pack window 3 0"), *GLog, nullptr);
-		A.Scene->Paint();
-		TestTrue(TEXT("closed by the console: no marker"), !PersonalUIPackWindows::IsOpen(Pack2) && !Marked(1));
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("personal.UI.Pack window 3 1"), *GLog, nullptr);
-		A.Scene->Paint();
-		TestTrue(TEXT("opened by the console: the marker"), PersonalUIPackWindows::IsOpen(Pack2) && Marked(1));
-		PersonalUIBackpack::ClearSelection(TEXT("test"));
-		PersonalUIWindows::Raise(PersonalUIPackWindows::IdFor(Pack2));
-		// 2026-11-30 (gvbz, audit): Escape never closes a pack window (ACE.Personal.UI.Audit.PackWindowNoPin; the key is not sent here: it
-		// would close the Backpack page's window, which the rest of this test uses); its Close does.
-		TestTrue(TEXT("Escape is not for the pack windows"), PersonalUIPackWindows::MakeSpec(Pack2).bNoEscape && PersonalUIPackWindows::MakeSpec(Player).bNoEscape);
-		PersonalUIPackWindows::Close(Pack2, TEXT("close"));
-		A.Scene->Paint();
-		TestTrue(TEXT("closed by its Close: no marker"), !PersonalUIPackWindows::IsOpen(Pack2) && !Marked(1));
-		ClickRow(2);
-		TestTrue(TEXT("opened by the row again"), PersonalUIPackWindows::IsOpen(Pack3) && Marked(2));
-		PersonalUIPackWindows::Close(Pack3, TEXT("hidden"));
-		A.Scene->Paint();
-		TestFalse(TEXT("closed as at a logout: no marker"), Marked(2));
-	}
+	TestTrue(TEXT("another pack's click shows it: one at a time"), W->GetShownPack() == Pack2 && Marked(1) && !Marked(0));
+	IConsoleManager::Get().ProcessUserConsoleInput(TEXT("personal.UI.Pack show 4"), *GLog, nullptr);
+	A.Scene->Paint();
+	TestTrue(TEXT("the console's show 4: the third side pack shown"), W->GetShownPack() == Pack3 && Marked(2) && !Marked(1));
+	// 2026-11-30 (gvbz, audit): Escape never closes the main pack's window (ACE.Personal.UI.Audit.PackWindowNoPin).
+	TestTrue(TEXT("Escape is not for the main pack's window"), PersonalUIPackWindows::MakeSpec(Player).bNoEscape);
+	ClickRow(2);
+	TestTrue(TEXT("the main pack again"), W->GetShownPack() == Player);
 	// An item from the main pack dropped on a pack of the row goes into it; a full pack takes nothing; a protected item moves as on the column.
 	{
 		const int32 Item0 = A.ItemAt(Player, 0);
@@ -9076,121 +8637,27 @@ bool FPersonalUIPackWindowMainPackTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("no Pin: the head shows"), W->GetCloseButton()->GetVisibility().IsVisible());
 		TestTrue(TEXT("the row shows"), W->GetRow()->GetVisibility().IsVisible() && W->GetLinePx().Width() > 0);
 		ClickRow(1);
-		TestTrue(TEXT("a click on the row opens a pack's window, marked"), PersonalUIPackWindows::IsOpen(W->GetRowPack(1)) && Marked(1));
+		TestTrue(TEXT("a click on the row shows a pack, marked"), W->GetShownPack() == W->GetRowPack(1) && Marked(1));
 		ClickRow(1);
-		TestFalse(TEXT("and closes it"), PersonalUIPackWindows::IsOpen(W->GetRowPack(1)));
+		TestTrue(TEXT("and the main pack again"), W->GetShownPack() == Player);
 		TestEqual(TEXT("the row is a drop target"), PersonalUIBackpack::TargetAt(FVector2D(A.CenterOf(W->GetRowPlace(1)))).Kind, EDropKind::Pack);
 	}
-	// A focus in the row opens no window (a focus has none), as the column opens no block for it.
+	// A focus in the row opens nothing and shows nothing (a focus has no places), as the column opens no block for it.
 	{
 		A.Server.S.Packs[1].bFocus = true;
 		A.Server.Show();
 		A.Scene->Paint();
 		ClickRow(0);
-		TestFalse(TEXT("a focus in the row: no window"), PersonalUIPackWindows::IsOpen(W->GetRowPack(0)));
+		TestTrue(TEXT("a focus in the row: nothing shown, no window"), W->GetShownPack() == Player && !PersonalUIPackWindows::IsOpen(W->GetRowPack(0)) && !Marked(0));
 	}
 	return true;
 }
 
-// The other pack windows' first size (2026-11-30, gvbz): with no size saved, 8 across and as many rows as the pack holds, no scrollbar
-// (24, 18 and 6 slots: 8 by 3, 8 by 3, 8 by 1); a saved size is kept; personal.UI.Pack resetsizes forgets every pack window's saved
-// size of this character (the open ones take their first size at once; places and pins stay).
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowDefaultSizeTest, "ACE.Personal.UI.PackWindow.DefaultSize",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIPackWindowDefaultSizeTest::RunTest(const FString& Parameters)
-{
-	using namespace PersonalUIBackpackTests;
-	using namespace PersonalUIBackpack;
-	FFixture Fixture(TEXT("PackDefaultSize.json"));
-	FPersonalUIBackpackSnapshot S = MakeInventory(3);
-	S.Packs[2].Slots = 18;
-	S.Packs[2].Items.SetNum(FMath::Min(S.Packs[2].Items.Num(), 5));
-	S.Packs[3].Slots = 6;
-	S.Packs[3].Items.SetNum(FMath::Min(S.Packs[3].Items.Num(), 3));
-	PersonalUIBackpack::SetSnapshotForTests(&S);
-	FPersonalUIDesk& D = PersonalUIWindows::Desk();
-	ON_SCOPE_EXIT { PersonalUIPackWindows::HideAll(); PersonalUIScale::SetTestStep(0); };
-	const FIntPoint Want[] = {FIntPoint(8, 3), FIntPoint(8, 3), FIntPoint(8, 1)};
-	for (const int32 Step : PersonalUITestSteps::Steps())
-	{
-		const FString At = FString::Printf(TEXT("%d%%: "), Step);
-		PersonalUIScale::SetTestStep(Step);
-		D.Options = FPersonalUIDeskOptions();
-		D.SetScreen(FIntPoint(Css(1600.f, Step), Css(1000.f, Step)), Step);
-		PersonalUIPackWindows::HideAll();
-		for (int32 P = 1; P <= 3; ++P)
-		{
-			const int32 Guid = S.Packs[P].Guid;
-			OpenPacks().SetPackWindowState(Guid, FPersonalUIWindowSaved());
-			PersonalUIPackWindows::Open(Guid);
-			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Guid);
-			if (!TestTrue(At + TEXT("the window"), W.IsValid()))
-			{
-				continue;
-			}
-			W->Tick(W->GetCachedGeometry(), 0.0, 0.f);
-			const FString Which = FString::Printf(TEXT("a pack of %d slots"), S.Packs[P].Slots);
-			TestEqual(At + Which + TEXT(": first opened 8 across, the rows it holds"), W->GetLayout(), Want[P - 1]);
-			TestFalse(At + Which + TEXT(": no scrollbar"), W->IsScrolling());
-			TestEqual(At + Which + TEXT(": the desk's inside for that"), D.InsidePx(W->GetWindowId()), PersonalUIPackWindows::StepsInsidePx(Step, Want[P - 1], S.Packs[P].Slots));
-			if (Step == 100 && P == 1)
-			{
-				TestEqual(At + TEXT("24 slots: 350 by 168 css px (PackWindow_Side24)"), D.InsidePx(W->GetWindowId()), FIntPoint(350, 168));
-			}
-		}
-		// A saved size is kept.
-		{
-			const int32 Guid = S.Packs[1].Guid;
-			PersonalUIPackWindows::HideAll();
-			FPersonalUIWindowSaved Saved;
-			Saved.bHasSize = true;
-			Saved.Steps = FIntPoint(5, 5);
-			Saved.bHasPlace = true;
-			Saved.Place = FVector2D(0.2, 0.2);
-			Saved.bPinned = true;
-			OpenPacks().SetPackWindowState(Guid, Saved);
-			PersonalUIPackWindows::Open(Guid);
-			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Guid);
-			if (W)
-			{
-				W->Tick(W->GetCachedGeometry(), 0.0, 0.f);
-				TestEqual(At + TEXT("a saved size is kept (5 by 5)"), W->GetLayout(), FIntPoint(5, 5));
-			}
-			PersonalUIPackWindows::Open(S.Packs[2].Guid);
-			// resetsizes: every saved size of this character forgotten; places and pins kept; the open ones at their first size at once.
-			const FVector2D PlaceBefore = W && D.FindSaved(W->GetWindowId()) ? D.FindSaved(W->GetWindowId())->Place : FVector2D(-1.0, -1.0);
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("personal.UI.Pack resetsizes"), *GLog, nullptr);
-			if (W)
-			{
-				W->Tick(W->GetCachedGeometry(), 0.0, 0.f);
-				TestEqual(At + TEXT("resetsizes: the open window at its first size at once"), W->GetLayout(), FIntPoint(8, 3));
-				TestTrue(At + TEXT("resetsizes: its place kept (the share of the room left the desk keeps)"), D.FindSaved(W->GetWindowId()) && D.FindSaved(W->GetWindowId())->Place.Equals(PlaceBefore, 1e-6));
-				// 2026-11-30 (gvbz, audit): a saved pinned state is ignored.
-				TestFalse(At + TEXT("a saved pinned state is ignored"), D.IsPinned(W->GetWindowId()));
-			}
-			bool bAnySize = false;
-			for (int32 P = 1; P <= 3; ++P)
-			{
-				const FPersonalUIWindowSaved* State = OpenPacks().PackWindowState(S.Packs[P].Guid);
-				bAnySize |= State && State->bHasSize;
-			}
-			TestFalse(At + TEXT("resetsizes: no saved size left for the character"), bAnySize);
-			PersonalUIPackWindows::HideAll();
-			PersonalUIPackWindows::Open(Guid);
-			if (const TSharedPtr<SPersonalUIPackWindow> Again = PersonalUIPackWindows::Find(Guid))
-			{
-				Again->Tick(Again->GetCachedGeometry(), 0.0, 0.f);
-				TestEqual(At + TEXT("resetsizes: opened again at its first size"), Again->GetLayout(), FIntPoint(8, 3));
-			}
-		}
-	}
-	return true;
-}
-
-// Pictures (-RenderOffscreen) of the main pack's window and the first size of the other pack windows, against mainpack_rects.json and
-// the five references (PackWindow_Main with the third pack's window open, _NoneSelected, _Pinned, PackWindow_Side24, _Side18) at every
-// step, strict at 100%; and at every step, not pinned and pinned, the line under the row walked pixel by pixel from the window's thin
-// line at its left border to the one at its right: every pixel the thin line's color (no gap), the dark edge under it.
+// Pictures (-RenderOffscreen) of the main pack's window against mainpack_rects.json and its references at every step, strict at 100%:
+// PackWindow_Main and _NoneSelected (the main pack, 13 rows); plan 57's new ones compared whole at every step: _SidePack (the third side
+// pack shown, its marker), _Short_Scroll (the main pack at 6 rows: 7 columns and the chain scrollbar), _Short (a side pack at 6 rows:
+// 8 columns, no scrollbar); and at every step the line under the row walked pixel by pixel from the window's thin line at its left
+// border to the one at its right: every pixel the thin line's color (no gap), the dark edge under it.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowMainPackPicturesTest, "ACE.Personal.UI.PackWindow.MainPackPictures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIPackWindowMainPackPicturesTest::RunTest(const FString& Parameters)
@@ -9252,20 +8719,24 @@ bool FPersonalUIPackWindowMainPackPicturesTest::RunTest(const FString& Parameter
 	{
 		S.Packs[2].Items.Add(Item(0x80002200 + I, TEXT("Gem")));
 	}
-	const int32 Third = S.Packs[3].Guid;
+	// Plan 57: the pack shown (0: the main pack), the rows, and whether the picture is new (no palette rectangles: compared whole at
+	// every step, 100 too). PackWindow_Side24 and _Side18 are gone with the side packs' windows; PackWindow_Main has no marker now (the
+	// third pack's own window was open in it).
 	struct FShot
 	{
 		const TCHAR* Name;
 		int32 PackIndex;
-		bool bPinned;
-		bool bThirdOpen;
+		int32 Rows;
+		bool bNew;
+		bool bPinned = false;
 	};
 	const FShot Shots[] = {
-		{TEXT("PackWindow_Main"), 0, false, true},
-		{TEXT("PackWindow_Main_NoneSelected"), 0, false, false},
+		{TEXT("PackWindow_Main"), 0, 13, false},
+		{TEXT("PackWindow_Main_NoneSelected"), 0, 13, false},
 		// 2026-11-30 (gvbz, audit): PackWindow_Main_Pinned is not compared any more (the main pack's window has no Pin).
-		{TEXT("PackWindow_Side24"), 1, false, false},
-		{TEXT("PackWindow_Side18"), 2, false, false},
+		{TEXT("PackWindow_Main_SidePack"), 3, 13, true},
+		{TEXT("PackWindow_Main_Short_Scroll"), 0, 6, true},
+		{TEXT("PackWindow_Main_Short"), 1, 6, true},
 	};
 	const FColor LineColor = PersonalUIPaint::ThinLine().ToFColor(true);
 	auto IsLine = [&LineColor](const FColor C) { return FMath::Abs(C.R - LineColor.R) <= 3 && FMath::Abs(C.G - LineColor.G) <= 3 && FMath::Abs(C.B - LineColor.B) <= 3; };
@@ -9290,30 +8761,27 @@ bool FPersonalUIPackWindowMainPackPicturesTest::RunTest(const FString& Parameter
 			PersonalUIPackWindows::HideAll();
 			D.Options = FPersonalUIDeskOptions();
 			D.SetScreen(Screen, Step);
-			const int32 Pack = S.Packs[Shot.PackIndex].Guid;
+			const int32 Pack = S.Packs[0].Guid, Shown = S.Packs[Shot.PackIndex].Guid;
 			const FString Id = PersonalUIPackWindows::IdFor(Pack);
-			// No size saved (the first size), and for the main pack a saved one that is ignored.
+			// Its rows as a top-edge drag leaves them, kept with its place.
 			FPersonalUIWindowSaved Saved;
-			Saved.bHasSize = Shot.PackIndex == 0;
-			Saved.Steps = FIntPoint(5, 4);
+			Saved.bHasSize = true;
+			Saved.Steps = FIntPoint(8, Shot.Rows);
 			OpenPacks().SetPackWindowState(Pack, Saved);
-			if (Shot.bThirdOpen)
-			{
-				// The third pack's window open (its marker in the row), well away from the picture.
-				OpenPacks().SetPackWindowState(Third, FPersonalUIWindowSaved());
-				PersonalUIPackWindows::Open(Third, EPersonalUIPressLook::Ready);
-				D.MoveTo(PersonalUIPackWindows::IdFor(Third), FIntPoint(Css(700.f, Step), Css(400.f, Step)));
-			}
 			PersonalUIPackWindows::Open(Pack, EPersonalUIPressLook::Ready);
 			D.MoveTo(Id, FIntPoint(M - F, M - F));
 			PersonalUIWindows::SetPinned(Id, Shot.bPinned);
-			Render(Root, Screen);
-			const FPicture Picture = Render(Root, Screen);
 			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Pack);
 			if (!TestTrue(At + TEXT(": the window opened"), W.IsValid()))
 			{
 				continue;
 			}
+			if (Shown != Pack)
+			{
+				W->ClickRowPack(Shown);
+			}
+			Render(Root, Screen);
+			const FPicture Picture = Render(Root, Screen);
 			const FIntRect WinRect = D.Rect(Id);
 			const FIntRect Inside(WinRect.Min + FIntPoint(F, F), WinRect.Max - FIntPoint(F, F));
 			const FIntRect Canvas(Inside.Min - FIntPoint(M, M), Inside.Max + FIntPoint(M, M));
@@ -9321,11 +8789,13 @@ bool FPersonalUIPackWindowMainPackPicturesTest::RunTest(const FString& Parameter
 			const FString Base = Out / FString::Printf(TEXT("%d/%s"), Step, Shot.Name);
 			SavePng(Base + TEXT(".png"), Client);
 			auto Local = [&Canvas](const FIntRect& R) { return FIntRect(R.Min - Canvas.Min, R.Max - Canvas.Min); };
-			const bool bMain = Shot.PackIndex == 0;
-			TestEqual(At + TEXT(": ") + Shot.Name + TEXT(" by slots"), W->GetLayout(), bMain ? FIntPoint(8, 13) : FIntPoint(8, 3));
-			TestFalse(At + TEXT(": ") + Shot.Name + TEXT(": no scrollbar"), W->IsScrolling());
+			const bool bMain = true;
+			const bool bScrolls = S.Packs[Shot.PackIndex].Slots > 8 * Shot.Rows;
+			TestEqual(At + TEXT(": ") + Shot.Name + TEXT(" by slots"), W->GetLayout(), FIntPoint(bScrolls ? 7 : 8, Shot.Rows));
+			TestEqual(At + TEXT(": ") + Shot.Name + TEXT(": the scrollbar exactly when the places do not fit"), W->IsScrolling(), bScrolls);
+			TestEqual(At + TEXT(": ") + Shot.Name + TEXT(": the pack shown"), W->GetShownPack(), Shown);
 
-			// The line walked to both borders (the main pack's window, pinned or not).
+			// The line walked to both borders.
 			if (bMain)
 			{
 				const FIntRect Line(WinRect.Min + W->GetLinePx().Min, WinRect.Min + W->GetLinePx().Max);
@@ -9366,28 +8836,28 @@ bool FPersonalUIPackWindowMainPackPicturesTest::RunTest(const FString& Parameter
 				TestEqual(At + FString::Printf(TEXT(": %s: the line is the whole inside wide"), Shot.Name), Line.Width(), WinRect.Width() - 2 * F);
 				TestEqual(At + FString::Printf(TEXT(": %s: the line 1 css px high"), Shot.Name), Line.Height(), One);
 				Summary.Add(FString::Printf(TEXT("%s | %d | line walked: %d px, %d gaps, largest difference from the border's line %d; dark edge gaps %d"), Shot.Name, Step, Walked, Gaps, MaxDev, DarkGaps));
-				// The marker on the third pack's place exactly while its window is open.
-				TestEqual(At + TEXT(": ") + Shot.Name + TEXT(": the third pack's marker"), MarkerOf(W->GetRowPlace(2)) == TEXT("slot_selected"), Shot.bThirdOpen);
+				// The marker on the third pack's place exactly while it is shown.
+				TestEqual(At + TEXT(": ") + Shot.Name + TEXT(": the third pack's marker"), MarkerOf(W->GetRowPlace(2)) == TEXT("slot_selected"), Shot.PackIndex == 3);
 			}
 
 			// The made-up items' slots, and the inside of the packs' places.
 			TArray<FIntRect> MadeUp;
-			for (int32 I = 0; I < (Shot.PackIndex == 0 ? 32 : S.Packs[Shot.PackIndex].Items.Num()); ++I)
+			for (int32 I = 0; I < FMath::Min(W->NumSlots(), Shot.PackIndex == 0 ? 32 : S.Packs[Shot.PackIndex].Items.Num()); ++I)
 			{
 				MadeUp.Add(Local(RectOf(W->GetSlot(I))));
 			}
-			for (int32 R = 0; Shot.PackIndex == 0 && R < 7; ++R)
+			for (int32 R = 0; R < 7; ++R)
 			{
 				const FIntRect Place = Local(RectOf(W->GetRowPlace(R)));
 				MadeUp.Add(FIntRect(Place.Min + FIntPoint(Css(4.f, Step), Css(4.f, Step)), Place.Max - FIntPoint(Css(4.f, Step), Css(4.f, Step))));
 			}
-			if (PersonalUIWholePicture::Compared(Step))
+			if (PersonalUIWholePicture::Compared(Step) || Shot.bNew)
 			{
 				PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Shot.Name, Client, Base, MadeUp);
 			}
-			if (PersonalUIWholePicture::At(Step))
+			if (PersonalUIWholePicture::At(Step) || Shot.bNew)
 			{
-				// Plan 48 fixes: no palette rectangles at this step.
+				// Plan 48 fixes: no palette rectangles at this step. Plan 57: none for the new pictures.
 				continue;
 			}
 			FPicture Reference;
@@ -9471,7 +8941,7 @@ bool FPersonalUIPackWindowMainPackPicturesTest::RunTest(const FString& Parameter
 			// and the name (another font engine).
 			TArray<FIntRect> Skip;
 			auto SkipRect = [&](const FIntRect& R, int32 Grow) { Skip.Add(FIntRect(R.Min - FIntPoint(Grow, Grow), R.Max + FIntPoint(Grow, Grow))); };
-			const int32 IconSlots = bMain ? 32 : S.Packs[Shot.PackIndex].Items.Num();
+			const int32 IconSlots = FMath::Min(W->NumSlots(), Shot.PackIndex == 0 ? 32 : S.Packs[Shot.PackIndex].Items.Num());
 			for (int32 I = 0; I < IconSlots; ++I)
 			{
 				SkipRect(Local(RectOf(W->GetSlot(I))), 2);
@@ -9520,8 +8990,8 @@ bool FPersonalUIPackWindowMainPackPicturesTest::RunTest(const FString& Parameter
 	return true;
 }
 
-// The ground does not move while a window is pinned (gvbz, 2026-11-30): the main window (the Backpack page's), a pack window, the main
-// pack's window, rendered pinned and pinned with Quick-show held, at every step: every pixel of the ground behind the body is the same
+// The ground does not move while a window is pinned (gvbz, 2026-11-30): the main window (the Backpack page's) and the main pack's window
+// (plan 57: the side packs' windows are gone), rendered pinned and pinned with Quick-show held, at every step: every pixel of the ground behind the body is the same
 // in both (the head, its buttons and the window's chrome around the body left out). The Shortcut Menu: ShortcutBars.PinnedStill.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowPinnedStillTest, "ACE.Personal.UI.PackWindow.PinnedStill",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -9592,24 +9062,7 @@ bool FPersonalUIPackWindowPinnedStillTest::RunTest(const FString& Parameters)
 				},
 				[] { return TArray<FIntRect>(); }, true});
 		}
-		// A side pack's window, 8 by 3.
-		{
-			const int32 Pack = S.Packs[1].Guid;
-			FPersonalUIWindowSaved Saved;
-			Saved.bHasSize = true;
-			Saved.Steps = FIntPoint(8, 3);
-			OpenPacks().SetPackWindowState(Pack, Saved);
-			PersonalUIPackWindows::Open(Pack, EPersonalUIPressLook::Ready);
-			const FString Id = PersonalUIPackWindows::IdFor(Pack);
-			D.MoveTo(Id, FIntPoint(Css(950.f, Step), Css(20.f, Step)));
-			Pieces.Add({TEXT("pack window"), Id, [&D, Id] { return D.Rect(Id); },
-				[Pack, Step]
-				{
-					const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Pack);
-					const FIntPoint Pad(Css(4.f, Step), Css(4.f, Step));
-					return W ? TArray<FIntRect>{FIntRect(RectOf(W->GetHead()).Min - Pad, RectOf(W->GetHead()).Max + Pad)} : TArray<FIntRect>();
-				}});
-		}
+		// Plan 57: no side pack's window (they are gone).
 		// The main pack's window.
 		{
 			PersonalUIPackWindows::Open(Player, EPersonalUIPressLook::Ready);
@@ -10480,24 +9933,20 @@ bool FPersonalUIBackpackSortGemTest::RunTest(const FString& Parameters)
 	auto Heading = [&](int32 Pack) { A.Scene->Paint(); return A.Page->GetBlockHeading(Pack); };
 	auto SortGem = [&](int32 Pack) { return Heading(Pack)->GetGems()[0]; };
 
-	// Two gems: Sort, Pack Window. Sort is the built small gem with the Sort by Item Type symbol, a one-action gem.
+	// One gem: Sort (plan 57: no Pack Window). Sort is the built small gem with the Sort by Item Type symbol, a one-action gem.
 	{
 		const TSharedPtr<SPersonalUIHeading> H = Heading(Player);
-		if (!TestTrue(TEXT("two gems on a pack heading"), H.IsValid() && H->GetGems().Num() == 2))
+		if (!TestTrue(TEXT("one gem on a pack heading"), H.IsValid() && H->GetGems().Num() == 1))
 		{
 			return false;
 		}
-		TestEqual(TEXT("the names of the block's gems"), FString::Join(SPersonalUIBackpackPage::BlockGemNames(), TEXT(", ")), FString(TEXT("Sort, Pack Window")));
-		TestEqual(TEXT("the first is Sort"), A.Page->TipFor(H->GetGems()[0]), FString(TEXT("Sort by: Item Type")));
-		TestEqual(TEXT("the second is Pack Window"), A.Page->TipFor(H->GetGems()[1]), FString(TEXT("Pack Window")));
+		TestEqual(TEXT("the names of the block's gems"), FString::Join(SPersonalUIBackpackPage::BlockGemNames(), TEXT(", ")), FString(TEXT("Sort")));
+		TestEqual(TEXT("it is Sort"), A.Page->TipFor(H->GetGems()[0]), FString(TEXT("Sort by: Item Type")));
 		TestTrue(TEXT("Sort is a small gem with the built symbol"), H->GetGems()[0]->IsSmall() && H->GetGems()[0]->GetSymbolName() == FName(TEXT("sym_sort_by_item_type_sm_off")));
-		TestTrue(TEXT("only Sort takes a right click"), H->GetGemRightClicks().Num() == 2 && H->GetGemRightClicks()[0].IsValid() && !H->GetGemRightClicks()[1].IsValid());
-		// The last two of the old places: Pack Window where it was (the tail of 110 after it), Sort one pitch before it, where
-		// Protect Pack was; the line runs under both and to the heading's end.
-		const FIntRect HR = RectOf(H), R0 = RectOf(H->GetGems()[0]), R1 = RectOf(H->GetGems()[1]);
-		const int32 Gem = PersonalUIScale::Px(ESize::GemSmall), Pitch = Gem + PersonalUISizes::CssPx(10.f, 100);
-		TestEqual(TEXT("Pack Window ends where the tail starts"), HR.Max.X - R1.Max.X, PersonalUISizes::CssPx(110.f, 100));
-		TestTrue(TEXT("Sort one pitch before it, on the same row"), R1.Min.X - R0.Min.X == Pitch && R0.Min.Y == R1.Min.Y);
+		TestTrue(TEXT("Sort takes a right click"), H->GetGemRightClicks().Num() == 1 && H->GetGemRightClicks()[0].IsValid());
+		// The last of the old places, with the usual tail of 110 after it (3.10); the line runs to it and on to the heading's end.
+		const FIntRect HR = RectOf(H), R0 = RectOf(H->GetGems()[0]);
+		TestEqual(TEXT("Sort ends where the tail starts"), HR.Max.X - R0.Max.X, PersonalUISizes::CssPx(110.f, 100));
 	}
 
 	// Available: a pack that is not protected, no series, two or more items that may move.
@@ -10605,18 +10054,11 @@ bool FPersonalUIBackpackSortGemTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// A right click on Pack Window does what it did: nothing; a left click still acts.
+	// Plan 57: no Pack Window gem: Sort is a pack heading's only gem.
 	{
 		const int32 PackGuid = Current().Packs[1].Guid;
 		SetPackOpen(PackGuid, true);
-		const TSharedPtr<SPersonalUIHeading> H = Heading(PackGuid);
-		const bool bWindow = PersonalUIPackWindows::IsOpen(PackGuid);
-		A.Scene->Click(A.CenterOf(H->GetGems()[1]), EKeys::RightMouseButton);
-		TestTrue(TEXT("a right click on Pack Window: no menu, nothing changed"), !A.Page->GetMenu().IsValid() && PersonalUIPackWindows::IsOpen(PackGuid) == bWindow);
-		A.Scene->Click(A.CenterOf(Heading(PackGuid)->GetGems()[1]));
-		TestTrue(TEXT("a left click on Pack Window still opens or closes it"), PersonalUIPackWindows::IsOpen(PackGuid) != bWindow);
-		A.Scene->Click(A.CenterOf(Heading(PackGuid)->GetGems()[1]));
-		TestTrue(TEXT("and again: as before"), PersonalUIPackWindows::IsOpen(PackGuid) == bWindow);
+		TestEqual(TEXT("one gem on a pack heading: Sort"), Heading(PackGuid)->GetGems().Num(), 1);
 	}
 
 	// Fewer than two items that may move: not available; a right click still opens the menu.
@@ -10861,20 +10303,19 @@ bool FPersonalUIBackpackSortPicturesTest::RunTest(const FString& Parameters)
 			return FIntRect(H.Min - FIntPoint(M, M), FIntPoint(H.Max.X + M, H.Max.Y + Below));
 		};
 
-		// The heading with two gems, at every step.
+		// The heading with its one gem (plan 57), at every step.
 		const TSharedPtr<SPersonalUIHeading> Heading = Page->GetBlockHeading(Player);
-		if (!TestTrue(At + TEXT(": the main pack's heading with two gems"), Heading.IsValid() && Heading->GetGems().Num() == 2))
+		if (!TestTrue(At + TEXT(": the main pack's heading with one gem"), Heading.IsValid() && Heading->GetGems().Num() == 1))
 		{
 			continue;
 		}
 		Shot(TEXT("Sort_Heading"), HeadingArea(Player, Css(60.f, Step)));
 		{
-			const FIntRect H = RectOf(Heading), G0 = RectOf(Heading->GetGems()[0]), G1 = RectOf(Heading->GetGems()[1]);
-			const int32 Gem = PersonalUIScale::Px(ESize::GemSmall), Pitch = Gem + Css(10.f, Step);
-			TestTrue(At + TEXT(": the gems are the small gem, one pitch apart, on the heading's middle"), G0.Width() == Gem && G0.Height() == Gem && G1.Min.X - G0.Min.X == Pitch && H.Max.X - G1.Max.X == Css(110.f, Step)
+			const FIntRect H = RectOf(Heading), G0 = RectOf(Heading->GetGems()[0]);
+			const int32 Gem = PersonalUIScale::Px(ESize::GemSmall);
+			TestTrue(At + TEXT(": Sort is the small gem, the tail of 110 after it, on the heading's middle"), G0.Width() == Gem && G0.Height() == Gem && H.Max.X - G0.Max.X == Css(110.f, Step)
 				&& FMath::Abs((G0.Min.Y + G0.Max.Y) - (H.Min.Y + H.Max.Y)) <= 1);
-			Summary.Add(FString::Printf(TEXT("Sort_Heading | %d | two gems at x %d, %d (heading from %d to %d), gem %d px, pitch %d px"), Step, G0.Min.X - H.Min.X, G1.Min.X - H.Min.X,
-				0, H.Width(), Gem, Pitch));
+			Summary.Add(FString::Printf(TEXT("Sort_Heading | %d | one gem at x %d (heading from %d to %d), gem %d px"), Step, G0.Min.X - H.Min.X, 0, H.Width(), Gem));
 		}
 		if (Step != 100)
 		{
@@ -10884,7 +10325,7 @@ bool FPersonalUIBackpackSortPicturesTest::RunTest(const FString& Parameters)
 
 		// The page with two gems on each heading.
 		Shot(TEXT("Sort_Page"), WindowArea());
-		Summary.Add(FString::Printf(TEXT("Sort_Page | %d | the Backpack page, two blocks open, two gems on each heading"), Step));
+		Summary.Add(FString::Printf(TEXT("Sort_Page | %d | the Backpack page, two blocks open, one gem on each heading"), Step));
 
 		// The menu open with each type chosen.
 		const FIntRect GemRect = RectOf(Heading->GetGems()[0]);
@@ -11368,18 +10809,17 @@ bool FPersonalUIBackpackAuto1PicturesTest::RunTest(const FString& Parameters)
 			SavePng(Out / FString::Printf(TEXT("%d/%s.png"), Step, *Name), Cut);
 			return Cut;
 		};
-		// The heading with two gems, at every step: Sort and Pack Window in the last two of the old places, the tail after them.
+		// The heading with its one gem, at every step: Sort in the last of the old places, the tail after it (plan 57: no Pack Window).
 		const TSharedPtr<SPersonalUIHeading> Heading = Page->GetBlockHeading(Player);
-		if (!TestTrue(At + TEXT(": the main pack's heading with two gems"), Heading.IsValid() && Heading->GetGems().Num() == 2))
+		if (!TestTrue(At + TEXT(": the main pack's heading with one gem"), Heading.IsValid() && Heading->GetGems().Num() == 1))
 		{
 			continue;
 		}
 		{
-			const FIntRect H = RectOf(Heading), G0 = RectOf(Heading->GetGems()[0]), G1 = RectOf(Heading->GetGems()[1]);
+			const FIntRect H = RectOf(Heading), G0 = RectOf(Heading->GetGems()[0]);
 			Shot(TEXT("Auto1_Heading"), FIntRect(H.Min - FIntPoint(M, M), FIntPoint(H.Max.X + M, H.Max.Y + Css(60.f, Step))));
-			const int32 Gem = PersonalUIScale::Px(ESize::GemSmall), Pitch = Gem + Css(10.f, Step);
-			TestTrue(At + TEXT(": Pack Window ends where the tail of 110 starts, Sort one pitch before it"), H.Max.X - G1.Max.X == Css(110.f, Step) && G1.Min.X - G0.Min.X == Pitch);
-			Summary.Add(FString::Printf(TEXT("Auto1_Heading | %d | Sort at x %d, Pack Window at x %d, heading %d wide, tail %d px"), Step, G0.Min.X - H.Min.X, G1.Min.X - H.Min.X, H.Width(), H.Max.X - G1.Max.X));
+			TestTrue(At + TEXT(": Sort ends where the tail of 110 starts"), H.Max.X - G0.Max.X == Css(110.f, Step));
+			Summary.Add(FString::Printf(TEXT("Auto1_Heading | %d | Sort at x %d, heading %d wide, tail %d px"), Step, G0.Min.X - H.Min.X, H.Width(), H.Max.X - G0.Max.X));
 		}
 		if (Step != 100)
 		{
@@ -11388,7 +10828,7 @@ bool FPersonalUIBackpackAuto1PicturesTest::RunTest(const FString& Parameters)
 		}
 		const FIntRect W = D.Rect(Id);
 		Shot(TEXT("Auto1_Page"), FIntRect(W.Min - FIntPoint(M, M), W.Max + FIntPoint(M, M)));
-		Summary.Add(FString::Printf(TEXT("Auto1_Page | %d | the Backpack page, two blocks open, two gems on each heading"), Step));
+		Summary.Add(FString::Printf(TEXT("Auto1_Page | %d | the Backpack page, two blocks open, one gem on each heading"), Step));
 		// The large gems: nothing selected and no vendor; then a target, a vendor and a selected pack item.
 		FIntRect Row = RectOf(Page->GetLargeGem(0));
 		for (int32 I = 1; I < 5; ++I)
@@ -11612,8 +11052,9 @@ bool FPersonalUIPackWindowPackGroundTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the pack's name as the column shows it"), SackName, FString(TEXT("Loot")));
 	const int32 InSack = Current().FindPack(Sack)->Items.Num();
 	TestTrue(TEXT("the pack holds items"), InSack > 0);
-	const TSharedPtr<SPersonalUIPackWindow> SackWindow = OpenPackWindow(A, Sack, FIntPoint(1050, 450));
-	TestTrue(TEXT("its pack window is open"), SackWindow.IsValid() && PersonalUIPackWindows::IsOpen(Sack));
+	// Plan 57: the main pack's window (13 rows) kept clear of the ground point.
+	const TSharedPtr<SPersonalUIPackWindow> SackWindow = OpenPackWindow(A, Sack, FIntPoint(1150, 20));
+	TestTrue(TEXT("the main pack's window shows it (plan 57)"), SackWindow.IsValid() && SackWindow->GetShownPack() == Sack);
 	// With items: the question; nothing sent before the answer; No leaves it where it was.
 	BeginPackDrag(Sack, FVector2D(A.CenterOf(A.Page->GetColumnPlace(1))));
 	DragTo(FVector2D(GroundAt));
@@ -11626,8 +11067,8 @@ bool FPersonalUIPackWindowPackGroundTest::RunTest(const FString& Parameters)
 	if (A.Server.Answer) A.Server.Answer(TEXT("No"));
 	A.Server.Run();
 	TestTrue(TEXT("No: the pack stays where it was, with its items"), A.Server.Sent.Num() == 0 && Current().PackIndex(Sack) == 1 && Current().FindPack(Sack)->Items.Num() == InSack);
-	TestTrue(TEXT("No: its window stays open"), PersonalUIPackWindows::IsOpen(Sack));
-	// Yes: the pack itself is dropped, in one step; its items are not moved one by one; its window closes.
+	TestTrue(TEXT("No: the main pack's window still shows it"), SackWindow->GetShownPack() == Sack);
+	// Yes: the pack itself is dropped, in one step; its items are not moved one by one; the main pack's window shows the main pack again.
 	BeginPackDrag(Sack, FVector2D(A.CenterOf(A.Page->GetColumnPlace(1))));
 	DropAt(FVector2D(GroundAt));
 	TestEqual(TEXT("asked again"), A.Server.Asked.Num(), 2);
@@ -11637,7 +11078,7 @@ bool FPersonalUIPackWindowPackGroundTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the pack left the character"), Current().FindPack(Sack) == nullptr && Current().PackIndex(Second) == 1);
 	PersonalUIPackWindows::Tick();
 	A.Scene->Paint();
-	TestFalse(TEXT("its pack window closed"), PersonalUIPackWindows::IsOpen(Sack));
+	TestTrue(TEXT("the main pack's window shows the main pack again"), SackWindow->GetShownPack() == Player);
 	TestEqual(TEXT("no chat line"), A.Server.ChatLines.Num(), 0);
 	A.Server.Sent.Reset();
 	// An empty pack: at once, no question.

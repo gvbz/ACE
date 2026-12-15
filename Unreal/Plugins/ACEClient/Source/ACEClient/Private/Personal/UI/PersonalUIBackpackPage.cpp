@@ -399,7 +399,8 @@ TConstArrayView<const TCHAR*> SPersonalUIBackpackPage::BlockGemNames()
 	using namespace PersonalUIBackpackPageData;
 	// Inventory sort (2026-12-05): one Sort gem in place of Sort by Item Type and Sort by Weight.
 	// Automation build 1 (2026-12-05): no Protect Pack gem; Sort sits where it was. Protect Pack stays on a pack's right click.
-	static const TCHAR* Names[] = {TEXT("Sort"), TEXT("Pack Window")};
+	// Plan 57 (gvbz, 2026-12-15): no Pack Window gem (the side packs' windows are gone); Sort alone, the heading's tail after it.
+	static const TCHAR* Names[] = {TEXT("Sort")};
 	return Names;
 }
 
@@ -935,22 +936,6 @@ void SPersonalUIBackpackPage::BuildBlockHeading(FBlock& Block, const FPersonalUI
 			if (const TSharedPtr<SPersonalUIBackpackPage> Page = WeakPage.Pin())
 			{
 				Page->OpenSortMenu(At);
-			}
-		});
-		// Stage D4: Pack Window is a toggle, on while the pack's window is open.
-		FPersonalUIHeadingGem& Window = Gems[1];
-		Window.On = TAttribute<bool>::CreateLambda([Guid] { return PersonalUIPackWindows::IsOpen(Guid); });
-		Window.Enabled = TAttribute<bool>(true);
-		Window.OnToggled = FOnPersonalUIBool::CreateLambda([Guid](bool bOn)
-		{
-			using namespace PersonalUIBackpackPageData;
-			if (bOn)
-			{
-				PersonalUIPackWindows::Open(Guid);
-			}
-			else
-			{
-				PersonalUIPackWindows::Close(Guid, TEXT("gem"));
 			}
 		});
 	}

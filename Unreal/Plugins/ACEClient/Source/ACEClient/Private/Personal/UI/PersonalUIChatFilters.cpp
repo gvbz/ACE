@@ -191,6 +191,12 @@ namespace PersonalUIChatFiltersData
 	{
 		UE_LOG(LogTemp, Display, TEXT("PersonalUI: Chat filters %s"), *Line);
 	}
+
+	/** Plan 57: the headings You Cast (3) and Others Cast (4): their filters decide a line before All Casts. */
+	bool IsCastGroup(int32 Heading)
+	{
+		return Heading == 3 || Heading == 4;
+	}
 }
 
 namespace PersonalUIChatFilters
@@ -300,14 +306,8 @@ uint8 HiddenWindows(const UACEPluginSubsystem* Plugins, const FString& Text, con
 	const FString Server = TEXT("server"), Other = TEXT("-");
 	FString Looked;
 	bool bLooked = false;
-	uint8 Hidden = 0;
-	for (const int32 I : S.Active)
+	auto LineMatches = [&](int32 I)
 	{
-		const uint8 Mask = S.Hidden[I];
-		if ((Hidden & Mask) == Mask)
-		{
-			continue;
-		}
 		for (const FACEPluginChatFilter& R : Filters()[I].Rules)
 		{
 			if (R.ChatType != INDEX_NONE && R.ChatType != ChatType)
@@ -335,9 +335,38 @@ uint8 HiddenWindows(const UACEPluginSubsystem* Plugins, const FString& Text, con
 			++S.Counts.Rules;
 			if (UACEPluginSubsystem::MatchesPluginChat(R, Text, Sender, ChatType, *Kind))
 			{
-				Hidden |= Mask;
-				break;
+				return true;
 			}
+		}
+		return false;
+	};
+	// Plan 57 (gvbz, 2026-12-15): All Casts decides only the cast lines no filter of You Cast or Others Cast matches; a line one of
+	// those matches is decided by it alone (before, any unticked filter that matched hid the line: You Cast ticked did not show the
+	// character's own casts while All Casts was unticked). It is looked at last, and only when it could hide more.
+	const int32 AllCasts = FindFilter(TEXT("all_casts"));
+	uint8 Hidden = 0;
+	for (const int32 I : S.Active)
+	{
+		const uint8 Mask = S.Hidden[I];
+		if (I == AllCasts || (Hidden & Mask) == Mask)
+		{
+			continue;
+		}
+		if (LineMatches(I))
+		{
+			Hidden |= Mask;
+		}
+	}
+	if (S.Hidden.IsValidIndex(AllCasts) && (Hidden & S.Hidden[AllCasts]) != S.Hidden[AllCasts] && LineMatches(AllCasts))
+	{
+		bool bCastGroup = false;
+		for (int32 I = 0; I < Filters().Num() && !bCastGroup; ++I)
+		{
+			bCastGroup = IsCastGroup(Filters()[I].Heading) && LineMatches(I);
+		}
+		if (!bCastGroup)
+		{
+			Hidden |= S.Hidden[AllCasts];
 		}
 	}
 	return Hidden;

@@ -1899,6 +1899,55 @@ bool FPersonalUICompassAutoRemoteTest::RunTest(const FString& Parameters)
  * List with rows, Options); the Compass at 340 with both gems not lit, with both lit and a red x of each kind, and with Remote Arrow on; the
  * large arrow with its distance, not available, and with the Quick-show key held.
  */
+// Plan 57 (gvbz, 2026-12-15): a click on Enter Coordinates with the input open closes it and clears the destination, by the Map page's
+// clear gem's code: the lower plate empty, no arrow and no distance on the Compass and on Remote Arrow. With the input closed a click
+// opens it; Enter sets what was typed; Escape closes it and keeps the destination.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUICompassEnterClearsTest, "ACE.Personal.UI.Compass.EnterClears",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUICompassEnterClearsTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUICompassTests;
+	namespace RA = PersonalUIRemoteArrow;
+	FFixture Fx(TEXT("EnterClears"));
+	RA::ResetForTests();
+	ON_SCOPE_EXIT { RA::ResetForTests(); };
+	const TSharedPtr<SPersonalUICompass> Piece = Fx.Piece();
+	const FVector2D Where = ACEWaypoint::Coordinates(Holtburg()) + FVector2D(90.0, 70.0) * PersonalUIMap::UnitsPerMeter();
+	Dest::Set(Where, FString(), 0, TEXT("test"));
+	Frame(Piece, 1.0);
+	TestTrue(TEXT("a destination: the arrow and the distance"), Piece->DrawsDestinationArrow() && !Piece->DistanceText().IsEmpty());
+	// Escape keeps it.
+	Piece->EnterGemClicked();
+	TestTrue(TEXT("a click with the input closed opens it"), Piece->IsInputOpen());
+	Piece->CancelInput();
+	TestTrue(TEXT("Escape closes it and keeps the destination"), !Piece->IsInputOpen() && Dest::Has());
+	// A second click clears it.
+	Piece->EnterGemClicked();
+	Piece->EnterGemClicked();
+	Frame(Piece, 2.0);
+	TestTrue(TEXT("a click with the input open: closed, the destination cleared"), !Piece->IsInputOpen() && !Dest::Has());
+	TestTrue(TEXT("the Compass: no arrow, no distance"), Piece->GetArrow() == Compass::EArrow::None && Piece->DistanceText().IsEmpty());
+	// Enter sets what was typed.
+	Piece->EnterGemClicked();
+	TestTrue(TEXT("Enter sets the destination"), Piece->SubmitInput(TEXT("42.0N, 33.6E")) && !Piece->IsInputOpen() && Dest::Has());
+	// Remote Arrow on: cleared there too.
+	RA::SetOn(true, TEXT("test"));
+	const TSharedPtr<SPersonalUIFrameWindow> Frame1 = PersonalUIWindows::Find(RA::WindowId);
+	const TSharedPtr<SPersonalUIRemoteArrow> Big = Frame1 ? StaticCastSharedPtr<SPersonalUIRemoteArrow>(Frame1->GetContent()) : nullptr;
+	if (TestTrue(TEXT("Remote Arrow"), Big.IsValid()))
+	{
+		Dest::Set(Where, FString(), 0, TEXT("test"));
+		Big->Update();
+		TestTrue(TEXT("Remote Arrow: the arrow and its distance"), Big->GetArrow() != Compass::EArrow::None && !Big->DistanceText().IsEmpty());
+		Piece->EnterGemClicked();
+		Piece->EnterGemClicked();
+		Big->Update();
+		TestTrue(TEXT("cleared from the Compass: Remote Arrow shows no arrow and no distance"), Big->GetArrow() == Compass::EArrow::None && Big->DistanceText().IsEmpty());
+	}
+	RA::SetOn(false, TEXT("test"));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUICompassAuto4PicturesTest, "ACE.Personal.UI.Compass.Auto4Pictures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUICompassAuto4PicturesTest::RunTest(const FString& Parameters)

@@ -472,24 +472,6 @@ void FOpenPacks::SetPackWindowState(int32 PackGuid, const FPersonalUIWindowSaved
 	}
 }
 
-int32 FOpenPacks::ForgetPackWindowSizes()
-{
-	FState* S = Characters.Find(Current);
-	int32 Forgotten = 0;
-	if (!S)
-	{
-		return 0;
-	}
-	for (TPair<int32, FPersonalUIWindowSaved>& State : S->WindowStates)
-	{
-		Forgotten += State.Value.bHasSize ? 1 : 0;
-		State.Value.bHasSize = false;
-		State.Value.Steps = FIntPoint::ZeroValue;
-		State.Value.InsideCss = FVector2D::ZeroVector;
-	}
-	return Forgotten;
-}
-
 bool FOpenPacks::DropMissingPackState(const FPersonalUIBackpackSnapshot& Snapshot)
 {
 	FState* S = Characters.Find(Current);

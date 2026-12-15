@@ -2114,9 +2114,8 @@ namespace PersonalUIHudConsole
 		TEXT("effects close | link close | question <button>: the piece's middle in desktop pixels, for a real click; vitals left|right|top|bottom: ")
 		TEXT("a point on that edge, for a real drag; vitals topleft|topright|bottomleft|bottomright: a corner | object self|creature|item|<hex id>: its middle on the screen); selectself (the player selected); ")
 		TEXT("nearstatus (the vitals 5 css px left of the status bar); reset (forgets this character's places: the retail pieces' places again); ")
-		TEXT("uilock 0|1 (test runs: the client's UI lock, as retail's Lock UI button sets it); where packclose [n] (the main pack window's Close ")
-		TEXT("button, or that of the nth pack of its packs row); where packrow <n> | packslot <n> | packedge right|bottom|corner | packhead (the main pack window's pieces); ")
-		TEXT("where packwinlast <n> (the last item's slot in the window of the nth pack of its row); ")
+		TEXT("uilock 0|1 (test runs: the client's UI lock, as retail's Lock UI button sets it); where packclose (the main pack window's Close ")
+		TEXT("button); where packrow <n> | packslot <n> | packedge top|right|bottom|corner | packhead (the main pack window's pieces); ")
 		TEXT("form <name> (after-merge build 3: the vitals' form: horizontal stacked | horizontal row | vertical stacked | vertical column); ")
 		TEXT("where button 1|2 (the vitals' first or second button, shown with Quick-show)."),
 		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
@@ -2321,32 +2320,16 @@ namespace PersonalUIHudConsole
 				}
 				else if (P == TEXT("packclose"))
 				{
-					// 2026-11-29, test runs: the main pack's pack window's Close button, for a real click. 2026-11-30: packclose <n>: the
-					// Close button of the window of the nth pack of the main pack window's packs row.
-					const int32 Guid = Args.Num() > 2 ? [&Args]
-					{
-						const TSharedPtr<SPersonalUIPackWindow> Main = PersonalUIPackWindows::Find(PersonalUIBackpack::Current().PlayerGuid);
-						return Main ? Main->GetRowPack(FCString::Atoi(*Args[2]) - 1) : 0;
-					}() : PersonalUIBackpack::Current().PlayerGuid;
-					const TSharedPtr<SPersonalUIPackWindow> Pack = PersonalUIPackWindows::Find(Guid);
-					bFound = Pack && Abs(Pack->GetCloseButton(), At);
-				}
-				else if (P == TEXT("packwinlast") && Args.Num() > 2)
-				{
-					// 2026-11-30, test runs: the last item's slot in the window of the nth pack of the main pack window's packs row (to drag an
-					// item back where it came from).
-					const TSharedPtr<SPersonalUIPackWindow> Main = PersonalUIPackWindows::Find(PersonalUIBackpack::Current().PlayerGuid);
-					const int32 Guid = Main ? Main->GetRowPack(FCString::Atoi(*Args[2]) - 1) : 0;
-					const TSharedPtr<SPersonalUIPackWindow> Pack = PersonalUIPackWindows::Find(Guid);
-					const FPersonalUIBackpackPack* Shown = PersonalUIBackpack::Current().FindPack(Guid);
-					bFound = Pack && Shown && Shown->Items.Num() > 0 && Abs(Pack->GetSlot(Shown->Items.Num() - 1), At);
+					// 2026-11-29, test runs: the main pack's window's Close button, for a real click (plan 57: no side pack windows).
+					const TSharedPtr<SPersonalUIPackWindow> Main = PersonalUIPackWindows::FindMain();
+					bFound = Main && Abs(Main->GetCloseButton(), At);
 				}
 				else if (P == TEXT("packrow") || P == TEXT("packslot") || P == TEXT("packedge") || P == TEXT("packhead"))
 				{
 					// 2026-11-30, test runs: the main pack window's pieces for real clicks and drags: packrow <n> (the nth place of the packs
-					// row), packslot <n> (its nth item slot), packedge right|bottom|corner (2 css px in from that edge, where a sizable
-					// window's resize band is), packhead (the head's empty part, between the name and Pin).
-					const TSharedPtr<SPersonalUIPackWindow> Main = PersonalUIPackWindows::Find(PersonalUIBackpack::Current().PlayerGuid);
+					// row), packslot <n> (its nth item slot), packedge top|right|bottom|corner (2 css px in from that edge, where a sizable
+					// window's resize band is; plan 57: only the top sizes it), packhead (the head's empty part, between the name and Close).
+					const TSharedPtr<SPersonalUIPackWindow> Main = PersonalUIPackWindows::FindMain();
 					const int32 N = Args.Num() > 2 ? FCString::Atoi(*Args[2]) - 1 : 0;
 					if (Main && P == TEXT("packrow"))
 					{
@@ -2369,9 +2352,9 @@ namespace PersonalUIHudConsole
 						const FVector2D Size = FVector2D(G.GetLocalSize());
 						const float In = 2.f * float(PersonalUIScale::Step()) / 100.f / (G.Scale > KINDA_SMALL_NUMBER ? G.Scale : 1.f);
 						const FString Edge = Args.Num() > 2 ? Args[2].ToLower() : FString(TEXT("right"));
-						const bool bR = Edge != TEXT("bottom"), bB = Edge != TEXT("right");
+						const bool bT = Edge == TEXT("top"), bR = !bT && Edge != TEXT("bottom"), bB = !bT && Edge != TEXT("right");
 						bFound = Size.X > 0.0;
-						At = FVector2D(G.LocalToAbsolute(FVector2D(bR ? Size.X - In : Size.X / 2.0, bB ? Size.Y - In : Size.Y / 2.0)));
+						At = FVector2D(G.LocalToAbsolute(FVector2D(bR ? Size.X - In : Size.X / 2.0, bT ? In : bB ? Size.Y - In : Size.Y / 2.0)));
 					}
 				}
 				else if (P == TEXT("status") && Args.Num() > 2 && Indicator(Args[2]) != EIndicator::Count)

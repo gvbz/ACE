@@ -74,6 +74,9 @@ namespace PersonalUIHoverCard::LiveData
 		TWeakPtr<const SWidget> Slot;
 		/** A slot was given (at the opening or a leave): its going away closes a held card (prompt 3). */
 		bool bSlot = false;
+		/** Plan 57: the open card is a record's (a Global Inventory row), and whether its row is still shown. */
+		bool bRecord = false;
+		TFunction<bool()> Alive;
 		/** While a card is held: the check of its slot and item (CheckHeld), a few times a second. The game's focus event. */
 		FTSTicker::FDelegateHandle HeldCheck;
 		FDelegateHandle ActiveHandle;
@@ -549,6 +552,8 @@ namespace PersonalUIHoverCard::LiveData
 		St.bAway = false;
 		St.Slot = Slot;
 		St.bSlot = Slot.IsValid();
+		St.bRecord = false;
+		St.Alive = nullptr;
 		++St.Opened;
 		St.BuildMsMax = FMath::Max(St.BuildMsMax, Widget->GetLastBuildMs());
 		const FVector2D At = St.OpenAt;
@@ -684,6 +689,44 @@ bool OpenItem(const TSharedPtr<SPersonalUIPopupAnchor>& Anchor, int32 Guid, FVec
 	return Show(Anchor, CardOf(Item), Guid, 0, Pointer, Slot);
 }
 
+bool OpenRecord(const TSharedPtr<SPersonalUIPopupAnchor>& Anchor, const PersonalUIItemDb::FItem& Record, bool bLive, FVector2D Pointer, TFunction<bool()> Alive)
+{
+	using namespace LiveData;
+	if (!IsInEffect() || !Anchor || Anchor->IsMenuOpen() || Record.Guid == 0)
+	{
+		return false;
+	}
+	FItem Item;
+	const bool bClient = bLive && FindItem(Record.Guid, Item);
+	if (bClient)
+	{
+		if (!S().TestEnv.IsSet())
+		{
+			Listen();
+		}
+		RequestIfNeeded(Item);
+	}
+	else
+	{
+		Item = FromRecord(Record);
+	}
+	if (!Show(Anchor, CardOf(Item), Record.Guid, 0, Pointer, nullptr))
+	{
+		return false;
+	}
+	FState& St = S();
+	St.bRecord = !bClient;
+	St.Alive = MoveTemp(Alive);
+	Log(FString::Printf(TEXT("open: a Global Inventory row's card, %s"), bClient ? TEXT("the client's item") : TEXT("from its record (no appraisal)")));
+	return true;
+}
+
+bool IsRecordCard()
+{
+	using namespace LiveData;
+	return OpenCard().IsValid() && S().bRecord;
+}
+
 bool OpenSpell(const TSharedPtr<SPersonalUIPopupAnchor>& Anchor, int32 SpellId, FVector2D Pointer)
 {
 	using namespace LiveData;
@@ -772,7 +815,9 @@ bool CheckHeld()
 		return false;
 	}
 	FItem Item;
-	const TCHAR* Why = St.bSlot && !St.Slot.IsValid() ? TEXT("its slot went away") : !FindItem(Card->ItemGuid, Item) ? TEXT("its item went away") : nullptr;
+	// Plan 57: a Global Inventory row's card closes when its row goes; a record's card has no client object to look for.
+	const TCHAR* Why = St.bSlot && !St.Slot.IsValid() ? TEXT("its slot went away") : St.Alive && !St.Alive() ? TEXT("its row went away")
+		: !St.bRecord && !FindItem(Card->ItemGuid, Item) ? TEXT("its item went away") : nullptr;
 	if (!Why)
 	{
 		return false;
@@ -925,8 +970,9 @@ void TakeReply(const FACEAppraisalInfo& Info)
 	// Only an item a hover asked for, or the open card's item (its reply may be the item database's own or a hand examine).
 	TSharedPtr<SPersonalUIHoverCard> Open = St.Open.Pin();
 	const TSharedPtr<SPersonalUIPopupAnchor> Anchor = St.OpenAnchor.Pin();
-	if (Open && (!Anchor || Anchor->GetPopup() != Open || Open->ItemGuid != Guid))
+	if (Open && (!Anchor || Anchor->GetPopup() != Open || Open->ItemGuid != Guid || St.bRecord))
 	{
+		// Plan 57: a record's card (another character's item) is never laid out again from a reply.
 		Open.Reset();
 	}
 	const double* Since = St.Waiting.Find(Guid);

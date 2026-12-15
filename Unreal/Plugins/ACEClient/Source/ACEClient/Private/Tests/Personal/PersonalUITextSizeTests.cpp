@@ -148,7 +148,7 @@ bool FPersonalUITextSizesTest::RunTest(const FString& Parameters)
 	TArray<FString> Lines = {TEXT("Where | text | widget | face | css px")};
 	int32 Walked = 0;
 	// The names that stay 16 css px bold.
-	TSet<FString> Names = {SB::MainName, TEXT("Pack"), TEXT("Smaller"), TEXT("Larger"), TEXT("A Tooltip's Title")};
+	TSet<FString> Names = {SB::MainName, TEXT("Pack"), TEXT("Backpack"), TEXT("Smaller"), TEXT("Larger"), TEXT("A Tooltip's Title")};
 	auto Window = [](const FString& Id) -> TSharedPtr<SWidget> { return PersonalUIWindows::Find(Id); };
 
 	// The main menu window: every section and page.
@@ -180,12 +180,12 @@ bool FPersonalUITextSizesTest::RunTest(const FString& Parameters)
 	}
 	PersonalUIMenu::CloseAll(TEXT("test"));
 
-	// A pack window: its name stays 16 bold.
-	PersonalUIPackWindows::Open(Snapshot.Packs[1].Guid, EPersonalUIPressLook::Ready);
+	// The main pack's window (plan 57: the only pack window): its name stays 16 bold.
+	PersonalUIPackWindows::Open(Snapshot.Packs[0].Guid, EPersonalUIPressLook::Ready);
 	Scene.Paint();
-	if (const TSharedPtr<SWidget> W = Window(PersonalUIPackWindows::IdFor(Snapshot.Packs[1].Guid)))
+	if (const TSharedPtr<SWidget> W = Window(PersonalUIPackWindows::IdFor(Snapshot.Packs[0].Guid)))
 	{
-		Walked += Check::Check(*this, W.ToSharedRef(), TEXT("Pack window"), Names, {{TEXT("Pack"), 16.f}}, false, &Lines);
+		Walked += Check::Check(*this, W.ToSharedRef(), TEXT("Main pack window"), Names, {{TEXT("Backpack"), 16.f}}, false, &Lines);
 	}
 	PersonalUIPackWindows::HideAll();
 

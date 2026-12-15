@@ -1318,23 +1318,108 @@ bool BindInPlace(int32 Place, const FSlot& Slot, const TCHAR* Source, int32 Page
 	return true;
 }
 
-bool Clear(int32 Place, const TCHAR* Source)
+/** Clear Slot's code: a running macro on the slot stopped, the slot emptied. Plan 57: Clear Page runs it for every slot. */
+static bool ClearPlace(int32 Place, const TCHAR* Source)
 {
 	using namespace PersonalUIShortcutBarsData;
-	SyncCharacter();
 	FHub& H = Hub();
-	const FString Was = H.Book.Shown(Place).Title();
 	if (!FBook::IsValid(H.Book.Page, Place) || H.Book.Shown(Place).IsEmpty())
 	{
 		return false;
 	}
+	const FString Was = H.Book.Shown(Place).Title();
 	// After-merge build 4a: a running macro whose slot is cleared (dragged out, Clear Slot) is stopped.
 	StopMacroOnPlace(H.Book.Page, Place, *FString::Printf(TEXT("its slot cleared, %s"), Source));
 	PersonalUIShortcuts::Clear(H.Book, H.Book.Page, Place);
-	Save();
 	Log(FString::Printf(TEXT("%s cleared ('%s' was there) (%s)"), *PlaceWords(Place), *Was, Source));
+	return true;
+}
+
+bool Clear(int32 Place, const TCHAR* Source)
+{
+	using namespace PersonalUIShortcutBarsData;
+	SyncCharacter();
+	if (!ClearPlace(Place, Source))
+	{
+		return false;
+	}
+	Save();
 	Redraw();
 	return true;
+}
+
+bool IsPageEmpty()
+{
+	using namespace PersonalUIShortcutBarsData;
+	SyncCharacter();
+	const FHub& H = Hub();
+	for (int32 Place = 0; Place < PersonalUIShortcuts::Places; ++Place)
+	{
+		if (!H.Book.Shown(Place).IsEmpty())
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+int32 ClearPage(const TCHAR* Source)
+{
+	using namespace PersonalUIShortcutBarsData;
+	SyncCharacter();
+	int32 Cleared = 0;
+	for (int32 Place = 0; Place < PersonalUIShortcuts::Places; ++Place)
+	{
+		Cleared += ClearPlace(Place, Source) ? 1 : 0;
+	}
+	if (Cleared > 0)
+	{
+		Save();
+		Redraw();
+	}
+	Log(FString::Printf(TEXT("Clear Page: page %d, %d slots cleared (%s)"), Hub().Book.Page + 1, Cleared, Source));
+	return Cleared;
+}
+
+FPersonalUIConfirmForm ClearPageQuestion()
+{
+	FPersonalUIConfirmForm Form;
+	Form.Name = TEXT("ClearPage");
+	Form.Text = TEXT("Clear All Shortcut Slots?");
+	Form.Buttons = {TEXT("Clear Page"), TEXT("Cancel")};
+	Form.Cancel = TEXT("Cancel");
+	return Form;
+}
+
+bool AskClearPage(const TCHAR* Source)
+{
+	using namespace PersonalUIShortcutBarsData;
+	if (IsPageEmpty())
+	{
+		return false;
+	}
+	const FPersonalUIConfirmForm Form = ClearPageQuestion();
+	// The page asked about: the answer clears it only while it is still the page shown.
+	const int32 Page = Hub().Book.Page;
+	const FString Why = Source;
+	auto Answer = [Page, Why](const FString& Button)
+	{
+		Log(FString::Printf(TEXT("Clear Page question: %s"), *Button));
+		if (Button == TEXT("Clear Page") && Hub().Book.Page == Page)
+		{
+			ClearPage(*Why);
+		}
+	};
+	if (Hub().TestAsk)
+	{
+		return Hub().TestAsk(Form, Answer);
+	}
+	UACEClientSubsystem* C = Client();
+	UGameInstance* GI = C ? C->GetGameInstance() : nullptr;
+	APlayerController* PC = GI ? GI->GetFirstLocalPlayerController() : nullptr;
+	const bool bAsked = PersonalUIQuestion::Ask(PC ? PC->GetWorld() : nullptr, Form, Answer);
+	Log(bAsked ? TEXT("Clear Page question asked") : TEXT("Clear Page question: could not be shown"));
+	return bAsked;
 }
 
 bool SwapPlaces(int32 From, int32 To, const TCHAR* Source)
@@ -3519,7 +3604,7 @@ namespace PersonalUIShortcutBarsConsole
 		TEXT("opacity <20-100> | aux 0|1 | timers 0|1 | labels 0|1 | clear <place> | spell <place> <spell id> | item <place> <hex id> | ")
 		TEXT("attack <place> melee|missile low|medium|high | self <place> | stop (the macro) | macro <place> (the macro window) | ")
 		TEXT("auxuse <slot 1-16> | auxclear <slot> | setkey <place> | menu <place> <item> | macrofield name|commands|delay|search <text> | ")
-		TEXT("where slot <place> | where aux <slot> | where arrow up|down|left|right | where smaller|larger | where close | where head main|aux | where macro tab macro|function, macro head, macro close (automation build B tabs) | where mainmenu tab <section>|head (the front main menu window) | where macro recovery slider <label> <percent>|radio normal|emergency|row <n>|button <label>|items row <n>|items button <label> (automation build C) | where macro list casting|added|essences row <n>|button <label>, macro autofill, macro fillbelow <value> (plan 51): desktop pixels, for a real click. ")
+		TEXT("where slot <place> | where aux <slot> | where arrow up|down|left|right | where smaller|larger|clearpage | where close | where head main|aux | where macro tab macro|function, macro head, macro close (automation build B tabs) | where mainmenu tab <section>|head (the front main menu window) | where macro recovery slider <label> <percent>|radio normal|emergency|row <n>|button <label>|items row <n>|items button <label> (automation build C) | where macro list casting|added|essences row <n>|button <label>, macro autofill, macro fillbelow <value> (plan 51): desktop pixels, for a real click. ")
 		TEXT("After-merge build 3: pin 0|1 (the Shortcut Menu; pin main|aux 0|1 too) | show 0|1 (shown or closed) | hideblank 0|1 | nodrag 0|1 (the two options) | ")
 		TEXT("testfill (the page shown cleared, Target Self on slots 1 and 3 of row 1). ")
 		TEXT("Fixes after build 3: testmacro 1 (a macro named Test on slot 1 of row 1 of the page shown, started; it only waits, an hour) | testmacro 0 (stopped) | ")

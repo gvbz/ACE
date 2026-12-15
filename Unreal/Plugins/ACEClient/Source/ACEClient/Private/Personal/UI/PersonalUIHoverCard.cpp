@@ -629,6 +629,12 @@ namespace PersonalUIHoverCard::CardData
 			Labels.Insert(Rating.Key, At);
 			Values.Insert(Rating.Value, At);
 		}
+		// Plan 57 (gvbz, 2026-12-15): Vitality is a cell after the other ratings (it was a row under them).
+		if (const int32 Vitality = Int(D, 379); Vitality > 0 && !Labels.Contains(TEXT("Vitality")))
+		{
+			Values.Add(Number(Vitality));
+			Labels.Add(TEXT("Vitality"));
+		}
 		// Four in a row, each cell a quarter of the row however few there are; more go on a further row.
 		for (int32 At = 0; At < Values.Num(); At += RatingsAcross)
 		{
@@ -639,10 +645,6 @@ namespace PersonalUIHoverCard::CardData
 				Cells.Items.Add(Values[I]);
 				Cells.Items2.Add(Labels[I]);
 			}
-		}
-		if (const int32 Vitality = Int(D, 379); Vitality > 0)
-		{
-			Add(S, ERow::Row, TEXT("Vitality"), FString::Printf(TEXT("+%d"), Vitality), EInk::Green);
 		}
 		Commit(Card, MoveTemp(S));
 	}
@@ -1452,6 +1454,27 @@ FCard BuildItem(const FItem& Item, const FViewer& Viewer, const FNames& Names)
 	Add(Foot, ERow::Foot, Value >= 0 ? Number(Value) : FString(TEXT("?")), Burden >= 0 ? Number(Burden) : FString(TEXT("?")));
 	Card.Sections.Add(MoveTemp(Foot));
 	return Card;
+}
+
+FItem FromRecord(const PersonalUIItemDb::FItem& Record)
+{
+	FItem Out;
+	Out.Guid = Record.Guid;
+	Out.Name = Record.Name;
+	Out.Icon.Icon = Record.Icon;
+	Out.Icon.Overlay = Record.Overlay;
+	Out.Icon.Underlay = Record.Underlay;
+	Out.Icon.Effects = Record.Effects;
+	Out.Icon.ItemType = Record.ItemType;
+	Out.Class = Record.Class;
+	Out.Material = Record.Material;
+	Out.Structure = Record.Structure;
+	Out.MaxStructure = Record.MaxStructure;
+	Out.Workmanship = Record.Workmanship;
+	Out.Coverage = Record.Coverage;
+	Out.ValidSlots = Record.ValidSlots;
+	Out.Details = Record.Details;
+	return Out;
 }
 
 FSpell SpellFromExamination(int32 Id, const FString& Name, const FString& Examination)

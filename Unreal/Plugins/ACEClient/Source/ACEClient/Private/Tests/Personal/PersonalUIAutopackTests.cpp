@@ -37,6 +37,7 @@
 #include "Personal/UI/PersonalUIBackpack.h"
 #include "Personal/UI/PersonalUIBackpackControl.h"
 #include "Personal/UI/PersonalUISizes.h"
+#include "Personal/UI/PersonalUITableHead.h"
 #include "Personal/UI/PersonalUIConfirm.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
 
@@ -633,7 +634,7 @@ namespace PersonalUIAutopackTests
 	}
 }
 
-// Step 8: the window: 882 by 658 at 100%, the spec (not sizable, snaps, no Pin, kept per computer, Escape), opened and closed by the gem's
+// Step 8: the window: 882 by 700 at 100% (plan 57; 658 before), the spec (not sizable, snaps, no Pin, kept per computer, Escape), opened and closed by the gem's
 // call and the key command's, nothing with Enable Autopack off; the table's rows and texts, selection, each button and when it is not
 // available, the editor and the condition lines set in place (nothing built again), Add Selected Item, Import through the picker's
 // answer, the key command in the group UI after Hide UI with no key, and the Matches tooltip.
@@ -648,7 +649,7 @@ bool FPersonalUIAutopackWindowTest::RunTest(const FString& Parameters)
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
 	Win::Toggle(TEXT("test"));
 	TestTrue(TEXT("Toggle opens it"), Win::IsOpen());
-	TestEqual(TEXT("882 by 658 outside at 100%"), D.Rect(Win::WindowId).Size(), FIntPoint(882, 658));
+	TestEqual(TEXT("882 by 700 outside at 100% (plan 57)"), D.Rect(Win::WindowId).Size(), FIntPoint(882, 700));
 	const FPersonalUIWindowSpec* S = D.FindSpec(Win::WindowId);
 	TestTrue(TEXT("not sizable, snaps, no Pin, kept per computer, in the Escape order"), S && S->Resize == EPersonalUIResize::None && S->bSnaps && !S->bPin && !S->bOwnSave && !S->bHud && !S->bNoEscape);
 	TSharedPtr<SPersonalUIAutopackWindow> W = Scope.Window();
@@ -671,6 +672,13 @@ bool FPersonalUIAutopackWindowTest::RunTest(const FString& Parameters)
 	Win::Open(TEXT("test"));
 	W = Scope.Window();
 	const int32 Builds = W->Builds();
+	// Plan 57: the 42 px went to a seventh rule row and a conditions box 10 px taller (193 css px); the box's top 32 lower. Each box is
+	// placed 1 px inside its gold line (BoxRectPx), so its view is 2 px less than its css height.
+	TestEqual(TEXT("seven rule rows show: the table's view is the head, 7 rows of 32"), W->GetTableBox()->ViewPx(),
+		PersonalUISizes::CssPx(PersonalUITableHead::HeightCss(), 100) + 7 * 32);
+	TestEqual(TEXT("the conditions box 193 high (183 before)"), W->GetConditionsBox()->ViewPx(), 191);
+	TestTrue(TEXT("the conditions box 443 from the inside's top (411 before)"), W->GetPlaced().Contains(TEXT("conditions"))
+		&& W->GetPlaced()[TEXT("conditions")].Min.Y == 444);
 	TestEqual(TEXT("opened with rules: the first selected"), W->GetSelected(), 0);
 	const TArray<FString> Texts = W->RowTexts();
 	TestEqual(TEXT("eight rows"), Texts.Num(), 8);
@@ -1057,7 +1065,7 @@ bool FPersonalUIAutopackPicturesTest::RunTest(const FString& Parameters)
 		}
 		const int32 Frame = PersonalUISizes::Px(PersonalUISizes::ESize::FrameThin, Step);
 		TestEqual(At + TEXT(": its size, the inside and the thin frame in whole pixels"), D.Rect(Win::WindowId).Size(),
-			FIntPoint(Pic::Css(874.f, Step) + 2 * Frame, Pic::Css(650.f, Step) + 2 * Frame));
+			FIntPoint(Pic::Css(874.f, Step) + 2 * Frame, Pic::Css(692.f, Step) + 2 * Frame));
 		struct FShot
 		{
 			const TCHAR* Name;
@@ -1084,7 +1092,7 @@ bool FPersonalUIAutopackPicturesTest::RunTest(const FString& Parameters)
 			// Plan 46: the tab row as the main menu window's (its tabs 8 css px down, the row SectionRowPx high).
 			const FIntRect Body(In, Frame + PersonalUIMenu::SectionRowPx(Step) + 2, R.Width() - In, R.Height() - In);
 			const FScan S = ScanGold(Picture, Body, Pic::Css(24.f, Step), Pic::Css(60.f, Step));
-			const int32 EL = Frame + Pic::Css(16.f, Step), ER = Frame + Pic::Css(858.f, Step) - 1, ET = Frame + Pic::Css(52.f, Step), EB = Frame + Pic::Css(634.f, Step) - 1;
+			const int32 EL = Frame + Pic::Css(16.f, Step), ER = Frame + Pic::Css(858.f, Step) - 1, ET = Frame + Pic::Css(52.f, Step), EB = Frame + Pic::Css(676.f, Step) - 1;
 			const FString Scan = FString::Printf(TEXT("columns %d and %d (%d and %d), rows %d and %d (%d and %d)"), S.Left, S.Right, EL, ER, S.Top, S.Bottom, ET, EB);
 			// Exact at 100%; at the other steps the numbers are reported (the buttons' and drop-downs' own art rounds by a pixel there).
 			const bool bOn = S.Left == EL && S.Right == ER && S.Top == ET && S.Bottom == EB;

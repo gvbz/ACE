@@ -16510,6 +16510,134 @@
      "margins_px": null
     }
    }
+  },
+  "winbtn_clear": {
+   "kind": "image",
+   "pad_css": 8,
+   "margins_css": null,
+   "sizes": {
+    "80": {
+     "w": 32,
+     "h": 32,
+     "margins_px": null
+    },
+    "100": {
+     "w": 40,
+     "h": 40,
+     "margins_px": null
+    },
+    "120": {
+     "w": 48,
+     "h": 48,
+     "margins_px": null
+    },
+    "140": {
+     "w": 56,
+     "h": 56,
+     "margins_px": null
+    },
+    "160": {
+     "w": 64,
+     "h": 64,
+     "margins_px": null
+    }
+   }
+  },
+  "winbtn_clear_hover": {
+   "kind": "image",
+   "pad_css": 14,
+   "margins_css": null,
+   "sizes": {
+    "80": {
+     "w": 42,
+     "h": 42,
+     "margins_px": null
+    },
+    "100": {
+     "w": 52,
+     "h": 52,
+     "margins_px": null
+    },
+    "120": {
+     "w": 62,
+     "h": 62,
+     "margins_px": null
+    },
+    "140": {
+     "w": 73,
+     "h": 73,
+     "margins_px": null
+    },
+    "160": {
+     "w": 83,
+     "h": 83,
+     "margins_px": null
+    }
+   }
+  },
+  "winbtn_clear_held": {
+   "kind": "image",
+   "pad_css": 14,
+   "margins_css": null,
+   "sizes": {
+    "80": {
+     "w": 42,
+     "h": 42,
+     "margins_px": null
+    },
+    "100": {
+     "w": 52,
+     "h": 52,
+     "margins_px": null
+    },
+    "120": {
+     "w": 62,
+     "h": 62,
+     "margins_px": null
+    },
+    "140": {
+     "w": 73,
+     "h": 73,
+     "margins_px": null
+    },
+    "160": {
+     "w": 83,
+     "h": 83,
+     "margins_px": null
+    }
+   }
+  },
+  "winbtn_clear_disabled": {
+   "kind": "image",
+   "pad_css": 8,
+   "margins_css": null,
+   "sizes": {
+    "80": {
+     "w": 32,
+     "h": 32,
+     "margins_px": null
+    },
+    "100": {
+     "w": 40,
+     "h": 40,
+     "margins_px": null
+    },
+    "120": {
+     "w": 48,
+     "h": 48,
+     "margins_px": null
+    },
+    "140": {
+     "w": 56,
+     "h": 56,
+     "margins_px": null
+    },
+    "160": {
+     "w": 64,
+     "h": 64,
+     "margins_px": null
+    }
+   }
   }
  }
 }

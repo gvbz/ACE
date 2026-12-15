@@ -45,8 +45,8 @@ namespace PersonalUIAutopackWindowData
 	using namespace PersonalUIAutopack;
 
 	/**
-	 * The layout in css px from the inside's top left (the mock-ups, 882 by 658 outside at 100%): the content lines 16 inside the body
-	 * (the body starts under the tab row), the left and right columns at 16 and 858, the top line at 52, the bottom line at 634.
+	 * The layout in css px from the inside's top left (the mock-ups, 882 by 700 outside at 100% since plan 57): the content lines 16 inside the body
+	 * (the body starts under the tab row), the left and right columns at 16 and 858, the top line at 52, the bottom line at 676.
 	 */
 	inline constexpr float Left = 16.f;
 	inline constexpr float Right = InsideWidthCss - 16.f;
@@ -54,19 +54,19 @@ namespace PersonalUIAutopackWindowData
 	inline constexpr float Top = TabRowCss + 16.f;
 	inline constexpr float Bottom = InsideHeightCss - 16.f;
 	inline constexpr float RowCss = 32.f;
-	inline constexpr int32 RowsShown = 6;
+	inline constexpr int32 RowsShown = 7;
 	inline constexpr float ButtonH = 32.f;
 	inline constexpr float ButtonGap = 10.f;
-	/** The table: the head row, six rows, the box's two lines. */
+	/** The table: the head row, seven rows (plan 57), the box's two lines. */
 	inline constexpr float TableY = Top;
 	inline float TableH() { return PersonalUITableHead::HeightCss() + RowsShown * RowCss + 2.f; }
-	inline constexpr float ButtonsY = 289.f;
-	inline constexpr float HeadingY = 337.f;
-	inline constexpr float NameRowY = 371.f;
+	inline constexpr float ButtonsY = 321.f;
+	inline constexpr float HeadingY = 369.f;
+	inline constexpr float NameRowY = 403.f;
 	inline constexpr float NameW = 400.f;
 	inline constexpr float PackW = 150.f;
 	inline constexpr float PackLabelGap = 12.f;
-	inline constexpr float CondY = 411.f;
+	inline constexpr float CondY = 443.f;
 	inline constexpr float BottomRowY = Bottom - ButtonH;
 	inline constexpr float CondH = BottomRowY - 8.f - CondY;
 	/** A condition line, from the box's inside left: field, test, value, Remove; 10 from the right edge. */

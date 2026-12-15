@@ -12,6 +12,8 @@
  *   one hides it there. A filter only hides: the channel boxes decide as before, and the plugin's own rules still apply.
  * - A line is matched once, when it arrives (HiddenWindows, from his HandleChatMessage): the windows it is hidden in. With every box
  *   ticked nothing is matched. With the new interface off nothing runs.
+ * - Plan 57 (gvbz, 2026-12-15): a line that a filter of You Cast or Others Cast matches is decided by those filters alone; All Casts
+ *   decides only the cast lines no other filter matches. Any other two filters that match one line both hide it, as before.
  * - All boxes start ticked. Kept per computer in GameUserSettings.ini ([Personal.UI] ChatFilters: key:mask of the unticked windows).
  *   A box acts at once; Settings, Chat's Defaults ticks every box again.
  */

@@ -646,7 +646,9 @@ FLayoutPx Layout(int32 Step, bool bAux, int32 InRows)
 		L.Pin = FIntRect(L.Close.Min.X - Space - Button, L.Head.Min.Y, L.Close.Min.X - Space, L.Head.Max.Y);
 		L.Larger = FIntRect(L.Pin.Min.X - Space - Button, L.Head.Min.Y, L.Pin.Min.X - Space, L.Head.Max.Y);
 		L.Smaller = FIntRect(L.Larger.Min.X - Space - Button, L.Head.Min.Y, L.Larger.Min.X - Space, L.Head.Max.Y);
-		L.HeadSpace = FIntRect(L.Head.Min.X, L.Head.Min.Y, L.Smaller.Min.X - Space, L.Head.Max.Y);
+		// Plan 57: Clear Page, a fifth window button left of -, 4 apart as the others.
+		L.ClearPage = FIntRect(L.Smaller.Min.X - Space - Button, L.Head.Min.Y, L.Smaller.Min.X - Space, L.Head.Max.Y);
+		L.HeadSpace = FIntRect(L.Head.Min.X, L.Head.Min.Y, L.ClearPage.Min.X - Space, L.Head.Max.Y);
 		// Pinned: the same width, no head and no line; the ground 8 around the slots (and the column), the slots in place.
 		L.Pinned = FIntRect(L.Box.Min.X, SlotTop - Side, L.Box.Max.X, L.Box.Max.Y);
 	}
@@ -988,8 +990,8 @@ void SPersonalUIShortcutHeadButton::Construct(const FArguments& InArgs)
 void SPersonalUIShortcutHeadButton::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
 {
 	SPersonalUIPressable::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
-	// - and +: their label as a tooltip after half a second over them (none on Pin and Close).
-	if ((Kind == EKind::Smaller || Kind == EKind::Larger) && HoverSince >= 0.0 && !GetPress().IsHeld() && InCurrentTime - HoverSince > .5)
+	// -, + and Clear Page (plan 57): their label as a tooltip after half a second over them (none on Pin and Close).
+	if ((Kind == EKind::Smaller || Kind == EKind::Larger || Kind == EKind::ClearPage) && HoverSince >= 0.0 && !GetPress().IsHeld() && InCurrentTime - HoverSince > .5)
 	{
 		HoverSince = -1.0;
 		ShowTipForTests();
@@ -1039,12 +1041,13 @@ bool SPersonalUIShortcutHeadButton::IsAtLimit() const
 
 bool SPersonalUIShortcutHeadButton::CanActNow() const
 {
-	return !IsAtLimit();
+	// Plan 57: Clear Page is not available on an empty page.
+	return !IsAtLimit() && !(Kind == EKind::ClearPage && PersonalUIShortcutBars::IsPageEmpty());
 }
 
 FString SPersonalUIShortcutHeadButton::GetLabel() const
 {
-	return Kind == EKind::Smaller ? TEXT("Smaller") : Kind == EKind::Larger ? TEXT("Larger") : Kind == EKind::Close ? TEXT("Close") : TEXT("Pin");
+	return Kind == EKind::Smaller ? TEXT("Smaller") : Kind == EKind::Larger ? TEXT("Larger") : Kind == EKind::Close ? TEXT("Close") : Kind == EKind::ClearPage ? TEXT("Clear Page") : TEXT("Pin");
 }
 
 FString SPersonalUIShortcutHeadButton::GetGlyph() const
@@ -1062,6 +1065,16 @@ FName SPersonalUIShortcutHeadButton::GetPiece() const
 	if (Kind == EKind::Close)
 	{
 		return SPersonalUIWindowButton::BrushName(EPersonalUIWindowButton::Close, GetLook());
+	}
+	if (Kind == EKind::ClearPage)
+	{
+		// Plan 57: the bin baked into the window button's faces as Pin's and Close's signs are; the disabled ink's face on an empty page.
+		if (!CanActNow())
+		{
+			return FName(TEXT("winbtn_clear_disabled"));
+		}
+		const EPersonalUIPressLook Look = GetLook();
+		return Look == EPersonalUIPressLook::Hover ? FName(TEXT("winbtn_clear_hover")) : Look == EPersonalUIPressLook::Held ? FName(TEXT("winbtn_clear_held")) : FName(TEXT("winbtn_clear"));
 	}
 	// The empty window button; at its limit the rest look (a disabled button shows no hover and never acts).
 	const EPersonalUIPressLook Look = IsAtLimit() ? EPersonalUIPressLook::Ready : GetLook();
@@ -1848,6 +1861,7 @@ void SPersonalUIShortcutBar::Build()
 	CloseButton.Reset();
 	SmallerButton.Reset();
 	LargerButton.Reset();
+	ClearPageButton.Reset();
 	if (!bAux)
 	{
 		// HUD sizes (2026-11-29, ShortcutMenu_title.png): no name in the head. Its empty part is an empty box that takes no press, so a press
@@ -1857,6 +1871,9 @@ void SPersonalUIShortcutBar::Build()
 		// -, + and Pin: the Shortcut Menu's own scale (80% to 200%, 10 a click) and its pinned state.
 		const FString Id = WindowId;
 		using EHead = SPersonalUIShortcutHeadButton::EKind;
+		// Plan 57: Clear Page asks first, then clears the page shown.
+		SAssignNew(ClearPageButton, SPersonalUIShortcutHeadButton).Kind(EHead::ClearPage).Percent(Step).Bar(Weak).ForceLook(ForceButtonLook)
+			.OnClicked(FSimpleDelegate::CreateLambda([] { PersonalUIShortcutBars::AskClearPage(TEXT("Clear Page")); }));
 		SAssignNew(SmallerButton, SPersonalUIShortcutHeadButton).Kind(EHead::Smaller).Percent(Step).Bar(Weak).ForceLook(ForceButtonLook)
 			.OnClicked(FSimpleDelegate::CreateLambda([] { PersonalUIShortcutBars::StepMenuScale(-1, TEXT("click")); }));
 		SAssignNew(LargerButton, SPersonalUIShortcutHeadButton).Kind(EHead::Larger).Percent(Step).Bar(Weak).ForceLook(ForceButtonLook)
@@ -1866,10 +1883,11 @@ void SPersonalUIShortcutBar::Build()
 		// After-merge build 3: Close hides the menu (its state kept per character); it shows again by the gem or Toggle Shortcut Menu.
 		SAssignNew(CloseButton, SPersonalUIShortcutHeadButton).Kind(EHead::Close).Percent(Step).Bar(Weak).ForceLook(ForceButtonLook)
 			.OnClicked(FSimpleDelegate::CreateLambda([] { PersonalUIShortcutBars::SetMenuShown(false, TEXT("Close")); }));
-		for (const TSharedPtr<SPersonalUIShortcutHeadButton>& B : {SmallerButton, LargerButton, PinButton, CloseButton})
+		for (const TSharedPtr<SPersonalUIShortcutHeadButton>& B : {ClearPageButton, SmallerButton, LargerButton, PinButton, CloseButton})
 		{
 			B->SetVisibility(Chrome(EVisibility::Visible));
 		}
+		Canvas->Add(ClearPageButton.ToSharedRef(), L.ClearPage);
 		Canvas->Add(SmallerButton.ToSharedRef(), L.Smaller);
 		Canvas->Add(LargerButton.ToSharedRef(), L.Larger);
 		Canvas->Add(PinButton.ToSharedRef(), L.Pin);
@@ -2268,6 +2286,11 @@ bool WherePoint(const TArray<FString>& Args, FVector2D& Out)
 	if (P == TEXT("smaller") && Main)
 	{
 		return Middle(Main->GetSmallerButton());
+	}
+	if (P == TEXT("clearpage") && Main)
+	{
+		// Plan 57: the head's Clear Page.
+		return Middle(Main->GetClearPageButton());
 	}
 	if (P == TEXT("larger") && Main)
 	{

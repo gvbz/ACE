@@ -161,6 +161,17 @@ namespace PersonalUIShortcutBars
 	 */
 	bool BindInPlace(int32 Place, const PersonalUIShortcuts::FSlot& Slot, const TCHAR* Source, int32 Page = INDEX_NONE);
 	bool Clear(int32 Place, const TCHAR* Source);
+	/** Plan 57: every slot of the page shown (all four rows) is empty: Clear Page is not available. */
+	bool IsPageEmpty();
+	/**
+	 * Plan 57, Clear Page: every slot of the page shown, all rows and every kind, cleared by Clear Slot's code (a running macro of the page
+	 * is stopped first); the other pages are not touched. One save. How many slots were cleared.
+	 */
+	int32 ClearPage(const TCHAR* Source);
+	/** Clear Page's question (standards 3.9): Clear All Shortcut Slots?, buttons Clear Page and Cancel. */
+	FPersonalUIConfirmForm ClearPageQuestion();
+	/** The head's Clear Page: asks, and clears the page shown on Clear Page. False: not asked (the page is empty, or no window). */
+	bool AskClearPage(const TCHAR* Source);
 	bool SwapPlaces(int32 From, int32 To, const TCHAR* Source);
 	/**
 	 * Page lock (gvbz, 2026-12-06): while the macro window is open the page cannot change by any way (the page keys, the arrows, the

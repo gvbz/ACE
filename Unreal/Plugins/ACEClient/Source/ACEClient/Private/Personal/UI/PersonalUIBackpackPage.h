@@ -110,7 +110,7 @@ private:
  *   or closes its block; an open pack is outlined;
  * - the sigil places show only once their Aetheria is unlocked, as retail;
  * - the pack list (stage B's scroll box): one block per open pack in the column's order, with the pack's name as its heading,
- *   two small gems (Sort, Pack Window; Protect Pack until automation build 1, 2026-12-05) and every slot of the pack, 17 in a row. The wheel scrolls it.
+ *   one small gem (Sort; Pack Window until plan 57, Protect Pack until automation build 1, 2026-12-05) and every slot of the pack, 17 in a row. The wheel scrolls it.
  * Hovering a gem, a pack item or a worn item shows a one-line tooltip (the gem's name; for an item what the client's retail
  * tooltip shows there).
  * Stage D3 (PersonalUIBackpackControl.h): items are selected (a click, Ctrl and click, Shift and click; the light blue outline),
@@ -118,7 +118,7 @@ private:
  * the protection mark while Show Protected Items is on; Select Target, Give Selected, Give All, Show Protected Items
  * act when available; the window's bottom edge makes the pack list taller by slot rows. Auto
  * Combine and Recharge Equipment are still drawn not available. Inventory sort (2026-12-05): each block's Sort gem sorts its pack.
- * Stage D4 (PersonalUIPackWindow.h): Pack Window is a toggle (the pack's own window); a right click on a pack of the column
+ * Stage D4 (PersonalUIPackWindow.h): a right click on a pack of the column
  * opens Rename Pack (the heading becomes a text field); a side pack dragged from the column moves its contents. The slots, the
  * menu and the tooltips are FPersonalUIBackpackSlotHost's (PersonalUIBackpackSlots.h), shared with the pack windows.
  * Built once; Show draws again only what differs from what it shows: one slot for one item, one equipment place, the burden.

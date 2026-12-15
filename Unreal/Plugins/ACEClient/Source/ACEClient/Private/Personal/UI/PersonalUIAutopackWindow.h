@@ -22,14 +22,14 @@ class SPersonalUIAutopackWindow;
 
 /**
  * New interface, Autopack (plan 41, gvbz 2026-12-08; mock-ups Mockups\Autopack_Window_A.png, _B, _C): the Autopack window, built as
- * Find Target's (PersonalUIFindTargetWindow.h). An ordinary own window (AutopackWindow) that blocks nothing, 882 by 658 css px outside at
- * 100% (the thin frame), not sizable: one folder tab Autopack in the title line as Find Target's (the tab row 6 px under the frame's
+ * Find Target's (PersonalUIFindTargetWindow.h). An ordinary own window (AutopackWindow) that blocks nothing, 882 by 700 css px outside at
+ * 100% (658 before plan 57) (the thin frame), not sizable: one folder tab Autopack in the title line as Find Target's (the tab row 6 px under the frame's
  * top, the tab 6 px in, bold 18), Close at the right; no Pin, no title text. Moved by its tab row (standards 4.1), it snaps (4.3),
  * Escape closes it (4.4); its place is kept per computer. Opened and closed by the Backpack's Autopack gem and the key command
  * Autopack (Keybinds group UI, after Hide UI, no key at first); neither acts while Enable Autopack is off.
  * - Every visible edge on the content lines, 16 css px inside the body: the table's top on the top line, the bottom row's foot on the
  *   bottom line, every left and right edge on the same two columns.
- * - The table (an on/off box, #, Rule, Matches cut with ... and its tooltip whole, Backpack): six rows of 32, the standard scrollbar
+ * - The table (an on/off box, #, Rule, Matches cut with ... and its tooltip whole, Backpack): seven rows of 32 (plan 57), the standard scrollbar
  *   only when needed; the head is not clickable. Under it New Rule, Delete Rule, Add Selected Item, Move Up, Move Down, and Import at
  *   the right end, each not available when it cannot act.
  * - Rule (a heading), the name, Backpack (Main Pack, Pack 1 to Pack 8); the conditions box of fixed height, one condition per line
@@ -41,7 +41,7 @@ class SPersonalUIAutopackWindow;
 namespace PersonalUIAutopackWindow
 {
 	inline constexpr float InsideWidthCss = 874.f;
-	inline constexpr float InsideHeightCss = 650.f;
+	inline constexpr float InsideHeightCss = 692.f;
 	inline constexpr float TabRowCss = 36.f;
 	inline const TCHAR* const WindowId = TEXT("AutopackWindow");
 	inline const TCHAR* const TabName = TEXT("Autopack");

@@ -46,6 +46,8 @@ namespace PersonalUIShortcutBarsWidgets
 		FIntRect Head;
 		/** The head's empty part, left of - (no name since 2026-11-29): it moves the window. */
 		FIntRect HeadSpace;
+		/** Plan 57: Clear Page, left of - (the head's empty part ends 4 css px left of it). */
+		FIntRect ClearPage;
 		FIntRect Smaller;
 		FIntRect Larger;
 		FIntRect Pin;
@@ -218,6 +220,8 @@ public:
 		Pin,
 		/** After-merge build 3: winbtn_close; hides the menu (PersonalUIShortcutBars::SetMenuShown). No tooltip. */
 		Close,
+		/** Plan 57: winbtn_clear (the bin); asks, then clears every slot of the page shown. Tooltip Clear Page; not available on an empty page. */
+		ClearPage,
 	};
 
 	SLATE_BEGIN_ARGS(SPersonalUIShortcutHeadButton) : _Kind(EKind::Pin), _Percent(100) {}
@@ -415,6 +419,7 @@ public:
 	TSharedPtr<SPersonalUIShortcutHeadButton> GetPinButton() const { return PinButton; }
 	TSharedPtr<SPersonalUIShortcutHeadButton> GetCloseButton() const { return CloseButton; }
 	TSharedPtr<SPersonalUIShortcutHeadButton> GetSmallerButton() const { return SmallerButton; }
+	TSharedPtr<SPersonalUIShortcutHeadButton> GetClearPageButton() const { return ClearPageButton; }
 	TSharedPtr<SPersonalUIShortcutHeadButton> GetLargerButton() const { return LargerButton; }
 	/** The head's empty part (an empty box; null on the Auxiliary Menu). */
 	TSharedPtr<SWidget> GetHeadSpace() const { return HeadSpaceBox; }
@@ -454,6 +459,7 @@ private:
 	TSharedPtr<SWidget> HeadSpaceBox;
 	TSharedPtr<SPersonalUIShortcutHeadButton> PinButton;
 	TSharedPtr<SPersonalUIShortcutHeadButton> CloseButton;
+	TSharedPtr<SPersonalUIShortcutHeadButton> ClearPageButton;
 	TSharedPtr<SPersonalUIShortcutHeadButton> SmallerButton;
 	TSharedPtr<SPersonalUIShortcutHeadButton> LargerButton;
 	TSharedPtr<SWidget> NumberBox;

@@ -87,6 +87,15 @@ namespace PersonalUIHoverCard
 	/** Slot: the piece that shows the item (its going away closes a held card); none: only the item is checked. */
 	bool OpenItem(const TSharedPtr<SPersonalUIPopupAnchor>& Anchor, int32 Guid, FVector2D Pointer, const TSharedPtr<const SWidget>& Slot = nullptr);
 	bool OpenSpell(const TSharedPtr<SPersonalUIPopupAnchor>& Anchor, int32 SpellId, FVector2D Pointer);
+	/**
+	 * Plan 57: the card of a Global Inventory row, from the item database's record (FromRecord). bLive: the item is the logged-in
+	 * character's and outside a storage; when the client knows it, the card is the one its slot shows (and may ask its quiet
+	 * appraisal). Otherwise the record's card, and nothing is appraised: an item of another character never is. Alive: true while the
+	 * row is still shown; a held card closes when it goes (CheckHeld). Shift holds it as a slot's card.
+	 */
+	bool OpenRecord(const TSharedPtr<SPersonalUIPopupAnchor>& Anchor, const PersonalUIItemDb::FItem& Record, bool bLive, FVector2D Pointer, TFunction<bool()> Alive);
+	/** The open card was made from a record (OpenRecord without the client's object). */
+	bool IsRecordCard();
 	/** The card open on an anchor; null: none (a tooltip, a menu, nothing). */
 	TSharedPtr<SPersonalUIHoverCard> CardOn(const TSharedPtr<SPersonalUIPopupAnchor>& Anchor);
 

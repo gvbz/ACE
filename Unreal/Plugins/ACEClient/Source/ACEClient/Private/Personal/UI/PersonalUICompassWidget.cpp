@@ -234,14 +234,7 @@ void SPersonalUICompass::Construct(const FArguments& InArgs)
 		{
 			if (const TSharedPtr<SPersonalUICompass> C = Weak.Pin())
 			{
-				if (C->IsInputOpen())
-				{
-					C->CancelInput();
-				}
-				else
-				{
-					C->OpenInput();
-				}
+				C->EnterGemClicked();
 			}
 		}));
 	Children.Add(EnterGem.ToSharedRef());
@@ -677,8 +670,27 @@ bool SPersonalUICompass::SubmitInput(const FString& Text)
 	return true;
 }
 
+void SPersonalUICompass::EnterGemClicked()
+{
+	const bool bWasOpen = bInputOpen || bOpenAtGemPress;
+	bOpenAtGemPress = false;
+	if (!bWasOpen)
+	{
+		OpenInput();
+		return;
+	}
+	CancelInput();
+	PersonalUIMapDestination::Clear(TEXT("Enter Coordinates"));
+	PersonalUICompass::Log(TEXT("Enter Coordinates: clicked with the input open: the destination is cleared"));
+}
+
 void SPersonalUICompass::TickInput()
 {
+	// Plan 57: the gem's press is over (its click came, or it was let go elsewhere): the mark of a press on an open input goes.
+	if (bOpenAtGemPress && !(EnterGem && EnterGem->GetLook() == EPersonalUIPressLook::Held))
+	{
+		bOpenAtGemPress = false;
+	}
 	if (!bInputOpen)
 	{
 		return;
@@ -695,7 +707,9 @@ void SPersonalUICompass::TickInput()
 	}
 	else if (bInputFocused)
 	{
-		// Escape, or a click elsewhere: the keyboard left the input.
+		// Escape, or a click elsewhere: the keyboard left the input. Plan 57: a press on Enter Coordinates takes it too; its click
+		// then clears the destination.
+		bOpenAtGemPress = EnterGem && EnterGem->GetLook() == EPersonalUIPressLook::Held;
 		CancelInput();
 	}
 }

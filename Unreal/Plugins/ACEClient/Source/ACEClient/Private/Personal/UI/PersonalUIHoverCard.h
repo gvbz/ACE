@@ -237,6 +237,12 @@ namespace PersonalUIHoverCard
 
 	/** The card of an item with details; without (Item.Details null): the simple card. */
 	FCard BuildItem(const FItem& Item, const FViewer& Viewer, const FNames& Names);
+	/**
+	 * Plan 57: a card's item from the item database's record (a Global Inventory row, any character's): the stored name, art, class,
+	 * material, coverage, slots, structure and workmanship, and the stored details. Value and burden come from the details; with none
+	 * the card is the short card. Never wielded (a record is not the client's object).
+	 */
+	FItem FromRecord(const PersonalUIItemDb::FItem& Record);
 	FCard BuildSpell(const FSpell& Spell);
 	/** The client's examination text of a spell (UACEDatSubsystem::TryGetSpellExamination) as the card's rows. */
 	FSpell SpellFromExamination(int32 Id, const FString& Name, const FString& Examination);

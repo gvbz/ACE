@@ -479,7 +479,7 @@ EPersonalUIZone FPersonalUIDesk::ZoneAt(const FString& Id, FIntPoint P) const
 	const bool bAllowL = Spec->ResizesLeft();
 	const bool bAllowT = Spec->ResizesTop();
 	const bool bAllowR = Spec->ResizesX();
-	const bool bAllowB = Spec->ResizesY();
+	const bool bAllowB = Spec->ResizesBottom();
 	const bool bLeft = P.X < Band, bRight = P.X >= Size.X - Band, bTop = P.Y < TopBand, bBottom = P.Y >= Size.Y - Band;
 	const bool bNearL = P.X < Corner, bNearR = P.X >= Size.X - Corner, bNearT = P.Y < Corner, bNearB = P.Y >= Size.Y - Corner;
 	if (Spec->bNoCorners)
@@ -717,7 +717,7 @@ bool FPersonalUIDesk::BeginDrag(const FString& Id, EPersonalUIZone Zone)
 		return false;
 	}
 	// Only the edges the window allows.
-	if ((MovesLeft(Zone) && !Spec->ResizesLeft()) || (MovesTop(Zone) && !Spec->ResizesTop()) || (MovesRight(Zone) && !Spec->ResizesX()) || (MovesBottom(Zone) && !Spec->ResizesY()))
+	if ((MovesLeft(Zone) && !Spec->ResizesLeft()) || (MovesTop(Zone) && !Spec->ResizesTop()) || (MovesRight(Zone) && !Spec->ResizesX()) || (MovesBottom(Zone) && !Spec->ResizesBottom()))
 	{
 		return false;
 	}

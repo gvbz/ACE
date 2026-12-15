@@ -159,6 +159,11 @@ namespace PersonalUIBackpack
 	 * holds, the client selects the selection's last item, or nothing.
 	 */
 	void SyncClientSelection();
+	/**
+	 * Plan 57: a Global Inventory row of an item the character carries (in a pack or worn): that item alone selected, as a plain click
+	 * on its slot, so its slot shows selected on the Backpack page and in the main pack's window. False: not carried (nothing changes).
+	 */
+	bool SelectCarried(int32 Guid, const TCHAR* Why);
 	/** The list's order now: the open blocks' items. */
 	TArray<int32> CurrentListOrder();
 

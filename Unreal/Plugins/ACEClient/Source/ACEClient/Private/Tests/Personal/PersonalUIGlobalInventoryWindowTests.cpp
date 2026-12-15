@@ -11,6 +11,10 @@
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUICharacterSummary.h"
 #include "Personal/UI/PersonalUIFeatures.h"
+#include "Personal/UI/PersonalUIBackpack.h"
+#include "Personal/UI/PersonalUIBackpackControl.h"
+#include "Personal/UI/PersonalUIHoverCardLive.h"
+#include "Personal/UI/PersonalUIHoverCardWidget.h"
 #include "Personal/UI/PersonalUIGlobalInventory.h"
 #include "Personal/UI/PersonalUIGlobalInventoryRules.h"
 #include "Personal/UI/PersonalUIGlobalInventoryWindow.h"
@@ -252,6 +256,30 @@ bool FPersonalUIGlobalInventoryWindowTest::RunTest(const FString& Parameters)
 	Big.InsideCss = FVector2D(5000.0, 5000.0);
 	D.SetSaved(Win::WindowId, &Big);
 	TestEqual(TEXT("never over the screen"), D.Rect(Win::WindowId).Size(), D.GetScreen());
+	// Plan 57: at most 1720 wide at 100% (times Interface Scale) on a wide screen; a saved wider size is cut to it when the window opens.
+	{
+		const FIntPoint Before = D.GetScreen();
+		for (const int32 Step : {100, 80, 120})
+		{
+			Win::Close(TEXT("test"));
+			PersonalUIScale::SetTestStep(Step);
+			D.SetScreen(FIntPoint(3440, 1440), Step);
+			D.SetSaved(Win::WindowId, &Big);
+			Win::Open(TEXT("test"));
+			const int32 Widest = PersonalUISizes::CssPx(1720.f - 2.f * FramePx, Step) + 2 * PersonalUISizes::Px(PersonalUISizes::ESize::FrameThin, Step);
+			TestEqual(FString::Printf(TEXT("%d%%: a saved 5000 wide opens at the widest, %d, as tall as the screen"), Step, Widest), D.Rect(Win::WindowId).Size(),
+				FIntPoint(Widest, 1440));
+			TestEqual(FString::Printf(TEXT("%d%%: the widest is 1720 times the scale"), Step), Widest, FMath::RoundToInt(1720.f * Step / 100.f));
+		}
+		Win::Close(TEXT("test"));
+		PersonalUIScale::SetTestStep(100);
+		D.SetScreen(FIntPoint(1600, 900), 100);
+		D.SetSaved(Win::WindowId, &Big);
+		Win::Open(TEXT("test"));
+		TestEqual(TEXT("a screen narrower than 1720: never wider than the screen"), D.Rect(Win::WindowId).Size(), FIntPoint(1600, 900));
+		D.SetScreen(Before, 100);
+		D.SetSaved(Win::WindowId, &Big);
+	}
 	// The columns at the smallest width: Details takes what is left (110 css px); narrower, the others shrink in proportion.
 	const TSharedPtr<SPersonalUIGlobalInventoryWindow> C = Win::Content();
 	if (TestTrue(TEXT("the content"), C.IsValid()))
@@ -342,6 +370,154 @@ bool FPersonalUIGlobalInventoryWindowTest::RunTest(const FString& Parameters)
 			break;
 		}
 	}
+	return true;
+}
+
+namespace PersonalUIGlobalInventoryWindowTests
+{
+	/** The shown index of a character's row of an item; INDEX_NONE: not shown. */
+	int32 ShownRow(const TCHAR* Character, int32 Guid)
+	{
+		const GI::FResult& R = GI::Result();
+		for (int32 I = 0; I < R.Shown.Num(); ++I)
+		{
+			const GI::FRow& Row = R.Rows[R.Shown[I]];
+			if (Row.Guid == Guid && Row.Character == Character)
+			{
+				return I;
+			}
+		}
+		return INDEX_NONE;
+	}
+}
+
+// Plan 57 (gvbz, 2026-12-15): a row of the table shows the item's hover card, from the item database's record, for every character's
+// items: after the rest on the row, in place of the cut cells' tooltips while Hover Descriptions is on; another character's item is
+// never appraised (none is for a record); one without details shows the short card; a press or leaving the row closes it; held with
+// Shift it stays when the pointer leaves, and closes when its row is no longer shown. With the option off the table shows no cards.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIGlobalInventoryRowCardsTest, "ACE.Personal.UI.GlobalInventory.RowCards",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIGlobalInventoryRowCardsTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIGlobalInventoryWindowTests;
+	namespace HC = PersonalUIHoverCard;
+	FScope Scope;
+	Scope.Load();
+	GI::FFilter F;
+	F.bWorn = true;
+	GI::SetFilter(F, TEXT("test"));
+	HC::ResetForTests();
+	HC::SetNewInterfaceForTests(true);
+	const bool bWasOn = HC::IsOn();
+	HC::SetOn(true, TEXT("test"));
+	ON_SCOPE_EXIT { HC::SetShift(true, false); HC::SetOn(bWasOn, TEXT("test")); HC::SetNewInterfaceForTests({}); HC::ResetForTests(); };
+	Win::Open(TEXT("test"));
+	const TSharedPtr<SPersonalUIGlobalInventoryWindow> C = Win::Content();
+	const TSharedPtr<SPersonalUIGlobalInventoryTable> T = C ? C->GetItems() : nullptr;
+	if (!TestTrue(TEXT("the item table"), T.IsValid()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Hover Descriptions on: the rows show cards"), T->ShowsCards());
+	const int32 Staff = ShownRow(TEXT("Run Mule A"), 0x203), Hauberk = ShownRow(TEXT("Run Mule B"), 0x302), Wand = ShownRow(TEXT("+Gvbz"), 0x102);
+	if (!TestTrue(TEXT("the rows of another character, a stub and this character"), Staff != INDEX_NONE && Hauberk != INDEX_NONE && Wand != INDEX_NONE))
+	{
+		return false;
+	}
+	PersonalUIItemDb::FItem Record;
+	bool bLive = true;
+	TestTrue(TEXT("another character's row: its record, not the client's"), GI::RecordOf(Staff, Record, bLive) && Record.Guid == 0x203 && !bLive && Record.HasDetails());
+	TestTrue(TEXT("this character's row: its record, the client's item"), GI::RecordOf(Wand, Record, bLive) && Record.Guid == 0x102 && bLive);
+	const int32 Requests = HC::NumRequests();
+	// Another character's item: the card from its record, no appraisal.
+	TestTrue(TEXT("the card opens on another character's row"), T->ShowCardFor(Staff));
+	TSharedPtr<SPersonalUIHoverCard> Card = HC::CardOn(T->GetAnchor());
+	TestTrue(TEXT("its card: the item's name, the full card"), Card && Card->ItemGuid == 0x203 && Card->GetCard().Name == TEXT("Fire Staff") && !Card->GetCard().bSimple);
+	TestTrue(TEXT("a record's card"), HC::IsRecordCard());
+	// An item without details: the short card.
+	TestTrue(TEXT("the card opens on a stub's row"), T->ShowCardFor(Hauberk));
+	Card = HC::CardOn(T->GetAnchor());
+	TestTrue(TEXT("no details: the short card"), Card && Card->ItemGuid == 0x302 && Card->GetCard().bSimple);
+	// This character's item (the client does not know it here): its record's card.
+	TestTrue(TEXT("the card opens on this character's row"), T->ShowCardFor(Wand));
+	TestEqual(TEXT("nothing appraised"), HC::NumRequests(), Requests);
+	// The rest: half a second on a row; leaving it closes the card; a press too.
+	T->RestForTests(INDEX_NONE, false, 10.0);
+	TestFalse(TEXT("off the rows: the card closed"), HC::CardOn(T->GetAnchor()).IsValid());
+	T->RestForTests(Staff, false, 10.0);
+	T->RestForTests(Staff, false, 10.3);
+	TestFalse(TEXT("0.3 s on a row: no card yet"), HC::CardOn(T->GetAnchor()).IsValid());
+	T->RestForTests(Staff, false, 10.6);
+	TestTrue(TEXT("0.6 s: the row's card"), HC::CardOn(T->GetAnchor()) && HC::CardOn(T->GetAnchor())->ItemGuid == 0x203);
+	T->RestForTests(Hauberk, false, 10.7);
+	TestFalse(TEXT("another row: the card closes"), HC::CardOn(T->GetAnchor()).IsValid());
+	T->RestForTests(Hauberk, false, 11.3);
+	TestTrue(TEXT("its card after the rest"), HC::CardOn(T->GetAnchor()) && HC::CardOn(T->GetAnchor())->ItemGuid == 0x302);
+	T->RestForTests(Hauberk, true, 11.4);
+	TestFalse(TEXT("a press closes it"), HC::CardOn(T->GetAnchor()).IsValid());
+	// Holding Shift: the card stays when the pointer leaves the row; it closes when its row goes.
+	T->RestForTests(INDEX_NONE, false, 12.0);
+	T->RestForTests(Staff, false, 12.0);
+	T->RestForTests(Staff, false, 12.6);
+	HC::SetShift(true, true);
+	TestTrue(TEXT("Shift: held"), HC::IsHeldOn(T->GetAnchor()));
+	T->RestForTests(INDEX_NONE, false, 12.7);
+	TestTrue(TEXT("held: it stays when the pointer leaves the row"), HC::CardOn(T->GetAnchor()).IsValid());
+	TestFalse(TEXT("its row still shown: nothing closes it"), HC::CheckHeld());
+	GI::FFilter Other = F;
+	Other.Text = TEXT("Lorica");
+	GI::SetFilter(Other, TEXT("test"));
+	GI::Update();
+	TestTrue(TEXT("its row no longer shown: the held card closes"), HC::CheckHeld() && !HC::CardOn(T->GetAnchor()).IsValid());
+	HC::SetShift(true, false);
+	GI::SetFilter(F, TEXT("test"));
+	GI::Update();
+	// The option off: no cards (the cut cells' tooltips as before).
+	HC::SetOn(false, TEXT("test"));
+	TestFalse(TEXT("Hover Descriptions off: no cards"), T->ShowsCards() || T->ShowCardFor(Staff));
+	return true;
+}
+
+// Plan 57 (gvbz, 2026-12-15): a click on a row of an item this character carries also sets the Backpack's own selection (4.6), so its slot
+// shows selected on the Backpack page and in the main pack's window. Before, the click set only the client's selected object (the target
+// window followed it); the slots draw the Backpack's selection, which nothing set. A row of another character, or of an item not carried,
+// leaves the selection.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIGlobalInventoryRowSelectionTest, "ACE.Personal.UI.GlobalInventory.RowSelection",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIGlobalInventoryRowSelectionTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIGlobalInventoryWindowTests;
+	FScope Scope;
+	Scope.Load();
+	GI::FFilter F;
+	F.bWorn = true;
+	GI::SetFilter(F, TEXT("test"));
+	// The Backpack's inventory: the wand in the main pack (the diamond is not carried).
+	FPersonalUIBackpackSnapshot S;
+	S.bValid = true;
+	S.PlayerGuid = 0x50000001;
+	FPersonalUIBackpackPack& Main = S.Packs.AddDefaulted_GetRef();
+	Main.Guid = S.PlayerGuid;
+	Main.bMain = true;
+	Main.Slots = 102;
+	FPersonalUIBackpackItem Wand;
+	Wand.Guid = 0x102;
+	Main.Items.Add(Wand);
+	PersonalUIBackpack::SetSnapshotForTests(&S);
+	ON_SCOPE_EXIT { PersonalUIBackpack::Selection().Clear(); PersonalUIBackpack::SetSnapshotForTests(nullptr); };
+	PersonalUIBackpack::Selection().Clear();
+	const int32 Mine = ShownRow(TEXT("+Gvbz"), 0x102), Diamond = ShownRow(TEXT("+Gvbz"), 0x103), Theirs = ShownRow(TEXT("Run Mule A"), 0x201);
+	if (!TestTrue(TEXT("the rows"), Mine != INDEX_NONE && Diamond != INDEX_NONE && Theirs != INDEX_NONE))
+	{
+		return false;
+	}
+	GI::ClickRow(Mine);
+	TestEqual(TEXT("this character's carried item: the Backpack's selection is that item alone"), PersonalUIBackpack::Selection().Get(), TArray<int32>({0x102}));
+	TestEqual(TEXT("and the world's selection as before"), GI::SelectedInWorldForTests(), 0x102);
+	GI::ClickRow(Theirs);
+	TestEqual(TEXT("another character's row: the selection stays"), PersonalUIBackpack::Selection().Get(), TArray<int32>({0x102}));
+	GI::ClickRow(Diamond);
+	TestEqual(TEXT("an item not carried: the selection stays"), PersonalUIBackpack::Selection().Get(), TArray<int32>({0x102}));
 	return true;
 }
 

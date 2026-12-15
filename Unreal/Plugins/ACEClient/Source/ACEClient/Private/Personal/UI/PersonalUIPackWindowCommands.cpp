@@ -13,8 +13,8 @@
 #include "HAL/IConsoleManager.h"
 
 /**
- * New interface, stage D4: the test commands of the unattended runs. They do on the pack windows, the packs column and the
- * names what the mouse does there (console personal.UI.Pack; see its help).
+ * New interface, stage D4: the test commands of the unattended runs. They do on the main pack's window, the packs column and
+ * the names what the mouse does there (console personal.UI.Pack; see its help). Plan 57: no side pack windows; show and rows.
  */
 namespace PersonalUIPackWindowCommands
 {
@@ -45,8 +45,9 @@ namespace
 	}
 
 	/**
-	 * A piece from the words at Args[At]: page <n> <slot> (a slot of the nth pack's block on the page), window <n> <slot> (a slot
-	 * of the nth pack's window), column <n> (the nth pack of the packs column). Its item (the pack for the column) and its center.
+	 * A piece from the words at Args[At]: page <n> <slot> (a slot of the nth pack's block on the page), window <n> <slot> (a slot of the
+	 * main pack's window while it shows the nth pack), column <n> (the nth pack of the packs column). Its item (the pack for the column)
+	 * and its center.
 	 */
 	TOptional<FVector2D> Piece(const TArray<FString>& Args, int32& At, int32& OutItem, FString& Said)
 	{
@@ -74,9 +75,9 @@ namespace
 		OutItem = P && P->Items.IsValidIndex(Slot) ? P->Items[Slot].Guid : 0;
 		if (Word == TEXT("window"))
 		{
-			Said = FString::Printf(TEXT("slot %d of the '%s' window"), Slot + 1, *Name);
-			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(Pack);
-			return W ? Center(W->GetSlot(Slot)) : TOptional<FVector2D>();
+			Said = FString::Printf(TEXT("slot %d of '%s' in the main pack's window"), Slot + 1, *Name);
+			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::FindMain();
+			return W && W->GetShownPack() == Pack ? Center(W->GetSlot(Slot)) : TOptional<FVector2D>();
 		}
 		Said = FString::Printf(TEXT("slot %d of '%s' on the page"), Slot + 1, *Name);
 		const TSharedPtr<SPersonalUIBackpackPage> Page = FirstPage();
@@ -92,23 +93,22 @@ namespace
 	{
 		const FString Verb = Args.Num() ? Args[0].ToLower() : FString();
 		FPersonalUIDesk& Desk = PersonalUIWindows::Desk();
-		if (Verb == TEXT("window") && Args.Num() >= 2)
+		// Plan 57: show <n>: a click on the nth pack of the column (2 is the first side pack) in the main pack's window's packs row.
+		if (Verb == TEXT("show") && Args.Num() >= 2)
 		{
-			const int32 Pack = PackOfIndex(Args[1]);
-			const bool bOpen = Args.Num() >= 3 ? Args[2] != TEXT("0") : !PersonalUIPackWindows::IsOpen(Pack);
-			if (bOpen)
+			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::FindMain();
+			if (!W)
 			{
-				PersonalUIPackWindows::Open(Pack);
+				Log(TEXT("show: the main pack's window is not open"));
+				return;
 			}
-			else
-			{
-				PersonalUIPackWindows::Close(Pack, TEXT("gem"));
-			}
+			W->ClickRowPack(PackOfIndex(Args[1]));
+			Log(FString::Printf(TEXT("show: %s"), *PersonalUIPackWindows::Describe()));
 			return;
 		}
 		if (Verb == TEXT("main") && Args.Num() >= 2)
 		{
-			// Fixes after build 3 (the check screening): the main pack's window shown (1) or hidden (0); window 1 [0|1] does the same.
+			// Fixes after build 3 (the check screening): the main pack's window shown (1) or hidden (0).
 			const int32 Pack = PersonalUIBackpack::Current().PlayerGuid ? PersonalUIBackpack::Current().PlayerGuid : PackOfIndex(TEXT("1"));
 			if (!Pack)
 			{
@@ -126,27 +126,26 @@ namespace
 			Log(FString::Printf(TEXT("main pack's window %s"), Pack && PersonalUIPackWindows::IsOpen(Pack) ? TEXT("shown") : TEXT("hidden")));
 			return;
 		}
-		if (Verb == TEXT("size") && Args.Num() >= 4)
+		// Plan 57: rows <r>: the main pack's window sized to r rows by a drag of its top edge with Quick-show held.
+		if (Verb == TEXT("rows") && Args.Num() >= 2)
 		{
-			const int32 Pack = PackOfIndex(Args[1]);
-			const FString Id = PersonalUIPackWindows::IdFor(Pack);
-			const FPersonalUIBackpackPack* P = PersonalUIBackpack::Current().FindPack(Pack);
-			if (!PersonalUIPackWindows::Find(Pack) || !P)
+			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::FindMain();
+			if (!W)
 			{
-				Log(TEXT("size: no such window"));
+				Log(TEXT("rows: the main pack's window is not open"));
 				return;
 			}
-			// As a drag of the bottom right corner with Quick-show held, by whole slots.
+			const FString Id = W->GetWindowId();
 			const bool bQuick = Desk.Options.bQuickShow;
 			Desk.Options.bQuickShow = true;
-			const FIntPoint Want = PersonalUIPackWindows::StepsInsidePx(Desk.GetStep(), FIntPoint(FCString::Atoi(*Args[2]), FCString::Atoi(*Args[3])), P->Slots);
-			if (Desk.BeginDrag(Id, EPersonalUIZone::BottomRight))
+			const FIntPoint Want = PersonalUIPackWindows::MainInsidePx(Desk.GetStep(), FCString::Atoi(*Args[1]));
+			if (Desk.BeginDrag(Id, EPersonalUIZone::Top))
 			{
-				Desk.DragTo(Want - Desk.InsidePx(Id), false);
+				Desk.DragTo(FIntPoint(0, Desk.InsidePx(Id).Y - Want.Y), false);
 				Desk.EndDrag();
 			}
 			Desk.Options.bQuickShow = bQuick;
-			Log(FString::Printf(TEXT("size: %s"), *PersonalUIPackWindows::Describe()));
+			Log(FString::Printf(TEXT("rows: %s"), *PersonalUIPackWindows::Describe()));
 			return;
 		}
 		if (Verb == TEXT("place") && Args.Num() >= 4)
@@ -191,7 +190,7 @@ namespace
 		// (positive scrolls down).
 		if (Verb == TEXT("wheel") && Args.Num() >= 3)
 		{
-			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(PackOfIndex(Args[1]));
+			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::FindMain();
 			const TSharedPtr<SPersonalUIScrollBox> Box = W ? W->GetScrollBox() : nullptr;
 			if (!Box || !FSlateApplication::IsInitialized())
 			{
@@ -208,12 +207,6 @@ namespace
 			}
 			Log(FString::Printf(TEXT("wheel: %d notches at %.0f,%.0f; offset %.0f of %.0f px; scrollbar %s"), Notches, At.X, At.Y, Box->GetOffsetPx(), Box->MaxOffsetPx(),
 				Box->GetBar()->GetVisibility().IsVisible() ? TEXT("shown") : TEXT("hidden")));
-			return;
-		}
-		if (Verb == TEXT("pin") && Args.Num() >= 2)
-		{
-			const FString Id = PersonalUIPackWindows::IdFor(PackOfIndex(Args[1]));
-			PersonalUIWindows::SetPinned(Id, Args.Num() >= 3 ? Args[2] != TEXT("0") : !Desk.IsPinned(Id));
 			return;
 		}
 		if (Verb == TEXT("quickshow"))
@@ -288,7 +281,7 @@ namespace
 				Log(TEXT("menu: the packs column has no menu"));
 				return;
 			}
-			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(PackOfIndex(Args[2]));
+			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::FindMain();
 			if (W && Item && W->GetHost()->OpenMenuFor(Item, *Point) && Args.IsValidIndex(At) && Args[At].Equals(TEXT("sub"), ESearchCase::IgnoreCase))
 			{
 				if (const TSharedPtr<SPersonalUIMenu> Menu = W->GetHost()->GetMenu())
@@ -388,15 +381,9 @@ namespace
 			Log(FString::Printf(TEXT("sort: pack %d %s"), N, bStarted ? TEXT("started") : TEXT("not started (not available, or already sorted)")));
 			return;
 		}
-		// 2026-11-30: forgets the saved sizes of every pack window of this character (they open at the default size again).
-		if (Verb == TEXT("resetsizes"))
-		{
-			PersonalUIPackWindows::ResetSizes();
-			return;
-		}
 		if (Verb == TEXT("scroll") && Args.Num() >= 3)
 		{
-			if (const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::Find(PackOfIndex(Args[1])))
+			if (const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::FindMain())
 			{
 				const int32 Step = PersonalUIScale::Step();
 				W->GetScrollBox()->SetOffsetPx(float(FCString::Atoi(*Args[2]) * PersonalUISlotGrid::PitchPx(Step)));
@@ -407,14 +394,14 @@ namespace
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs Command(TEXT("personal.UI.Pack"),
-		TEXT("New interface, stage D4: pack windows and names, as the mouse does them. window <n> [0|1] (the Pack Window gem of the nth ")
-		TEXT("pack of the column; 1 is the main backpack); main 0|1 (the main pack's window hidden or shown); size <n> <cols> <rows> (a resize by whole slots, Quick-show held); place <n> <x> <y> ")
-		TEXT("(its top left, desktop pixels); move <n> <x> <y> (a drag there with Quick-show held: it snaps); wheel <n> <notches> (over its slots); pin <n> [0|1]; quickshow [0|1] (held for screenshots); drag <from> <to> (from and to: page <n> <slot>, ")
-		TEXT("window <n> <slot>, column <n>: a column's pack moves its contents); menu heading <n> or menu head <n> (a right click on the pack's name ")
-		TEXT("on the page or in its window: Rename Pack), or menu window <n> <slot> [sub] (the item's menu; sub: Move to Pack's list open); menuclose; ")
-		TEXT("rename heading|head <n> (the field there) [name|-] (Enter with the name; - clears it); ")
-		TEXT("renamecancel; tip column <n>; scroll <n> <rows>; resetsizes (forgets the saved sizes of every pack window of this character: ")
-		TEXT("they open 8 across with the rows their pack needs); ")
+		TEXT("New interface: the main pack's window, the packs column and the names, as the mouse does them. main 0|1 (the main pack's window ")
+		TEXT("hidden or shown); show <n> (a click on the nth pack of the column in its packs row: that pack shown, or the main pack again; 2 is the ")
+		TEXT("first side pack); rows <r> (sized to r rows, 3 to 13, by its top edge, Quick-show held); place 1 <x> <y> (its top left, desktop pixels); ")
+		TEXT("move 1 <x> <y> (a drag there with Quick-show held: it snaps); wheel 1 <notches> (over its slots); quickshow [0|1] (held for screenshots); ")
+		TEXT("drag <from> <to> (from and to: page <n> <slot>, window <n> <slot> (the main pack's window while it shows the nth pack), column <n>: a ")
+		TEXT("column's pack moves its contents); menu heading <n> or menu head 1 (a right click on the pack's name on the page or in the window: ")
+		TEXT("Rename Pack), or menu window <n> <slot> [sub] (the item's menu; sub: Move to Pack's list open); menuclose; rename heading|head <n> ")
+		TEXT("(the field there) [name|-] (Enter with the name; - clears it); renamecancel; tip column <n>; scroll 1 <rows>; ")
 		TEXT("sorttype <item|weight|value> (the Sort gem's chosen type); sort <pack> (sorts a pack as its Sort gem does; here 0 is the main pack, then the side ")
 		TEXT("packs in the column's order); sortplan <pack> (logs, with no move, each item's slot, name, class, rank and key values, the planned order and ")
 		TEXT("the number of moves); sortmenu <pack> (a right click on the pack's Sort gem on the page); log."),

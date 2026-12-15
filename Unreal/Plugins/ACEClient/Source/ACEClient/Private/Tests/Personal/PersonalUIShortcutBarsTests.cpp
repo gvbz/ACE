@@ -1236,7 +1236,8 @@ bool FPersonalUIShortcutBarsGridTest::RunTest(const FString& Parameters)
 		const int32 Frame = W::FramePx(Step);
 		// The pack windows, the Backpack page, the Shortcut Menu and the Auxiliary Menu read the same numbers.
 		TestEqual(At + TEXT("the Backpack page's row step is the grid's"), PersonalUIBackpack::RowStepPx(Step), Pitch);
-		const FIntPoint Pack8 = PersonalUIPackWindows::StepsInsidePx(Step, FIntPoint(8, 2), 0);
+		// Plan 57: the side packs' windows are gone; the main pack's window is the 8-slot pack window.
+		const FIntPoint Pack8 = PersonalUIPackWindows::MainInsidePx(Step, 2);
 		TestEqual(At + TEXT("an 8-slot pack window's inside"), Pack8.X, G::PadLeftPx(Step) + G::RunPx(8, Step) + G::PadRightPx(Step));
 		TestEqual(At + TEXT("an 8-slot pack window is the target window's box (350 css px at the step)"), Pack8.X, PersonalUITargetToolbar::Layout(Step).Ground.Width());
 		TestTrue(At + TEXT("the side pads: 8 css px, whole pixels, the left the smaller half"), G::PadLeftPx(Step) <= G::PadRightPx(Step) && G::PadRightPx(Step) - G::PadLeftPx(Step) <= 1
@@ -1336,7 +1337,11 @@ bool FPersonalUIShortcutBarsNamesTest::RunTest(const FString& Parameters)
 		const FIntRect Before = Desk.Rect(SB::MainId);
 		const FIntRect Space = RectOf(HeadSpace);
 		const FIntPoint ArrowIn = RectOf(Main->GetArrow(0)).Min - Before.Min;
-		TestTrue(TEXT("the empty part: from the head's left to 4 before -"), Space.Width() > 300 && Space.Max.X + 4 == RectOf(Main->GetSmallerButton()).Min.X);
+		// Plan 57: Clear Page, a fifth 24 px window button 4 before -; the empty part ends 4 before it.
+		const FIntRect Clear = RectOf(Main->GetClearPageButton());
+		TestTrue(TEXT("the empty part: from the head's left to 4 before Clear Page"), Space.Width() > 300 && Space.Max.X + 4 == Clear.Min.X);
+		TestTrue(TEXT("Clear Page: 24 px, 4 before -, on the head's row"), Clear.Width() == 24 && Clear.Height() == 24 && Clear.Max.X + 4 == RectOf(Main->GetSmallerButton()).Min.X
+			&& Clear.Min.Y == RectOf(Main->GetSmallerButton()).Min.Y);
 		TestTrue(TEXT("-, + and Pin at the right, then Close"), RectOf(Main->GetPinButton()).Max.X == Before.Max.X - 2 - 8 - 28 && RectOf(Main->GetCloseButton()).Max.X == Before.Max.X - 2 - 8);
 		Desk.Options.bQuickShow = true;
 		Scene.Paint();
@@ -2613,7 +2618,8 @@ bool FPersonalUIShortcutBarsStoneGroundTest::RunTest(const FString& Parameters)
 					}
 					if (!Piece.bPinned && Bar->GetPinButton())
 					{
-						Skip.Add(FIntRect(WinMin + L.Smaller.Min - FIntPoint(Pad, Pad), WinMin + L.Close.Max + FIntPoint(Pad, Pad)));
+						// Plan 57: from Clear Page, left of -.
+						Skip.Add(FIntRect(WinMin + L.ClearPage.Min - FIntPoint(Pad, Pad), WinMin + L.Close.Max + FIntPoint(Pad, Pad)));
 					}
 					// 2026-11-30 (gvbz: the ground does not move while pinned): the tiles from the window's box, pinned or not.
 					const PersonalUIStoneGroundCheck::FResult R = PersonalUIStoneGroundCheck::Compare(P, Box, WinMin + L.Box.Min, Skip, Under,
@@ -4056,6 +4062,114 @@ bool FPersonalUIShortcutBarsCooldownTest::RunTest(const FString& Parameters)
 
 // Stopping a macro: clearing its slot (Clear Slot, a drag out of the menu, Clear), another slot dropped onto it, a bind over it and the
 // changers over it stop it; a slot moved onto another place by a swap from it is not a clear. The press is in ShortcutBars.MacroOnSlot.
+// Plan 57 (gvbz, 2026-12-15): Clear Page. The head's fifth window button (winbtn_clear, the bin), tooltip Clear Page, hidden with the
+// head when pinned; none on the Auxiliary Menu. It asks first (Clear All Shortcut Slots?, Clear Page and Cancel; Escape answers
+// Cancel); Cancel changes nothing; Clear Page empties every slot of the page shown, all four rows, every kind, through Clear Slot's code
+// (a running macro of the page stopped first), and no other page; not available while the page shown is empty.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsClearPageTest, "ACE.Personal.UI.ShortcutBars.ClearPage",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIShortcutBarsClearPageTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIShortcutBarsTests;
+	using namespace PersonalUIShortcuts;
+	FBarsFixture F(TEXT("PersonalUIShortcutBarsClearPage"));
+	SB::SetMacroClockForTests(100.0);
+	FPersonalUIConfirmForm Asked;
+	TFunction<void(const FString&)> Answer;
+	int32 Asks = 0;
+	SB::SetAskForTests([&Asked, &Answer, &Asks](const FPersonalUIConfirmForm& Form, TFunction<void(const FString&)> OnAnswer)
+	{
+		Asked = Form;
+		Answer = OnAnswer;
+		++Asks;
+		return true;
+	});
+	ON_SCOPE_EXIT { SB::SetMacroClockForTests({}); SB::SetAskForTests(nullptr); };
+	SB::SetRows(1);
+	SB::SetPage(0, TEXT("test"));
+	TestTrue(TEXT("an empty page: Clear Page not available, nothing asked"), SB::IsPageEmpty() && !SB::AskClearPage(TEXT("test")) && Asks == 0);
+	// Every kind, in rows shown and rows not shown; a macro running; another page with a slot.
+	const int32 MacroPlace = PlaceOf(0, 3);
+	SB::Bind(PlaceOf(0, 0), FSlot::MakeSelf(), TEXT("test"));
+	SB::Bind(PlaceOf(0, 1), FSlot::MakeAttack(false, HeightLow), TEXT("test"));
+	SB::Bind(MacroPlace, FSlot::MakeMacro(TEXT("Test"), MainPackIcon, TEXT("/wait 60000\n/say done"), 0), TEXT("test"));
+	SB::Bind(PlaceOf(2, 5), FSlot::MakeSelf(), TEXT("test"));
+	SB::Bind(PlaceOf(3, 11), FSlot::MakeAttack(true, HeightHigh), TEXT("test"));
+	SB::Bind(PlaceOf(0, 7), FSlot::MakeSelf(), TEXT("test"), 4);
+	TestTrue(TEXT("the macro runs"), SB::Use(MacroPlace, TEXT("test")) && SB::IsMacroRunning());
+	TestFalse(TEXT("a page with slots"), SB::IsPageEmpty());
+	TestTrue(TEXT("Clear Page asks"), SB::AskClearPage(TEXT("test")) && Asks == 1);
+	TestEqual(TEXT("the question's text"), Asked.Text, FString(TEXT("Clear All Shortcut Slots?")));
+	TestTrue(TEXT("Clear Page at the left, Cancel at the right; Escape answers Cancel"), Asked.ShownButtons() == TArray<FString>({TEXT("Clear Page"), TEXT("Cancel")}) && Asked.Cancel == TEXT("Cancel"));
+	const FBook Before = SB::Book();
+	if (Answer)
+	{
+		Answer(TEXT("Cancel"));
+	}
+	TestTrue(TEXT("Cancel: nothing changed, the macro still runs"), SB::Book().Shown(PlaceOf(0, 0)) == Before.Shown(PlaceOf(0, 0)) && !SB::IsPageEmpty() && SB::IsMacroRunning());
+	SB::AskClearPage(TEXT("test"));
+	if (Answer)
+	{
+		Answer(TEXT("Clear Page"));
+	}
+	TestTrue(TEXT("Clear Page: every slot of the page empty, the rows not shown too"), SB::IsPageEmpty() && SB::Book().Shown(PlaceOf(2, 5)).IsEmpty() && SB::Book().Shown(PlaceOf(3, 11)).IsEmpty());
+	TestFalse(TEXT("the page's macro stopped"), SB::IsMacroRunning());
+	TestFalse(TEXT("another page untouched"), SB::Book().At(4, PlaceOf(0, 7)).IsEmpty());
+	TestFalse(TEXT("an empty page: nothing asked"), SB::AskClearPage(TEXT("test")));
+	// An answer that comes after the page changed clears nothing.
+	SB::Bind(PlaceOf(0, 0), FSlot::MakeSelf(), TEXT("test"));
+	SB::AskClearPage(TEXT("test"));
+	SB::SetPage(4, TEXT("test"));
+	if (Answer)
+	{
+		Answer(TEXT("Clear Page"));
+	}
+	TestTrue(TEXT("the page changed before the answer: nothing cleared"), !SB::Book().At(4, PlaceOf(0, 7)).IsEmpty() && !SB::Book().At(0, PlaceOf(0, 0)).IsEmpty());
+	SB::SetPage(0, TEXT("test"));
+
+	// The head's button.
+	if (FSlateApplication::IsInitialized())
+	{
+		PersonalUIScale::SetTestStep(100);
+		FPersonalUIDesk& Desk = PersonalUIWindows::Desk();
+		Desk.SetScreen(FIntPoint(1600, 900), 100);
+		SB::SyncWindowsForTests();
+		FHitScene Scene(DeskRoot(), FIntPoint(1600, 900));
+		Scene.Paint();
+		const TSharedPtr<SPersonalUIShortcutBar> Main = BarOf(SB::MainId), Aux = BarOf(SB::AuxId);
+		if (TestTrue(TEXT("both menus"), Main && Aux))
+		{
+			const TSharedPtr<SPersonalUIShortcutHeadButton> B = Main->GetClearPageButton();
+			TestTrue(TEXT("the Shortcut Menu's head has Clear Page; the Auxiliary Menu none"), B.IsValid() && !Aux->GetClearPageButton().IsValid());
+			if (B)
+			{
+				TestEqual(TEXT("its label"), B->GetLabel(), FString(TEXT("Clear Page")));
+				TestEqual(TEXT("the bin's face"), B->GetPiece(), FName(TEXT("winbtn_clear")));
+				TestTrue(TEXT("available on a page with slots"), B->CanAct());
+				B->ShowTipForTests();
+				TestEqual(TEXT("the tooltip"), Main->GetOpenTipTitle(), FString(TEXT("Clear Page")));
+				Main->CloseTip();
+				const int32 Before2 = Asks;
+				Scene.Click(Middle(RectOf(B)));
+				TestEqual(TEXT("a click asks"), Asks, Before2 + 1);
+				SB::Clear(PlaceOf(0, 0), TEXT("test"));
+				Scene.Paint();
+				TestTrue(TEXT("an empty page: not available, the disabled face"), !B->CanAct() && B->GetPiece() == FName(TEXT("winbtn_clear_disabled")));
+				Scene.Click(Middle(RectOf(B)));
+				TestEqual(TEXT("a click on it asks nothing"), Asks, Before2 + 1);
+				// Pinned: hidden with the head.
+				PersonalUIWindows::SetPinned(SB::MainId, true);
+				Desk.Options.bQuickShow = false;
+				PersonalUIWindows::SetQuickShowForTests(false);
+				Scene.Paint();
+				TestFalse(TEXT("pinned: hidden with the head"), B->GetVisibility().IsVisible());
+				PersonalUIWindows::SetPinned(SB::MainId, false);
+			}
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsMacroClearTest, "ACE.Personal.UI.ShortcutBars.MacroClear",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIShortcutBarsMacroClearTest::RunTest(const FString& Parameters)

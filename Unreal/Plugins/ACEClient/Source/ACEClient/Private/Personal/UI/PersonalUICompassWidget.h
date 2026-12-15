@@ -158,6 +158,11 @@ public:
 	/** Enter with this text: true when it was taken (the destination is set and the input closed). */
 	bool SubmitInput(const FString& Text);
 	/**
+	 * Plan 57: a click on Enter Coordinates. With the input open (or open when the gem was pressed: the press takes the keyboard from
+	 * it): the input closes and the destination is cleared, by the Map page's clear gem's code. With it closed: it opens.
+	 */
+	void EnterGemClicked();
+	/**
 	 * The pointer for the marks' tooltip: on the piece at this point (pixels from the widget's top left), or not on it (unset). Tick
 	 * gives it from Slate; tests give their own. Then the mark under it is looked for, if the pointer is over the round map and it
 	 * or a mark moved; the tooltip opens and closes by it.
@@ -258,6 +263,8 @@ private:
 	bool bInputOpen = false;
 	bool bRefocus = false;
 	bool bInputFocused = false;
+	/** Plan 57: the input was open when Enter Coordinates was pressed (the press took the keyboard and closed it). */
+	bool bOpenAtGemPress = false;
 
 	// The press.
 	bool bPressed = false;

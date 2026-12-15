@@ -37,6 +37,8 @@ enum class EPersonalUIResize : uint8
 	LeftRight,
 	/** Stage F: the top and bottom edges only (the vertical vitals bars). */
 	TopBottom,
+	/** Plan 57: the top edge only; the bottom edge stays (the main pack's window, lined up with the target window). */
+	Top,
 };
 
 /** What a press at a point of a window does. */
@@ -201,7 +203,9 @@ struct FPersonalUIWindowSpec
 	bool ResizesY() const { return Resize != EPersonalUIResize::None && Resize != EPersonalUIResize::LeftRight && CanResizeNow(); }
 	/** The left (top) edge resizes too: every edge, or stage F's two-edge kinds. */
 	bool ResizesLeft() const { return (Resize == EPersonalUIResize::All || Resize == EPersonalUIResize::LeftRight) && CanResizeNow(); }
-	bool ResizesTop() const { return (Resize == EPersonalUIResize::All || Resize == EPersonalUIResize::TopBottom) && CanResizeNow(); }
+	bool ResizesTop() const { return (Resize == EPersonalUIResize::All || Resize == EPersonalUIResize::TopBottom || Resize == EPersonalUIResize::Top) && CanResizeNow(); }
+	/** The bottom edge sizes: the height changes (ResizesY), and not by the top edge alone (plan 57). */
+	bool ResizesBottom() const { return ResizesY() && Resize != EPersonalUIResize::Top; }
 };
 
 /** What is saved per window (step and screen independent). */

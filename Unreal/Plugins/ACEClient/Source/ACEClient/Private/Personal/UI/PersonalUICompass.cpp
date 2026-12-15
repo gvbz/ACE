@@ -843,7 +843,7 @@ namespace
 {
 	// For test runs and measurements: the Compass's states from the console.
 	FAutoConsoleCommand CompassCommand(TEXT("personal.UI.Compass"),
-		TEXT("New interface, the Compass: show <0|1>, rotate <0|1>, zoom <meters across>, size <ring css px>, marks (where the drawn marks are), crosses (where the red x's are), where plate (the coordinates plate's middle), describe."),
+		TEXT("New interface, the Compass: show <0|1>, rotate <0|1>, zoom <meters across>, size <ring css px>, marks (where the drawn marks are), crosses (where the red x's are), where plate (the coordinates plate's middle), where enter (the Enter Coordinates gem's middle), describe."),
 		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
 		{
 			const FString Verb = Args.Num() > 0 ? Args[0].ToLower() : FString(TEXT("describe"));
@@ -890,6 +890,18 @@ namespace
 					const FIntRect& R = Piece->GetLayout().Plate[0];
 					const FIntPoint At = PersonalUIWindows::Desk().Rect(WindowId).Min + (R.Min + R.Max) / 2;
 					UE_LOG(LogTemp, Display, TEXT("PersonalTestRun: compass plate at %d %d '%s'"), At.X, At.Y, *Piece->PlateText(0));
+				}
+			}
+			else if (Verb == TEXT("where") && Args.Num() > 1 && Args[1].ToLower() == TEXT("enter"))
+			{
+				// Plan 57 (a client run): the Enter Coordinates gem's middle on the desk, for a real click.
+				const TSharedPtr<SPersonalUIFrameWindow> Window = PersonalUIWindows::Find(WindowId);
+				const TSharedPtr<SPersonalUICompass> Piece = Window ? SPersonalUICompass::FindIn(Window->GetContent()) : nullptr;
+				if (Piece)
+				{
+					const FIntRect& R = Piece->GetLayout().EnterGem;
+					const FIntPoint At = PersonalUIWindows::Desk().Rect(WindowId).Min + (R.Min + R.Max) / 2;
+					UE_LOG(LogTemp, Display, TEXT("PersonalTestRun: compass enter at %d %d, input %s"), At.X, At.Y, Piece->IsInputOpen() ? TEXT("open") : TEXT("closed"));
 				}
 			}
 			else if (Verb == TEXT("marks"))

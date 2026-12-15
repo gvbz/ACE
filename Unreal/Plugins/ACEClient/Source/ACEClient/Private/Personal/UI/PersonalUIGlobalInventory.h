@@ -74,6 +74,13 @@ namespace PersonalUIGlobalInventory
 	void ClickRow(int32 ShownIndex);
 	/** The selected row (its character, storage and id), or none. */
 	bool IsSelected(const FRow& Row);
+	/**
+	 * Plan 57: the item database's record of a shown row, for its hover card: the logged-in character's from the store in memory, another
+	 * character's from its file as last read. bLive: the logged-in character's item outside a storage (the client may know it).
+	 */
+	bool RecordOf(int32 ShownIndex, PersonalUIItemDb::FItem& Out, bool& bLive);
+	/** A row of this character, storage and id is shown now. */
+	bool IsShown(const FString& Character, const FString& Storage, int32 Guid);
 	/** Export JSON: the shown rows to Saved/Personal/Inventory/Export/<server> <time>.json; the file's path, or empty. */
 	FString ExportShown(const TCHAR* Why);
 
