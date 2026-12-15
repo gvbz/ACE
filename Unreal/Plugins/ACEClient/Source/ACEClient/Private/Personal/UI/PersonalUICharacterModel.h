@@ -132,6 +132,8 @@ struct FPersonalUICharacterSnapshot
 	static uint64 FindStatCalls();
 	/** The display title's name, or empty. */
 	FString DisplayTitleName() const;
+	/** A title's name from Titles, or the unknown-title name. */
+	FString TitleName(int32 TitleId) const;
 	bool operator==(const FPersonalUICharacterSnapshot& Other) const = default;
 };
 
@@ -206,8 +208,8 @@ namespace PersonalUICharacterModel
 	void ReadInformation(const FACEPlayerVitals& V, const FSource& Source, FPersonalUICharacterSnapshot& Out);
 	/** Costs of one stat from the source (NextCost, TenCost, TenPoints, MaxSpend, bAtMax). */
 	void FillCosts(FPersonalUICharacterStat& Stat, int32 AdvancementClass, const FSource& Source);
-	/** Title names: the client's own table (generated from ACE's CharacterTitle names). */
-	FString TitleNameFromClient(int32 TitleId);
+	/** A title with no name from the source, as the client's Titles panel shows it (v180: names come from the DAT). */
+	FString UnknownTitleName(int32 TitleId);
 	/** The attribute's and vital's game icons (the retail panel's DAT ids). */
 	int32 AttributeIcon(int32 AttributeId);
 	int32 VitalIcon(int32 VitalId);

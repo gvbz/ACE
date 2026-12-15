@@ -193,6 +193,16 @@ namespace
 		Source.DisplayTitle = C->GetDisplayTitleId();
 		Source.TitleIds = C->GetCharacterTitleIds();
 		Source.bBurdenKnown = C->TryGetPlayerEncumbrance(Source.Burden);
+		if (UACEUIResourceResolver* R = C->GetUIResourceResolver())
+		{
+			// The retail title names from the DAT (his Titles panel since v180).
+			TWeakObjectPtr<UACEUIResourceResolver> WR(R);
+			Source.TitleName = [WR](int32 Id)
+			{
+				const FString Name = WR.IsValid() ? WR->ResolveCharacterTitleName(uint32(Id)) : FString();
+				return Name.IsEmpty() ? PersonalUICharacterModel::UnknownTitleName(Id) : Name;
+			};
+		}
 		if (UACEDatSubsystem* D = Dat())
 		{
 			TWeakObjectPtr<UACEDatSubsystem> W(D);
@@ -528,7 +538,7 @@ bool SetDisplayTitle(int32 TitleId, const TCHAR* Source)
 	FSent Sent;
 	Sent.What = TEXT("SetTitle");
 	Sent.Id = TitleId;
-	Log(FString::Printf(TEXT("set display title (%s): SetTitle %d '%s' (was %d '%s')"), Source, TitleId, *PersonalUICharacterModel::TitleNameFromClient(TitleId),
+	Log(FString::Printf(TEXT("set display title (%s): SetTitle %d '%s' (was %d '%s')"), Source, TitleId, *S.Snapshot.TitleName(TitleId),
 		S.Snapshot.DisplayTitle, *S.Snapshot.DisplayTitleName()));
 	MarkPending(Key);
 	Send(Sent);

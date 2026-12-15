@@ -83,7 +83,7 @@ namespace PersonalUIChatFiltersData
 			// Attacks on Your Target
 			F(TEXT("dmg_target"), TEXT("Damage"), 1, {Rule(22, TEXT(" for "))}),
 			F(TEXT("resisted"), TEXT("Your Spell Resisted"), 1, {Rule(Any, TEXT(" resists your spell"))}),
-			F(TEXT("evaded_you"), TEXT("Your Attack Evaded"), 1, {Rule(22, TEXT(" evaded your attack!"))}),
+			F(TEXT("evaded_you"), TEXT("Your Attack Evaded"), 1, {Rule(22, TEXT(" evaded your attack"))}),
 			F(TEXT("deaths"), TEXT("Death Messages"), 1, {Deaths()}),
 			// Misc
 			F(TEXT("all_casts"), TEXT("All Casts"), 2, {Rule(7, TEXT(" cast"))}),

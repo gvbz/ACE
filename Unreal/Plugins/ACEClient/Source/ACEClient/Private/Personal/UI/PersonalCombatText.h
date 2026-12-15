@@ -92,7 +92,7 @@ namespace PersonalCombatText
 		Dot,
 		/** The chat line of the player's melee or missile hit (the client writes it from the hit's data). */
 		PhysicalHit,
-		/** <Name> evaded your attack! */
+		/** <Name> evaded your attack. (! before v181) */
 		Evade,
 		/** A monster hit the player: melee or missile (the client's line), a spell, damage over time. */
 		PlayerDamage,

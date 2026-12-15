@@ -5,6 +5,7 @@
 #include "Personal/UI/PersonalUIConfirm.h"
 #include "Personal/UI/PersonalUIWidgets.h"
 #include "ACEClientSubsystem.h"
+#include "ACEEquipmentRules.h"
 #include "ACEInputBindings.h"
 #include "ACEPlayerController.h"
 #include "ACESession.h"
@@ -462,7 +463,7 @@ int64 FPersonalNewInterface::WieldLocation(const UACEUIGameplayBinder* Binder, i
 	{
 		return 0;
 	}
-	return Binder->ResolveWieldLocation(Item, PreferredMask);
+	return ACEEquipmentRules::ResolveWieldLocation(*Binder->Client, Item, PreferredMask);
 }
 
 int32 FPersonalNewInterface::UpperWornItem(const UACEUIGameplayBinder* Binder, int64 Mask)

@@ -2,13 +2,6 @@
 #include "ACETypes.h"
 #include <ctime>
 
-// The client's title names (a static table generated from ACE's CharacterTitle names), in an own namespace so the unity build
-// never sees it twice in one place.
-namespace PersonalUICharacterTitleTable
-{
-#include "Protocol/ACECharacterTitleNames.inl"
-}
-
 FString FPersonalUICharacterStat::Key() const
 {
 	const TCHAR* Prefix = Kind == EPersonalUIStatKind::Attribute ? TEXT("attribute") : Kind == EPersonalUIStatKind::Vital ? TEXT("vital") : TEXT("skill");
@@ -61,14 +54,19 @@ const FPersonalUICharacterStat* FPersonalUICharacterSnapshot::FindStat(const FSt
 
 FString FPersonalUICharacterSnapshot::DisplayTitleName() const
 {
+	return DisplayTitle != 0 ? TitleName(DisplayTitle) : FString();
+}
+
+FString FPersonalUICharacterSnapshot::TitleName(int32 TitleId) const
+{
 	for (const FPersonalUICharacterTitle& T : Titles)
 	{
-		if (T.Id == DisplayTitle)
+		if (T.Id == TitleId)
 		{
 			return T.Name;
 		}
 	}
-	return DisplayTitle != 0 ? PersonalUICharacterModel::TitleNameFromClient(DisplayTitle) : FString();
+	return PersonalUICharacterModel::UnknownTitleName(TitleId);
 }
 
 namespace PersonalUICharacterModel
@@ -247,9 +245,9 @@ FString TimePlayed(int64 Seconds)
 	return Parts.Num() ? FString::Join(Parts, TEXT(" ")) : FString(TEXT("0 Seconds"));
 }
 
-FString TitleNameFromClient(int32 TitleId)
+FString UnknownTitleName(int32 TitleId)
 {
-	return TitleId > 0 ? FString(PersonalUICharacterTitleTable::GetCharacterTitleName(uint32(TitleId))) : FString();
+	return TitleId > 0 ? FString::Printf(TEXT("Unknown title (%u)"), uint32(TitleId)) : FString();
 }
 
 int32 AttributeIcon(int32 AttributeId)
@@ -358,7 +356,7 @@ void Read(const FACEPlayerVitals& V, const FSource& Source, FPersonalUICharacter
 	{
 		if (Id > 0)
 		{
-			Out.Titles.Add({Id, Source.TitleName ? Source.TitleName(Id) : TitleNameFromClient(Id)});
+			Out.Titles.Add({Id, Source.TitleName ? Source.TitleName(Id) : UnknownTitleName(Id)});
 		}
 	}
 	Out.Titles.Sort([](const FPersonalUICharacterTitle& A, const FPersonalUICharacterTitle& B) { return A.Name < B.Name || (A.Name == B.Name && A.Id < B.Id); });

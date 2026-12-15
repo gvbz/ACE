@@ -530,7 +530,7 @@ namespace PersonalCombatTextData
 	}
 	const FRegexPattern& EvadePattern()
 	{
-		static const FRegexPattern P(TEXT("^(.+) evaded your attack!$"));
+		static const FRegexPattern P(TEXT("^(.+) evaded your attack[.!]$")); // the client's line ends with a period since v181 (retail)
 		return P;
 	}
 	const FRegexPattern& PlayerPhysicalPattern()
