@@ -297,7 +297,7 @@ private:
 class SPersonalUIListRow : public SPersonalUIPressable
 {
 public:
-	SLATE_BEGIN_ARGS(SPersonalUIListRow) : _WidthCss(0), _bSelected(false), _IconCss(0), _bAvailable(true) {}
+	SLATE_BEGIN_ARGS(SPersonalUIListRow) : _WidthCss(0), _bSelected(false), _IconCss(0), _bAvailable(true), _LeadCss(0) {}
 		SLATE_ARGUMENT(FText, Text)
 		SLATE_ARGUMENT(FText, EndText)
 		/** Automation build B: the end text's ink (unset: ink-muted); the Casting Items' Default in green. */
@@ -314,6 +314,8 @@ public:
 		/** Stage E2: an icon before the text (IconCss square, space-3 before the text), centered on the row as the text; 0: none. */
 		SLATE_ARGUMENT(int32, IconCss)
 		SLATE_ATTRIBUTE(const FSlateBrush*, Icon)
+		/** Plan 55 (the Nearby tab): css px left free before the icon and the text (a group's triangle); 0: none. */
+		SLATE_ARGUMENT(int32, LeadCss)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);

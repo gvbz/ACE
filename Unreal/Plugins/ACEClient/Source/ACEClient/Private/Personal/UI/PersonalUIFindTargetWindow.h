@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Personal/UI/PersonalUILists.h"
+#include "Personal/UI/PersonalUINearby.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
 #include "Widgets/SCompoundWidget.h"
 
@@ -42,14 +43,16 @@ namespace PersonalUIFindTargetWindow
 	inline constexpr float InsideWidthCss = 452.f;
 	inline constexpr float InsideHeightCss = 468.f;
 	inline constexpr float TabRowCss = 36.f;
+	/** Plan 55: Nearby first, and the tab shown whenever the window opens. */
 	enum class ETab : uint8
 	{
+		Nearby,
 		Detected,
 		WatchList,
 		Options,
 	};
-	inline constexpr int32 NumTabs = 3;
-	/** "Detected", "Watch List", "Options". */
+	inline constexpr int32 NumTabs = 4;
+	/** "Nearby", "Detected", "Watch List", "Options". */
 	const TCHAR* TabName(ETab Tab);
 
 	bool IsOpen();
@@ -93,6 +96,53 @@ private:
 	bool bRightDown = false;
 };
 
+/**
+ * Plan 55: a Nearby row. A group row has a gold triangle before its icon (down: open, right: closed), drawn in code; a press and release
+ * on the triangle's place, or a double click on a group row, opens or closes the group (OnToggle) and selects nothing. Any other release
+ * over the row acts as a list row's (OnClicked).
+ */
+class SPersonalUINearbyRow : public SPersonalUIListRow
+{
+public:
+	SLATE_BEGIN_ARGS(SPersonalUINearbyRow) : _IconCss(0), _LeadCss(0), _bSelected(false), _bGroup(false), _bOpen(false) {}
+		SLATE_ARGUMENT(FText, Text)
+		SLATE_ATTRIBUTE(FText, EndTextLive)
+		SLATE_ARGUMENT(TOptional<FLinearColor>, EndInk)
+		SLATE_ARGUMENT(int32, IconCss)
+		SLATE_ARGUMENT(const FSlateBrush*, Icon)
+		SLATE_ARGUMENT(int32, LeadCss)
+		SLATE_ATTRIBUTE(bool, bSelected)
+		SLATE_ARGUMENT(bool, bGroup)
+		SLATE_ARGUMENT(bool, bOpen)
+		SLATE_EVENT(FSimpleDelegate, OnClicked)
+		SLATE_EVENT(FSimpleDelegate, OnToggle)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	bool IsGroup() const { return bGroup; }
+	bool IsOpen() const { return bOpen; }
+	/** A press is held on it (the list waits with a new build). */
+	bool IsBusy() const { return bTriangleDown || GetPress().IsHeld(); }
+	/** The triangle's place in the row, pixels from its top left (empty for an object row). */
+	FIntRect TrianglePx() const;
+	/** The place a press opens or closes the group in (the triangle and the space around it). */
+	FIntRect TriangleHitPx() const;
+	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual FReply OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual FReply OnMouseButtonDoubleClick(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+
+private:
+	bool OnTriangle(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) const;
+	FSimpleDelegate OnToggle;
+	bool bGroup = false;
+	bool bOpen = false;
+	bool bTriangleDown = false;
+	int32 LeadPx = 0;
+	int32 Step = 100;
+};
+
 class SPersonalUIFindTargetWindow : public SCompoundWidget
 {
 public:
@@ -125,6 +175,31 @@ public:
 	int32 DetectedBuilds() const { return DetectedBuildCount; }
 	/** The rows' texts as shown: "Drudge Skulker 38 m". */
 	TArray<FString> DetectedTexts() const;
+
+	// --- Nearby (plan 55) ---
+	/** A build of the objects now (as each second), and the rows from it. */
+	void BuildNearbyNow(const TCHAR* Why);
+	/** The rows as shown and their widgets. */
+	const TArray<PersonalUINearby::FRow>& GetNearbyRows() const { return NearbyShown; }
+	const TArray<TSharedPtr<SPersonalUINearbyRow>>& GetNearbyWidgets() const { return NearbyWidgets; }
+	/** A click on a row: its object (a group: its nearest member) selected and set as the destination. */
+	void ClickNearbyRow(int32 Index);
+	/** The triangle's click, or a double click on a group row: the group opens or closes. */
+	void ToggleNearbyGroup(int32 Index);
+	void SetNearbyFilter(const FString& Text);
+	const FString& GetNearbyFilter() const { return NearbyFilter; }
+	void SetNearbySort(int32 Sort);
+	void SetNearbyExpand(bool bOn);
+	void SetNearbyShow(int32 Which, bool bOn);
+	const TSet<FString>& GetNearbyOpen() const { return NearbyOpen; }
+	int32 GetNearbySelected() const { return NearbySelectedGuid; }
+	/** "v Drudge Skulker (3) 38 m", "  Drudge Skulker 38 m", "> Players (2) 14 m". */
+	TArray<FString> NearbyTexts() const;
+	/** Times the rows' widgets were made (tests: not when nothing shown changed). */
+	int32 NearbyWidgetBuilds() const { return NearbyWidgetBuildCount; }
+	TSharedPtr<SPersonalUIScrollBox> GetNearbyBox() const { return NearbyBox; }
+	TSharedPtr<SPersonalUISelect> GetNearbySelect() const { return NearbySelect; }
+	TSharedPtr<SPersonalUITextInput> GetNearbyFilterInput() const { return NearbyFilterInput; }
 
 	// --- Watch List ---
 	const TArray<TSharedPtr<SPersonalUIFindTargetRow>>& GetWatchRows() const { return WatchRows; }
@@ -165,12 +240,15 @@ private:
 	void Build();
 	void BuildDetectedRows();
 	void BuildWatchRows();
+	/** The rows from the last build's objects; their widgets made again only when what they show changed. */
+	void RefreshNearby();
+	void BuildNearbyWidgets();
 	void Place(const TSharedPtr<SPersonalUIPxCanvas>& On, const FString& Name, const TSharedRef<SWidget>& Widget, const FIntRect& R);
 	FIntRect RectCss(float X, float Y, float W, float H) const;
 	TSharedRef<SPersonalUIButton> AddButton(const TSharedPtr<SPersonalUIPxCanvas>& On, const FString& Text, const FIntRect& R, TFunction<bool()> Enabled, TFunction<void()> Do);
 
 	int32 Step = 100;
-	PersonalUIFindTargetWindow::ETab Tab = PersonalUIFindTargetWindow::ETab::Detected;
+	PersonalUIFindTargetWindow::ETab Tab = PersonalUIFindTargetWindow::ETab::Nearby;
 	TSharedPtr<SPersonalUIWindow> Window;
 	TSharedPtr<SPersonalUIPxCanvas> Body;
 	TSharedPtr<SPersonalUIPxCanvas> Pages[PersonalUIFindTargetWindow::NumTabs];
@@ -195,6 +273,24 @@ private:
 	int32 DetectedSerialShown = -1;
 	FString FilterShown;
 	int32 DetectedBuildCount = 0;
+	// Nearby.
+	TSharedPtr<SPersonalUITextInput> NearbyFilterInput;
+	TSharedPtr<SPersonalUISelect> NearbySelect;
+	TSharedPtr<SPersonalUIScrollBox> NearbyBox;
+	TSharedPtr<SPersonalUIPxCanvas> NearbyCanvas;
+	TArray<PersonalUINearby::FRow> NearbyRows;
+	/** The rows the widgets show (NearbyRows waits while a press is held). */
+	TArray<PersonalUINearby::FRow> NearbyShown;
+	TArray<TSharedPtr<SPersonalUINearbyRow>> NearbyWidgets;
+	TArray<double> NearbyMeters;
+	FString NearbyShownKey;
+	FString NearbyFilter;
+	TSet<FString> NearbyOpen;
+	int32 NearbySelectedGuid = 0;
+	/** The selected row is a group row (its key), or empty. */
+	FString NearbySelectedGroup;
+	bool bNearbyPending = false;
+	int32 NearbyWidgetBuildCount = 0;
 	// Watch List.
 	TSharedPtr<SPersonalUITextInput> NameInput;
 	TSharedPtr<SPersonalUIScrollBox> WatchBox;

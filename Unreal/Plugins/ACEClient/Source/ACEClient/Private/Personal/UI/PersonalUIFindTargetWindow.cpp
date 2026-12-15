@@ -4,6 +4,8 @@
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/IConsoleManager.h"
 #include "Personal/UI/PersonalNewInterface.h"
+#include "Personal/UI/PersonalUIBackpack.h"
+#include "Personal/UI/PersonalUIBackpackModel.h"
 #include "Personal/UI/PersonalUIBackpackPage.h"
 #include "Personal/UI/PersonalUIControls.h"
 #include "Personal/UI/PersonalUIChat.h"
@@ -19,6 +21,7 @@
 #include "Personal/UI/PersonalUIFindTarget.h"
 #include "Personal/UI/PersonalUIFindTargetAlerts.h"
 #include "Personal/UI/PersonalUIFeatures.h"
+#include "Personal/UI/PersonalUIMapDestination.h"
 #include "Personal/UI/PersonalUIMenus.h"
 #include "Personal/UI/PersonalUIScale.h"
 #include "Personal/UI/PersonalUISizes.h"
@@ -70,6 +73,28 @@ namespace PersonalUIFindTargetWindowData
 	inline constexpr float SelectW = 188.f;
 	/** The window's Close in the tab row, as the macro window's. */
 
+	/**
+	 * Plan 55, the Nearby page (Nearby_Tab_Sheet.png at 100%): Filter by Name as on Detected; the sort list under it (12 apart) with Expand
+	 * All at its right; the three kind boxes; the list to the page's bottom. The boxes' columns as the mock-up places them.
+	 */
+	inline constexpr float SortY = FirstY + 32.f + 10.f;
+	inline constexpr float BoxesY = SortY + 32.f + 10.f;
+	inline constexpr float NearbyListY = BoxesY + 22.f + 12.f;
+	inline constexpr float ExpandX = Left + 232.f;
+	inline constexpr float BoxX[3] = {Left, Left + 130.f, Left + 270.f};
+	/** The rows' icon (24), and the space a group's triangle takes before it. */
+	inline constexpr int32 NearbyIconCss = 24;
+	inline constexpr int32 NearbyLeadCss = 18;
+	/** The triangle: 10 by 7 css px pointing down, 7 by 10 pointing right. */
+	inline constexpr float TriangleLong = 10.f;
+	inline constexpr float TriangleShort = 7.f;
+	/** The palette's gold (gold-400). */
+	FLinearColor TriangleGold()
+	{
+		return FLinearColor::FromSRGBColor(FColor(0xCA, 0xB0, 0x6D));
+	}
+	const TCHAR* const BoxNames[3] = {TEXT("Players"), TEXT("Monsters"), TEXT("Other")};
+
 	const TCHAR* const ChooseSoundButton = TEXT("Choose Sound...");
 	const TCHAR* const UseDefaultButton = TEXT("Use Default");
 	const TCHAR* const TestButton = TEXT("Test");
@@ -77,7 +102,7 @@ namespace PersonalUIFindTargetWindowData
 	struct FWindowState
 	{
 		TSharedPtr<SPersonalUIFindTargetWindow> Content;
-		ETab Tab = ETab::Detected;
+		ETab Tab = ETab::Nearby;
 		bool bClosingOwn = false;
 	};
 
@@ -145,6 +170,150 @@ FReply SPersonalUIFindTargetRow::OnMouseButtonUp(const FGeometry& MyGeometry, co
 		return FReply::Handled().ReleaseMouseCapture();
 	}
 	return SPersonalUIListRow::OnMouseButtonUp(MyGeometry, MouseEvent);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// A Nearby row (plan 55)
+
+void SPersonalUINearbyRow::Construct(const FArguments& InArgs)
+{
+	bGroup = InArgs._bGroup;
+	bOpen = InArgs._bOpen;
+	OnToggle = InArgs._OnToggle;
+	Step = PersonalUIScale::Step();
+	LeadPx = InArgs._LeadCss > 0 ? PersonalUISizes::CssPx(float(InArgs._LeadCss), Step) : 0;
+	SPersonalUIListRow::FArguments Row;
+	Row._Text = InArgs._Text;
+	Row._EndText = FText::FromString(TEXT("0 m"));
+	Row._EndTextLive = InArgs._EndTextLive;
+	Row._EndInk = InArgs._EndInk;
+	Row._IconCss = InArgs._IconCss;
+	Row._Icon = InArgs._Icon;
+	Row._LeadCss = InArgs._LeadCss;
+	Row._bSelected = InArgs._bSelected;
+	Row._OnClicked = InArgs._OnClicked;
+	SPersonalUIListRow::Construct(Row);
+}
+
+FIntRect SPersonalUINearbyRow::TrianglePx() const
+{
+	using namespace PersonalUIFindTargetWindowData;
+	if (!bGroup)
+	{
+		return FIntRect();
+	}
+	// In the lead space after the row's padding, centered on the row's content box as the icon is.
+	const int32 Pad = PersonalUISizes::Px(PersonalUISizes::ESize::Space3, Step);
+	const int32 H = PersonalUISizes::Px(PersonalUISizes::ESize::ListRowHeight, Step);
+	const float W = bOpen ? TriangleLong : TriangleShort, Tall = bOpen ? TriangleShort : TriangleLong;
+	const int32 WPx = PersonalUISizes::CssPx(W, Step), HPx = PersonalUISizes::CssPx(Tall, Step);
+	const int32 Middle = PersonalUISizes::CssPx(1.75f, Step) + (H - PersonalUISizes::CssPx(1.75f, Step)) / 2;
+	const int32 Box = PersonalUISizes::CssPx(TriangleLong, Step);
+	const int32 X = Pad + (Box - WPx) / 2;
+	return FIntRect(X, Middle - HPx / 2, X + WPx, Middle - HPx / 2 + HPx);
+}
+
+FIntRect SPersonalUINearbyRow::TriangleHitPx() const
+{
+	if (!bGroup)
+	{
+		return FIntRect();
+	}
+	const int32 Pad = PersonalUISizes::Px(PersonalUISizes::ESize::Space3, Step);
+	const int32 H = PersonalUISizes::Px(PersonalUISizes::ESize::ListRowHeight, Step);
+	return FIntRect(0, 0, Pad + LeadPx, H);
+}
+
+bool SPersonalUINearbyRow::OnTriangle(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) const
+{
+	if (!bGroup)
+	{
+		return false;
+	}
+	const FVector2D Local = FVector2D(MyGeometry.AbsoluteToLocal(MouseEvent.GetScreenSpacePosition())) * double(MyGeometry.Scale);
+	const FIntRect Hit = TriangleHitPx();
+	return Local.X >= Hit.Min.X && Local.X < Hit.Max.X && Local.Y >= 0.0 && Local.Y < double(PersonalUIPaint::SizePx(MyGeometry).Y);
+}
+
+FReply SPersonalUINearbyRow::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && OnTriangle(MyGeometry, MouseEvent))
+	{
+		bTriangleDown = true;
+		return FReply::Handled().CaptureMouse(SharedThis(this));
+	}
+	return SPersonalUIListRow::OnMouseButtonDown(MyGeometry, MouseEvent);
+}
+
+FReply SPersonalUINearbyRow::OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && bTriangleDown)
+	{
+		bTriangleDown = false;
+		// Acts on release, only with the pointer still on the triangle's place (standards 3.8).
+		if (OnTriangle(MyGeometry, MouseEvent))
+		{
+			OnToggle.ExecuteIfBound();
+		}
+		return FReply::Handled().ReleaseMouseCapture();
+	}
+	return SPersonalUIListRow::OnMouseButtonUp(MyGeometry, MouseEvent);
+}
+
+FReply SPersonalUINearbyRow::OnMouseButtonDoubleClick(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	if (bGroup && MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		// The first click selected the nearest member; the second only opens or closes the group (on the triangle the first click did).
+		if (!OnTriangle(MyGeometry, MouseEvent))
+		{
+			OnToggle.ExecuteIfBound();
+		}
+		return FReply::Handled();
+	}
+	return SPersonalUIListRow::OnMouseButtonDoubleClick(MyGeometry, MouseEvent);
+}
+
+int32 SPersonalUINearbyRow::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	const int32 Max = SPersonalUIListRow::OnPaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+	if (!bGroup)
+	{
+		return Max;
+	}
+	// Drawn in code, one pixel line at a time, the edges' part pixels as coverage; lowered 1 css px with the text when held.
+	static const FSlateColorBrush White(FLinearColor::White);
+	const FIntRect T = TrianglePx();
+	const float Down = IsTextLowered() ? float(PersonalUISizes::CssPx(1.f, Step)) : 0.f;
+	const FLinearColor Gold = PersonalUIFindTargetWindowData::TriangleGold();
+	if (bOpen)
+	{
+		// Pointing down: full width at the top, a point at the bottom.
+		const float W = float(T.Width()), H = float(T.Height());
+		for (int32 Y = 0; Y < T.Height(); ++Y)
+		{
+			const float Span = W * (1.f - (float(Y) + .5f) / H);
+			const float X0 = float(T.Min.X) + (W - Span) / 2.f;
+			const float Whole = FMath::FloorToFloat(Span);
+			FSlateDrawElement::MakeBox(OutDrawElements, Max + 1, PersonalUIPaint::Px(AllottedGeometry, X0, float(T.Min.Y + Y) + Down, Span, 1.f), &White, ESlateDrawEffect::None, Gold.CopyWithNewOpacity(Whole > 0.f ? 1.f : Span));
+		}
+	}
+	else
+	{
+		// Pointing right: full height at the left, a point at the right.
+		const float W = float(T.Width()), H = float(T.Height());
+		for (int32 Y = 0; Y < T.Height(); ++Y)
+		{
+			const float Mid = FMath::Abs((float(Y) + .5f) - H / 2.f);
+			const float Span = W * (1.f - Mid / (H / 2.f));
+			if (Span > 0.f)
+			{
+				FSlateDrawElement::MakeBox(OutDrawElements, Max + 1, PersonalUIPaint::Px(AllottedGeometry, float(T.Min.X), float(T.Min.Y + Y) + Down, Span, 1.f), &White, ESlateDrawEffect::None, Gold.CopyWithNewOpacity(Span >= 1.f ? 1.f : Span));
+			}
+		}
+	}
+	return Max + 1;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -221,7 +390,7 @@ void SPersonalUIFindTargetWindow::Build()
 	const TWeakPtr<SPersonalUIFindTargetWindow> Weak = SharedThis(this);
 	const PersonalUIFonts::FSpec BodySpec = PersonalUIFonts::Body();
 	// The tab row, the window's head, and Close at its right.
-	SAssignNew(TabRow, SPersonalUITabs).bSection(true).Tabs({TabName(ETab::Detected), TabName(ETab::WatchList), TabName(ETab::Options)}).Selected(int32(Tab)).TopCss(PersonalUIMenu::TitleTabsTopCss).WidthPx(SizePx.X)
+	SAssignNew(TabRow, SPersonalUITabs).bSection(true).Tabs({TabName(ETab::Nearby), TabName(ETab::Detected), TabName(ETab::WatchList), TabName(ETab::Options)}).Selected(int32(Tab)).TopCss(PersonalUIMenu::TitleTabsTopCss).WidthPx(SizePx.X)
 		.OnTabClicked(FOnPersonalUIIndex::CreateLambda([Weak](int32 Index) { if (const TSharedPtr<SPersonalUIFindTargetWindow> W = Weak.Pin()) W->ShowTab(ETab(FMath::Clamp(Index, 0, NumTabs - 1)), TEXT("click")); }));
 	Place(Body, TEXT("tabs"), TabRow.ToSharedRef(), FIntRect(0, 0, SizePx.X, PersonalUIMenu::SectionRowPx(Step)));
 	{
@@ -229,6 +398,48 @@ void SPersonalUIFindTargetWindow::Build()
 			.OnClicked(FSimpleDelegate::CreateLambda([] { PersonalUIFindTargetWindow::Close(TEXT("close")); }));
 		// Long check fixes (plan 46): the main menu window's place for Close.
 		Place(Body, TEXT("close"), CloseButton.ToSharedRef(), PersonalUIMenu::ClosePx(SizePx.X, Step));
+	}
+
+	// --- Nearby (plan 55): the filter, the sort list and Expand All, the kind boxes, the list box to the page's bottom ---
+	{
+		const TSharedPtr<SPersonalUIPxCanvas>& NearbyPage = Pages[int32(ETab::Nearby)];
+		SAssignNew(NearbyFilterInput, SPersonalUITextInput).WidthCss(int32(Right - Left)).Text(FText::FromString(NearbyFilter)).HintText(FText::FromString(TEXT("Filter by Name")))
+			.MaxLength(MaxNameChars)
+			.OnTextChanged(FOnTextChanged::CreateLambda([Weak](const FText& T) { if (const TSharedPtr<SPersonalUIFindTargetWindow> W = Weak.Pin()) W->SetNearbyFilter(T.ToString()); }));
+		Place(NearbyPage, TEXT("input Nearby Filter by Name"), NearbyFilterInput.ToSharedRef(), RectCss(Left, FirstY, Right - Left, 32.f));
+		TArray<FString> Sorts;
+		for (int32 I = 0; I < PersonalUINearby::NumSorts; ++I)
+		{
+			Sorts.Add(PersonalUINearby::SortName(PersonalUINearby::ESort(I)));
+		}
+		SAssignNew(NearbySelect, SPersonalUISelect).WidthCss(int32(SelectW)).Options(Sorts).Selected(Options().NearbySort).MaxRows(PersonalUINearby::NumSorts)
+			.OnSelectionChanged(FOnPersonalUIIndex::CreateLambda([Weak](int32 Index) { if (const TSharedPtr<SPersonalUIFindTargetWindow> W = Weak.Pin()) W->SetNearbySort(Index); }));
+		Place(NearbyPage, TEXT("select Nearby Sort"), NearbySelect.ToSharedRef(), RectCss(Left, SortY, SelectW, 32.f));
+		const auto NearbyCheck = [&](const TCHAR* Label, float X, float Y, TFunction<bool()> Get, TFunction<void(bool)> Set)
+		{
+			TSharedRef<SPersonalUICheck> C = SNew(SPersonalUICheck).Text(FText::FromString(Label))
+				.bChecked_Lambda([Get] { return Get(); })
+				.OnChanged(FOnPersonalUIBool::CreateLambda([Set](bool bOn) { Set(bOn); }));
+			Checks.Add(Label, C);
+			Place(NearbyPage, FString(TEXT("check ")) + Label, C, FIntRect(PersonalUISizes::CssPx(X, Step), PersonalUISizes::CssPx(Y, Step),
+				PersonalUISizes::CssPx(X, Step) + PersonalUISizes::Px(PersonalUISizes::ESize::CheckBox, Step) + PersonalUISizes::Px(PersonalUISizes::ESize::Space3, Step)
+				+ PersonalUIFonts::WidthPx(Label, PersonalUIFonts::Body(), Step) + 2, PersonalUISizes::CssPx(Y + 22.f, Step)));
+		};
+		NearbyCheck(TEXT("Expand All"), ExpandX, SortY + 5.f, [] { return Options().bNearbyExpand; },
+			[Weak](bool bOn) { if (const TSharedPtr<SPersonalUIFindTargetWindow> W = Weak.Pin()) W->SetNearbyExpand(bOn); });
+		for (int32 I = 0; I < 3; ++I)
+		{
+			NearbyCheck(BoxNames[I], BoxX[I], BoxesY, [I] { const FOptions& O = Options(); return I == 0 ? O.bNearbyPlayers : I == 1 ? O.bNearbyMonsters : O.bNearbyOther; },
+				[Weak, I](bool bOn) { if (const TSharedPtr<SPersonalUIFindTargetWindow> W = Weak.Pin()) W->SetNearbyShow(I, bOn); });
+		}
+		SAssignNew(NearbyCanvas, SPersonalUIPxCanvas);
+		NearbyCanvas->SetFollowWidth(true);
+		SAssignNew(NearbyBox, SPersonalUIScrollBox).WidthCss(int32(Right - Left)).HeightCss(int32(ListBottom - NearbyListY)).StepCss(int32(RowCss))[NearbyCanvas.ToSharedRef()];
+		const FIntRect R = RectCss(Left, NearbyListY, Right - Left, ListBottom - NearbyListY);
+		NearbyBox->SetViewHeightPx(R.Height());
+		Place(NearbyPage, TEXT("nearby list"), NearbyBox.ToSharedRef(), R);
+		NearbyWidgets.Reset();
+		NearbyShownKey.Reset();
 	}
 
 	// --- Detected: the filter, then the list box to the page's bottom ---
@@ -383,6 +594,7 @@ void SPersonalUIFindTargetWindow::Build()
 
 	BuildDetectedRows();
 	BuildWatchRows();
+	RefreshNearby();
 	ShowTab(Tab, TEXT("open"));
 	const int32 RowPx = PersonalUISizes::CssPx(TabRowCss, Step);
 	const int32 LinePx = RowPx - PersonalUISizes::Px(PersonalUISizes::ESize::TabLine, Step);
@@ -425,6 +637,11 @@ void SPersonalUIFindTargetWindow::ShowTab(PersonalUIFindTargetWindow::ETab InTab
 	{
 		PersonalUIFindTarget::Log(FString::Printf(TEXT("window: the %s tab (%s)"), TabName(Tab), Source));
 	}
+	// Plan 55: Nearby in front builds at once when a build is due (none runs while another tab is in front).
+	if (Tab == ETab::Nearby && NearbyCanvas && PersonalUINearby::Due())
+	{
+		BuildNearbyNow(Source);
+	}
 }
 
 void SPersonalUIFindTargetWindow::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
@@ -450,6 +667,214 @@ void SPersonalUIFindTargetWindow::Tick(const FGeometry& AllottedGeometry, const 
 	{
 		BuildWatchRows();
 	}
+	// Plan 55: about once a second, only with Nearby in front (the window's content ticks only while it is open).
+	if (Tab == PersonalUIFindTargetWindow::ETab::Nearby)
+	{
+		if (PersonalUINearby::Due())
+		{
+			BuildNearbyNow(TEXT("tick"));
+		}
+		else if (bNearbyPending)
+		{
+			BuildNearbyWidgets();
+		}
+	}
+}
+
+// --- Nearby (plan 55) ----------------------------------------------------------------------------------------------------------------
+
+void SPersonalUIFindTargetWindow::BuildNearbyNow(const TCHAR* Why)
+{
+	PersonalUINearby::Build(Why);
+	RefreshNearby();
+	PersonalUIFindTarget::Log(FString::Printf(TEXT("Nearby build %d (%s): %d objects, %d rows, %.3f ms"), PersonalUINearby::BuildCount(), Why,
+		PersonalUINearby::Objects().Num(), NearbyRows.Num(), PersonalUINearby::LastBuildSeconds() * 1000.0));
+}
+
+void SPersonalUIFindTargetWindow::RefreshNearby()
+{
+	const PersonalUIFindTarget::FOptions& O = PersonalUIFindTarget::Options();
+	PersonalUINearby::FFilter F;
+	F.Sort = PersonalUINearby::ESort(FMath::Clamp(O.NearbySort, 0, PersonalUINearby::NumSorts - 1));
+	F.bExpandAll = O.bNearbyExpand;
+	F.bShow[0] = O.bNearbyPlayers;
+	F.bShow[1] = O.bNearbyMonsters;
+	F.bShow[2] = O.bNearbyOther;
+	F.Name = NearbyFilter;
+	NearbyRows = PersonalUINearby::Rows(PersonalUINearby::Objects(), F, NearbyOpen);
+	// What the rows show but their distances: the widgets are made again only when it changes.
+	FString Key = F.bExpandAll ? TEXT("e") : TEXT("g");
+	for (const PersonalUINearby::FRow& R : NearbyRows)
+	{
+		Key += FString::Printf(TEXT("|%d%d%d%d:%s"), R.bGroup, R.bMember, R.bOpen, R.Guid, *R.Text);
+	}
+	if (Key != NearbyShownKey || NearbyWidgets.Num() != NearbyRows.Num())
+	{
+		NearbyShownKey = Key;
+		bNearbyPending = true;
+		BuildNearbyWidgets();
+	}
+	else
+	{
+		for (int32 I = 0; I < NearbyRows.Num() && I < NearbyMeters.Num(); ++I)
+		{
+			NearbyMeters[I] = NearbyRows[I].Meters;
+		}
+	}
+}
+
+void SPersonalUIFindTargetWindow::BuildNearbyWidgets()
+{
+	using namespace PersonalUIFindTargetWindowData;
+	if (!NearbyCanvas)
+	{
+		return;
+	}
+	// A press held on a row: the rows stay as they are until its release, so the row under the pointer does not move away.
+	for (const TSharedPtr<SPersonalUINearbyRow>& R : NearbyWidgets)
+	{
+		if (R && R->IsBusy())
+		{
+			bNearbyPending = true;
+			return;
+		}
+	}
+	bNearbyPending = false;
+	NearbyShown = NearbyRows;
+	++NearbyWidgetBuildCount;
+	const float Offset = NearbyBox ? NearbyBox->GetOffsetPx() : 0.f;
+	NearbyCanvas->Clear();
+	NearbyWidgets.Reset();
+	NearbyMeters.Reset();
+	const TWeakPtr<SPersonalUIFindTargetWindow> Weak = SharedThis(this);
+	const bool bGroups = !PersonalUIFindTarget::Options().bNearbyExpand;
+	const FPersonalUIBackpackArt Art = PersonalUIBackpack::ArtNow();
+	const int32 RowPx = PersonalUISizes::CssPx(RowCss, Step);
+	const int32 ViewW = PersonalUISizes::CssPx(Right - Left, Step);
+	const int32 ViewH = NearbyBox ? NearbyBox->ViewPx() : PersonalUISizes::CssPx(ListBottom - NearbyListY, Step);
+	const int32 ContentW = RowPx * NearbyRows.Num() > ViewH ? ViewW - SPersonalUIScrollbar::ThicknessPx() : ViewW;
+	for (int32 I = 0; I < NearbyRows.Num(); ++I)
+	{
+		const PersonalUINearby::FRow& R = NearbyRows[I];
+		NearbyMeters.Add(R.Meters);
+		const FSlateBrush* Icon = nullptr;
+		if (const PersonalUINearby::FObject* O = PersonalUINearby::Find(R.Guid); O && Art.Item && O->IconId)
+		{
+			FPersonalUIBackpackItem Item;
+			Item.Guid = O->Guid;
+			Item.IconId = O->IconId;
+			Item.OverlayId = O->OverlayId;
+			Item.UnderlayId = O->UnderlayId;
+			Item.Effects = O->UiEffects;
+			Item.ItemType = O->ItemType;
+			Icon = Art.Item(Item).Icon;
+		}
+		const int32 Guid = R.Guid;
+		const FString GroupKey = R.bGroup ? R.Key : FString();
+		TSharedRef<SPersonalUINearbyRow> Row = SNew(SPersonalUINearbyRow).Text(FText::FromString(R.Text))
+			.EndTextLive(TAttribute<FText>::CreateLambda([Weak, I]
+			{
+				const TSharedPtr<SPersonalUIFindTargetWindow> W = Weak.Pin();
+				return FText::FromString(W && W->NearbyMeters.IsValidIndex(I) ? PersonalUIFindTarget::MetersText(W->NearbyMeters[I]) : FString());
+			}))
+			.EndInk(ValueGreen())
+			.IconCss(NearbyIconCss)
+			.Icon(Icon)
+			.LeadCss(bGroups ? NearbyLeadCss : 0)
+			.bGroup(R.bGroup)
+			.bOpen(R.bOpen)
+			.bSelected_Lambda([Weak, Guid, GroupKey]
+			{
+				const TSharedPtr<SPersonalUIFindTargetWindow> W = Weak.Pin();
+				return W && (GroupKey.IsEmpty() ? W->NearbySelectedGroup.IsEmpty() && W->NearbySelectedGuid == Guid : W->NearbySelectedGroup == GroupKey);
+			})
+			.OnClicked(FSimpleDelegate::CreateLambda([Weak, I] { if (const TSharedPtr<SPersonalUIFindTargetWindow> W = Weak.Pin()) W->ClickNearbyRow(I); }))
+			.OnToggle(FSimpleDelegate::CreateLambda([Weak, I] { if (const TSharedPtr<SPersonalUIFindTargetWindow> W = Weak.Pin()) W->ToggleNearbyGroup(I); }));
+		NearbyWidgets.Add(Row);
+		NearbyCanvas->Add(Row, FIntRect(0, RowPx * I, ContentW, RowPx * (I + 1)));
+	}
+	NearbyCanvas->SetSizePx(FIntPoint(ContentW, RowPx * NearbyRows.Num()));
+	// The scroll place is kept (moved in when the list got shorter).
+	if (NearbyBox)
+	{
+		NearbyBox->SetOffsetPx(FMath::Clamp(Offset, 0.f, FMath::Max(0.f, float(RowPx * NearbyRows.Num() - ViewH))));
+	}
+}
+
+void SPersonalUIFindTargetWindow::ClickNearbyRow(int32 Index)
+{
+	if (!NearbyShown.IsValidIndex(Index))
+	{
+		return;
+	}
+	const PersonalUINearby::FRow& R = NearbyShown[Index];
+	NearbySelectedGuid = R.Guid;
+	NearbySelectedGroup = R.bGroup ? R.Key : FString();
+	PersonalUINearby::SelectAndSetDestination(R.Guid, R.bGroup ? TEXT("Nearby group row") : TEXT("Nearby row"));
+}
+
+void SPersonalUIFindTargetWindow::ToggleNearbyGroup(int32 Index)
+{
+	if (!NearbyShown.IsValidIndex(Index) || !NearbyShown[Index].bGroup)
+	{
+		return;
+	}
+	const FString Key = NearbyShown[Index].Key;
+	if (NearbyOpen.Contains(Key))
+	{
+		NearbyOpen.Remove(Key);
+	}
+	else
+	{
+		NearbyOpen.Add(Key);
+	}
+	PersonalUIFindTarget::Log(FString::Printf(TEXT("Nearby group '%s' %s"), *Key, NearbyOpen.Contains(Key) ? TEXT("opened") : TEXT("closed")));
+	RefreshNearby();
+}
+
+void SPersonalUIFindTargetWindow::SetNearbyFilter(const FString& Text)
+{
+	NearbyFilter = Text;
+	if (NearbyFilterInput && NearbyFilterInput->GetText().ToString() != Text)
+	{
+		NearbyFilterInput->SetText(FText::FromString(Text));
+	}
+	RefreshNearby();
+}
+
+void SPersonalUIFindTargetWindow::SetNearbySort(int32 Sort)
+{
+	PersonalUIFindTarget::SetNearbySort(Sort, TEXT("list box"));
+	if (NearbySelect && NearbySelect->GetSelected() != PersonalUIFindTarget::Options().NearbySort)
+	{
+		NearbySelect->SetChoices(NearbySelect->GetOptions(), PersonalUIFindTarget::Options().NearbySort);
+	}
+	PersonalUINearby::Resort();
+	RefreshNearby();
+}
+
+void SPersonalUIFindTargetWindow::SetNearbyExpand(bool bOn)
+{
+	PersonalUIFindTarget::SetNearbyExpand(bOn, TEXT("check box"));
+	// The lead space for the triangles comes and goes: every row is made again.
+	NearbyShownKey.Reset();
+	RefreshNearby();
+}
+
+void SPersonalUIFindTargetWindow::SetNearbyShow(int32 Which, bool bOn)
+{
+	PersonalUIFindTarget::SetNearbyShow(Which, bOn, TEXT("check box"));
+	RefreshNearby();
+}
+
+TArray<FString> SPersonalUIFindTargetWindow::NearbyTexts() const
+{
+	TArray<FString> Out;
+	for (const PersonalUINearby::FRow& R : NearbyShown)
+	{
+		Out.Add(FString::Printf(TEXT("%s%s %s"), R.bGroup ? (R.bOpen ? TEXT("v ") : TEXT("> ")) : R.bMember ? TEXT("  ") : TEXT(""), *R.Text, *PersonalUIFindTarget::MetersText(R.Meters)));
+	}
+	return Out;
 }
 
 // --- Detected ------------------------------------------------------------------------------------------------------------------------
@@ -732,7 +1157,7 @@ TSharedPtr<SPersonalUISlider> SPersonalUIFindTargetWindow::GetSlider(const FStri
 
 bool SPersonalUIFindTargetWindow::HasKeyboardInside() const
 {
-	return (FilterInput && FilterInput->IsEditing()) || (NameInput && NameInput->IsEditing());
+	return (FilterInput && FilterInput->IsEditing()) || (NameInput && NameInput->IsEditing()) || (NearbyFilterInput && NearbyFilterInput->IsEditing());
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -744,7 +1169,7 @@ using namespace PersonalUIFindTargetWindowData;
 
 const TCHAR* TabName(ETab InTab)
 {
-	static const TCHAR* const Names[NumTabs] = {TEXT("Detected"), TEXT("Watch List"), TEXT("Options")};
+	static const TCHAR* const Names[NumTabs] = {TEXT("Nearby"), TEXT("Detected"), TEXT("Watch List"), TEXT("Options")};
 	return Names[FMath::Clamp(int32(InTab), 0, NumTabs - 1)];
 }
 
@@ -799,6 +1224,8 @@ void Open(const TCHAR* Why)
 		PersonalUIWindows::Desk().Raise(PersonalUIFindTarget::WindowId);
 		return;
 	}
+	// Plan 55: it opens on Nearby every time.
+	W.Tab = ETab::Nearby;
 	W.Content = SNew(SPersonalUIFindTargetWindow);
 	PersonalUIWindows::Open(Spec(), W.Content.ToSharedRef());
 	PersonalUIFindTarget::Log(FString::Printf(TEXT("window open on the %s tab (%s): %s"), TabName(W.Tab), Why, *PersonalUIWindows::Describe(PersonalUIFindTarget::WindowId)));
@@ -813,6 +1240,8 @@ void Close(const TCHAR* Why)
 	}
 	const bool bHadKeyboard = W.Content->HasKeyboardInside();
 	W.Content.Reset();
+	// Plan 55: the Nearby objects and their first-seen times are kept only while the window is open.
+	PersonalUINearby::Forget();
 	{
 		TGuardValue<bool> Guard(W.bClosingOwn, true);
 		if (PersonalUIWindows::IsOpen(PersonalUIFindTarget::WindowId))
@@ -856,7 +1285,7 @@ void ShowTab(ETab InTab, const TCHAR* Why)
 void ResetForTests()
 {
 	Close(TEXT("tests"));
-	WindowState().Tab = ETab::Detected;
+	WindowState().Tab = ETab::Nearby;
 }
 }
 
@@ -908,6 +1337,37 @@ namespace PersonalUIFindTargetConsole
 		if (What == TEXT("row"))
 		{
 			return C->GetDetectedRows().IsValidIndex(N) ? Middle(C->GetDetectedRows()[N]) : TEXT("no such row");
+		}
+		if (What == TEXT("nearbyrow"))
+		{
+			return C->GetNearbyWidgets().IsValidIndex(N) ? Middle(C->GetNearbyWidgets()[N]) : TEXT("no such row");
+		}
+		if (What == TEXT("grouptriangle") || What == TEXT("groupmember"))
+		{
+			// A group row by its name ("drudge skulker"): its triangle, or the row after it (its first member while it is open).
+			const int32 G = C->GetNearbyRows().IndexOfByPredicate([&Rest](const PersonalUINearby::FRow& R) { return R.bGroup && R.Key == Rest.ToLower(); });
+			if (G == INDEX_NONE)
+			{
+				return TEXT("no such group");
+			}
+			TArray<FString> Inner = {TEXT("where"), What == TEXT("grouptriangle") ? TEXT("triangle") : TEXT("nearbyrow"), FString::FromInt(What == TEXT("grouptriangle") ? G : G + 1)};
+			return Where(Inner);
+		}
+		if (What == TEXT("triangle"))
+		{
+			if (!C->GetNearbyWidgets().IsValidIndex(N) || !C->GetNearbyWidgets()[N]->IsGroup())
+			{
+				return TEXT("no such group row");
+			}
+			// The triangle's middle in desktop pixels (its place is in pixels from the row's top left).
+			const TSharedPtr<SPersonalUINearbyRow> Row = C->GetNearbyWidgets()[N];
+			const FIntRect T = Row->TrianglePx();
+			const FGeometry G = Row->GetPaintSpaceGeometry();
+			const FVector2D Size = FVector2D(G.GetLocalSize());
+			const FIntPoint Px = PersonalUIPaint::SizePx(G);
+			const FVector2D Local((T.Min.X + T.Max.X) * .5 * Size.X / FMath::Max(1, Px.X), (T.Min.Y + T.Max.Y) * .5 * Size.Y / FMath::Max(1, Px.Y));
+			const FVector2D At = FVector2D(G.LocalToAbsolute(FVector2f(Local)));
+			return FString::Printf(TEXT("%.0f %.0f"), At.X, At.Y);
 		}
 		if (What == TEXT("name"))
 		{
@@ -968,7 +1428,8 @@ namespace PersonalUIFindTargetConsole
 	FAutoConsoleCommand Command(TEXT("personal.UI.FindTarget"),
 		TEXT("New interface, Find Target: open, close, toggle, tab <name>; add <exact 0|1> <text>, remove <n>, on <n> <0|1>; watch|mark|chat|sound <0|1>, range <m>, ")
 		TEXT("chatwindow <0-4>, volume <%>, default, test, choose; look, detected, new, names; filter <text>, click <row>, rightclick <row>, destination; ")
-		TEXT("where row|name|namecheck <n>, where tab <name>, where gem remote|find, where close|menu, where <piece name>; chatopen <1-4> <0|1>, chatlast <window> [n], thirdeye, rows; describe."),
+		TEXT("nearbyfilter <text>, nearbysort <0-3>, nearbyexpand <0|1>, nearbyshow <0-2> <0|1>, nearbyclick <row>, nearbytoggle <row>, nearbyrows, nearbybuilds; ")
+		TEXT("where row|name|namecheck|nearbyrow|triangle <n>, where tab <name>, where gem remote|find, where close|menu, where <piece name>; chatopen <1-4> <0|1>, chatlast <window> [n], thirdeye, rows; describe."),
 		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
 		{
 			const FString Verb = Args.Num() > 0 ? Args[0].ToLower() : FString(TEXT("describe"));
@@ -1024,6 +1485,23 @@ namespace PersonalUIFindTargetConsole
 				Say(FString::Printf(TEXT("names (%d): %s"), Lines.Num(), *FString::Join(Lines, TEXT("; "))));
 			}
 			else if (Verb == TEXT("filter") && C) C->SetFilter(Tail(1));
+			else if (Verb == TEXT("nearbyfilter") && C) C->SetNearbyFilter(Tail(1));
+			else if (Verb == TEXT("nearbysort") && C) C->SetNearbySort(Arg(1));
+			else if (Verb == TEXT("nearbyexpand") && C) C->SetNearbyExpand(Arg(1) != 0);
+			else if (Verb == TEXT("nearbyshow") && C) C->SetNearbyShow(Arg(1), Arg(2) != 0);
+			else if (Verb == TEXT("nearbyclick") && C) C->ClickNearbyRow(Arg(1));
+			else if (Verb == TEXT("nearbytoggle") && C) C->ToggleNearbyGroup(Arg(1));
+			else if (Verb == TEXT("nearbyrows") && C) Say(FString::Printf(TEXT("nearby rows (%d; builds %d, last %.3f ms; selected %08X): %s"), C->NearbyTexts().Num(),
+				PersonalUINearby::BuildCount(), PersonalUINearby::LastBuildSeconds() * 1000.0, uint32(C->GetNearbySelected()), *FString::Join(C->NearbyTexts(), TEXT("; "))));
+			else if (Verb == TEXT("nearbystate"))
+			{
+				// What the client holds: the object selected in the world, and the destination.
+				UACEClientSubsystem* Client = PersonalUITargetBar::Client();
+				const int32 Sel = Client ? Client->GetSelectedObject().Guid : 0;
+				Say(FString::Printf(TEXT("world selection %08X '%s'; destination %s"), uint32(Sel), *PersonalUIFindTarget::SelectedName(),
+					PersonalUIMapDestination::Has() ? *FString::Printf(TEXT("'%s' at %s"), *PersonalUIMapDestination::Get().Name, *ACEWaypoint::Format(PersonalUIMapDestination::Get().Coordinates)) : TEXT("none")));
+			}
+			else if (Verb == TEXT("nearbybuilds")) Say(FString::Printf(TEXT("nearby builds %d"), PersonalUINearby::BuildCount()));
 			else if (Verb == TEXT("click") && C) C->ClickRow(Arg(1));
 			else if (Verb == TEXT("rightclick") && C) C->RightClickRow(Arg(1), FVector2D(FSlateApplication::Get().GetCursorPos()));
 			else if (Verb == TEXT("destination") && C) Say(C->PickSetAsDestination() ? TEXT("destination set") : TEXT("no destination set"));

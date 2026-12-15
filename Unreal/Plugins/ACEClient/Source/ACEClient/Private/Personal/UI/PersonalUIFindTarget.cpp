@@ -358,6 +358,11 @@ TSharedRef<FJsonObject> ToJson(const FState& S)
 		J->SetStringField(TEXT("soundName"), O.SoundName);
 	}
 	J->SetNumberField(TEXT("volume"), O.VolumePercent);
+	J->SetNumberField(TEXT("nearbySort"), O.NearbySort);
+	J->SetBoolField(TEXT("nearbyExpand"), O.bNearbyExpand);
+	J->SetBoolField(TEXT("nearbyPlayers"), O.bNearbyPlayers);
+	J->SetBoolField(TEXT("nearbyMonsters"), O.bNearbyMonsters);
+	J->SetBoolField(TEXT("nearbyOther"), O.bNearbyOther);
 	return J;
 }
 
@@ -408,6 +413,14 @@ FState FromJson(const TSharedPtr<FJsonObject>& J)
 	{
 		O.VolumePercent = SnapVolume(Number);
 	}
+	if (J->TryGetNumberField(TEXT("nearbySort"), Number))
+	{
+		O.NearbySort = FMath::Clamp(Number, 0, 3);
+	}
+	J->TryGetBoolField(TEXT("nearbyExpand"), O.bNearbyExpand);
+	J->TryGetBoolField(TEXT("nearbyPlayers"), O.bNearbyPlayers);
+	J->TryGetBoolField(TEXT("nearbyMonsters"), O.bNearbyMonsters);
+	J->TryGetBoolField(TEXT("nearbyOther"), O.bNearbyOther);
 	return S;
 }
 
@@ -673,6 +686,37 @@ void UseDefaultSound(const TCHAR* Why)
 	O.SoundFile.Reset();
 	O.SoundName.Reset();
 	Changed(false, TEXT("the default sound"), Why);
+}
+
+void SetNearbySort(int32 Sort, const TCHAR* Why)
+{
+	const int32 Clamped = FMath::Clamp(Sort, 0, 3);
+	if (Current().Options.NearbySort != Clamped)
+	{
+		Current().Options.NearbySort = Clamped;
+		Changed(false, FString::Printf(TEXT("Nearby order %d"), Clamped), Why);
+	}
+}
+
+void SetNearbyExpand(bool bOn, const TCHAR* Why)
+{
+	if (Current().Options.bNearbyExpand != bOn)
+	{
+		Current().Options.bNearbyExpand = bOn;
+		Changed(false, FString::Printf(TEXT("Nearby Expand All %s"), bOn ? TEXT("on") : TEXT("off")), Why);
+	}
+}
+
+void SetNearbyShow(int32 Which, bool bOn, const TCHAR* Why)
+{
+	FOptions& O = Current().Options;
+	bool* Box = Which == 0 ? &O.bNearbyPlayers : Which == 1 ? &O.bNearbyMonsters : Which == 2 ? &O.bNearbyOther : nullptr;
+	if (Box && *Box != bOn)
+	{
+		*Box = bOn;
+		static const TCHAR* const Names[] = {TEXT("Players"), TEXT("Monsters"), TEXT("Other")};
+		Changed(false, FString::Printf(TEXT("Nearby %s %s"), Names[Which], bOn ? TEXT("on") : TEXT("off")), Why);
+	}
 }
 
 void TestSound(const TCHAR* Why)

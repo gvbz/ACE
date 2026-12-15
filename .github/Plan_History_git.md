@@ -916,6 +916,17 @@ Added 2026-12-15.
 
 Tests: `PersonalUIChatFiltersTests.cpp`, `PersonalUISettingsTests.cpp`, `PersonalUISettingsPicturesTests.cpp`.
 
+### Nearby
+
+Added 2026-12-15.
+
+- `Nearby` is the first tab of `Find Target`, open when the window opens: every named object within `Detection Range`, grouped by name with a count. Groups open and close, and each row shows the object's icon. Fellowship members are listed under `Fellow: <name>`.
+- Four orders (`Default`, `Distance`, `Name`, `Relevance`); `Players`, `Monsters`, `Other`; `Expand All`; `Filter by Name`.
+- A click selects the object and sets the destination arrow.
+- The list is built about once a second, only while the tab is in front.
+
+Tests: `PersonalUINearbyTests.cpp`, `PersonalUIFindTargetTests.cpp`.
+
 ### Files
 
 - Own code: `Private/Personal/UI/` (343 files), tests `Private/Tests/Personal/PersonalUI*Tests.cpp` (64 files), art, fonts and layout data `Data/Personal/UI`, the atlas places `Data/Personal/Atlas`.

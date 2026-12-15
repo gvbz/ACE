@@ -441,7 +441,8 @@ bool FPersonalUIFindTargetWindowTest::RunTest(const FString& Parameters)
 	Toggle(TEXT("test"));
 	TestTrue(TEXT("Toggle opens it"), IsOpen());
 	TestEqual(TEXT("460 by 476 outside at 100% (plan 46, item 23; was 612 by 444)"), D.Rect(WindowId).Size(), FIntPoint(460, 476));
-	TestEqual(TEXT("it opens on Detected the first time"), Tab(), ETab::Detected);
+	// Plan 55: Nearby is the first tab and the one shown when it opens.
+	TestEqual(TEXT("it opens on Nearby"), Tab(), ETab::Nearby);
 	const FPersonalUIWindowSpec* S = D.FindSpec(WindowId);
 	TestTrue(TEXT("not sizable, snaps, no Pin, kept per computer (not its owner's), in the Escape order"), S && S->Resize == EPersonalUIResize::None && S->bSnaps && !S->bPin && !S->bOwnSave && !S->bHud && !S->bNoEscape);
 	TSharedPtr<SPersonalUIFindTargetWindow> W = Scope.Window();
@@ -458,7 +459,7 @@ bool FPersonalUIFindTargetWindowTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Toggle closes it"), IsOpen());
 	Open(TEXT("test"));
 	TestEqual(TEXT("the place kept"), D.Rect(WindowId).Min, FIntPoint(123, 234));
-	TestEqual(TEXT("it opens on the tab it last showed"), Tab(), ETab::WatchList);
+	TestEqual(TEXT("it opens on Nearby again, whatever tab it last showed (plan 55)"), Tab(), ETab::Nearby);
 	TestTrue(TEXT("Escape closes it"), FPersonalNewInterface::HandleEscape(false) && !IsOpen());
 	Open(TEXT("test"));
 	W = Scope.Window();

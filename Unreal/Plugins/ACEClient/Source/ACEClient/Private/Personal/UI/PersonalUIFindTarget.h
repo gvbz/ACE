@@ -96,6 +96,12 @@ namespace PersonalUIFindTarget
 		FString SoundFile;
 		FString SoundName;
 		int32 VolumePercent = 70;
+		/** Plan 55, the Nearby tab: the order (0 Default, 1 Distance, 2 Name, 3 Relevance), Expand All, and the kind boxes (ticked: shown). */
+		int32 NearbySort = 3;
+		bool bNearbyExpand = false;
+		bool bNearbyPlayers = true;
+		bool bNearbyMonsters = true;
+		bool bNearbyOther = true;
 
 		bool IsDefaultSound() const { return SoundFile.IsEmpty(); }
 		/** "Default Chime", or the chosen file's name. */
@@ -194,6 +200,10 @@ namespace PersonalUIFindTarget
 	/** A chosen file's own copy and its name; Use Default sets the default again. */
 	void SetSoundFile(const FString& File, const FString& Name, const TCHAR* Why);
 	void UseDefaultSound(const TCHAR* Why);
+	/** Plan 55: the Nearby tab's options, kept with the others. Which: 0 Players, 1 Monsters, 2 Other. */
+	void SetNearbySort(int32 Sort, const TCHAR* Why);
+	void SetNearbyExpand(bool bOn, const TCHAR* Why);
+	void SetNearbyShow(int32 Which, bool bOn, const TCHAR* Why);
 	/** Test: the sound in use at Alert Volume, also with Sound Alert off. */
 	void TestSound(const TCHAR* Why);
 

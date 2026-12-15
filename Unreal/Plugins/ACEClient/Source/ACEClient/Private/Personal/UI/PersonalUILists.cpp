@@ -621,6 +621,7 @@ void SPersonalUIListRow::Construct(const FArguments& InArgs)
 	const int32 Step = PersonalUIScale::Step();
 	const int32 H = PersonalUIScale::Px(ESize::ListRowHeight);
 	const int32 Pad = PersonalUIScale::Px(ESize::Space3);
+	const int32 Lead = InArgs._LeadCss > 0 ? PersonalUISizes::CssPx(float(InArgs._LeadCss), Step) : 0;
 	// The capitals centered on the row (its gold line is part of its ground, as in the palette); held moves them down 1 css px.
 	const PersonalUIFonts::FSpec Spec = PersonalUIFonts::Body();
 	const PersonalUIFrame::FSpan Row = InsidePx(Step);
@@ -655,7 +656,7 @@ void SPersonalUIListRow::Construct(const FArguments& InArgs)
 	// Stage E2: an icon before the text (.ac-row's flex: the icon, space-3, the text), centered on the row's content box (below its
 	// 1.75 css px top padding), lowered with the text when held.
 	const int32 IconPx = InArgs._IconCss > 0 ? PersonalUISizes::CssPx(float(InArgs._IconCss), Step) : 0;
-	const int32 TextLeft = IconPx > 0 ? Pad + IconPx + Pad : Pad;
+	const int32 TextLeft = Lead + (IconPx > 0 ? Pad + IconPx + Pad : Pad);
 	TSharedRef<SBox> Box = SNew(SBox)
 		.HeightOverride(Units(H))
 		.VAlign(VAlign_Top)
@@ -676,7 +677,7 @@ void SPersonalUIListRow::Construct(const FArguments& InArgs)
 		[
 			SNew(SOverlay)
 			+ SOverlay::Slot()[Box]
-			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(Units(Pad), Units(IconTop), 0.f, 0.f)
+			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(Units(Lead + Pad), Units(IconTop), 0.f, 0.f)
 			[
 				SAssignNew(IconBox, SBox).WidthOverride(Units(IconPx)).HeightOverride(Units(IconPx)).Visibility(EVisibility::HitTestInvisible)
 				.RenderTransform_Lambda(Lowered)
