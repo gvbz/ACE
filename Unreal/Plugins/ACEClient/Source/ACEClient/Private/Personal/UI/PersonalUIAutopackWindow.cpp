@@ -955,7 +955,7 @@ void SPersonalUIAutopackWindow::TickTip(double Now)
 	int32 OverRow = INDEX_NONE;
 	for (int32 I = 0; I < Rows.Num() && I < RowMatches.Num(); ++I)
 	{
-		if (Rows[I].Row->IsHovered() && Rows[I].Cells[2]->GetPaintSpaceGeometry().IsUnderLocation(Cursor))
+		if (Rows[I].Row->IsHovered() && Rows[I].Cells[2]->GetTickSpaceGeometry().IsUnderLocation(Cursor))
 		{
 			Over = Rows[I].Cells[2];
 			OverRow = I;
@@ -994,7 +994,7 @@ bool SPersonalUIAutopackWindow::ShowMatchesTip(int32 Row)
 	}
 	bTipOpen = true;
 	OpenTipText = RowMatches[Row].ToString();
-	Anchor->Open(SNew(SPersonalUITooltip).bOneLine(true).Title(RowMatches[Row]), FVector2D(GetMatchesCell(Row)->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.f, 1.f))), false);
+	Anchor->Open(SNew(SPersonalUITooltip).bOneLine(true).Title(RowMatches[Row]), FVector2D(GetMatchesCell(Row)->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.f, 1.f))), false);
 	return true;
 }
 
@@ -1485,7 +1485,7 @@ namespace PersonalUIAutopackConsole
 		{
 			return TEXT("not shown");
 		}
-		const FVector2D At = FVector2D(Widget->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
+		const FVector2D At = FVector2D(Widget->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
 		return FString::Printf(TEXT("%.0f %.0f"), At.X, At.Y);
 	}
 
@@ -1518,7 +1518,7 @@ namespace PersonalUIAutopackConsole
 				return TEXT("no tab");
 			}
 			// The tab row's empty part right of the tab (the tab keeps its press; the row's free part moves the window).
-			const FVector2D TabRight = FVector2D(Row->GetTabs()[0]->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(1.f, 0.5f)));
+			const FVector2D TabRight = FVector2D(Row->GetTabs()[0]->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(1.f, 0.5f)));
 			const FVector2D At = TabRight + FVector2D(120.0, 0.0);
 			const int32 LeftNow = PersonalUIWindows::Desk().Rect(WindowId).Min.X;
 			return FString::Printf(TEXT("%.0f %.0f %.0f %.0f"), At.X, At.Y, At.X - double(LeftNow) + 5.0, At.Y);

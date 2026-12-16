@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUISpells.h"
+#include "Personal/UI/PersonalUIDesktopSpace.h"
 #include "Personal/UI/PersonalUIShortcutBars.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIConfirm.h"
@@ -1024,7 +1025,8 @@ namespace
 			{
 				return;
 			}
-			const FVector2D Local = FVector2D(AllottedGeometry.AbsoluteToLocal(State().DragPoint));
+			// The point is on the desktop; arranging runs in the window's space while painting.
+			const FVector2D Local = PersonalUIDesktopSpace::ToLocal(*this, AllottedGeometry, State().DragPoint);
 			const FVector2D Size = Ghost->GetDesiredSize();
 			ArrangedChildren.AddWidget(AllottedGeometry.MakeChild(Ghost.ToSharedRef(), FVector2D(FMath::RoundToFloat(Local.X - Size.X / 2.f), FMath::RoundToFloat(Local.Y - Size.Y / 2.f)), Size));
 		}

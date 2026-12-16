@@ -41,7 +41,7 @@ namespace
 		{
 			return TOptional<FVector2D>();
 		}
-		return FVector2D(Widget->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
+		return FVector2D(Widget->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
 	}
 
 	/**
@@ -153,7 +153,7 @@ namespace
 			const FString Id = PersonalUIPackWindows::IdFor(PackOfIndex(Args[1]));
 			// Desktop pixels to the desk's.
 			FIntPoint To(FCString::Atoi(*Args[2]), FCString::Atoi(*Args[3]));
-			const FGeometry& G = PersonalUIWindows::DeskWidget()->GetPaintSpaceGeometry();
+			const FGeometry& G = PersonalUIWindows::DeskWidget()->GetTickSpaceGeometry();
 			if (G.GetLocalSize().X > 0)
 			{
 				const FVector2D Local = FVector2D(G.AbsoluteToLocal(FVector2D(To))) * G.Scale;
@@ -169,7 +169,7 @@ namespace
 		{
 			const FString Id = PersonalUIPackWindows::IdFor(PackOfIndex(Args[1]));
 			FIntPoint To(FCString::Atoi(*Args[2]), FCString::Atoi(*Args[3]));
-			const FGeometry& G = PersonalUIWindows::DeskWidget()->GetPaintSpaceGeometry();
+			const FGeometry& G = PersonalUIWindows::DeskWidget()->GetTickSpaceGeometry();
 			if (G.GetLocalSize().X > 0)
 			{
 				const FVector2D Local = FVector2D(G.AbsoluteToLocal(FVector2D(To))) * G.Scale;
@@ -198,7 +198,7 @@ namespace
 				return;
 			}
 			// A point inside the slots' view (its top left quarter).
-			const FVector2D At = FVector2D(Box->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.25f, 0.25f)));
+			const FVector2D At = FVector2D(Box->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.25f, 0.25f)));
 			const int32 Notches = FCString::Atoi(*Args[2]);
 			for (int32 I = 0; I < FMath::Abs(Notches); ++I)
 			{

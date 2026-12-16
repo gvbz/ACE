@@ -188,7 +188,7 @@ namespace PersonalUIPluginBarData
 			{
 				return 0.f;
 			}
-			const FGeometry& G = Scaler->GetPaintSpaceGeometry();
+			const FGeometry& G = Scaler->GetTickSpaceGeometry();
 			return G.GetLocalSize().X > 0.f ? G.Scale : 0.f;
 		};
 		return S;

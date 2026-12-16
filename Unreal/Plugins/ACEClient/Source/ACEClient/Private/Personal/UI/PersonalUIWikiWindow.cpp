@@ -330,7 +330,7 @@ namespace PersonalUIWikiData
 				PersonalUIWiki::Log(TEXT("find: nothing of that kind in view on the page"));
 				return;
 			}
-			const FVector2D Origin = FVector2D(Content->GetPage()->GetPaintSpaceGeometry().GetAbsolutePosition());
+			const FVector2D Origin = FVector2D(Content->GetPage()->GetTickSpaceGeometry().GetAbsolutePosition());
 			const double Factor = PersonalUIWiki::PageFactorNow();
 			const FIntPoint At(FMath::RoundToInt32(Origin.X + X * Factor), FMath::RoundToInt32(Origin.Y + Y * Factor));
 			PersonalUIWiki::Log(FString::Printf(TEXT("find: '%s' at desktop %d,%d"), *Json->GetStringField(TEXT("text")), At.X, At.Y));
@@ -1246,7 +1246,7 @@ namespace
 				const TSharedPtr<ICursor> Cursor = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetPlatformCursor() : nullptr;
 				const FVector2D At = FSlateApplication::IsInitialized() ? FVector2D(FSlateApplication::Get().GetCursorPos()) : FVector2D::ZeroVector;
 				const TSharedPtr<SPersonalUIWikiWindow> Open = OpenContent();
-				const bool bOver = Open && Open->GetPage() && Open->GetPage()->GetPaintSpaceGeometry().IsUnderLocation(At);
+				const bool bOver = Open && Open->GetPage() && Open->GetPage()->GetTickSpaceGeometry().IsUnderLocation(At);
 				auto Name = [](int32 Type)
 				{
 					switch (Type)
@@ -1305,7 +1305,7 @@ namespace
 					{
 						if (Widget)
 						{
-							const FGeometry& G = Widget->GetPaintSpaceGeometry();
+							const FGeometry& G = Widget->GetTickSpaceGeometry();
 							const FVector2D At = G.GetAbsolutePosition(), Size = G.GetAbsoluteSize();
 							Log(FString::Printf(TEXT("where %s: %d,%d %d x %d, middle %d,%d"), Name, FMath::RoundToInt32(At.X), FMath::RoundToInt32(At.Y), FMath::RoundToInt32(Size.X),
 								FMath::RoundToInt32(Size.Y), FMath::RoundToInt32(At.X + Size.X / 2), FMath::RoundToInt32(At.Y + Size.Y / 2)));
@@ -1347,7 +1347,7 @@ void SPersonalUIWikiEditableTextPage::Construct(const FArguments& InArgs)
 	PersonalUIControls::AddPressListener(Weak, [Weak](FVector2D Absolute)
 	{
 		const TSharedPtr<SPersonalUIWikiEditableTextPage> Self = Weak.Pin();
-		if (Self && Self->HasKeyboard() && !Self->GetPaintSpaceGeometry().IsUnderLocation(Absolute))
+		if (Self && Self->HasKeyboard() && !Self->GetTickSpaceGeometry().IsUnderLocation(Absolute))
 		{
 			Self->ReleaseKeyboard();
 		}

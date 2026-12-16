@@ -11,6 +11,7 @@
 #include "Personal/UI/PersonalUIStyle.h"
 #include "Personal/UI/PersonalUITextCenter.h"
 #include "Personal/UI/PersonalUIWidgets.h"
+#include "Personal/UI/PersonalUIDesktopSpace.h"
 #include "Brushes/SlateColorBrush.h"
 #include "IImageWrapper.h"
 #include "IImageWrapperModule.h"
@@ -201,7 +202,7 @@ void SPersonalUIPopupAnchor::Open(const TSharedRef<SWidget>& InPopup, FVector2D 
 	AbsoluteAt = InAt;
 	PopupAbsolute = FSlateRect();
 	// Until the first tick places it: at the point, from the content's last place.
-	LocalPos = FVector2D(GetPaintSpaceGeometry().AbsoluteToLocal(InAt));
+	LocalPos = FVector2D(GetTickSpaceGeometry().AbsoluteToLocal(InAt));
 	Children.Add(InPopup);
 	if (!bListening)
 	{
@@ -265,7 +266,7 @@ void SPersonalUIPopupAnchor::MoveTo(FVector2D Absolute)
 	if (Popup)
 	{
 		AbsoluteAt = Absolute;
-		LocalPos = FVector2D(GetPaintSpaceGeometry().AbsoluteToLocal(Absolute));
+		LocalPos = FVector2D(GetTickSpaceGeometry().AbsoluteToLocal(Absolute));
 		Invalidate(EInvalidateWidgetReason::Layout);
 	}
 }
@@ -341,7 +342,8 @@ int32 SPersonalUIPopupAnchor::OnPaint(const FPaintArgs& Args, const FGeometry& A
 		}
 		else
 		{
-			PopupAbsolute = Child.Geometry.GetLayoutBoundingRect();
+			// In desktop space, as the presses it is compared with (painting is in the window's space).
+			PopupAbsolute = PersonalUIDesktopSpace::Rect(Args, Child.Geometry);
 			Max = FMath::Max(Max, PersonalUIMenusData::PaintPopup(Child, this, Args, OutDrawElements, Max, InWidgetStyle, ShouldBeEnabled(bParentEnabled)));
 		}
 	}
@@ -1152,7 +1154,8 @@ void SPersonalUIMenu::OnArrangeChildren(const FGeometry& AllottedGeometry, FArra
 			ArrangedChildren.AddWidget(FArrangedWidget(Row, ChildPx(AllottedGeometry, float(BorderPx + PadPx), float(RowTopPx(I)), float(Size.X - 2 * (BorderPx + PadPx)), float(RowPx))));
 		}
 	}
-	const FVector2D At = FVector2D(AllottedGeometry.GetAbsolutePosition());
+	// The menu's place on the desktop, as the screen it is kept on: arranging happens in the window's space when painting.
+	const FVector2D At = PersonalUIDesktopSpace::Origin(*this, AllottedGeometry);
 	const FIntPoint AtPx(FMath::RoundToInt(At.X), FMath::RoundToInt(At.Y));
 	// Stage D5 1d: where each row's list opens (its arrow points that way), also before it is open: its size is measured.
 	RowOpensLeft.SetNum(Items.Num());
@@ -1233,7 +1236,8 @@ FVector2D SPersonalUIMenu::ComputeDesiredSize(float) const
 int32 SPersonalUIMenu::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
-	MenuAbsolute = AllottedGeometry.GetLayoutBoundingRect();
+	// In desktop space, as the presses it is compared with (painting is in the window's space).
+	MenuAbsolute = PersonalUIDesktopSpace::Rect(Args, AllottedGeometry);
 	const FIntPoint Px = PersonalUIPaint::SizePx(AllottedGeometry);
 	PersonalUIControlsData::PaintBox(OutDrawElements, LayerId, AllottedGeometry, bGreen ? TEXT("menu_green_frame") : TEXT("menu_frame"), 0, 0, Px.X, Px.Y);
 	FArrangedChildren Arranged(EVisibility::Visible);
@@ -1486,7 +1490,7 @@ FReply SPersonalUIRightClickBox::OnMouseButtonUp(const FGeometry& MyGeometry, co
 
 void SPersonalUIRightClickBox::RightClickForTests()
 {
-	OnRightClicked.ExecuteIfBound(FVector2D(GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f))));
+	OnRightClicked.ExecuteIfBound(FVector2D(GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f))));
 }
 
 void SPersonalUIGemRightClick::Construct(const FArguments& InArgs)
@@ -1527,7 +1531,7 @@ void SPersonalUIGemRightClick::OnMouseCaptureLost(const FCaptureLostEvent& Captu
 
 void SPersonalUIGemRightClick::RightClickForTests()
 {
-	OnRightClicked.ExecuteIfBound(FVector2D(GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f))));
+	OnRightClicked.ExecuteIfBound(FVector2D(GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f))));
 }
 
 SPersonalUIHeading::SPersonalUIHeading()

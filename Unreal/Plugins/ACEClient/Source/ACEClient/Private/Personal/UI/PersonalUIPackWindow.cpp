@@ -637,7 +637,7 @@ bool SPersonalUIPackWindow::TargetAt(FVector2D Absolute, PersonalUIBackpack::FDr
 	}
 	auto Under = [&Absolute](const TSharedPtr<SWidget>& Widget)
 	{
-		return Widget && Widget->GetVisibility().IsVisible() && Widget->GetPaintSpaceGeometry().IsUnderLocation(Absolute);
+		return Widget && Widget->GetVisibility().IsVisible() && Widget->GetTickSpaceGeometry().IsUnderLocation(Absolute);
 	};
 	// Pinned, only the slots and the packs row are the window's.
 	const bool bChrome = IsChromeShown();
@@ -1135,7 +1135,7 @@ namespace
 			PersonalUIControls::AddPressListener(Weak, [Weak](FVector2D At)
 			{
 				const TSharedPtr<SRenameField> Field = Weak.Pin();
-				if (Field && IsRenaming() && R().Editable == Field->Editable && !Field->GetPaintSpaceGeometry().IsUnderLocation(At))
+				if (Field && IsRenaming() && R().Editable == Field->Editable && !Field->GetTickSpaceGeometry().IsUnderLocation(At))
 				{
 					Cancel(TEXT("a click elsewhere"));
 				}

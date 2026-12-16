@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUIAmountWindow.h"
+#include "Personal/UI/PersonalUIDesktopSpace.h"
 #include "Personal/UI/PersonalUIScale.h"
 #include "Personal/UI/PersonalUISplitWindow.h"
 #include "Personal/UI/PersonalUIWindowLayer.h"
@@ -96,7 +97,8 @@ namespace
 				return;
 			}
 			const float Scale = AllottedGeometry.Scale > KINDA_SMALL_NUMBER ? AllottedGeometry.Scale : 1.f;
-			const FVector2D Origin = FVector2D(AllottedGeometry.GetAbsolutePosition());
+			// The host's top left on the desktop, as the rectangle (arranging runs in the window's space while painting).
+			const FVector2D Origin = PersonalUIDesktopSpace::Origin(*this, AllottedGeometry);
 			const FSlateRect R = RectAbsolute();
 			ArrangedChildren.AddWidget(AllottedGeometry.MakeChild(Shown.ToSharedRef(), (FVector2D(R.Left, R.Top) - Origin) / Scale, FVector2D(R.GetSize()) / Scale));
 		}

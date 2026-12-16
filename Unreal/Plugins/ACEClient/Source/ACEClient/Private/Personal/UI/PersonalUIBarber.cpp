@@ -1069,7 +1069,7 @@ namespace
 				const TSharedPtr<SWidget> Piece = C ? C->GetPiece(Name) : nullptr;
 				if (Piece)
 				{
-					const FVector2D At = FVector2D(Piece->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
+					const FVector2D At = FVector2D(Piece->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
 					Log(FString::Printf(TEXT("(console): where %s: %.0f %.0f"), *Name, At.X, At.Y));
 				}
 				else

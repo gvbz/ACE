@@ -90,7 +90,7 @@ void AttachInput(const TSharedRef<SPersonalUIChatBody>& InBody)
 			// The Chat box's lists: a press on the box while a list is open only closes it (asked before the list's anchor closes it).
 			PersonalUIChatTarget::NotePress(Absolute);
 		}
-		if (B && IsInputFocused(Window) && !B->GetPaintSpaceGeometry().IsUnderLocation(Absolute))
+		if (B && IsInputFocused(Window) && !B->GetTickSpaceGeometry().IsUnderLocation(Absolute))
 		{
 			LeaveInput(TEXT("a press outside"), Window);
 		}

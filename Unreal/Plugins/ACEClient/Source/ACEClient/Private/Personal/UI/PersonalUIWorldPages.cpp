@@ -166,7 +166,7 @@ void Where(const FString& What)
 		const TSharedPtr<SPersonalUIMapSurface> Surface = Map->GetSurface();
 		if (ACEWaypoint::Parse(FString::Join(TArrayView<const FString>(Words).RightChop(1), TEXT(" ")), Coordinates) && Surface)
 		{
-			const FGeometry& G = Surface->GetPaintSpaceGeometry();
+			const FGeometry& G = Surface->GetTickSpaceGeometry();
 			const FVector2D Px = Surface->PixelOf(Coordinates);
 			const FIntRect Area = Surface->MapRectPx();
 			if (Px.X >= Area.Min.X && Px.Y >= Area.Min.Y && Px.X <= Area.Max.X && Px.Y <= Area.Max.Y)
@@ -194,7 +194,7 @@ void Where(const FString& What)
 	}
 	if (Piece)
 	{
-		At = FVector2D(Piece->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
+		At = FVector2D(Piece->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
 	}
 	if (At.IsSet())
 	{

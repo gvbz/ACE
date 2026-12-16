@@ -1308,7 +1308,7 @@ bool SPersonalUIBackpackPage::TargetAt(FVector2D Absolute, PersonalUIBackpack::F
 	using namespace PersonalUIBackpack;
 	Out = FDropTarget();
 	// Painted in the last second, and the point on the page.
-	if (!Canvas || FApp::GetCurrentTime() - LastPaintTime > 1.0 || !Canvas->GetPaintSpaceGeometry().IsUnderLocation(Absolute))
+	if (!Canvas || FApp::GetCurrentTime() - LastPaintTime > 1.0 || !Canvas->GetTickSpaceGeometry().IsUnderLocation(Absolute))
 	{
 		using namespace PersonalUIBackpackPageData;
 		return false;
@@ -1316,7 +1316,7 @@ bool SPersonalUIBackpackPage::TargetAt(FVector2D Absolute, PersonalUIBackpack::F
 	auto Under = [&Absolute](const TSharedPtr<SWidget>& Widget)
 	{
 		using namespace PersonalUIBackpackPageData;
-		return Widget && Widget->GetVisibility().IsVisible() && Widget->GetPaintSpaceGeometry().IsUnderLocation(Absolute);
+		return Widget && Widget->GetVisibility().IsVisible() && Widget->GetTickSpaceGeometry().IsUnderLocation(Absolute);
 	};
 	for (int32 P = 0; P < PlaceHolders.Num(); ++P)
 	{

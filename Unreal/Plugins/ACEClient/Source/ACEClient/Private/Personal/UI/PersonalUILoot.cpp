@@ -679,7 +679,7 @@ namespace
 				if (const TSharedPtr<SPersonalUILoot> C = Content())
 				{
 					const TSharedPtr<SPersonalUIItemSlot> Slot = C->FindItemSlot(Guid);
-					const FVector2D At = Slot ? FVector2D(Slot->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f))) : FVector2D::ZeroVector;
+					const FVector2D At = Slot ? FVector2D(Slot->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f))) : FVector2D::ZeroVector;
 					C->OpenMenu(Guid, At);
 				}
 			}
@@ -715,7 +715,7 @@ namespace
 				}
 				if (Piece)
 				{
-					const FVector2D At = FVector2D(Piece->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
+					const FVector2D At = FVector2D(Piece->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
 					Log(FString::Printf(TEXT("(console): where %s %d: %.0f %.0f"), *What, N, At.X, At.Y));
 				}
 				else
@@ -887,7 +887,7 @@ bool SPersonalUILoot::TargetAt(FVector2D Absolute, PersonalUIBackpack::FDropTarg
 {
 	using namespace PersonalUIBackpack;
 	Out = FDropTarget();
-	if (!GetPaintSpaceGeometry().IsUnderLocation(Absolute))
+	if (!GetTickSpaceGeometry().IsUnderLocation(Absolute))
 	{
 		return false;
 	}
@@ -903,17 +903,17 @@ bool SPersonalUILoot::TargetAt(FVector2D Absolute, PersonalUIBackpack::FDropTarg
 	// A side pack's slot: into that pack; the container's slot or the item box: into the pack shown.
 	for (int32 I = 0; I < PackSlots.Num(); ++I)
 	{
-		if (PackGuids.IsValidIndex(I) && PackGuids[I] != 0 && PackSlots[I] && PackSlots[I]->GetPaintSpaceGeometry().IsUnderLocation(Absolute))
+		if (PackGuids.IsValidIndex(I) && PackGuids[I] != 0 && PackSlots[I] && PackSlots[I]->GetTickSpaceGeometry().IsUnderLocation(Absolute))
 		{
 			Mark(PackGuids[I]);
 			return true;
 		}
 	}
-	if ((ContainerSlot && ContainerSlot->GetPaintSpaceGeometry().IsUnderLocation(Absolute)) || (ItemBox && ItemBox->GetPaintSpaceGeometry().IsUnderLocation(Absolute)))
+	if ((ContainerSlot && ContainerSlot->GetTickSpaceGeometry().IsUnderLocation(Absolute)) || (ItemBox && ItemBox->GetTickSpaceGeometry().IsUnderLocation(Absolute)))
 	{
 		if (Shown != 0)
 		{
-			Mark(ContainerSlot && ContainerSlot->GetPaintSpaceGeometry().IsUnderLocation(Absolute) ? PersonalUILoot::Src().Container() : Shown);
+			Mark(ContainerSlot && ContainerSlot->GetTickSpaceGeometry().IsUnderLocation(Absolute) ? PersonalUILoot::Src().Container() : Shown);
 		}
 	}
 	return true;

@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUIBackpackControl.h"
+#include "Personal/UI/PersonalUIDesktopSpace.h"
 #include "Personal/UI/PersonalUIAuto.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIBackpack.h"
@@ -1006,7 +1007,7 @@ bool NewWindowTargetAt(FVector2D Absolute, FDropTarget& Out, bool bBlockGround)
 		{
 			continue;
 		}
-		const FGeometry& G = Frame->GetPaintSpaceGeometry();
+		const FGeometry& G = Frame->GetTickSpaceGeometry();
 		// Stage G: a window that takes drops (the loot window): its own target there (on its frame or a part that takes nothing: none).
 		if (PersonalUIServerWindows::HasDropTarget(Id))
 		{
@@ -1029,7 +1030,7 @@ bool NewWindowTargetAt(FVector2D Absolute, FDropTarget& Out, bool bBlockGround)
 		const FSlateRect Box = G.GetLayoutBoundingRect();
 		const TSharedRef<SPersonalUIBackpackPage>* Page = Live.FindByPredicate([&Box](const TSharedRef<SPersonalUIBackpackPage>& Each)
 		{
-			const FVector2D Center = FVector2D(Each->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
+			const FVector2D Center = FVector2D(Each->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
 			return Box.ContainsPoint(Center);
 		});
 		if (Page)
@@ -1821,7 +1822,8 @@ namespace
 			const TOptional<FVector2D>& ForTests = PointerForTests();
 			const FVector2D Pointer = DragLead() != 0 ? DragPoint() : ForTests.IsSet() ? ForTests.GetValue()
 				: (FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetCursorPos() : FVector2D::ZeroVector);
-			const FVector2D Local = FVector2D(AllottedGeometry.AbsoluteToLocal(Pointer));
+			// The pointer is on the desktop; arranging runs in the window's space while painting.
+			const FVector2D Local = PersonalUIDesktopSpace::ToLocal(*this, AllottedGeometry, Pointer);
 			const float Scale = AllottedGeometry.Scale > KINDA_SMALL_NUMBER ? AllottedGeometry.Scale : 1.f;
 			if (Ghost)
 			{

@@ -364,7 +364,7 @@ namespace
 		{
 			return TOptional<FVector2D>();
 		}
-		const FGeometry& G = Widget->GetPaintSpaceGeometry();
+		const FGeometry& G = Widget->GetTickSpaceGeometry();
 		return FVector2D(G.GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
 	}
 
@@ -534,7 +534,7 @@ namespace
 					UE_LOG(LogTemp, Display, TEXT("PersonalUI: Backpack where column %d: not shown"), N + 1);
 					return;
 				}
-				const FVector2D Mid = FVector2D(Place->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
+				const FVector2D Mid = FVector2D(Place->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
 				UE_LOG(LogTemp, Display, TEXT("PersonalUI: Backpack where column %d: middle %.0f %.0f"), N + 1, Mid.X, Mid.Y);
 				return;
 			}
@@ -556,7 +556,7 @@ namespace
 					UE_LOG(LogTemp, Display, TEXT("PersonalUI: Backpack where 0x%08X: not shown"), uint32(Guid));
 					return;
 				}
-				const FGeometry& G = Slot->GetPaintSpaceGeometry();
+				const FGeometry& G = Slot->GetTickSpaceGeometry();
 				const FVector2D Min = FVector2D(G.GetAbsolutePosition()), Size = FVector2D(G.GetAbsoluteSize()), Mid = Min + Size * 0.5;
 				// Automation build B tabs: the macro window blocks nothing, so where a press goes is no longer logged.
 				UE_LOG(LogTemp, Display, TEXT("PersonalUI: Backpack where 0x%08X: on %s at %.0f,%.0f, %.0f x %.0f px, middle %.0f %.0f"), uint32(Guid), Where,

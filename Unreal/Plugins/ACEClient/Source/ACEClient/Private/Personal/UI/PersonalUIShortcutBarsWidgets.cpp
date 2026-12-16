@@ -1,5 +1,6 @@
 // New interface, the Shortcut Bars' widgets (PersonalUIShortcutBarsWidgets.h).
 #include "Personal/UI/PersonalUIShortcutBarsWidgets.h"
+#include "Personal/UI/PersonalUIDesktopSpace.h"
 #include "Personal/UI/PersonalUISummon.h"
 #include "Personal/UI/PersonalUIThinBorder.h"
 #include "Personal/UI/PersonalUITipPlace.h"
@@ -907,7 +908,8 @@ namespace PersonalUIShortcutBarsWidgetsData
 			}
 			const int32 Step = D.Percent;
 			const int32 Size = PersonalUISlotGrid::SlotPx(Step, !D.bAux);
-			const FVector2D Local = AllottedGeometry.AbsoluteToLocal(D.Pointer) * (AllottedGeometry.Scale > KINDA_SMALL_NUMBER ? AllottedGeometry.Scale : 1.f);
+			// The pointer is on the desktop; painting is in the window's space.
+			const FVector2D Local = AllottedGeometry.AbsoluteToLocal(PersonalUIDesktopSpace::ToPaint(Args, D.Pointer)) * (AllottedGeometry.Scale > KINDA_SMALL_NUMBER ? AllottedGeometry.Scale : 1.f);
 			const FIntRect R(FMath::RoundToInt(Local.X) - Size / 2, FMath::RoundToInt(Local.Y) - Size / 2, FMath::RoundToInt(Local.X) - Size / 2 + Size,
 				FMath::RoundToInt(Local.Y) - Size / 2 + Size);
 			PaintPiece(OutDrawElements, LayerId, AllottedGeometry, SPersonalUIItemSlot::PieceName(EPersonalUISlotKind::Filled, EPersonalUIPressLook::Ready), R, Step);
@@ -2002,7 +2004,7 @@ bool SPersonalUIShortcutBar::IsOver(FVector2D Absolute) const
 	{
 		return false;
 	}
-	const FGeometry& G = Canvas->GetPaintSpaceGeometry();
+	const FGeometry& G = Canvas->GetTickSpaceGeometry();
 	if (G.GetLocalSize().X <= 0.f || !G.IsUnderLocation(Absolute))
 	{
 		return false;
@@ -2021,7 +2023,7 @@ int32 SPersonalUIShortcutBar::SlotAt(FVector2D Absolute) const
 	{
 		return INDEX_NONE;
 	}
-	const FGeometry& G = Canvas->GetPaintSpaceGeometry();
+	const FGeometry& G = Canvas->GetTickSpaceGeometry();
 	const FVector2D Px = G.AbsoluteToLocal(Absolute) * (G.Scale > KINDA_SMALL_NUMBER ? G.Scale : 1.f);
 	const FIntPoint P(FMath::FloorToInt(Px.X), FMath::FloorToInt(Px.Y));
 	for (int32 I = 0; I < L.Slots.Num(); ++I)
@@ -2238,11 +2240,11 @@ bool WherePoint(const TArray<FString>& Args, FVector2D& Out)
 	const FString P = Args.IsValidIndex(1) ? Args[1].ToLower() : FString();
 	auto Middle = [&Out](const TSharedPtr<SWidget>& W)
 	{
-		if (!W || W->GetPaintSpaceGeometry().GetLocalSize().X <= 0.f)
+		if (!W || W->GetTickSpaceGeometry().GetLocalSize().X <= 0.f)
 		{
 			return false;
 		}
-		const FGeometry& G = W->GetPaintSpaceGeometry();
+		const FGeometry& G = W->GetTickSpaceGeometry();
 		Out = FVector2D(G.LocalToAbsolute(FVector2D(G.GetLocalSize()) * .5f));
 		return true;
 	};
@@ -2305,7 +2307,7 @@ bool WherePoint(const TArray<FString>& Args, FVector2D& Out)
 			{
 				return false;
 			}
-			const FGeometry& G = Aux->GetCanvas()->GetPaintSpaceGeometry();
+			const FGeometry& G = Aux->GetCanvas()->GetTickSpaceGeometry();
 			const PersonalUIShortcutBarsWidgets::FLayoutPx& AL = Aux->GetLayout();
 			const float S = G.Scale > KINDA_SMALL_NUMBER ? G.Scale : 1.f;
 			Out = FVector2D(G.LocalToAbsolute(FVector2D((AL.Box.Min.X + AL.Box.Max.X) / 2.f, (AL.Box.Min.Y + AL.SlotArea.Min.Y) / 2.f) / S));
@@ -2389,11 +2391,11 @@ bool WherePoint(const TArray<FString>& Args, FVector2D& Out)
 			{
 				const FString Label = FString::Join(TArrayView<const FString>(R).Slice(1, R.Num() - 2), TEXT(" "));
 				const TSharedPtr<SPersonalUISlider> S = O->GetSlider(Label);
-				if (!S || S->GetPaintSpaceGeometry().GetLocalSize().X <= 0.f)
+				if (!S || S->GetTickSpaceGeometry().GetLocalSize().X <= 0.f)
 				{
 					return false;
 				}
-				const FGeometry& G = S->GetPaintSpaceGeometry();
+				const FGeometry& G = S->GetTickSpaceGeometry();
 				const float Scale = G.Scale > KINDA_SMALL_NUMBER ? G.Scale : 1.f;
 				const float HalfHandle = float(PersonalUISizes::Px(PersonalUISizes::ESize::SliderHandle, PersonalUIScale::Step())) * .5f;
 				Out = FVector2D(G.LocalToAbsolute(FVector2D((float(S->HandleLeftPx(FCString::Atof(*R.Last()))) + HalfHandle) / Scale, G.GetLocalSize().Y * .5f)));
@@ -2448,11 +2450,11 @@ bool WherePoint(const TArray<FString>& Args, FVector2D& Out)
 		{
 			// The point of Autofill Spirit Below's track for a value.
 			const TSharedPtr<SPersonalUISlider> S = W->GetFillBelowSlider();
-			if (S->GetPaintSpaceGeometry().GetLocalSize().X <= 0.f)
+			if (S->GetTickSpaceGeometry().GetLocalSize().X <= 0.f)
 			{
 				return false;
 			}
-			const FGeometry& G = S->GetPaintSpaceGeometry();
+			const FGeometry& G = S->GetTickSpaceGeometry();
 			const float Scale = G.Scale > KINDA_SMALL_NUMBER ? G.Scale : 1.f;
 			const float HalfHandle = float(PersonalUISizes::Px(PersonalUISizes::ESize::SliderHandle, PersonalUIScale::Step())) * .5f;
 			Out = FVector2D(G.LocalToAbsolute(FVector2D((float(S->HandleLeftPx(FCString::Atof(*Args[3]))) + HalfHandle) / Scale, G.GetLocalSize().Y * .5f)));
@@ -2477,8 +2479,8 @@ bool WherePoint(const TArray<FString>& Args, FVector2D& Out)
 			{
 				return false;
 			}
-			const FGeometry& Last = Tabs.Last()->GetPaintSpaceGeometry();
-			const FGeometry& Close = W->GetCloseButton()->GetPaintSpaceGeometry();
+			const FGeometry& Last = Tabs.Last()->GetTickSpaceGeometry();
+			const FGeometry& Close = W->GetCloseButton()->GetTickSpaceGeometry();
 			const FVector2D Right = FVector2D(Last.LocalToAbsolute(FVector2D(Last.GetLocalSize().X, Last.GetLocalSize().Y * .5f)));
 			const FVector2D Left = FVector2D(Close.LocalToAbsolute(FVector2D(0.f, Close.GetLocalSize().Y * .5f)));
 			Out = FVector2D((Right.X + Left.X) * .5, Right.Y);
@@ -2503,7 +2505,7 @@ bool WherePoint(const TArray<FString>& Args, FVector2D& Out)
 		}
 		if (Args[2].ToLower() == TEXT("head") && Row->GetTabs().Last())
 		{
-			const FGeometry& Last = Row->GetTabs().Last()->GetPaintSpaceGeometry();
+			const FGeometry& Last = Row->GetTabs().Last()->GetTickSpaceGeometry();
 			const float Unit = float(PersonalUIScale::Step()) / 100.f / (Last.Scale > KINDA_SMALL_NUMBER ? Last.Scale : 1.f);
 			Out = FVector2D(Last.LocalToAbsolute(FVector2D(Last.GetLocalSize().X + 24.f * Unit, Last.GetLocalSize().Y * .5f)));
 			return true;
@@ -2580,7 +2582,7 @@ bool WherePoint(const TArray<FString>& Args, FVector2D& Out)
 			}
 			// A row outside the list's view is painted clipped: its place is only good when it lies inside the list.
 			const bool bPlaced = Middle(Switch);
-			const FGeometry* BoxGeo = Box ? &Box->GetPaintSpaceGeometry() : nullptr;
+			const FGeometry* BoxGeo = Box ? &Box->GetTickSpaceGeometry() : nullptr;
 			const bool bInView = bPlaced && (!BoxGeo || BoxGeo->IsUnderLocation(FVector2f(Out)));
 			if (bInView)
 			{

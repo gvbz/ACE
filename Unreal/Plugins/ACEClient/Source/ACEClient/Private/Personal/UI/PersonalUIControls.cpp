@@ -8,6 +8,7 @@
 #include "Personal/UI/PersonalUITextCenter.h"
 #include "Personal/UI/PersonalUIWheel.h"
 #include "Personal/UI/PersonalUIWidgets.h"
+#include "Personal/UI/PersonalUIDesktopSpace.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Fonts/FontCache.h"
 #include "Fonts/FontMeasure.h"
@@ -375,7 +376,7 @@ void HandlePressAt(FVector2D Absolute)
 	}
 	for (const TWeakPtr<SPersonalUITextInput>& Weak : TArray<TWeakPtr<SPersonalUITextInput>>(Inputs))
 	{
-		if (const TSharedPtr<SPersonalUITextInput> Input = Weak.Pin(); Input && Input->IsEditing() && !Input->GetPaintSpaceGeometry().IsUnderLocation(Absolute))
+		if (const TSharedPtr<SPersonalUITextInput> Input = Weak.Pin(); Input && Input->IsEditing() && !Input->GetTickSpaceGeometry().IsUnderLocation(Absolute))
 		{
 			Input->EndEditing();
 		}
@@ -1190,14 +1191,15 @@ int32 SPersonalUISelect::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 	for (int32 I = 0; I < Arranged.Num(); ++I)
 	{
 		const FArrangedWidget& Child = Arranged[I];
+		// Kept in desktop space, as the presses they are compared with (painting is in the window's space).
 		if (Child.Widget == Face)
 		{
-			FaceAbsolute = Child.Geometry.GetLayoutBoundingRect();
+			FaceAbsolute = PersonalUIDesktopSpace::Rect(Args, Child.Geometry);
 			Max = FMath::Max(Max, Child.Widget->Paint(Args.WithNewParent(this), Child.Geometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, ShouldBeEnabled(bParentEnabled)));
 		}
 		else
 		{
-			ListAbsolute = Child.Geometry.GetLayoutBoundingRect();
+			ListAbsolute = PersonalUIDesktopSpace::Rect(Args, Child.Geometry);
 			if (PersonalUIControlsData::bListInPlace)
 			{
 				Max = FMath::Max(Max, Child.Widget->Paint(Args.WithNewParent(this), Child.Geometry, FSlateRect(-1e7f, -1e7f, 1e7f, 1e7f), OutDrawElements, Max + 100, InWidgetStyle, ShouldBeEnabled(bParentEnabled)));
@@ -1602,7 +1604,7 @@ void SPersonalUISlider::Construct(const FArguments& InArgs)
 		PersonalUIControls::AddPressListener(SharedThis(this), [Weak = TWeakPtr<SPersonalUISlider>(SharedThis(this))](FVector2D Absolute)
 		{
 			const TSharedPtr<SPersonalUISlider> S = Weak.Pin();
-			if (S && S->HasAnyUserFocus() && !S->GetPaintSpaceGeometry().IsUnderLocation(Absolute))
+			if (S && S->HasAnyUserFocus() && !S->GetTickSpaceGeometry().IsUnderLocation(Absolute))
 			{
 				FSlateApplication::Get().ClearKeyboardFocus(EFocusCause::Cleared);
 				FSlateApplication::Get().SetAllUserFocusToGameViewport();

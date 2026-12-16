@@ -1079,7 +1079,7 @@ namespace
 				const TSharedPtr<SPersonalUISlider> Slider = Box ? Box->GetSlider() : nullptr;
 				if (Slider)
 				{
-					const FGeometry& G = Slider->GetPaintSpaceGeometry();
+					const FGeometry& G = Slider->GetTickSpaceGeometry();
 					const float Share = Args.Num() >= 3 ? FCString::Atof(*Args[2]) : 0.5f;
 					const FVector2D At = FVector2D(G.GetAbsolutePositionAtCoordinates(FVector2f(Share, 0.5f)));
 					const FPointerEvent Event(0, At, At, TSet<FKey>({EKeys::LeftMouseButton}), EKeys::LeftMouseButton, 0.f, FModifierKeysState());

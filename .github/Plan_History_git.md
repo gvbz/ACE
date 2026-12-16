@@ -965,17 +965,18 @@ Added 2026-12-15, from the last testing of the interface.
 - The world hover name is hidden while the client's hidden-world view (Alt+H) is on.
 - A slot key made of a held letter and a key (V held, then 1) is kept across a restart.
 - The default layout and key set (2026-12-16) are the fork owner's: the windows' places, sizes, pinned and snapped states, kept as distances to the nearest screen edges or the center so the layout keeps its shape on other screens and scale steps (on a narrower screen the vitals, status bar and Shortcut Menu stay between the chat and the Auxiliary Menu), his key set, and his interface options. Saved settings are kept; the defaults apply where nothing is saved and to `Defaults`.
+- Pop-ups (drop-down lists, right-click menus, the chat button's list of chat windows, tooltips and the hover card) take clicks wherever the game window is: in a borderless window on a larger monitor and on a monitor left of the main one, a click on a list or menu row closed it without acting, because a press (desktop space) was compared with places kept while painting (the window's space).
 
-Tests: `PersonalUIBackpackTests.cpp`, `PersonalUIDefaultLayoutTests.cpp`, `PersonalUIHudTests.cpp`, `PersonalUIScaleTests.cpp`, `PersonalUISettingsTests.cpp`, `PersonalUISettingsPicturesTests.cpp`.
+Tests: `PersonalUIBackpackTests.cpp`, `PersonalUIDefaultLayoutTests.cpp`, `PersonalUIDesktopSpaceTests.cpp`, `PersonalUIHudTests.cpp`, `PersonalUIScaleTests.cpp`, `PersonalUISettingsTests.cpp`, `PersonalUISettingsPicturesTests.cpp`.
 
 ### Files
 
-- Own code: `Private/Personal/UI/` (368 files), tests `Private/Tests/Personal/PersonalUI*Tests.cpp` (70 files), art, fonts and layout data `Data/Personal/UI`, the atlas places `Data/Personal/Atlas`.
+- Own code: `Private/Personal/UI/` (370 files), tests `Private/Tests/Personal/PersonalUI*Tests.cpp` (71 files), art, fonts and layout data `Data/Personal/UI`, the atlas places `Data/Personal/Atlas`.
 - T edits, marked `// personal: new-interface`: 45 lines in 18 of Thwargle's files. Most are one include and one call into own code: the plugin entry in `UACEPluginSubsystem::Discover`, the key actions in `ACEInputBindings.cpp`, the replaced windows and panel keys in `ACEUIGameplayBinder*.cpp` (15 lines in `ACEUIGameplayBinder.cpp`), mouse look, wheel zoom, the hover name and the 3D view in `ACEPlayerController.cpp` (6), the plugin bar's visibility in `ACEPluginDesktop.cpp`, the two options in `ACERuntimeOptions.h`, and the engine's web browser module in `ACEClient.Build.cs` (for the wiki window).
 
 ### Tests
 
-`ACE.Personal` (614 tests with `-nullrhi`), and `ACE.Personal.UI` (571 tests with `-RenderOffscreen`) at 80, 90, 100, 110 and 120 %. The picture tests compare the windows with reference pictures that are not in the repository; without them they skip. Thwargle's groups as before: `ACE.Plugins` 114 of 119 (the five failures are his known ones), the weather and sky tests with his known `ACE.RetailParity.Weather` failure, and the launcher and login tests.
+`ACE.Personal` (616 tests with `-nullrhi`), and `ACE.Personal.UI` (573 tests with `-RenderOffscreen`) at 80, 90, 100, 110 and 120 %. The picture tests compare the windows with reference pictures that are not in the repository; without them they skip. Thwargle's groups as before: `ACE.Plugins` 114 of 119 (the five failures are his known ones), the weather and sky tests with his known `ACE.RetailParity.Weather` failure, and the launcher and login tests.
 
 ### Checked
 

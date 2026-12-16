@@ -31,7 +31,7 @@ int32 SPersonalUIBackpackModelBox::ItemAtUV(FVector2D UV)
 
 int32 SPersonalUIBackpackModelBox::ItemAt(FVector2D Absolute) const
 {
-	return ItemAtUV(PictureUV(GetPaintSpaceGeometry(), Absolute));
+	return ItemAtUV(PictureUV(GetTickSpaceGeometry(), Absolute));
 }
 
 TArray<int32> SPersonalUIBackpackModelBox::ListOrder() const

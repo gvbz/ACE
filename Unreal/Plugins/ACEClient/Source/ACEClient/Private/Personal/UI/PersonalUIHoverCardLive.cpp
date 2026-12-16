@@ -320,7 +320,7 @@ namespace PersonalUIHoverCard::LiveData
 		E.Details = [](const FACEAppraisalInfo& Info) { return TSharedPtr<const FDetails>(PersonalUIItemDb::DetailsOf(Info, SpellName)); };
 		E.OverSlot = [](const TSharedPtr<const SWidget>& Slot)
 		{
-			return Slot && FSlateApplication::IsInitialized() && Slot->GetPaintSpaceGeometry().IsUnderLocation(FSlateApplication::Get().GetCursorPos());
+			return Slot && FSlateApplication::IsInitialized() && Slot->GetTickSpaceGeometry().IsUnderLocation(FSlateApplication::Get().GetCursorPos());
 		};
 		return E;
 	}
@@ -1222,9 +1222,9 @@ static FAutoConsoleCommand GPersonalUIHoverCardCommand(
 					}
 				}
 			}
-			if (Piece && Piece->GetPaintSpaceGeometry().GetLocalSize().X > 0.f)
+			if (Piece && Piece->GetTickSpaceGeometry().GetLocalSize().X > 0.f)
 			{
-				const FGeometry& G = Piece->GetPaintSpaceGeometry();
+				const FGeometry& G = Piece->GetTickSpaceGeometry();
 				const FVector2D Mid = FVector2D(G.LocalToAbsolute(FVector2D(G.GetLocalSize()) * .5f));
 				Say(FString::Printf(TEXT("where %s (%s): middle %.0f %.0f"), *What, *Name, Mid.X, Mid.Y));
 			}

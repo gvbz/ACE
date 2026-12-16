@@ -505,7 +505,7 @@ FSlateRect PackAbsolute()
 	{
 		return FSlateRect();
 	}
-	const FGeometry& G = W->GetPaintSpaceGeometry();
+	const FGeometry& G = W->GetTickSpaceGeometry();
 	if (G.GetLocalSize().X <= 0.f)
 	{
 		return FSlateRect();
@@ -1051,7 +1051,7 @@ namespace
 			}
 			else if (Verb == TEXT("where") && Part != EPart::None && W)
 			{
-				const FGeometry& G = W->GetPaintSpaceGeometry();
+				const FGeometry& G = W->GetTickSpaceGeometry();
 				const FIntRect R = PartRect(Layout(PersonalUIScale::Step()), Part);
 				const float Scale = G.Scale > KINDA_SMALL_NUMBER ? G.Scale : 1.f;
 				const FVector2D Mid = FVector2D(G.LocalToAbsolute(FVector2D(R.Min + R.Max) * 0.5 / Scale));

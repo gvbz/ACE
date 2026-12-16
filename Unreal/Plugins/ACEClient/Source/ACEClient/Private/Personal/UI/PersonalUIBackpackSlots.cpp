@@ -366,7 +366,7 @@ bool FPersonalUIBackpackSlotHost::ShowTipFor(const TSharedPtr<SWidget>& Widget)
 	{
 		return false;
 	}
-	const FGeometry& G = Widget->GetPaintSpaceGeometry();
+	const FGeometry& G = Widget->GetTickSpaceGeometry();
 	OpenTip(Text, FVector2D(G.GetAbsolutePosition()) + FVector2D(0.0, G.GetAbsoluteSize().Y + PersonalUISizes::CssPx(4.f, Step)));
 	return true;
 }

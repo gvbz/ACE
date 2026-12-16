@@ -484,7 +484,7 @@ namespace
 				}
 				if (Piece)
 				{
-					const FVector2D At = FVector2D(Piece->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
+					const FVector2D At = FVector2D(Piece->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
 					Log(FString::Printf(TEXT("(console): where %s: %.0f %.0f"), *Rest, At.X, At.Y));
 				}
 				else
@@ -627,7 +627,7 @@ void SPersonalUIHouse::ShowOwnerTip(bool bShow)
 		return;
 	}
 	// The whole name, in the palette's one-line plate under the line (as the Character pages' tooltips).
-	const FGeometry& G = OwnerPiece->GetPaintSpaceGeometry();
+	const FGeometry& G = OwnerPiece->GetTickSpaceGeometry();
 	const int32 Step = PersonalUIScale::Step();
 	Anchor->Open(SNew(SPersonalUITooltip).bOneLine(true).Title(FText::FromString(OwnerTip)),
 		FVector2D(G.GetAbsolutePosition()) + FVector2D(0.0, G.GetAbsoluteSize().Y + PersonalUIHouseData::Css(4.f, Step)), false);
@@ -637,7 +637,7 @@ bool SPersonalUIHouse::TargetAt(FVector2D Absolute, PersonalUIBackpack::FDropTar
 {
 	using namespace PersonalUIBackpack;
 	Out = FDropTarget();
-	if (!GetPaintSpaceGeometry().IsUnderLocation(Absolute))
+	if (!GetTickSpaceGeometry().IsUnderLocation(Absolute))
 	{
 		return false;
 	}

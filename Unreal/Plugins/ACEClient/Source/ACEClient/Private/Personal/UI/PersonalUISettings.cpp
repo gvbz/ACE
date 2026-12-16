@@ -241,7 +241,7 @@ namespace
 						const TSharedPtr<SPersonalUISelectList> List = Select ? Select->GetList() : nullptr;
 						if (List)
 						{
-							const FGeometry& G = List->GetPaintSpaceGeometry();
+							const FGeometry& G = List->GetTickSpaceGeometry();
 							const int32 Step = PersonalUIScale::Step();
 							const float RowH = float(PersonalUISizes::Px(PersonalUISizes::ESize::MenuRowHeight, Step));
 							const float Border = float(PersonalUISizes::CssPx(2.f, Step));
@@ -283,11 +283,11 @@ namespace
 						UE_LOG(LogTemp, Display, TEXT("PersonalTestRun: where %s %s = scrolled"), *Kind, *Label);
 						return;
 					}
-					ContentY = Box->GetPaintSpaceGeometry().GetAbsolutePosition().Y + float(Placed->Min.Y + Placed->Max.Y) / 2.f - Offset;
+					ContentY = Box->GetTickSpaceGeometry().GetAbsolutePosition().Y + float(Placed->Min.Y + Placed->Max.Y) / 2.f - Offset;
 				}
 				if (Found)
 				{
-					const FGeometry& G = Found->GetPaintSpaceGeometry();
+					const FGeometry& G = Found->GetTickSpaceGeometry();
 					const FVector2f Shift = DesktopOffset(Found);
 					const FVector2f Min = G.GetAbsolutePosition() + Shift, Size = G.GetAbsoluteSize();
 					if (ContentY.IsSet())

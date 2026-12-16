@@ -209,7 +209,7 @@ void NotePress(FVector2D Absolute)
 	const TSharedPtr<SPersonalUIChatBody> Body = PersonalUIChat::Body();
 	const TSharedPtr<SPersonalUIChatTarget> Target = Body ? Body->GetTarget() : nullptr;
 	// The press outside closes the open list (the anchor's rule); on the Chat box that is all the click of that list's button does.
-	const bool bOnBox = Target && Target->GetPaintSpaceGeometry().IsUnderLocation(Absolute);
+	const bool bOnBox = Target && Target->GetTickSpaceGeometry().IsUnderLocation(Absolute);
 	State().bPressClosed = bOnBox && IsOpen();
 	State().bPressClosedWindows = bOnBox && PersonalUIChatList::IsOpen();
 }

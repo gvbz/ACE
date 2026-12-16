@@ -240,7 +240,7 @@ bool SPersonalUIFrameWindow::IsOverOwnPiece(FVector2D Absolute) const
 	for (const TWeakPtr<SWidget>& Weak : OwnPieces)
 	{
 		if (const TSharedPtr<SWidget> Piece = Weak.Pin(); Piece && Piece->GetVisibility() != EVisibility::Collapsed && Piece->GetVisibility() != EVisibility::Hidden
-			&& Piece->GetPaintSpaceGeometry().IsUnderLocation(Absolute))
+			&& Piece->GetTickSpaceGeometry().IsUnderLocation(Absolute))
 		{
 			return true;
 		}

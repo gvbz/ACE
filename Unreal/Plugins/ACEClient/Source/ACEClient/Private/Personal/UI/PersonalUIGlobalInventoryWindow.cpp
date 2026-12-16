@@ -597,7 +597,7 @@ void SPersonalUIGlobalInventoryTable::Tick(const FGeometry& AllottedGeometry, co
 
 TOptional<FVector2D> SPersonalUIGlobalInventoryTable::CellMiddle(int32 Row, int32 Column) const
 {
-	const FGeometry& G = GetPaintSpaceGeometry();
+	const FGeometry& G = GetTickSpaceGeometry();
 	const int32 Line = LinePx();
 	const TArray<FIntPoint> Cols = ColumnsPx(LastSize.X - 2 * Line - (Bar->IsDrawn() ? SPersonalUIScrollbar::ThicknessPx() : 0));
 	if (!Cols.IsValidIndex(Column))
@@ -1208,7 +1208,7 @@ namespace PersonalUIGlobalInventoryConsole
 		{
 			return TEXT("not shown");
 		}
-		const FVector2D At = FVector2D(Widget->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
+		const FVector2D At = FVector2D(Widget->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
 		return FString::Printf(TEXT("%.0f %.0f"), At.X, At.Y);
 	}
 
@@ -1257,7 +1257,7 @@ namespace PersonalUIGlobalInventoryConsole
 			TArray<FString> P;
 			Rest.ParseIntoArrayWS(P);
 			if (P.Num() < 3) return TEXT("drag <where> <dx> <dy>");
-			const FGeometry& G = C->GetPaintSpaceGeometry();
+			const FGeometry& G = C->GetTickSpaceGeometry();
 			const FVector2D A = FVector2D(G.GetAbsolutePositionAtCoordinates(FVector2f(0.f, 0.f))), B = FVector2D(G.GetAbsolutePositionAtCoordinates(FVector2f(1.f, 1.f)));
 			const double F = PersonalUISizes::Px(PersonalUISizes::ESize::FrameThin, PersonalUIScale::Step()) / 2.0;
 			const FString E = P[0].ToLower();
@@ -1300,7 +1300,7 @@ namespace PersonalUIGlobalInventoryConsole
 			{
 				return TEXT("not shown");
 			}
-			const FGeometry& G = Piece->GetPaintSpaceGeometry();
+			const FGeometry& G = Piece->GetTickSpaceGeometry();
 			const FVector2D At = FVector2D(G.GetAbsolutePositionAtCoordinates(FVector2f(0.f, 0.5f)));
 			return FString::Printf(TEXT("%.0f %.0f"), At.X + PersonalUISizes::Px(PersonalUISizes::ESize::CheckBox, PersonalUIScale::Step()) / 2.0, At.Y);
 		}

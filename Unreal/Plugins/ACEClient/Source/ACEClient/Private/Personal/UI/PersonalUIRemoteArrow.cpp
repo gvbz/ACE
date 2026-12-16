@@ -201,7 +201,7 @@ namespace
 				const TSharedPtr<SPersonalUIFrameWindow> W = PersonalUIWindows::Find(WindowId);
 				if (W && PersonalUIWindows::IsOpen(WindowId))
 				{
-					const FGeometry& G = W->GetPaintSpaceGeometry();
+					const FGeometry& G = W->GetTickSpaceGeometry();
 					const FVector2D Min = FVector2D(G.GetAbsolutePositionAtCoordinates(FVector2f(0.f, 0.f)));
 					const FVector2D Max = FVector2D(G.GetAbsolutePositionAtCoordinates(FVector2f(1.f, 1.f)));
 					const FVector2D Arrow = Min + SPersonalUIRemoteArrow::ArrowMiddlePx(PersonalUIScale::Step()) * (Max - Min) / FVector2D(SizePx(PersonalUIScale::Step()));

@@ -1871,8 +1871,8 @@ namespace PersonalUIKeybindsConsole
 					const FIntRect* Placed = Page->GetPlaced().Find(FString::Printf(TEXT("content:cell %s %d"), *Label, KbSlot(SlotText)));
 					if (Found && Box && Placed)
 					{
-						const FGeometry& BG = Box->GetPaintSpaceGeometry();
-						const FGeometry& CG = Found->GetPaintSpaceGeometry();
+						const FGeometry& BG = Box->GetTickSpaceGeometry();
+						const FGeometry& CG = Found->GetTickSpaceGeometry();
 						const float Top = CG.GetAbsolutePosition().Y, Bottom = Top + CG.GetAbsoluteSize().Y;
 						const float BoxTop = BG.GetAbsolutePosition().Y, BoxBottom = BoxTop + BG.GetAbsoluteSize().Y;
 						if (CG.GetAbsoluteSize().Y <= 0.f || Top < BoxTop || Bottom > BoxBottom)
@@ -1936,7 +1936,7 @@ namespace PersonalUIKeybindsConsole
 				}
 				if (Found)
 				{
-					const FGeometry& G = Found->GetPaintSpaceGeometry();
+					const FGeometry& G = Found->GetTickSpaceGeometry();
 					const FVector2f Mid = G.GetAbsolutePosition() + G.GetAbsoluteSize() / 2.f;
 					UE_LOG(LogTemp, Display, TEXT("PersonalUI: Keybinds where %s %s = %d %d"), *What, *Name, FMath::RoundToInt(Mid.X), FMath::RoundToInt(Mid.Y));
 				}

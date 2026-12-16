@@ -1381,7 +1381,7 @@ bool SPersonalUICharacterPage::ShowTipFor(const TSharedPtr<SPersonalUICharacterR
 	{
 		return false;
 	}
-	const FGeometry& G = Row->GetPaintSpaceGeometry();
+	const FGeometry& G = Row->GetTickSpaceGeometry();
 	OpenTip(Text, FVector2D(G.GetAbsolutePosition()) + FVector2D(Css(12.f, Step), G.GetAbsoluteSize().Y + Css(4.f, Step)));
 	return true;
 }

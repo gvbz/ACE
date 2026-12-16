@@ -259,7 +259,7 @@ void SPersonalUIServerRow::SetOffsetPx(float Px)
 
 bool SPersonalUIServerRow::IsOver(FVector2D Absolute) const
 {
-	return GetPaintSpaceGeometry().IsUnderLocation(Absolute);
+	return GetTickSpaceGeometry().IsUnderLocation(Absolute);
 }
 
 FReply SPersonalUIServerRow::OnMouseWheel(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
@@ -293,7 +293,7 @@ void SPersonalUIServerFloat::Show(const TSharedRef<SWidget>& InPiece, FVector2D 
 	Hide();
 	Piece = InPiece;
 	AbsoluteAt = InAt;
-	LocalPos = FVector2D(GetPaintSpaceGeometry().AbsoluteToLocal(InAt));
+	LocalPos = FVector2D(GetTickSpaceGeometry().AbsoluteToLocal(InAt));
 	Children.Add(InPiece);
 	Invalidate(EInvalidateWidgetReason::ChildOrder);
 }

@@ -431,7 +431,7 @@ namespace
 				const FString Rest = FString::Join(TArrayView<const FString>(Args).RightChop(1), TEXT(" "));
 				if (Piece)
 				{
-					const FVector2D At = FVector2D(Piece->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
+					const FVector2D At = FVector2D(Piece->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
 					Log(FString::Printf(TEXT("(console): where %s: %.0f %.0f"), *Rest, At.X, At.Y));
 				}
 				else
@@ -523,7 +523,7 @@ bool SPersonalUITrade::TargetAt(FVector2D Absolute, PersonalUIBackpack::FDropTar
 {
 	using namespace PersonalUIBackpack;
 	Out = FDropTarget();
-	if (!GetPaintSpaceGeometry().IsUnderLocation(Absolute))
+	if (!GetTickSpaceGeometry().IsUnderLocation(Absolute))
 	{
 		return false;
 	}

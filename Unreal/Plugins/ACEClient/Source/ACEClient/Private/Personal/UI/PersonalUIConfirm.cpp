@@ -227,7 +227,7 @@ int32 SPersonalUIModal::NumOpen()
 
 bool SPersonalUIModal::IsOverWindow(FVector2D Absolute) const
 {
-	return Window && Window->GetPaintSpaceGeometry().IsUnderLocation(Absolute);
+	return Window && Window->GetTickSpaceGeometry().IsUnderLocation(Absolute);
 }
 
 FReply SPersonalUIModal::OnMouseButtonDown(const FGeometry&, const FPointerEvent& Event)

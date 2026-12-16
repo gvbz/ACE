@@ -1309,7 +1309,7 @@ namespace PersonalUIFindTargetConsole
 		{
 			return TEXT("not shown");
 		}
-		const FVector2D At = FVector2D(Widget->GetPaintSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
+		const FVector2D At = FVector2D(Widget->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
 		return FString::Printf(TEXT("%.0f %.0f"), At.X, At.Y);
 	}
 
@@ -1362,7 +1362,7 @@ namespace PersonalUIFindTargetConsole
 			// The triangle's middle in desktop pixels (its place is in pixels from the row's top left).
 			const TSharedPtr<SPersonalUINearbyRow> Row = C->GetNearbyWidgets()[N];
 			const FIntRect T = Row->TrianglePx();
-			const FGeometry G = Row->GetPaintSpaceGeometry();
+			const FGeometry G = Row->GetTickSpaceGeometry();
 			const FVector2D Size = FVector2D(G.GetLocalSize());
 			const FIntPoint Px = PersonalUIPaint::SizePx(G);
 			const FVector2D Local((T.Min.X + T.Max.X) * .5 * Size.X / FMath::Max(1, Px.X), (T.Min.Y + T.Max.Y) * .5 * Size.Y / FMath::Max(1, Px.Y));

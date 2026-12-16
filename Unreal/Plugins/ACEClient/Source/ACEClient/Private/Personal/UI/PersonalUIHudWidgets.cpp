@@ -1,6 +1,7 @@
 // New interface, stage F (2026-11-29): the widgets of the pieces during play (the texture README's section "Stage F",
 // hud_rects.json). Numbers in comments are css px at 100%.
 #include "Personal/UI/PersonalUIHudWidgets.h"
+#include "Personal/UI/PersonalUIDesktopSpace.h"
 #include "Personal/UI/PersonalUIThinBorder.h"
 #include "Personal/UI/PersonalUITipPlace.h"
 #include "Fonts/FontMeasure.h"
@@ -1605,7 +1606,8 @@ void SPersonalUIWorldTip::OnArrangeChildren(const FGeometry& AllottedGeometry, F
 	const FVector2D Pointer = FixedPointer.IsSet() ? FixedPointer.GetValue()
 		: FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetCursorPos() : PersonalUIHud::HoverCursor();
 	const FVector2D Size = Tip->GetDesiredSize();
-	const FVector2D Local = AllottedGeometry.AbsoluteToLocal(Pointer);
+	// The pointer is on the desktop; arranging runs in the window's space while painting.
+	const FVector2D Local = PersonalUIDesktopSpace::ToLocal(*this, AllottedGeometry, Pointer);
 	const float Scale = AllottedGeometry.Scale > KINDA_SMALL_NUMBER ? AllottedGeometry.Scale : 1.f;
 	// Just past the cursor picture's lower right corner (PersonalUITipPlace), kept on screen without going back under the pointer.
 	const FVector2D Offset = PersonalUITipPlace::OffsetPx(PersonalUIScale::Step()) / Scale;

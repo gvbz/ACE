@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUISplitWindow.h"
+#include "Personal/UI/PersonalUIDesktopSpace.h"
 #include "Personal/UI/PersonalUIBackpack.h"
 #include "Personal/UI/PersonalUIBackpackActions.h"
 #include "Personal/UI/PersonalUIBackpackControl.h"
@@ -102,7 +103,7 @@ namespace
 
 	FSlateRect AbsOf(const TSharedPtr<SWidget>& Widget)
 	{
-		const FGeometry& G = Widget->GetPaintSpaceGeometry();
+		const FGeometry& G = Widget->GetTickSpaceGeometry();
 		return FSlateRect(FVector2D(G.GetAbsolutePosition()), FVector2D(G.GetAbsolutePosition() + G.GetAbsoluteSize()));
 	}
 
@@ -113,7 +114,7 @@ namespace
 		for (int32 I = Order.Num() - 1; I >= 0; --I)
 		{
 			const TSharedPtr<SPersonalUIFrameWindow> Frame = PersonalUIWindows::Find(Order[I]);
-			if (Frame && Frame->GetPaintSpaceGeometry().GetLayoutBoundingRect().ContainsPoint(Absolute))
+			if (Frame && Frame->GetTickSpaceGeometry().GetLayoutBoundingRect().ContainsPoint(Absolute))
 			{
 				return Order[I];
 			}
@@ -204,7 +205,8 @@ namespace
 				return;
 			}
 			const float Scale = AllottedGeometry.Scale > KINDA_SMALL_NUMBER ? AllottedGeometry.Scale : 1.f;
-			const FVector2D Origin = FVector2D(AllottedGeometry.GetAbsolutePosition());
+			// The host's top left on the desktop, as the rectangle (arranging runs in the window's space while painting).
+			const FVector2D Origin = PersonalUIDesktopSpace::Origin(*this, AllottedGeometry);
 			const FSlateRect R = RectAbsolute();
 			ArrangedChildren.AddWidget(AllottedGeometry.MakeChild(Window.ToSharedRef(), (FVector2D(R.Left, R.Top) - Origin) / Scale, FVector2D(R.GetSize()) / Scale));
 		}
