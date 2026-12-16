@@ -18,7 +18,7 @@ struct FBinding : FInputChord
  FBinding(const FInputChord& Chord,const TArray<FKey>& Modifiers={}):FInputChord(Chord)
  {
   if(Key.IsValid())for(FKey Modifier:Modifiers)
-   if(Modifier.IsValid()&&(Modifier.IsGamepadKey()||(!Modifier.IsMouseButton()&&!Modifier.IsModifierKey()&&!Modifier.IsTouch()))&&Modifier.IsDigital()&&Modifier!=Key)ControllerModifiers.AddUnique(Modifier); // personal: new-interface
+   if(PersonalNewInterfaceKeys::IsHeldKey(Modifier)&&Modifier!=Key)ControllerModifiers.AddUnique(Modifier); // personal: new-interface
   ControllerModifiers.Sort([](FKey A,FKey B){return A.GetFName().LexicalLess(B.GetFName());});
  }
  bool operator==(const FBinding& Other)const
@@ -221,7 +221,7 @@ static void Load()
      for(const FString& Name:Names)
      {
       const FKey Modifier(*Name);
-      if(!Modifier.IsValid()||!Modifier.IsGamepadKey()||!Modifier.IsDigital()||Modifier==FKey(*Fields[0])){Valid=false;break;}
+      if(!PersonalNewInterfaceKeys::IsHeldKey(Modifier)||Modifier==FKey(*Fields[0])){Valid=false;break;} // personal: new-interface
       Modifiers.Add(Modifier);
      }
      // A malformed modifier must not silently become a plain button binding.

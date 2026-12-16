@@ -159,6 +159,11 @@ bool IsEditHeld()
 	return PersonalUIKeybinds::IsLocked();
 }
 
+bool IsHeldKey(FKey Key)
+{
+	return Key.IsValid() && Key.IsDigital() && (Key.IsGamepadKey() || (!Key.IsMouseButton() && !Key.IsModifierKey() && !Key.IsTouch()));
+}
+
 void Poll(APlayerController* PC)
 {
 	if (!PC || !FPersonalNewInterface::IsActive())

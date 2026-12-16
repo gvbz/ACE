@@ -37,6 +37,12 @@ namespace PersonalNewInterfaceKeys
 	 * window ends that mode on every refresh while its own window is closed; it leaves it while this is true (RefreshKeyboardOverlays).
 	 */
 	bool IsEditHeld();
+	/**
+	 * A key that a binding may have held with its key (V of V+1 on a Shortcut Menu slot; a gamepad button): a gamepad button, or a
+	 * keyboard key that is not Shift, Ctrl, Alt or Cmd. No mouse button and no touch. One rule for a binding made and a binding read
+	 * from the settings file (ACEInputBindings' FBinding and Load).
+	 */
+	bool IsHeldKey(FKey Key);
 	/** Called at the end of UACEUIGameplayBinder::PollInterfaceKeyboardActions, so the keys get the same gating as the retail panel keys. */
 	void Poll(APlayerController* PC);
 

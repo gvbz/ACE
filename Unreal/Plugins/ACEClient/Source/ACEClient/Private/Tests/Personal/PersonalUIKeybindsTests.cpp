@@ -1296,4 +1296,83 @@ bool FPersonalUIKeybindsRowClicksTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Slot keys kept (2026-12-16): a Shortcut Menu slot's key belongs to its row and slot. One key on slot 1 of each row (row 2 and 3 as gvbz
+// set them: C held with 1, V held with 1) and on Shortcut 1 of the Auxiliary Menu stays through every row count, a key file's save, a
+// change after it, and a start: ACEInputBindings reads the settings file again as the client does when it starts. Before the fix that
+// read emptied a key with a held keyboard key (only a gamepad button was taken as held), so C+1 and V+1 were gone after a restart.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIKeybindsSlotKeysKeptTest, "ACE.Personal.UI.Keybinds.SlotKeysKept",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIKeybindsSlotKeysKeptTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIKeybindsTests;
+	FKeysFile Keys(TEXT("PersonalUIKeybindsSlotKeys.ini"));
+	Keys.NewInterfaceActive();
+	struct FWant
+	{
+		FString Label;
+		FKey Command;
+		FInputChord Chord;
+		TArray<FKey> Held;
+	};
+	auto Slot = [](int32 Row, int32 Column) { return PersonalUIShortcutBars::SlotCommand(PersonalUIShortcuts::PlaceOf(Row, Column)); };
+	const FInputChord CtrlShift1(EKeys::One, true, true, false, false), CtrlShift4(EKeys::Four, true, true, false, false), CtrlShift5(EKeys::Five, true, true, false, false);
+	TArray<FWant> Want = {
+		{TEXT("Row 1, Slot 1 (Ctrl+Shift+1)"), Slot(0, 0), CtrlShift1, {}},
+		{TEXT("Row 2, Slot 1 (C+1)"), Slot(1, 0), FInputChord(EKeys::One), {EKeys::C}},
+		{TEXT("Row 3, Slot 1 (V+1)"), Slot(2, 0), FInputChord(EKeys::One), {EKeys::V}},
+		{TEXT("Row 4, Slot 1 (Ctrl+Shift+4)"), Slot(3, 0), CtrlShift4, {}},
+		{TEXT("Shortcut 1 (Ctrl+Shift+5)"), PersonalUIShortcutBars::AuxCommand(0), CtrlShift5, {}},
+	};
+	for (const FWant& W : Want)
+	{
+		PersonalUIKeybinds::SetDraft(W.Command, PersonalUIKeybinds::SlotKey1, W.Chord, W.Held);
+	}
+	auto Check = [this, &Want](const FString& When)
+	{
+		for (const FWant& W : Want)
+		{
+			TestTrue(When + TEXT(": in effect ") + W.Label, ACEInputBindings::Get(W.Command, 0) == W.Chord && ACEInputBindings::GetControllerModifiers(W.Command, 0) == W.Held);
+			TestTrue(When + TEXT(": on the page ") + W.Label, PersonalUIKeybinds::DraftChord(W.Command, PersonalUIKeybinds::SlotKey1) == W.Chord
+				&& PersonalUIKeybinds::DraftModifiers(W.Command, PersonalUIKeybinds::SlotKey1) == W.Held);
+		}
+	};
+	Check(TEXT("set"));
+	// Every row count, down and up again.
+	for (const int32 Rows : {3, 2, 1, 2, 3, 4})
+	{
+		PersonalUIShortcutBars::SetRows(Rows);
+		Check(FString::Printf(TEXT("%d rows"), Rows));
+	}
+	// A key file saved, then a change after it (not in the file), then the row count down and up.
+	FString Error;
+	const FString File = PersonalUIKeybinds::SavePath(TEXT("SlotKeysKept"));
+	TestTrue(TEXT("the key file saved"), PersonalUIKeybinds::SaveFile(File, Error));
+	const TArray<FWant> InFile = Want;
+	Want.Add({TEXT("Row 4, Slot 2 (V+2, after the save)"), Slot(3, 1), FInputChord(EKeys::Two), {EKeys::V}});
+	PersonalUIKeybinds::SetDraft(Want.Last().Command, PersonalUIKeybinds::SlotKey1, Want.Last().Chord, Want.Last().Held);
+	PersonalUIShortcutBars::SetRows(3);
+	Check(TEXT("a change after the save, 3 rows"));
+	// A start with 3 rows: the settings file read again, as the client reads it when it starts.
+	ACEInputBindings::Reload();
+	PersonalUIKeybinds::ResetForTests();
+	Check(TEXT("after a start with 3 rows"));
+	PersonalUIShortcutBars::SetRows(4);
+	Check(TEXT("after a start, 4 rows"));
+	PersonalNewInterfaceKeys::FKeySet Stored;
+	TestTrue(TEXT("the stored new set"), PersonalNewInterfaceKeys::Load(ESet::NewInterface, Stored));
+	for (const FWant& W : Want)
+	{
+		const TArray<PersonalNewInterfaceKeys::FKeySet::FSlot>* Slots = Stored.Bindings.Find(W.Command);
+		TestTrue(TEXT("stored: ") + W.Label, Slots && Slots->Num() > 0 && (*Slots)[0].Chord == W.Chord && (*Slots)[0].ControllerModifiers == W.Held);
+	}
+	// The key file loaded again: its keys, read back from the file.
+	TestTrue(TEXT("the key file loaded"), PersonalUIKeybinds::LoadFile(File, Error));
+	Want = InFile;
+	Check(TEXT("the key file loaded"));
+	ACEInputBindings::Reload();
+	PersonalUIKeybinds::ResetForTests();
+	Check(TEXT("the key file loaded, after a start"));
+	return true;
+}
+
 #endif

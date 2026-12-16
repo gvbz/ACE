@@ -963,6 +963,7 @@ Added 2026-12-15, from the last testing of the interface.
 - Settings, Game Play is split at the center: the five buttons centered in the left half, and on the right a box with the groups `User Interface Options` and `Shortcut Menu Options`, moved there from Config with all their rows and saved values. Game Play has no `Defaults`, and Config's `Defaults` no longer resets the moved options.
 - Config shows the client's two newer options: `Use AC1 Daytime Sky Colors` with the sky options, and `Lumen Indirect Lighting (Experimental)` with the graphics options where the client supports it. Config's `Defaults` sets them to the client's defaults.
 - The world hover name is hidden while the client's hidden-world view (Alt+H) is on.
+- A slot key made of a held letter and a key (V held, then 1) is kept across a restart.
 
 Tests: `PersonalUIBackpackTests.cpp`, `PersonalUIHudTests.cpp`, `PersonalUIScaleTests.cpp`, `PersonalUISettingsTests.cpp`, `PersonalUISettingsPicturesTests.cpp`.
 
