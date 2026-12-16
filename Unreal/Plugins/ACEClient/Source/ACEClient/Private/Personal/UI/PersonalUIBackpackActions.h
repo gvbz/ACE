@@ -154,7 +154,7 @@ namespace PersonalUIBackpack
 		 */
 		PackGround,
 		/**
-		 * Housing windows (plan 45): given to the open House window's row, by retail's own staging (StageHouseItem): a pack's items
+		 * Housing windows: given to the open House window's row, by retail's own staging (StageHouseItem): a pack's items
 		 * expanded as retail's; Amount (fewer than the stack) splits it first. Local: the series does not wait for the server.
 		 */
 		HouseAdd,
@@ -193,7 +193,7 @@ namespace PersonalUIBackpack
 		Salvage,
 		/** Automation build 2: purchases from the open vendor. */
 		Buy,
-		/** Housing windows (plan 45): items given to the House window's row. */
+		/** Housing windows: items given to the House window's row. */
 		House,
 	};
 	/** Moving Items, Giving Items, Adding Items, Dropping Items, Buying Items. */
@@ -244,7 +244,7 @@ namespace PersonalUIBackpack
 		Shortcut,
 		/** Server windows run 2: the new salvage window (its queue). */
 		Salvage,
-		/** Housing windows (plan 45): the House window (its row of items given). */
+		/** Housing windows: the House window (its row of items given). */
 		House,
 	};
 
@@ -294,7 +294,7 @@ namespace PersonalUIBackpack
 		 */
 		TFunction<bool(int32 Pack)> ContentsKnown;
 		/**
-		 * Housing windows (plan 45): the open House window takes something of this item (retail's CanStageHousePayment on the tab shown:
+		 * Housing windows: the open House window takes something of this item (retail's CanStageHousePayment on the tab shown:
 		 * it is needed and not given yet). Unset: it takes it.
 		 */
 		TFunction<bool(int32 Item)> HouseTakes;

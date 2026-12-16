@@ -136,7 +136,7 @@ namespace PersonalUIShortcutBarsTests
 	}
 
 	/**
-	 * Plan 51: the queue's, the stops' and Autocast's tests keep their runs as before: the self buffs (and banes) bound after the Auto Buff
+	 * The queue's, the stops' and Autocast's tests keep their runs as before: the self buffs (and banes) bound after the Auto Buff
 	 * slot on its page, left to right, then each row up from its first slot, to the first blank slot or the page's last slot (a test source,
 	 * PersonalUIBuffSequence::SetRunsForTests). The planner's own run has its tests (AutoBuffRun, ACE.Personal.UI.AutoBuff.*).
 	 */
@@ -260,7 +260,7 @@ namespace PersonalUIShortcutBarsTests
 				return I;
 			});
 			SB::SetWorldForTests(MagicWorld());
-			// Plan 51: the runs of the queue's tests (SlotRun); the planner's tests set none.
+			// The runs of the queue's tests (SlotRun); the planner's tests set none.
 			PersonalUIBuffSequence::SetRunsForTests(&SlotRun);
 		}
 
@@ -1236,7 +1236,7 @@ bool FPersonalUIShortcutBarsGridTest::RunTest(const FString& Parameters)
 		const int32 Frame = W::FramePx(Step);
 		// The pack windows, the Backpack page, the Shortcut Menu and the Auxiliary Menu read the same numbers.
 		TestEqual(At + TEXT("the Backpack page's row step is the grid's"), PersonalUIBackpack::RowStepPx(Step), Pitch);
-		// Plan 57: the side packs' windows are gone; the main pack's window is the 8-slot pack window.
+		// The side packs' windows are gone; the main pack's window is the 8-slot pack window.
 		const FIntPoint Pack8 = PersonalUIPackWindows::MainInsidePx(Step, 2);
 		TestEqual(At + TEXT("an 8-slot pack window's inside"), Pack8.X, G::PadLeftPx(Step) + G::RunPx(8, Step) + G::PadRightPx(Step));
 		TestEqual(At + TEXT("an 8-slot pack window is the target window's box (350 css px at the step)"), Pack8.X, PersonalUITargetToolbar::Layout(Step).Ground.Width());
@@ -1337,7 +1337,7 @@ bool FPersonalUIShortcutBarsNamesTest::RunTest(const FString& Parameters)
 		const FIntRect Before = Desk.Rect(SB::MainId);
 		const FIntRect Space = RectOf(HeadSpace);
 		const FIntPoint ArrowIn = RectOf(Main->GetArrow(0)).Min - Before.Min;
-		// Plan 57: Clear Page, a fifth 24 px window button 4 before -; the empty part ends 4 before it.
+		// Clear Page, a fifth 24 px window button 4 before -; the empty part ends 4 before it.
 		const FIntRect Clear = RectOf(Main->GetClearPageButton());
 		TestTrue(TEXT("the empty part: from the head's left to 4 before Clear Page"), Space.Width() > 300 && Space.Max.X + 4 == Clear.Min.X);
 		TestTrue(TEXT("Clear Page: 24 px, 4 before -, on the head's row"), Clear.Width() == 24 && Clear.Height() == 24 && Clear.Max.X + 4 == RectOf(Main->GetSmallerButton()).Min.X
@@ -1362,11 +1362,11 @@ bool FPersonalUIShortcutBarsNamesTest::RunTest(const FString& Parameters)
 		Desk.MoveTo(SB::MainId, Before.Min);
 		Scene.Paint();
 	}
-	// The Keybinds group and the commands' page; Settings, Config (2026-11-30, the audit; before: Game Play): the group and its options.
+	// The Keybinds group and the commands' page; Settings, Game Play: the group and its options.
 	TestEqual(TEXT("the Keybinds group"), FString(KB::Groups()[KB::GroupShortcutBars]), FString(TEXT("Shortcut Menu")));
-	const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::Config);
-	TestTrue(TEXT("Config: the category Shortcut Menu Options"), Page->GetHeadingTexts().Contains(TEXT("Shortcut Menu Options")) && !Page->GetHeadingTexts().Contains(TEXT("Shortcut Bars")));
-	TestTrue(TEXT("Config: Shortcut Menu Rows, Shortcut Menu Opacity, Show Auxiliary Shortcut Menu"), Page->GetSelect(TEXT("Shortcut Menu Rows")).IsValid()
+	const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::GamePlay);
+	TestTrue(TEXT("Game Play: the category Shortcut Menu Options"), Page->GetHeadingTexts().Contains(TEXT("Shortcut Menu Options")) && !Page->GetHeadingTexts().Contains(TEXT("Shortcut Bars")));
+	TestTrue(TEXT("Game Play: Shortcut Menu Rows, Shortcut Menu Opacity, Show Auxiliary Shortcut Menu"), Page->GetSelect(TEXT("Shortcut Menu Rows")).IsValid()
 		&& Page->GetPlaced().Contains(TEXT("content:slider track Shortcut Menu Opacity")) && Page->GetCheck(TEXT("Show Auxiliary Shortcut Menu")).IsValid());
 	// The lines the player reads.
 	TestEqual(TEXT("the full line"), FString(SB::FullLine), FString(TEXT("The Shortcut Menu is full.")));
@@ -1743,7 +1743,7 @@ bool FPersonalUIShortcutBarsDropsTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// The options on Settings, Config (2026-11-30, the audit: moved from Game Play)
+// The options on Settings, Game Play
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsOptionsTest, "ACE.Personal.UI.ShortcutBars.Options",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -1755,10 +1755,10 @@ bool FPersonalUIShortcutBarsOptionsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("60%"), SB::Opacity(), 60);
 	TestTrue(TEXT("the auxiliary bar shown, key labels on, timers off"), SB::ShowAuxBar() && SB::ShowKeyLabels() && !SB::ShowTargetTimers());
 	PersonalUIScale::SetTestStep(100);
-	const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::Config);
+	const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::GamePlay);
 	TestTrue(TEXT("the category's heading"), Page->GetHeadingTexts().Contains(TEXT("Shortcut Menu Options")));
 	const TMap<FString, FIntRect>& Placed = Page->GetPlaced();
-	// 2026-11-30 (gvbz, audit): the options are on the Config page, in that page's row sizes: the pieces in their order down the column,
+	// The options are on the Game Play page, in Config's row sizes: the pieces in their order down the column,
 	// each row 12 in from the column's sides. Audit fixes 2: the category Shortcut Menu Options, directly below User Interface Options.
 	const TCHAR* Pieces[] = {TEXT("content:heading Shortcut Menu Options"), TEXT("content:select Shortcut Menu Rows"), TEXT("content:slider track Shortcut Menu Opacity"),
 		TEXT("content:toggle Show Auxiliary Shortcut Menu"), TEXT("content:toggle Show Target Effect Timers"), TEXT("content:toggle Show Key Labels")};
@@ -1766,7 +1766,7 @@ bool FPersonalUIShortcutBarsOptionsTest::RunTest(const FString& Parameters)
 	for (const TCHAR* Name : Pieces)
 	{
 		const FIntRect* R = Placed.Find(Name);
-		if (TestTrue(FString::Printf(TEXT("%s is on the Config page"), Name), R != nullptr))
+		if (TestTrue(FString::Printf(TEXT("%s is on the Game Play page"), Name), R != nullptr))
 		{
 			TestTrue(FString::Printf(TEXT("%s under the piece before it (%d, after %d)"), Name, R->Min.Y, LastBottom), R->Min.Y >= LastBottom);
 			LastBottom = R->Max.Y;
@@ -1792,7 +1792,7 @@ bool FPersonalUIShortcutBarsOptionsTest::RunTest(const FString& Parameters)
 		Page->GetCheck(Label)->Click();
 	}
 	TestTrue(TEXT("the three toggles"), !SB::ShowAuxBar() && SB::ShowTargetTimers() && !SB::ShowKeyLabels());
-	TestFalse(TEXT("after-merge build 2: no Vertical Vitals Bars on Config"), Page->GetCheck(TEXT("Vertical Vitals Bars")).IsValid());
+	TestFalse(TEXT("after-merge build 2: no Vertical Vitals Bars on Game Play"), Page->GetCheck(TEXT("Vertical Vitals Bars")).IsValid());
 	return true;
 }
 
@@ -1969,7 +1969,7 @@ bool FPersonalUIShortcutBarsPicturesTest::RunTest(const FString& Parameters)
 			{
 				continue;
 			}
-			// Plan 48 fixes: with no palette rectangles at this step, the slots are the 100% reference's, and the whole picture is compared.
+			// Interface Scale fixes: with no palette rectangles at this step, the slots are the 100% reference's, and the whole picture is compared.
 			const bool bWhole = PersonalUIWholePicture::At(Step);
 			const int32 RefStep = PersonalUIWholePicture::RectsStep(Step);
 			const FRef Ref = LoadRef(Rects, RefStep, Shot.Name);
@@ -2618,7 +2618,7 @@ bool FPersonalUIShortcutBarsStoneGroundTest::RunTest(const FString& Parameters)
 					}
 					if (!Piece.bPinned && Bar->GetPinButton())
 					{
-						// Plan 57: from Clear Page, left of -.
+						// From Clear Page, left of -.
 						Skip.Add(FIntRect(WinMin + L.ClearPage.Min - FIntPoint(Pad, Pad), WinMin + L.Close.Max + FIntPoint(Pad, Pad)));
 					}
 					// 2026-11-30 (gvbz: the ground does not move while pinned): the tiles from the window's box, pinned or not.
@@ -3635,7 +3635,7 @@ bool FPersonalUIShortcutBarsHideBlankTest::RunTest(const FString& Parameters)
 
 // After-merge build 3 (gvbz, 2026-12-02): Disable Dragging ([Personal.UI] DisableDragging, off by default). On, no drag starts from a
 // Shortcut Menu slot: no swap, no drag out to clear; drops from the Backpack and the Spellbook still bind; Clear Slot stays in the menu and
-// works. The Auxiliary Menu's slots still drag. Both new options are rows of Shortcut Menu Options on Config, Disable Dragging directly
+// works. The Auxiliary Menu's slots still drag. Both new options are rows of Shortcut Menu Options on Game Play, Disable Dragging directly
 // after Hide Blank Slots, both off.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsNoDragTest, "ACE.Personal.UI.ShortcutBars.NoDrag",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -3697,13 +3697,13 @@ bool FPersonalUIShortcutBarsNoDragTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("off: the drag moves the slot"), SB::Book().Shown(2).Kind == EKind::Self && SB::Book().Shown(0).IsEmpty());
 	// Config: both rows, Disable Dragging directly after Hide Blank Slots, both off.
 	SB::SetHideBlankSlots(false);
-	const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::Config);
+	const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::GamePlay);
 	const TMap<FString, FIntRect>& Placed = Page->GetPlaced();
 	const FIntRect* Hide = Placed.Find(TEXT("content:toggle Hide Blank Slots"));
 	const FIntRect* NoDrag = Placed.Find(TEXT("content:toggle Disable Dragging"));
 	const FIntRect* Keys = Placed.Find(TEXT("content:toggle Show Key Labels"));
-	TestTrue(TEXT("Config: Hide Blank Slots after Show Key Labels, Disable Dragging directly after it"), Hide && NoDrag && Keys && Hide->Min.Y - Keys->Min.Y == 32 && NoDrag->Min.Y - Hide->Min.Y == 32);
-	TestTrue(TEXT("Config: both off"), Page->GetCheck(TEXT("Hide Blank Slots")) && !Page->GetCheck(TEXT("Hide Blank Slots"))->IsChecked()
+	TestTrue(TEXT("Game Play: Hide Blank Slots after Show Key Labels, Disable Dragging directly after it"), Hide && NoDrag && Keys && Hide->Min.Y - Keys->Min.Y == 32 && NoDrag->Min.Y - Hide->Min.Y == 32);
+	TestTrue(TEXT("Game Play: both off"), Page->GetCheck(TEXT("Hide Blank Slots")) && !Page->GetCheck(TEXT("Hide Blank Slots"))->IsChecked()
 		&& Page->GetCheck(TEXT("Disable Dragging")) && !Page->GetCheck(TEXT("Disable Dragging"))->IsChecked());
 	return true;
 }
@@ -3975,7 +3975,7 @@ bool FPersonalUIShortcutBarsChangersTest::RunTest(const FString& Parameters)
 
 // Cooldown Timers: the seconds as a pure function; an item's running cooldown (from the world's cooldowns, by its shared cooldown id) on
 // its slot; the option off: none; the Auxiliary Menu never; the console's test cover; the seconds text made again only when the whole
-// seconds change; the use is not blocked; the option on Config after Disable Dragging, on by default.
+// seconds change; the use is not blocked; the option on Game Play after Disable Dragging, on by default.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsCooldownTest, "ACE.Personal.UI.ShortcutBars.Cooldown",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIShortcutBarsCooldownTest::RunTest(const FString& Parameters)
@@ -4051,18 +4051,18 @@ bool FPersonalUIShortcutBarsCooldownTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("the Auxiliary Menu: never"), Aux->GetSlot(0)->CooldownSeconds(), 0);
 		}
 		// Config: Cooldown Timers directly after Disable Dragging, on.
-		const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::Config);
+		const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::GamePlay);
 		const FIntRect* NoDrag = Page->GetPlaced().Find(TEXT("content:toggle Disable Dragging"));
 		const FIntRect* Timers = Page->GetPlaced().Find(TEXT("content:toggle Cooldown Timers"));
-		TestTrue(TEXT("Config: Cooldown Timers directly after Disable Dragging"), NoDrag && Timers && Timers->Min.Y - NoDrag->Min.Y == 32);
-		TestTrue(TEXT("Config: on"), Page->GetCheck(TEXT("Cooldown Timers")) && Page->GetCheck(TEXT("Cooldown Timers"))->IsChecked());
+		TestTrue(TEXT("Game Play: Cooldown Timers directly after Disable Dragging"), NoDrag && Timers && Timers->Min.Y - NoDrag->Min.Y == 32);
+		TestTrue(TEXT("Game Play: on"), Page->GetCheck(TEXT("Cooldown Timers")) && Page->GetCheck(TEXT("Cooldown Timers"))->IsChecked());
 	}
 	return true;
 }
 
 // Stopping a macro: clearing its slot (Clear Slot, a drag out of the menu, Clear), another slot dropped onto it, a bind over it and the
 // changers over it stop it; a slot moved onto another place by a swap from it is not a clear. The press is in ShortcutBars.MacroOnSlot.
-// Plan 57 (gvbz, 2026-12-15): Clear Page. The head's fifth window button (winbtn_clear, the bin), tooltip Clear Page, hidden with the
+// (gvbz, 2026-12-15) Clear Page. The head's fifth window button (winbtn_clear, the bin), tooltip Clear Page, hidden with the
 // head when pinned; none on the Auxiliary Menu. It asks first (Clear All Shortcut Slots?, Clear Page and Cancel; Escape answers
 // Cancel); Cancel changes nothing; Clear Page empties every slot of the page shown, all four rows, every kind, through Clear Slot's code
 // (a running macro of the page stopped first), and no other page; not available while the page shown is empty.
@@ -4255,7 +4255,7 @@ namespace PersonalUIShortcutBarsTests
 		F.Use.UseWithTarget = [&F](int32 Source, int32 Target) { F.Calls.Add(FString::Printf(TEXT("usewith %08X %08X"), uint32(Source), uint32(Target))); };
 	}
 
-	/** Plan 51: a Summon slot on a place of a page with these carried essences, the first the default (bound as the macro window saves it). */
+	/** A Summon slot on a place of a page with these carried essences, the first the default (bound as the macro window saves it). */
 	bool BindSummon(int32 Page, int32 Place, const SB::FWorld& W, const TArray<int32>& Essences)
 	{
 		FSlot S = FSlot::MakeSummon();
@@ -4378,7 +4378,7 @@ bool FPersonalUIShortcutBarsAutocastTest::RunTest(const FString& Parameters)
 	SB::FWorld W = EssenceWorld(int32(ACECombatMode::Melee));
 	SB::SetWorldForTests(W);
 	const int32 Place = PlaceOf(0, 0);
-	// Plan 51: Autocast is Summon's; a plain essence slot has no automation rows.
+	// Autocast is Summon's; a plain essence slot has no automation rows.
 	SB::BindItem(PlaceOf(1, 0), Essence, TEXT("test"));
 	TestTrue(TEXT("an essence's slot"), SB::IsEssenceAt(PlaceOf(1, 0)));
 	TestEqual(TEXT("a plain essence's menu: Examine and the three, no Autocast or Autofill Spirit"), SB::MenuItems(false, PlaceOf(1, 0)),
@@ -4497,7 +4497,7 @@ bool FPersonalUIShortcutBarsAutofillTest::RunTest(const FString& Parameters)
 	W.Inventory.Add(S);
 	SB::SetWorldForTests(W);
 	const int32 Place = PlaceOf(0, 0);
-	// Plan 51: Summon's Autofill Spirit and its own Autofill Spirit Below (10 for a new slot, the value set before).
+	// Summon's Autofill Spirit and its own Autofill Spirit Below (10 for a new slot, the value set before).
 	BindSummon(0, Place, W, {Essence});
 	TestEqual(TEXT("Autofill Spirit Below: 10 for a new Summon slot"), SB::Book().Shown(Place).FillBelow, 10);
 	TestFalse(TEXT("not in the slot's menu"), SB::MenuItems(false, Place).Contains(TEXT("Autofill Spirit")));
@@ -4553,11 +4553,11 @@ bool FPersonalUIShortcutBarsAutofillTest::RunTest(const FString& Parameters)
 	SB::SetMenuShown(false, TEXT("test"));
 	TestEqual(TEXT("the menu closed: nothing"), Pass(210.0).Num(), 0);
 	SB::SetMenuShown(true, TEXT("test"));
-	// Plan 51: the Config row is gone; the value set there is the starting value of a new Summon slot.
+	// The Config row is gone; the value set there is the starting value of a new Summon slot.
 	if (FSlateApplication::IsInitialized())
 	{
-		const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::Config);
-		TestTrue(TEXT("Config: no Autofill Spirit Below row"), !Page->GetPlaced().Contains(TEXT("content:slider track Autofill Spirit Below")) && !Page->GetSlider(TEXT("Autofill Spirit Below")).IsValid());
+		const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::GamePlay);
+		TestTrue(TEXT("Game Play: no Autofill Spirit Below row"), !Page->GetPlaced().Contains(TEXT("content:slider track Autofill Spirit Below")) && !Page->GetSlider(TEXT("Autofill Spirit Below")).IsValid());
 	}
 	PersonalUIShortcuts::SetStartFillBelow(25);
 	TestEqual(TEXT("[Personal.UI] AutofillSpiritBelow 25: a new Summon slot starts at 25"), FSlot::MakeSummon().FillBelow, 25);
@@ -4575,7 +4575,7 @@ bool FPersonalUIShortcutBarsEssenceFileTest::RunTest(const FString& Parameters)
 	FBarsFixture F(TEXT("PersonalUIShortcutBarsEssenceFile"));
 	SB::SetWorldForTests(EssenceWorld(int32(ACECombatMode::Melee)));
 	const int32 Place = PlaceOf(1, 3);
-	// Plan 51: Summon's Autocast, Autofill Spirit, Autofill Spirit Below and essences survive a save and a load.
+	// Summon's Autocast, Autofill Spirit, Autofill Spirit Below and essences survive a save and a load.
 	BindSummon(0, Place, EssenceWorld(int32(ACECombatMode::Melee)), {Essence, Essence2});
 	SB::SetEssenceRow(0, Place, true, true, TEXT("test"));
 	SB::SetEssenceRow(0, Place, false, true, TEXT("test"));
@@ -5633,7 +5633,7 @@ namespace PersonalUIShortcutBarsTests
 namespace PersonalUIShortcutBarsTests
 {
 	/**
-	 * Plan 51: the run's spells for the planner: 4301 Creature Enchantment Mastery (power 1) and 4306 (250); 901 Focus; 4901 War Magic
+	 * The run's spells for the planner: 4301 Creature Enchantment Mastery (power 1) and 4306 (250); 901 Focus; 4901 War Magic
 	 * Mastery; 1001 to 1003 Strength (1, 100, 200); 9301 Regeneration (Life); 16001 Impenetrability (cast at the character); 15601
 	 * Defender; 7101 Leadership Mastery (an added spell); 3811 Blackmoor's Favor's spell (category 519, the gem's).
 	 */
@@ -5675,7 +5675,7 @@ namespace PersonalUIShortcutBarsTests
 	}
 }
 
-// Plan 51: an Auto Buff run from the planner and Additional Spells and Items (no slot is read): the planner's families in their order at
+// An Auto Buff run from the planner and Additional Spells and Items (no slot is read): the planner's families in their order at
 // their level, the added spell whose family the planner casts cast once, an added spell, the gem used (not cast) and one not carried left
 // out; the level taken at each spell's turn (the magic group raised it). Auto Buff fixes (gvbz, 2026-12-13): a second press with every
 // buff on casts the whole series again and uses the gem; Autocast in that state casts nothing, and with one buff gone that one alone; the
@@ -5799,7 +5799,7 @@ bool FPersonalUIShortcutBarsAutoBuffRunTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Plan 51: saved slots. A Buff Sequence slot of an older file loads as Auto Buff with its Autocast, Buff While Idle and Casting Items; an
+// Saved slots. A Buff Sequence slot of an older file loads as Auto Buff with its Autocast, Buff While Idle and Casting Items; an
 // essence slot saved with Autocast or Autofill Spirit loads as a Summon slot with that essence as the default and the same settings
 // (Autofill Spirit Below at [Personal.UI] AutofillSpiritBelow); a plain essence slot stays an item slot; Summon's own file.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffFileTest, "ACE.Personal.UI.ShortcutBars.AutoBuffFile",
@@ -5861,7 +5861,7 @@ bool FPersonalUIShortcutBarsAutoBuffFileTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Plan 51: Summon: a press uses the default essence; the default dropped: the next carried essence with uses becomes the default, kept so,
+// Summon: a press uses the default essence; the default dropped: the next carried essence with uses becomes the default, kept so,
 // and the slot's symbol follows it; carried again, the list does not go back; the default at 0 uses: the next; none left: not available;
 // the uses left and the cooldown of the default; Autofill Spirit at the slot's own number; one Autocast of a kind.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsSummonTest, "ACE.Personal.UI.ShortcutBars.Summon",
@@ -6640,7 +6640,7 @@ bool FPersonalUIShortcutBarsAutoBuffAutocastTest::RunTest(const FString& Paramet
 	// The essence itself waits here (its pet is out): only the sequences' casts are counted below.
 	W.bPetOut = true;
 	SB::SetWorldForTests(W);
-	// Plan 51: the essence's Autocast is a Summon slot's.
+	// The essence's Autocast is a Summon slot's.
 	BindSummon(2, PlaceOf(0, 5), W, {int32(0x80000400)});
 	SB::SetEssenceRow(2, PlaceOf(0, 5), true, true, TEXT("test"));
 	TestTrue(TEXT("one Auto Buff slot and a Summon slot have Autocast"), SB::Book().At(0, Place).bAutocast && !SB::Book().At(2, PlaceOf(0, 0)).bAutocast
@@ -7158,7 +7158,7 @@ bool FPersonalUIShortcutBarsEssenceEnemyTest::RunTest(const FString& Parameters)
 	W.SelectedAttackAt = 0.0;
 	SB::SetWorldForTests(W);
 	const int32 Place = PlaceOf(0, 0);
-	// Plan 51: a Summon slot with the essence.
+	// A Summon slot with the essence.
 	BindSummon(0, Place, W, {Essence});
 	SB::SetEssenceRow(0, Place, true, true, TEXT("test"));
 	// Each pass well after the one before, so the essence's own 3 s between uses never holds it.
@@ -8067,7 +8067,7 @@ bool FPersonalUIShortcutBarsOneAutocastTest::RunTest(const FString& Parameters)
 	const int32 A = PlaceOf(0, 0), B = PlaceOf(0, 3), E1 = PlaceOf(1, 0);
 	SB::BindBuffs(A, TEXT("test"));
 	SB::BindBuffs(B, TEXT("test"));
-	// Plan 51: the essences' Autocast is the Summon slots'.
+	// The essences' Autocast is the Summon slots'.
 	BindSummon(0, E1, W, {Essence});
 	SB::SetPage(7, TEXT("test"));
 	SB::BindBuffs(A, TEXT("test"));
@@ -8087,7 +8087,7 @@ bool FPersonalUIShortcutBarsOneAutocastTest::RunTest(const FString& Parameters)
 	SB::PickMenu(false, E1, Row, TEXT("test"));
 	TestTrue(TEXT("the essence on, the Buff Sequence slot still on"), SB::Book().Shown(E1).bAutocast && SB::Book().Shown(A).bAutocast);
 	TestTrue(TEXT("page 8's essence: not available, refused"), SB::IsAutocastTaken(7, E1) && !SB::SetEssenceRow(7, E1, true, true, TEXT("test")) && !SB::Book().At(7, E1).bAutocast);
-	// Plan 51: Autofill Spirit is not an Autocast row (a check box of Summon's options): switched on the other Summon slot.
+	// Autofill Spirit is not an Autocast row (a check box of Summon's options): switched on the other Summon slot.
 	SB::SetPage(7, TEXT("test"));
 	TestTrue(TEXT("the other Summon: Autocast not available, Autofill Spirit can be switched"), !SB::MenuRowEnabled(E1, Row) && SB::SetEssenceRow(7, E1, false, true, TEXT("test")));
 	SB::PickMenu(false, E1, Row, TEXT("test"));
@@ -8323,7 +8323,7 @@ bool FPersonalUIShortcutBarsMacroFunctionsTest::RunTest(const FString& Parameter
 	W->ShowTab(PersonalUIShortcutMacro::ETab::Function, TEXT("test"));
 	Scene.Paint();
 	// The ten cells in one row, in their order, under the heading, the names as tooltips; no red function buttons. Automation build C:
-	// thirteen, the three recovery functions after Buff Sequence. Plan 51: fourteen, Auto Buff in Buff Sequence's cell, Summon last.
+	// thirteen, the three recovery functions after Buff Sequence. The Auto Buff and Summon build: fourteen, Auto Buff in Buff Sequence's cell, Summon last.
 	const TCHAR* Names[] = {TEXT("Melee High"), TEXT("Melee Medium"), TEXT("Melee Low"), TEXT("Missile High"), TEXT("Missile Medium"), TEXT("Missile Low"),
 		TEXT("Target Self"), TEXT("Wand Spell"), TEXT("Element Changer"), TEXT("Auto Buff"), TEXT("Health Recovery"), TEXT("Stamina Recovery"), TEXT("Mana Recovery"),
 		TEXT("Summon")};
@@ -9810,7 +9810,7 @@ bool FPersonalUIShortcutBarsMacroTabsTest::RunTest(const FString& Parameters)
 	const TArray<TSharedPtr<SPersonalUITab>> Tabs = W->GetTabRow()->GetTabs();
 	const FIntRect WindowR = RectOf(W->GetWindow()), BodyR = RectOf(W->GetBody()), MacroTabR = RectOf(Tabs[0]), FunctionTabR = RectOf(Tabs[1]), CloseR = RectOf(W->GetCloseButton());
 	TestFalse(TEXT("no title text (no New Macro, no Edit Macro)"), W->GetWindow()->GetTitleBar().IsValid());
-	// Long check fixes (plan 46): the tabs 8 css px under the body's top and Close 7 down, 9 from the right, as the main menu window's.
+	// Long check fixes: the tabs 8 css px under the body's top and Close 7 down, 9 from the right, as the main menu window's.
 	TestTrue(FString::Printf(TEXT("the tabs at the top left (%d down), Macro then Function, Close at the right of the same line (%d down, %d from the right)"),
 		MacroTabR.Min.Y - BodyR.Min.Y, CloseR.Min.Y - BodyR.Min.Y, BodyR.Max.X - CloseR.Max.X), MacroTabR.Min.Y - BodyR.Min.Y == Css(8.f, 100)
 		&& MacroTabR.Max.X <= FunctionTabR.Min.X && FunctionTabR.Min.Y == MacroTabR.Min.Y && CloseR.Min.X > FunctionTabR.Max.X && BodyR.Max.X - CloseR.Max.X == Css(9.f, 100)
@@ -10882,7 +10882,7 @@ bool FPersonalUIRecoverySlotsTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("fourteen cells (plan 51: Summon last)"), Win->GetFunctionCells().Num(), 14);
+	TestEqual(TEXT("fourteen cells (Summon last)"), Win->GetFunctionCells().Num(), 14);
 	TestEqual(TEXT("after Auto Buff: the three"), FString(PersonalUIShortcutMacro::FunctionName(EFunction::HealthRecovery)) + TEXT("/") + PersonalUIShortcutMacro::FunctionName(EFunction::StaminaRecovery)
 		+ TEXT("/") + PersonalUIShortcutMacro::FunctionName(EFunction::ManaRecovery), FString(TEXT("Health Recovery/Stamina Recovery/Mana Recovery")));
 	TestTrue(TEXT("the cells in their order"), int32(EFunction::HealthRecovery) == int32(EFunction::BuffSequence) + 1 && int32(EFunction::ManaRecovery) == PersonalUIShortcutMacro::NumFunctions - 2
@@ -11891,7 +11891,7 @@ bool FPersonalUIShortcutBarsHideUITest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// Plan 50 (gvbz, 2026-12-12): out-of-range shading on the Shortcut Menu's attack slots (PersonalUIRange.h). The slots' flags in each mode,
+// (gvbz, 2026-12-12) out-of-range shading on the Shortcut Menu's attack slots (PersonalUIRange.h). The slots' flags in each mode,
 // the option Shortcut Range Indicator, and the picture of a row with a spell, a wand spell, a melee and a missile slot, shaded and not.
 
 namespace PersonalUIShortcutRangeTests
@@ -12086,12 +12086,12 @@ bool FPersonalUIShortcutRangeSlotsTest::RunTest(const FString& Parameters)
 	// Config: the check box last in Shortcut Menu Options, on.
 	if (FSlateApplication::IsInitialized())
 	{
-		const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::Config);
-		// Plan 51: Autofill Spirit Below's row is gone: after Cooldown Timers.
+		const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::GamePlay);
+		// Autofill Spirit Below's row is gone: after Cooldown Timers.
 		const FIntRect* Timers = Page->GetPlaced().Find(TEXT("content:toggle Cooldown Timers"));
 		const FIntRect* Range = Page->GetPlaced().Find(TEXT("content:toggle Shortcut Range Indicator"));
-		TestTrue(TEXT("Config: Shortcut Range Indicator after Cooldown Timers (32 under its line)"), Timers && Range && Range->Min.Y - Timers->Min.Y == 22 + 10);
-		TestTrue(TEXT("Config: on"), Page->GetCheck(TEXT("Shortcut Range Indicator")) && Page->GetCheck(TEXT("Shortcut Range Indicator"))->IsChecked());
+		TestTrue(TEXT("Game Play: Shortcut Range Indicator after Cooldown Timers (32 under its line)"), Timers && Range && Range->Min.Y - Timers->Min.Y == 22 + 10);
+		TestTrue(TEXT("Game Play: on"), Page->GetCheck(TEXT("Shortcut Range Indicator")) && Page->GetCheck(TEXT("Shortcut Range Indicator"))->IsChecked());
 	}
 	return true;
 }
@@ -12202,7 +12202,7 @@ bool FPersonalUIShortcutRangePicturesTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
-// Plan 51: Auto Buff and Summon in the macro window, recovery during a run, pictures
+// Auto Buff and Summon in the macro window, recovery during a run, pictures
 
 // The Function tab (mock-up AutoBuff_Summon_Function_Tab_Sheet): Auto Buff's Casting Items, then Additional Spells and Items 16 under its
 // buttons with Add Selected Item, Add Selected Spell and Remove (no default), both in the window as it is; Add Selected Spell only for a
@@ -12350,7 +12350,7 @@ bool FPersonalUIShortcutBarsAutoBuffOptionsTest::RunTest(const FString& Paramete
 	return true;
 }
 
-// Recovery during an Auto Buff run (plan 51): with no recovery slot, mana and stamina act between the spells by the first values, the
+// Recovery during an Auto Buff run: with no recovery slot, mana and stamina act between the spells by the first values, the
 // casters from Casting Items; with a Mana Recovery slot whose Autocast is off, by its options; with one on, as before; health not; outside
 // a run nothing changes.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBuffRecoveryTest, "ACE.Personal.UI.ShortcutBars.AutoBuffRecovery",

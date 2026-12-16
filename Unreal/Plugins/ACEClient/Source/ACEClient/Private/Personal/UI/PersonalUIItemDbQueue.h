@@ -9,7 +9,7 @@
  * - The other quiet appraisals (the Backpack's Ratings, Recharge Equipment, the recovery items, Thwargle's automations) are not
  *   changed and go first: the store's request waits AfterOtherSeconds after the last moment one of them was out.
  * - Nothing while the option is off (the caller passes bOn).
- * - Plan 43 (gvbz, 2026-12-09): while a storage is open its items go four a second (one every FastIntervalSeconds); the packs stay at
+ * - The Global Inventory build (gvbz, 2026-12-09): while a storage is open its items go four a second (one every FastIntervalSeconds); the packs stay at
  *   one a second (they come first, so the storage waits for them). If the server refuses one of the storage's or a reply comes later
  *   than LateSeconds, that opening drops back to one a second (SetOpening starts a new opening).
  */
@@ -23,7 +23,7 @@ namespace PersonalUIItemDb
 		/** The plugin's ID_TIMEOUT (main.lua 47). */
 		static constexpr double AnswerSeconds = 6.0;
 		static constexpr int32 MaxTries = 3;
-		/** Plan 43: an open storage's items. */
+		/** An open storage's items. */
 		static constexpr double FastIntervalSeconds = 0.25;
 		static constexpr double LateSeconds = 2.0;
 

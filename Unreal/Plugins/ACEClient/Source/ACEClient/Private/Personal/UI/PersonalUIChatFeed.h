@@ -6,7 +6,7 @@ struct FACEChatDisplayLine;
 class UACEUIGameplayBinder;
 
 /**
- * New interface, own chat windows, build 1 (gvbz, 2026-12-03; the analysis report 2026-12-03_UI_ChatRebuild_Analysis_P1): the feed.
+ * New interface, own chat windows, build 1 (gvbz, 2026-12-03): the feed.
  * The chat system stays Thwargle's: every line is routed, filtered, colored and formatted by his binder and stored per chat window
  * (ChatDisplayLines, 120 a window, each with a serial), with one revision number that goes up on every stored line and every clear. The
  * own window reads that store as his VR chat does (ACEVRChat.cpp): it compares the revision once a frame; on a change it drops the lines

@@ -1654,7 +1654,7 @@ bool FPersonalUISpellsPicturesTest::RunTest(const FString& Parameters)
 			}
 			if (PersonalUIWholePicture::At(Step))
 			{
-				// Plan 48 fixes: no palette rectangles at this step.
+				// Interface Scale fixes: no palette rectangles at this step.
 				continue;
 			}
 			FPicture Reference;
@@ -1789,7 +1789,7 @@ bool FPersonalUISpellsPicturesTest::RunTest(const FString& Parameters)
 			for (const TSharedPtr<FJsonObject>& C : Objects(Ref, TEXT("checks")))
 			{
 				FRefRect Box = RectField(C, TEXT("box"));
-				// Long check fixes (plan 46): Item and War (the second column of Schools) on the Levels grid's second column: the school
+				// Long check fixes: Item and War (the second column of Schools) on the Levels grid's second column: the school
 				// columns were half the column less 16 apart, the Levels grid's a quarter less 48 (100 css px nearer at 100%).
 				const FString CheckText = C->GetStringField(TEXT("text"));
 				if (CheckText == TEXT("Item") || CheckText == TEXT("War"))
@@ -2174,7 +2174,7 @@ bool FPersonalUISpellsPicturesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Long check fixes (plan 46, 2026-12-10): the Spellbook's two more filter groups. The rule on made-up spells, then every spell of the
+// Long check fixes (2026-12-10): the Spellbook's two more filter groups. The rule on made-up spells, then every spell of the
 // DAT's spell table: its groups written to Saved/Automation/PersonalUI/Spells/SpellGroups.csv (id, name, school, flags, target
 // type, duration, groups), with known spells checked.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUISpellsGroupsTest, "ACE.Personal.UI.Spells.Groups",

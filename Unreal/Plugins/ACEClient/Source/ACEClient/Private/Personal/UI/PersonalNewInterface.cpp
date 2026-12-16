@@ -347,7 +347,7 @@ FString FPersonalNewInterface::BlockingWindow(const UACEUIGameplayBinder* Binder
 	}
 	const FString Name = BlockingWindowName(Binder->OpenVendorGuid != 0, Binder->bTradeOpen, Binder->OpenLootContainerGuid != 0,
 		Binder->OpenSalvageToolGuid != 0, bKeyboard);
-	// Housing windows (plan 45): the House window (the crystal's panel) waits the switch too, as the vendor's.
+	// Housing windows: the House window (the crystal's panel) waits the switch too, as the vendor's.
 	return Name.IsEmpty() && Binder->OpenHouseLord != 0 ? FString(TEXT("house window")) : Name;
 }
 

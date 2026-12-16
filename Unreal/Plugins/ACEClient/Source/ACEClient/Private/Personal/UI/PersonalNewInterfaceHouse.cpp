@@ -1,4 +1,4 @@
-// Housing windows (plan 45, 2026-12-09): the covenant crystal's panel. Retail's own state and steps (ACEUIGameplayBinder_Housing.cpp,
+// Housing windows (2026-12-09): the covenant crystal's panel. Retail's own state and steps (ACEUIGameplayBinder_Housing.cpp,
 // ACESession_Housing.cpp), read and called through the binder's and the session's friend line (marked new-interface). Retail's house
 // offer, staging, questions and payment stay the source of truth: nothing of their rules is changed here.
 #include "Personal/UI/PersonalNewInterface.h"

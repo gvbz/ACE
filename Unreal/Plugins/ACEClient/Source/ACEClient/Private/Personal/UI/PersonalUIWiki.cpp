@@ -206,7 +206,7 @@ void SetOn(bool bOn, const TCHAR* Why)
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 	PersonalUIInterfaceLook::BumpOptionsRevision();
-	Log(FString::Printf(TEXT("Wiki Window %s (%s)"), bOn ? TEXT("on") : TEXT("off"), Why ? Why : TEXT("")));
+	Log(FString::Printf(TEXT("%s %s (%s)"), OptionLabel, bOn ? TEXT("on") : TEXT("off"), Why ? Why : TEXT("")));
 }
 
 const FString& Address()

@@ -211,7 +211,7 @@ namespace PersonalUIFindTargetData
 	void DoLook(const TCHAR* Why)
 	{
 		FHub& H = Hub();
-		// Autopack (plan 41): nothing is looked at while Enable Find Target is off.
+		// Autopack: nothing is looked at while Enable Find Target is off.
 		if (!PersonalUIFeatures::IsOn(PersonalUIFeatures::EFeature::FindTarget))
 		{
 			return;
@@ -777,7 +777,7 @@ void Tick()
 		}
 		return;
 	}
-	// Autopack (plan 41): Enable Find Target off stops the looks, the alerts and the marks (NoteSwitched dropped what was shown).
+	// Autopack: Enable Find Target off stops the looks, the alerts and the marks (NoteSwitched dropped what was shown).
 	if (!PersonalUIFeatures::IsOn(PersonalUIFeatures::EFeature::FindTarget))
 	{
 		return;

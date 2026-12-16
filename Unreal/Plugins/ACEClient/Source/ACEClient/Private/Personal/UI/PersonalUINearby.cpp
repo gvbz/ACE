@@ -1,4 +1,4 @@
-// New interface, plan 55: the Nearby tab's rules and state (PersonalUINearby.h).
+// New interface: the Nearby tab's rules and state (PersonalUINearby.h).
 #include "Personal/UI/PersonalUINearby.h"
 #include "ACEClientSubsystem.h"
 #include "ACESession.h"

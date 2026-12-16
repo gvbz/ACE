@@ -1,5 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
-// New interface, plan 55 (2026-12-14): the Nearby tab of the Find Target window: kinds, groups, the four orders, the kind boxes, the name
+// New interface (2026-12-14): the Nearby tab of the Find Target window: kinds, groups, the four orders, the kind boxes, the name
 // filter, Expand All, the range, the clicks, the builds (only with Nearby in front), the cost of a build, the options kept, the pictures.
 #include "Misc/AutomationTest.h"
 #include "Tests/Personal/PersonalUITestSteps.h"

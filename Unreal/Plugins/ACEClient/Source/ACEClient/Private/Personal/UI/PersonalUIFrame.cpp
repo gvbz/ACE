@@ -241,7 +241,7 @@ namespace
 	}
 
 	/**
-	 * Plan 48: the baked set a step's framed pieces are drawn from: the step at a baked set, else the matching made step (80 for 80 to
+	 * The baked set a step's framed pieces are drawn from: the step at a baked set, else the matching made step (80 for 80 to
 	 * 87%, 100 for 88 to 112%, 120 for 113 to 120%). The bake is measured there, and its rows mapped through its own nine-slice.
 	 */
 	int32 SetOf(int32 Step)
@@ -286,7 +286,7 @@ float DrawnY(FName Piece, int32 InStep, int32 BoxH, float ImageY)
 	};
 	if (Step != InStep)
 	{
-		// Plan 48 fixes: between the made steps the box is not the set's height, so a part of the bake is stretched or drawn smaller (the
+		// Interface Scale fixes: between the made steps the box is not the set's height, so a part of the bake is stretched or drawn smaller (the
 		// whole title bar, which has no margins), with nearest filtering: each row of the bake covers whole pixels, from the first pixel
 		// whose middle it reaches. The line is where those are (the title bar's at 90%: 34, not 34.2).
 		const float Row = FMath::FloorToFloat(ImageY);

@@ -180,7 +180,7 @@ bool FPersonalUITextSizesTest::RunTest(const FString& Parameters)
 	}
 	PersonalUIMenu::CloseAll(TEXT("test"));
 
-	// The main pack's window (plan 57: the only pack window): its name stays 16 bold.
+	// The main pack's window (the final testing fixes: the only pack window): its name stays 16 bold.
 	PersonalUIPackWindows::Open(Snapshot.Packs[0].Guid, EPersonalUIPressLook::Ready);
 	Scene.Paint();
 	if (const TSharedPtr<SWidget> W = Window(PersonalUIPackWindows::IdFor(Snapshot.Packs[0].Guid)))

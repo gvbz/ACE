@@ -1,4 +1,4 @@
-// New interface: the thin border with rounded corners of plan 48 (PersonalUIThinBorder.h).
+// New interface: the thin border with rounded corners of the Interface Scale build (PersonalUIThinBorder.h).
 #include "Personal/UI/PersonalUIThinBorder.h"
 #include "Personal/UI/PersonalUIWidgets.h"
 #include "Brushes/SlateColorBrush.h"
@@ -45,7 +45,7 @@ void Paint(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G, const 
 	const FIntRect Inner(Outer.Min + FIntPoint(T), Outer.Max - FIntPoint(T));
 	if (T > 1 || Outer.Width() < 6 || Outer.Height() < 6)
 	{
-		// Square, as before plan 48.
+		// Square, as before the Interface Scale build.
 		if (bEdge)
 		{
 			Ring(Out, Layer, G, Outer, T, Edge(), 0);

@@ -6,7 +6,7 @@
 struct FACEWorldObject;
 
 /**
- * New interface, inventory sort (2026-12-05; Inventory_Sort_Plan.md): the sort engine, with no Slate and no client, so it can be
+ * New interface, inventory sort (2026-12-05): the sort engine, with no Slate and no client, so it can be
  * tested on made-up items. It sorts by a list of keys as the Decal plugin mudsort does, each ascending or descending, with only
  * what the client has from an item's create message (no appraisal).
  * - Keys and the sort string (mudsort's: codes with commas, a trailing - for descending).

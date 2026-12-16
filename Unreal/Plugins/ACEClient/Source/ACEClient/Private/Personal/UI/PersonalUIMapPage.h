@@ -136,7 +136,7 @@ public:
 	int32 ClusterBuilds() const { return ClusterBuildCount; }
 	int32 LayoutBuilds() const { return LayoutBuildCount; }
 	const FPersonalUIMapPainter& GetPainter() const { return Painter; }
-	/** Plan 47: the terrain layer (impassable terrain, contour lines). */
+	/** The terrain layer (impassable terrain, contour lines). */
 	const FPersonalUITerrainLayer& GetTerrain() const { return Terrain; }
 
 	// --- The mouse, also for the tests (points in pixels from the widget's top left) ---------------------------------------------------

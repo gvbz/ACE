@@ -285,7 +285,7 @@ namespace PersonalUIBackpackLive
 			// Second changes: a pack place of the character; the server decides the rest (its refusal is its own line).
 			return Item.ContainerId == S->GetPlayerGuid() && Item.CurrentWieldedLocation == 0;
 		case EStepKind::HouseAdd:
-			// Housing windows (plan 45): retail's staging takes what the house still needs and leaves the rest without a word.
+			// Housing windows: retail's staging takes what the house still needs and leaves the rest without a word.
 			return FPersonalNewInterface::IsRetailHouseOpen(Binder());
 		}
 		return false;

@@ -36,7 +36,7 @@ namespace PersonalUIServerQuestions
 	/** The forms (tests and the log). */
 	FPersonalUIConfirmForm ConfirmationForm(const FString& Prompt);
 	/**
-	 * Housing windows (plan 45, standards 3.9): the client's house questions (retail's local confirmation, its own words) with a title and
+	 * Housing windows (standards 3.9): the client's house questions (retail's local confirmation, its own words) with a title and
 	 * their own buttons: Buy House and Cancel; Pay Maintenance and Cancel. Escape and the close button answer Cancel.
 	 */
 	const TCHAR* HouseBuyText();

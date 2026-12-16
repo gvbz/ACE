@@ -956,7 +956,7 @@ namespace
 	}
 
 	/**
-	 * Plan 51: during an Auto Buff run, the stamina or mana function with no slot to act for: the first slot of that function on any page
+	 * During an Auto Buff run, the stamina or mana function with no slot to act for: the first slot of that function on any page
 	 * (its Autocast on or off), else one with the first values. With no Recovery Items, the casters are the run's Casting Items.
 	 */
 	FSlot RunSlotFor(const FBook& Book, EVital V)
@@ -979,7 +979,7 @@ void Look(const FBook& Book, const PersonalUIShortcutBars::FWorld& W, double Now
 {
 	FState& S = State();
 	const bool bPress = S.Press[0] != INDEX_NONE || S.Press[1] != INDEX_NONE || S.Press[2] != INDEX_NONE;
-	// Plan 51: an Auto Buff run under way: stamina and mana are looked at between its spells, with or without a recovery slot.
+	// An Auto Buff run under way: stamina and mana are looked at between its spells, with or without a recovery slot.
 	const bool bRun = PersonalUIBuffSequence::IsRunning();
 	// Nothing to look at: no Autocast slot, no press, no way under way, no run.
 	if (!AnyAuto(Book) && !bPress && S.Phase == EPhase::Idle && !bRun)
@@ -1041,7 +1041,7 @@ void Look(const FBook& Book, const PersonalUIShortcutBars::FWorld& W, double Now
 		const int32 Holder = PersonalUIShortcuts::AutocastHolder(Book, PersonalUIShortcuts::EAutoKind(int32(PersonalUIShortcuts::EAutoKind::HealthRecovery) + I));
 		const int32 Pressed = S.Press[I];
 		const int32 At = Pressed != INDEX_NONE && Book.Slots.IsValidIndex(Pressed) && PersonalUIShortcuts::VitalOf(Book.Slots[Pressed].Kind) == V ? Pressed : Holder;
-		// Plan 51: during an Auto Buff run, stamina and mana with no Autocast slot act by RunSlotFor's settings.
+		// During an Auto Buff run, stamina and mana with no Autocast slot act by RunSlotFor's settings.
 		const bool bRunSlot = (At == INDEX_NONE || !Book.Slots.IsValidIndex(At)) && bRun && V != EVital::Health;
 		if (!bRunSlot && (At == INDEX_NONE || !Book.Slots.IsValidIndex(At)))
 		{

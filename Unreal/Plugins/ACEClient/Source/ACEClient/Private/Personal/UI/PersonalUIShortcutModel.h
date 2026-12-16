@@ -7,7 +7,7 @@
 class FJsonObject;
 
 /**
- * New interface, the Shortcut Bars (decided by gvbz, 2026-11-28 and 2026-11-29; the analysis report 2026-11-29_UI_ShortcutBars_Analysis):
+ * New interface, the Shortcut Bars (decided by gvbz, 2026-11-28 and 2026-11-29):
  * the slot model and its file, with no Slate and no client, so it can be tested alone.
  * - The main bar: 8 pages of 48 places (4 rows of 12). A place is counted from the bottom row (row 1, places 1 to 12) upwards: the rows
  *   the player shows (Shortcut Bar Rows, 1 to 4) are the lowest ones, a fourth row is drawn on top. A row not shown keeps its slots.
@@ -54,7 +54,7 @@ namespace PersonalUIShortcuts
 		StaminaRecovery,
 		ManaRecovery,
 		/**
-		 * Plan 51: Summon (PersonalUISummon.h): uses the default essence of Essences (the top entry); bAutocast and bAutofill are its
+		 * Summon (PersonalUISummon.h): uses the default essence of Essences (the top entry); bAutocast and bAutofill are its
 		 * Autocast and Autofill Spirit, FillBelow its Autofill Spirit Below.
 		 */
 		Summon,
@@ -94,7 +94,7 @@ namespace PersonalUIShortcuts
 		int32 Role = 0;
 		int32 Vital = 0;
 		/**
-		 * Plan 51: a spell row of Auto Buff's Additional Spells and Items: the spell's id (Guid 0; "spell"). The spell stands for its family,
+		 * A spell row of Auto Buff's Additional Spells and Items: the spell's id (Guid 0; "spell"). The spell stands for its family,
 		 * cast at the level rule of the planner (PersonalUIAutoBuffPlan).
 		 */
 		int32 Spell = 0;
@@ -146,9 +146,9 @@ namespace PersonalUIShortcuts
 		 */
 		PersonalUIRecovery::FOptions Recovery;
 		TArray<FListItem> RecoveryItems;
-		/** Plan 51: an Auto Buff slot's Additional Spells and Items, in their order ("added"; spell and item rows). */
+		/** An Auto Buff slot's Additional Spells and Items, in their order ("added"; spell and item rows). */
 		TArray<FListItem> Added;
-		/** Plan 51: a Summon slot's Essences, the default first ("essences"), and its Autofill Spirit Below ("fill_below", 1 to 49). */
+		/** A Summon slot's Essences, the default first ("essences"), and its Autofill Spirit Below ("fill_below", 1 to 49). */
 		TArray<FListItem> Essences;
 		int32 FillBelow = 10;
 
@@ -172,7 +172,7 @@ namespace PersonalUIShortcuts
 		static FSlot MakeBuffs();
 		/** Automation build C: a recovery function's slot with its first options and no items. */
 		static FSlot MakeRecovery(PersonalUIRecovery::EVital Vital);
-		/** Plan 51: a Summon slot with no essence, Autofill Spirit Below at StartFillBelow. */
+		/** A Summon slot with no essence, Autofill Spirit Below at StartFillBelow. */
 		static FSlot MakeSummon();
 		static FSlot MakeMacro(const FString& Name, int32 Icon, const FString& Commands, int32 DelayMs, int32 ItemType = 0);
 	};
@@ -241,7 +241,7 @@ namespace PersonalUIShortcuts
 	{
 		None,
 		Buffs,
-		/** Plan 51: the Summon slots (an item slot has no Autocast since). */
+		/** The Summon slots (an item slot has no Autocast since). */
 		Essence,
 		/** Automation build C: one Health Recovery, one Stamina Recovery and one Mana Recovery slot. */
 		HealthRecovery,
@@ -258,7 +258,7 @@ namespace PersonalUIShortcuts
 	int32 FirstEmpty(const FBook& Book, int32 Page, int32 Rows);
 
 	/**
-	 * Plan 51: the starting Autofill Spirit Below of a new Summon slot and of one made from an old essence slot (the value of
+	 * The starting Autofill Spirit Below of a new Summon slot and of one made from an old essence slot (the value of
 	 * [Personal.UI] AutofillSpiritBelow; PersonalUIShortcutBars sets it when it reads its options). 10 until then.
 	 */
 	int32 StartFillBelow();

@@ -96,11 +96,11 @@ namespace PersonalUIGlobalInventoryWindowData
 		return M ? FMath::CeilToInt(M->Measure(Text, Font, Step / 100.f).X) : int32(Text.Len() * Font.Size * Step / 100.f * 0.6f);
 	}
 
-	/** Doubles and Worn: their text in orange, to set them apart from the categories (plan 46). */
+	/** Doubles and Worn: their text in orange, to set them apart from the categories. */
 	const FLinearColor ToggleInk = FLinearColor::FromSRGBColor(FColor(240, 160, 70));
 
 	/**
-	 * Long check fixes (plan 46): the longest row of check boxes in pixels at a step, as Build lays the rows out: the categories with
+	 * Long check fixes: the longest row of check boxes in pixels at a step, as Build lays the rows out: the categories with
 	 * Doubles and Worn after them (the row's own gap), and each category's sub-filter rows. Each box: the box, 8, its label, 2; 16
 	 * between boxes.
 	 */
@@ -516,7 +516,7 @@ void SPersonalUIGlobalInventoryTable::RestForTests(int32 Row, bool bPressed, dou
 
 void SPersonalUIGlobalInventoryTable::Rest(int32 Row, bool bPressed, double Now, FVector2D Pointer)
 {
-	// Plan 57: the pointer resting half a second on a row opens its hover card (as on a slot). Leaving the row or a press closes it; a
+	// The pointer resting half a second on a row opens its hover card (as on a slot). Leaving the row or a press closes it; a
 	// card held with Shift stays when the pointer leaves (PersonalUIHoverCardLive.h), and closes when its row goes.
 	const TSharedPtr<SPersonalUIHoverCard> Card = PersonalUIHoverCard::CardOn(Anchor);
 	if (Row != CardRow || bPressed)
@@ -551,7 +551,7 @@ void SPersonalUIGlobalInventoryTable::Tick(const FGeometry& AllottedGeometry, co
 	const double Now = FPlatformTime::Seconds();
 	const bool bPressed = FSlateApplication::Get().GetPressedMouseButtons().Num() > 0;
 	const FHit Over = IsHovered() ? HitAt(AllottedGeometry, FVector2D(FSlateApplication::Get().GetCursorPos())) : FHit();
-	// Plan 57: with Hover Descriptions on, a row shows its hover card in place of the cut cells' tooltips.
+	// With Hover Descriptions on, a row shows its hover card in place of the cut cells' tooltips.
 	if (ShowsCards())
 	{
 		if (!TipText.IsEmpty())
@@ -742,7 +742,7 @@ void SPersonalUIGlobalInventoryWindow::Build()
 		.OnClicked(FSimpleDelegate::CreateLambda([] { PersonalUIGlobalInventoryWindow::Close(TEXT("close")); }));
 	Add(TEXT("close"), CloseButton.ToSharedRef(), [this](FIntPoint S)
 	{
-		// Long check fixes (plan 46): the main menu window's place for Close.
+		// Long check fixes: the main menu window's place for Close.
 		return PersonalUIMenu::ClosePx(S.X, Step);
 	});
 
@@ -762,7 +762,7 @@ void SPersonalUIGlobalInventoryWindow::Build()
 		TSharedRef<SPersonalUICheck> C = SNew(SPersonalUICheck).Text(FText::FromString(Label)).LabelInk(Ink)
 			.bChecked_Lambda([Get] { return Get(); })
 			.OnChanged(FOnPersonalUIBool::CreateLambda([Set](bool bOn) { Set(bOn); }));
-		// Long check fixes (plan 46): the check box takes the click on its box as on its text. With the window's SelfHitTestInvisible only
+		// Long check fixes: the check box takes the click on its box as on its text. With the window's SelfHitTestInvisible only
 		// its text took a hit (the click bubbled up from it); shown, it is Visible.
 		C->SetVisibility(TAttribute<EVisibility>::CreateLambda([Visible] { const EVisibility V = Visible.Get(); return V == EVisibility::SelfHitTestInvisible ? EVisibility::Visible : V; }));
 		Checks.Add(Name, C);
@@ -813,7 +813,7 @@ void SPersonalUIGlobalInventoryWindow::Build()
 				[I] { return Filter().Category == I; }, [Weak, I](bool bOn) { if (const TSharedPtr<SPersonalUIGlobalInventoryWindow> P = Weak.Pin()) P->SetCategory(I, bOn); });
 			X += W + Px(BoxGap);
 		}
-		// Long check fixes (plan 46): Doubles and Worn follow Others with the row's own gap, their text orange.
+		// Long check fixes: Doubles and Worn follow Others with the row's own gap, their text orange.
 		{
 			const int32 W = CheckW(DoublesCheck), AtX = X;
 			AddCheck(DoublesCheck, DoublesCheck, Shown(ETab::Inventory), [this, AtX, W](FIntPoint) { return FIntRect(AtX, Px(BoxesY), AtX + W, Px(BoxesY + BoxH)); },
@@ -891,7 +891,7 @@ void SPersonalUIGlobalInventoryWindow::Build()
 		};
 		Src.Selected = [](int32 R) { const FResult& Res = Result(); return Res.Shown.IsValidIndex(R) && IsSelected(Res.Rows[Res.Shown[R]]); };
 		Src.Clicked = [](int32 R) { ClickRow(R); };
-		// Plan 57: a row's hover card, from the item database's record; held, it closes when its row is no longer shown.
+		// A row's hover card, from the item database's record; held, it closes when its row is no longer shown.
 		Src.OpenCard = [](int32 R, const TSharedPtr<SPersonalUIPopupAnchor>& Anchor, FVector2D Pointer)
 		{
 			const FResult& Res = Result();
@@ -909,8 +909,8 @@ void SPersonalUIGlobalInventoryWindow::Build()
 		Src.HeadClicked = [](int32 C) { ClickHead(EColumn(FMath::Clamp(C, 0, NumColumns - 1))); };
 		Src.Sorted = [](bool& bUp) { return int32(SortedColumn(Sort(), bUp)); };
 		TArray<SPersonalUIGlobalInventoryTable::FColumn> Cols;
-		// Long check fixes (plan 46, item 21, gvbz 2026-12-10): Character 150, Item Name 230, Type 130, Effect 110, Info 100 css px; Details
-		// takes the rest and grows with the window (was 160, 270, 180, 150, 170; Type 120 before gvbz's answer to prompt 1). The 40 css px
+		// Long check fixes (item 21, gvbz 2026-12-10): Character 150, Item Name 230, Type 130, Effect 110, Info 100 css px; Details
+		// takes the rest and grows with the window (was 160, 270, 180, 150, 170; Type 120 before gvbz's answer). The 40 css px
 		// before Character are the item icons' column (kept as built).
 		static const float Widths[NumColumns] = {150.f, 230.f, 130.f, 110.f, 100.f, 0.f};
 		for (int32 C = 0; C < NumColumns; ++C)
@@ -1075,9 +1075,9 @@ FPersonalUIWindowSpec Spec()
 	const double Frame = 2.0 * PersonalUISizes::Px(PersonalUISizes::ESize::FrameThin, 100);
 	S.DefaultInsideCss = FVector2D(DefaultWidthCss - Frame, DefaultHeightCss - Frame);
 	S.MinInsideCss = FVector2D(MinWidthCss - Frame, MinHeightCss - Frame);
-	// Plan 57: at most 1720 wide (no limit down); the desk cuts a saved wider size to it, and to the screen, when the window opens.
+	// At most 1720 wide (no limit down); the desk cuts a saved wider size to it, and to the screen, when the window opens.
 	S.MaxInsideCss = FVector2D(MaxWidthCss - Frame, 0.0);
-	// Long check fixes (plan 46): never narrower than the longest row of check boxes needs: it ends as far from the right frame as the
+	// Long check fixes: never narrower than the longest row of check boxes needs: it ends as far from the right frame as the
 	// row starts from the left (16 css px), worked out at each step.
 	S.MinInsideWidthPx = [](int32 Step) { return SPersonalUIGlobalInventoryWindow::MinInsideWidthPx(Step); };
 	S.DefaultPlace = FVector2D(0.5, 0.5);
@@ -1294,7 +1294,7 @@ namespace PersonalUIGlobalInventoryConsole
 		}
 		if (What == TEXT("box"))
 		{
-			// Plan 46 (a client run): a check box's box itself (not its text), its middle: box Others.
+			// A check box's box itself (not its text), its middle: box Others.
 			const TSharedPtr<SWidget> Piece = C->GetPiece(TEXT("check ") + Rest);
 			if (!Piece || !Piece->GetVisibility().IsVisible())
 			{

@@ -110,7 +110,7 @@ private:
  *   or closes its block; an open pack is outlined;
  * - the sigil places show only once their Aetheria is unlocked, as retail;
  * - the pack list (stage B's scroll box): one block per open pack in the column's order, with the pack's name as its heading,
- *   one small gem (Sort; Pack Window until plan 57, Protect Pack until automation build 1, 2026-12-05) and every slot of the pack, 17 in a row. The wheel scrolls it.
+ *   one small gem (Sort; Pack Window until the final testing fixes, Protect Pack until automation build 1, 2026-12-05) and every slot of the pack, 17 in a row. The wheel scrolls it.
  * Hovering a gem, a pack item or a worn item shows a one-line tooltip (the gem's name; for an item what the client's retail
  * tooltip shows there).
  * Stage D3 (PersonalUIBackpackControl.h): items are selected (a click, Ctrl and click, Shift and click; the light blue outline),

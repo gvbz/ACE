@@ -221,7 +221,7 @@ void Register()
 	{
 		const UACEUIGameplayBinder* B = Binder();
 		FPersonalNewInterface::FRetailSalvage Salvage;
-		// Housing windows (plan 45): the crystal's panel is the new House window too.
+		// Housing windows: the crystal's panel is the new House window too.
 		return FPersonalNewInterface::RetailLootContainer(B) != 0 || FPersonalNewInterface::IsRetailVendorOpen(B) || FPersonalNewInterface::IsRetailTradeOpen(B)
 			|| FPersonalNewInterface::ReadRetailSalvage(B, Salvage) || FPersonalNewInterface::IsRetailHouseOpen(B);
 	}));

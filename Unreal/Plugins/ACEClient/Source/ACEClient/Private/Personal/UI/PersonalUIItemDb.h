@@ -7,14 +7,14 @@ struct FACEWorldObject;
 struct FACEContainerItemRef;
 
 /**
- * New interface, item database (plan 42, 2026-12-08): every character's items saved with their appraised details and kept current,
- * for plan 43's Global Inventory window. No window here.
+ * New interface, item database (2026-12-08): every character's items saved with their appraised details and kept current,
+ * for the Global Inventory build's Global Inventory window. No window here.
  *
  * The parts: the store (PersonalUIItemDbStore.h), the collector and the quiet appraisals (PersonalUIItemDbCollect.h), the Virindi
  * import (PersonalUIItemDbImport.h, PersonalUIItemDbSqlite.h), and the client's side (PersonalUIItemDbLive.cpp: the session read
  * once a tick, the replies, the switches, the console verbs personal.UI.ItemDb list|char|import|where).
  *
- * The interface for plan 43 (game thread):
+ * The interface for the Global Inventory build (game thread):
  * - the characters saved for this server, a character's items, a change counter, the import, removing a character.
  */
 namespace PersonalUIItemDb

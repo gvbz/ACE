@@ -16,14 +16,14 @@ struct FPersonalUIWindowSpec;
 
 /**
  * New interface, the Shortcut Bars (decided by gvbz, 2026-11-28 and 2026-11-29; the texture README's section "Shortcut Bars",
- * shortcutbars_rects.json; the analysis report 2026-11-29_UI_ShortcutBars_Analysis). They take the place of Thwargle's Action Deck plugin
+ * shortcutbars_rects.json). They take the place of Thwargle's Action Deck plugin
  * while the new interface is on (the plugin is off then, PersonalUIActionDeckHold.h), and never read its registry entry or its files.
- * - The main bar: a window like a pack window (the name and Pin, no Close), always there with the new interface on; 12 slots in 1 to 4
- *   rows (Shortcut Bar Rows), 8 pages turned by the page column's arrows and two commands. A slot holds an item, a spell, an attack, target
+ * - The main bar: a window like a pack window (no name; -, +, Pin and Close in its head), shown with the new interface on unless closed; 12
+ *   slots in 1 to 4 rows (Shortcut Menu Rows), 8 pages turned by the page column's arrows and two commands. A slot holds an item, a spell, an attack, target
  *   self or a macro (PersonalUIShortcutModel.h), kept per server and character in the bars' own file.
  * - Using a slot (a click or its key) does what the Action Deck does for that kind, through the same public calls and readiness rules,
  *   with the same lines when it cannot. One macro runs at a time; its slot shows it (fixes after build 3: no line under the slots).
- * - Keys: every place is a command of the new interface's key set (Keybinds, group Shortcut Bars), acting on the page shown; with the two
+ * - Keys: every place is a command of the new interface's key set (Keybinds, group Shortcut Menu), acting on the page shown; with the two
  *   page commands and retail's Shortcut 1 to 18 (the auxiliary bar's). No Override: they are ordinary bindings.
  * - The auxiliary bar: a second window, two rows of nine: the server's 18 retail shortcuts (items only).
  * - The slot menus (Set Key..., Add Macro... or Edit Macro..., Clear Slot) and the macro window (PersonalUIShortcutMacro.cpp).
@@ -113,7 +113,7 @@ namespace PersonalUIShortcutBars
 	bool CooldownTimers();
 	void SetCooldownTimers(bool bOn);
 	/**
-	 * Plan 50 (gvbz, 2026-12-12): Shortcut Range Indicator ([Personal.UI] ShortcutRangeIndicator, on by default, per computer; the Shortcut
+	 * (gvbz, 2026-12-12) Shortcut Range Indicator ([Personal.UI] ShortcutRangeIndicator, on by default, per computer; the Shortcut
 	 * Menu only). On, while an enemy is selected in a combat mode, an attack slot of the page shown whose action cannot reach it has the
 	 * pressed macro's red shade (PersonalUIRange.h). Off, no slot is shaded, no distance is worked out and no quiet appraisal is asked.
 	 */
@@ -121,12 +121,12 @@ namespace PersonalUIShortcutBars
 	void SetRangeIndicator(bool bOn);
 	/** Config's Defaults: the option on. True when it changed. */
 	bool SetRangeDefault();
-	/** Plan 50: the slot at a place of the page shown is out of range now (the flag set by the 0.15 s pass). */
+	/** The slot at a place of the page shown is out of range now (the flag set by the 0.15 s pass). */
 	bool IsRangeOutAt(int32 Place);
-	/** Plan 50: the pass's range work (tests): how many passes judged slots, and how many slots were repainted for a changed flag. */
+	/** The pass's range work (tests): how many passes judged slots, and how many slots were repainted for a changed flag. */
 	int32 RangeWorkForTests();
 	int32 RangeRepaintsForTests();
-	/** Plan 50: personal.UI.Shortcuts range: the mode, the target, the three distances and each showing attack slot's limit and flag. */
+	/** Personal.UI.Shortcuts range: the mode, the target, the three distances and each showing attack slot's limit and flag. */
 	FString DescribeRange();
 
 	/**
@@ -161,10 +161,10 @@ namespace PersonalUIShortcutBars
 	 */
 	bool BindInPlace(int32 Place, const PersonalUIShortcuts::FSlot& Slot, const TCHAR* Source, int32 Page = INDEX_NONE);
 	bool Clear(int32 Place, const TCHAR* Source);
-	/** Plan 57: every slot of the page shown (all four rows) is empty: Clear Page is not available. */
+	/** Every slot of the page shown (all four rows) is empty: Clear Page is not available. */
 	bool IsPageEmpty();
 	/**
-	 * Plan 57, Clear Page: every slot of the page shown, all rows and every kind, cleared by Clear Slot's code (a running macro of the page
+	 * Clear Page: every slot of the page shown, all rows and every kind, cleared by Clear Slot's code (a running macro of the page
 	 * is stopped first); the other pages are not touched. One save. How many slots were cleared.
 	 */
 	int32 ClearPage(const TCHAR* Source);
@@ -286,7 +286,7 @@ namespace PersonalUIShortcutBars
 		int32 Selected = 0;
 		bool bSelectedEnemy = false;
 		double SelectedAttackAt = 0.0;
-		/** Plan 50: the range facts (filled only with Shortcut Range Indicator on, in a combat mode, with an enemy selected). */
+		/** The range facts (filled only with Shortcut Range Indicator on, in a combat mode, with an enemy selected). */
 		PersonalUIRange::FFacts Range;
 	};
 	/** Automation build B: an item is carried (in the world the rules read: owned, worn or in the packs, not offered in a trade). */
@@ -310,7 +310,7 @@ namespace PersonalUIShortcutBars
 	bool SyncWandSlots(const FWorld& World);
 	/** Package check (2026-12-12): the largest stack of each item slot that does not know it yet, from a carried item it matches; saved. */
 	bool SyncItemStacks(const FWorld& World);
-	/** Plan 51: each Summon slot's default essence follows the next-in-the-list rule (PersonalUISummon::NextDefault); saved. True when one changed. */
+	/** Each Summon slot's default essence follows the next-in-the-list rule (PersonalUISummon::NextDefault); saved. True when one changed. */
 	bool SyncSummonDefaults(const FWorld& World);
 	/** After-merge build 4a: the hub's clock (the macro runner's and the cooldowns'; tests set it with SetMacroClockForTests). */
 	double ClockNow();

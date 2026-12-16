@@ -1,5 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
-// New interface, Hide UI (2026-12-08; plan Hide_UI_Plan.md): the key command, the rule, the layers hidden and shown with nothing built
+// New interface, Hide UI (2026-12-08): the key command, the rule, the layers hidden and shown with nothing built
 // or changed, the keys that act and the keys that do nothing, what is ended, the notices, the question windows' presses.
 #include "Misc/AutomationTest.h"
 #include "Engine/TextureRenderTarget2D.h"

@@ -66,7 +66,7 @@ public:
 	 */
 	void AddTipSource(const TSharedPtr<SWidget>& Widget, TFunction<FString()> Text);
 	/**
-	 * Plan 56 (Hover Descriptions): the item a piece with a tooltip shows, and for a tip source the item where the pointer is. With the
+	 * The item a piece with a tooltip shows, and for a tip source the item where the pointer is. With the
 	 * option on, the item's card opens in place of the one-line tooltip, after the same rest and at the same place.
 	 */
 	void AddTipItem(const TSharedPtr<SWidget>& Widget, int32 Guid);

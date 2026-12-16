@@ -37,7 +37,7 @@ enum class EPersonalUIResize : uint8
 	LeftRight,
 	/** Stage F: the top and bottom edges only (the vertical vitals bars). */
 	TopBottom,
-	/** Plan 57: the top edge only; the bottom edge stays (the main pack's window, lined up with the target window). */
+	/** The top edge only; the bottom edge stays (the main pack's window, lined up with the target window). */
 	Top,
 };
 
@@ -86,7 +86,7 @@ struct FPersonalUIWindowSpec
 	/** The inside (inside the frame, below the title bar) in css px. A maximum of 0 is no maximum (the screen). */
 	FVector2D DefaultInsideCss = FVector2D(320.0, 160.0);
 	FVector2D MinInsideCss = FVector2D::ZeroVector;
-	/** Long check fixes (plan 46): a least inside width worked out at each step (pixels); the larger of it and MinInsideCss holds. */
+	/** Long check fixes: a least inside width worked out at each step (pixels); the larger of it and MinInsideCss holds. */
 	TFunction<int32(int32 Step)> MinInsideWidthPx;
 	FVector2D MaxInsideCss = FVector2D::ZeroVector;
 	/** A window made of slots: the inside is StepBaseCss + n slots of StepCss on each axis; the sizes above are then unused. */
@@ -204,7 +204,7 @@ struct FPersonalUIWindowSpec
 	/** The left (top) edge resizes too: every edge, or stage F's two-edge kinds. */
 	bool ResizesLeft() const { return (Resize == EPersonalUIResize::All || Resize == EPersonalUIResize::LeftRight) && CanResizeNow(); }
 	bool ResizesTop() const { return (Resize == EPersonalUIResize::All || Resize == EPersonalUIResize::TopBottom || Resize == EPersonalUIResize::Top) && CanResizeNow(); }
-	/** The bottom edge sizes: the height changes (ResizesY), and not by the top edge alone (plan 57). */
+	/** The bottom edge sizes: the height changes (ResizesY), and not by the top edge alone. */
 	bool ResizesBottom() const { return ResizesY() && Resize != EPersonalUIResize::Top; }
 };
 

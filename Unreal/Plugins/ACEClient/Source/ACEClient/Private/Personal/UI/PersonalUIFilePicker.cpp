@@ -1,4 +1,4 @@
-// Long check fixes (plan 46, after section 74): the file picker off the game thread (PersonalUIFilePicker.h).
+// Long check fixes: the file picker off the game thread (PersonalUIFilePicker.h).
 #include "Personal/UI/PersonalUIFilePicker.h"
 #include "Async/Async.h"
 #include "Framework/Application/SlateApplication.h"

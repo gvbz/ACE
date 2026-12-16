@@ -44,11 +44,11 @@ namespace PersonalUICompassWidgetData
 	constexpr double ConeReach = 0.93;
 
 	/**
-	 * The ring's band across: css px from the outer radius (inward is negative) and the color there (sRGB). Compass bezel (plan 44,
-	 * 2026-12-09): a flat gold face, the inner half lighter and the outer half darker with a soft highlight along its middle, the same
+	 * The ring's band across: css px from the outer radius (inward is negative) and the color there (sRGB). Compass bezel
+	 * (2026-12-09): a flat gold face, the inner half lighter and the outer half darker with a soft highlight along its middle, the same
 	 * all around; a hairline dark line at the inner edge, a thin dark line at the outer edge and a short shadow outside (1 css px).
-	 * Made by the mock-up script from the chosen profile (dome_br, edges version 3), its 4x samples averaged. Long check fixes (plan 46,
-	 * 2026-12-10, option B): the first stops up to -12.50 give a 1 css px shadow inside the ring onto the map and a softer inner lip.
+	 * Made by the mock-up script from the chosen profile (dome_br, edges version 3), its 4x samples averaged. Long check fixes
+	 * (2026-12-10, option B): the first stops up to -12.50 give a 1 css px shadow inside the ring onto the map and a softer inner lip.
 	 */
 	using FStop = SPersonalUICompass::FRingStop;
 	const FStop BandStops[] = {
@@ -142,7 +142,7 @@ namespace PersonalUICompassWidgetData
 		int32 Step = 0;
 		bool bValid = false;
 		int32 RingBuilds = 0;
-		/** Compass bezel (plan 44): the graduations, made again only when the view's angle, the size, the step or the place changed. */
+		/** Compass bezel: the graduations, made again only when the view's angle, the size, the step or the place changed. */
 		FSolid Graduations;
 		double GraduationsAngle = 0.0;
 		FIntPoint GraduationsSize = FIntPoint::ZeroValue;
@@ -243,7 +243,7 @@ void SPersonalUICompass::Construct(const FArguments& InArgs)
 		.bOn(TAttribute<bool>::CreateLambda([] { return PersonalUIRemoteArrow::IsOn(); }))
 		.OnClicked(FSimpleDelegate::CreateLambda([] { PersonalUIRemoteArrow::SetOn(!PersonalUIRemoteArrow::IsOn(), TEXT("gem")); }));
 	Children.Add(RemoteGem.ToSharedRef());
-	// Autopack (plan 41): drawn not available while Enable Find Target is off (Remote Arrow's gem is not touched).
+	// Autopack: drawn not available while Enable Find Target is off (Remote Arrow's gem is not touched).
 	SAssignNew(FindGem, SPersonalUIGem).Symbol(TEXT("find_target")).bSmall(true).bToggle(true).ForceLook(InArgs._ForceLook)
 		.IsEnabled_Lambda([] { return PersonalUIFeatures::IsOn(PersonalUIFeatures::EFeature::FindTarget); })
 		.bOn(TAttribute<bool>::CreateLambda([] { return PersonalUIFindTargetWindow::IsOpen(); }))
@@ -463,7 +463,7 @@ void SPersonalUICompass::Update(FIntPoint WidgetSizePx)
 		{
 			Source.Ask(ViewName(), View, EPersonalUIMapShape::Disc);
 		}
-		// Plan 47: the terrain layer, outdoors only, with the Compass's two options.
+		// The terrain layer, outdoors only, with the Compass's two options.
 		using PersonalUITerrain::EOption;
 		Terrain.Ask(View, EPersonalUIMapShape::Disc, !bDungeon && PersonalUITerrain::IsOn(EOption::CompassRed), !bDungeon && PersonalUITerrain::IsOn(EOption::CompassLines),
 			PersonalUICompass::ZoomMeters());
@@ -686,7 +686,7 @@ void SPersonalUICompass::EnterGemClicked()
 
 void SPersonalUICompass::TickInput()
 {
-	// Plan 57: the gem's press is over (its click came, or it was let go elsewhere): the mark of a press on an open input goes.
+	// The gem's press is over (its click came, or it was let go elsewhere): the mark of a press on an open input goes.
 	if (bOpenAtGemPress && !(EnterGem && EnterGem->GetLook() == EPersonalUIPressLook::Held))
 	{
 		bOpenAtGemPress = false;
@@ -707,7 +707,7 @@ void SPersonalUICompass::TickInput()
 	}
 	else if (bInputFocused)
 	{
-		// Escape, or a click elsewhere: the keyboard left the input. Plan 57: a press on Enter Coordinates takes it too; its click
+		// Escape, or a click elsewhere: the keyboard left the input. The final testing fixes: a press on Enter Coordinates takes it too; its click
 		// then clears the destination.
 		bOpenAtGemPress = EnterGem && EnterGem->GetLook() == EPersonalUIPressLook::Held;
 		CancelInput();
@@ -866,7 +866,7 @@ FReply SPersonalUICompass::OnMouseButtonDown(const FGeometry& MyGeometry, const 
 	}
 	if (Zone == EZone::Block && FBox2D(FVector2D(Layout.Plate[0].Min), FVector2D(Layout.Plate[0].Max)).IsInside(At))
 	{
-		// Long check fixes (plan 46): the character's coordinates plate copies its text on release (a drag moves the piece instead).
+		// Long check fixes: the character's coordinates plate copies its text on release (a drag moves the piece instead).
 		bPlatePressed = true;
 		PressAt = At;
 		return FReply::Handled().CaptureMouse(SharedThis(this));
@@ -1147,7 +1147,7 @@ int32 SPersonalUICompass::OnPaint(const FPaintArgs& Args, const FGeometry& Allot
 	}
 	K.Ring.Emit(OutDrawElements, Layer + 4);
 
-	// Compass bezel (plan 44): the graduations, just above the ring and under the letters and the gems, turned with the letters. Their
+	// Compass bezel: the graduations, just above the ring and under the letters and the gems, turned with the letters. Their
 	// own vertices, made again only when the view's angle, the size, the step or the place on screen changed (the ring's are not made
 	// again by a turn). Each mark is a strip across its width: its long sides fade from opaque to clear over GraduationSoftPx.
 	if (!K.bGraduationsValid || K.GraduationsAngle != View.AngleDeg || K.GraduationsSize != Size || K.GraduationsStep != Step || K.GraduationsScale != Scale

@@ -285,7 +285,7 @@ namespace PersonalUIBuffSequenceCommands
 		}
 		else if (Verb == TEXT("plan"))
 		{
-			// Plan 51, for a test run: what the planner reads (the school skills, the known spells, the item held) and each family with its
+			// For a test run: what the planner reads (the school skills, the known spells, the item held) and each family with its
 			// level now (0: none castable).
 			namespace P = PersonalUIAutoBuffPlan;
 			const P::FCharacter Ch = CharacterOf(W);
@@ -304,7 +304,7 @@ namespace PersonalUIBuffSequenceCommands
 		}
 		else if (Verb == TEXT("enchantments") && C)
 		{
-			// Plan 51, for a test run: the character's active enchantments, the cooldowns too: spell, category, power, duration, caster.
+			// For a test run: the character's active enchantments, the cooldowns too: spell, category, power, duration, caster.
 			for (const FACEActiveEnchantment& E : C->GetActiveEnchantments(true))
 			{
 				Say(FString::Printf(TEXT("enchantment: spell %d, category %d, power %d, duration %.0f s, start %.0f, caster 0x%08X%s%s%s"), E.SpellId, E.SpellCategory, E.PowerLevel,
@@ -318,7 +318,7 @@ namespace PersonalUIBuffSequenceCommands
 	}
 
 	FAutoConsoleCommand Command(TEXT("personal.UI.Buffs"),
-		TEXT("New interface, automation build 3: Auto Buff (plan 51). log (what runs, the Autocast mark, what it waits for, the fight, each Auto Buff slot with its run's list and their time left; "
+		TEXT("New interface, automation build 3: Auto Buff. log (what runs, the Autocast mark, what it waits for, the fight, each Auto Buff slot with its run's list and their time left; "
 			"the essence's enemy rule). For a test run: bind <place 1-48> (Auto Buff on a place of the page shown); autocast <place> <0|1>; idle <place> <0|1> (Buff While Idle); press <place> (a press on the running slot: it stops); "
 			"shift <seconds>|newest <seconds>|off (every buff's time left read as that much less, or so that the newest reads <seconds>); select <wcid>|none (a creature of that class selected); "
 			"mode peace|melee|missile|magic; item <place> <wcid> (a carried item of that class on a place); caster (a carried caster wielded when none is held), caster off (the held one put away); "

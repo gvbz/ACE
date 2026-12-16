@@ -1972,7 +1972,7 @@ bool FPersonalUIMenuWindowPicturesTest::RunTest(const FString& Parameters)
 				Add(TEXT("winbtns 2"), RectOf(W->GetCloseButton()));
 			}
 
-			// Long check fixes (plan 46, after section 74): the client picture's pieces, in menu_rects.json's form (x, y, width, height from
+			// Long check fixes: the client picture's pieces, in menu_rects.json's form (x, y, width, height from
 			// the picture's top left), beside it, for a reference taken again from the client's picture.
 			{
 				const TSharedRef<FJsonObject> Mine = MakeShared<FJsonObject>();
@@ -2007,7 +2007,7 @@ bool FPersonalUIMenuWindowPicturesTest::RunTest(const FString& Parameters)
 			}
 			if (PersonalUIWholePicture::At(Step))
 			{
-				// Plan 48 fixes: no palette rectangles at this step.
+				// Interface Scale fixes: no palette rectangles at this step.
 			}
 			else if (!Rects || !LoadPng(ThemeDir() / FString::Printf(TEXT("Reference/%d/%s.png"), Step, *Shot.Name), Reference)
 				|| !Rects->TryGetObjectField(FString::FromInt(Step), StepObject) || !(*StepObject)->TryGetObjectField(Shot.Name, PictureObject))
@@ -2614,7 +2614,7 @@ bool FPersonalUIMenuWindowTabLineTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Long check fixes (plan 46, 2026-12-10): several windows, the keys' window and the gems' windows. The keys act on the window they
+// Long check fixes (2026-12-10): several windows, the keys' window and the gems' windows. The keys act on the window they
 // opened (B then L turn it from the Backpack to Fellowship); a gem opens its own window on the page its section last showed and leaves
 // the others as they are; lit while any window shows its section; a press on a lit gem closes the window that shows it (its own first);
 // the keys never change a gem's window; a key whose page another window shows brings that one to the front and changes nothing.

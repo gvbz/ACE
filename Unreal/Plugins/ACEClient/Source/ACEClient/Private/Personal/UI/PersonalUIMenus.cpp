@@ -62,7 +62,7 @@ namespace PersonalUIMenusData
 	FIntPoint ArrowFromRightPx(int32 Step)
 	{
 		static TMap<FString, FIntPoint> Cache;
-		// Plan 48: menu_arrow is a nine-slice, drawn from the matching made step between the made steps.
+		// Menu_arrow is a nine-slice, drawn from the matching made step between the made steps.
 		const int32 Set = PersonalUISizes::IsTextureSet(Step) ? Step : PersonalUISizes::MatchingMadeStep(Step);
 		const FString Path = FPersonalUIStyle::DataDir() / FString::Printf(TEXT("Textures/%d/menu_arrow.png"), Set);
 		if (const FIntPoint* Found = Cache.Find(Path))
@@ -668,7 +668,7 @@ void SPersonalUIItemSlot::ShowTooltip(FVector2D AbsoluteAt)
 	{
 		return;
 	}
-	// Plan 56: Hover Descriptions on, the item's card in place of the tooltip (AbsoluteAt is the pointer and the tooltip's offset).
+	// Hover Descriptions on, the item's card in place of the tooltip (AbsoluteAt is the pointer and the tooltip's offset).
 	if (HoverItem != 0 && PersonalUIHoverCard::OpenItem(Anchor, HoverItem, AbsoluteAt - PersonalUITipPlace::OffsetPx(PersonalUIScale::Step()), AsShared()))
 	{
 		return;
@@ -712,7 +712,7 @@ void SPersonalUIItemSlot::OnMouseEnter(const FGeometry& MyGeometry, const FPoint
 void SPersonalUIItemSlot::OnMouseLeave(const FPointerEvent& MouseEvent)
 {
 	SPersonalUIPressable::OnMouseLeave(MouseEvent);
-	// Plan 56: a card held with Shift stays when the pointer leaves its slot.
+	// A card held with Shift stays when the pointer leaves its slot.
 	if (PersonalUIHoverCard::KeepOnLeave(Anchor, AsShared()))
 	{
 		HoverSince = -1.0;
@@ -1317,7 +1317,7 @@ void SPersonalUITooltip::Construct(const FArguments& InArgs)
 		const PersonalUIText::FInk Ink = PersonalUIText::DrawnInk(InArgs._Title.ToString(), Font(Small()), Step);
 		const int32 Shift = FMath::Max(0, -Ink.Left);
 		const int32 Box = FMath::Min(FMath::Max(Ink.Advance, Ink.Right) + Shift, PersonalUISizes::CssPx(320.f, Step) - 2 * Pad);
-		// Plan 48 fixes (gvbz, 2026-12-11): the same room left and right at every step, to the ink that shows: the 9 css px to the glyphs'
+		// Interface Scale fixes (gvbz, 2026-12-11): the same room left and right at every step, to the ink that shows: the 9 css px to the glyphs'
 		// bitmaps, and what those have of columns that do not show shared out evenly (the plate a pixel narrower when they are an odd number).
 		const PersonalUIText::FInk Seen = PersonalUIText::VisibleInk(InArgs._Title.ToString(), Font(Small()), Step);
 		const int32 Side = (2 * Pad + (Ink.Right - Ink.Left) - (Seen.Right - Seen.Left)) / 2;

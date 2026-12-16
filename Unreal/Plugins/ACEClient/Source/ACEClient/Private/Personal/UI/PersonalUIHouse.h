@@ -18,7 +18,7 @@ struct FACEWorldObject;
 namespace PersonalUIBackpack { struct FDropTarget; }
 
 /**
- * Housing windows (plan 45, 2026-12-09): the House window, the covenant crystal's panel in the vendor window's look (mock-ups
+ * Housing windows (2026-12-09): the House window, the covenant crystal's panel in the vendor window's look (mock-ups
  * House_Window_*.png). Retail's house offer is the window's model; every press is retail's own step through the friend line
  * (FPersonalNewInterface::RetailHouseAct), so the staging, the splits, the questions and the payment are retail's.
  * - Opens with retail's panel (a use of the crystal) while New Interface is on, and closes with it (Close, Escape, walking out of range,

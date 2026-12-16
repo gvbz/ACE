@@ -13,7 +13,7 @@ struct FPersonalUIWindowSaved;
 
 /**
  * New interface, stage F (2026-11-29): the pieces on screen during play (the texture README's section "Stage F: pieces on screen
- * during play", hud_rects.json; the analysis report 2026-11-29_UI_StageF_Analysis). This file holds their rules, with no Slate so
+ * during play", hud_rects.json). This file holds their rules, with no Slate so
  * they can be tested alone, and the hub that puts them on the new interface's layer. The widgets are in PersonalUIHudWidgets.h.
  * - Vitals bars: one own window (the three vials) in four forms (after-merge build 2: horizontal or vertical, stacked or not, kept per
  *   character), its length sized by its edges (HUD sizes, 2026-11-29: the vials 13 to 25 high in seven steps). A click shows or hides
@@ -30,7 +30,7 @@ struct FPersonalUIWindowSaved;
  */
 namespace PersonalUIHud
 {
-	/** Long check fixes (plan 46): narrow list windows of this kind are the examine window's width (its inside, 360 css px). */
+	/** Long check fixes: narrow list windows of this kind are the examine window's width (its inside, 360 css px). */
 	inline constexpr float EffectsInsideWidthCss = 360.f;
 
 	// --- Window ids ----------------------------------------------------------------------------------------------------------
@@ -356,9 +356,10 @@ namespace PersonalUIHud
 	void SetHoverNameOnForTests(TOptional<bool> bOn);
 	/**
 	 * Hook (PollObjectHover, one marked line, through PersonalCamera::HoverName): with the new interface on, the hover name goes to
-	 * the own tooltip (or nowhere with Display 3D Tooltips off) and retail's tooltip stays hidden: true then.
+	 * the own tooltip (or nowhere with Display 3D Tooltips off, or while the world is hidden by Thwargle's ToggleWorldView) and
+	 * retail's tooltip stays hidden: true then.
 	 */
-	bool TakeHoverName(const FString& Name, FVector2D CursorAbsolute);
+	bool TakeHoverName(const FString& Name, FVector2D CursorAbsolute, bool bWorldHidden = false);
 	/** The hover name shown now (empty: none) and where the pointer was. */
 	FString HoverName();
 	FVector2D HoverCursor();

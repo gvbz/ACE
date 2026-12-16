@@ -1,4 +1,4 @@
-// Long check fixes (plan 46, after section 74): Find Target's Choose Sound... and the item database's Import VGI Database... open their
+// Long check fixes: Find Target's Choose Sound... and the item database's Import VGI Database... open their
 // file pickers off the game thread. A stand-in dialog on the picker's own thread waits until the test lets it close; meanwhile the game
 // thread keeps ticking (frames counted), the picker counts as open and a second one is refused; when it closes (no file), the answer
 // comes back on the game thread and the button is available again.

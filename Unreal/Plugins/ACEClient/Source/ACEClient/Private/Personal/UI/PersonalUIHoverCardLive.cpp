@@ -72,9 +72,9 @@ namespace PersonalUIHoverCard::LiveData
 		bool bKeys = false;
 		bool bAway = false;
 		TWeakPtr<const SWidget> Slot;
-		/** A slot was given (at the opening or a leave): its going away closes a held card (prompt 3). */
+		/** A slot was given (at the opening or a leave): its going away closes a held card. */
 		bool bSlot = false;
-		/** Plan 57: the open card is a record's (a Global Inventory row), and whether its row is still shown. */
+		/** The open card is a record's (a Global Inventory row), and whether its row is still shown. */
 		bool bRecord = false;
 		TFunction<bool()> Alive;
 		/** While a card is held: the check of its slot and item (CheckHeld), a few times a second. The game's focus event. */
@@ -342,7 +342,7 @@ namespace PersonalUIHoverCard::LiveData
 
 	/**
 	 * The item as the game has it, with the newest details known: the game's (the item database's), or those a hover's own appraisal
-	 * brought when the game has none or only details from before plan 56.
+	 * brought when the game has none or only details from before the Hover Descriptions build.
 	 */
 	bool FindItem(int32 Guid, FItem& Out)
 	{
@@ -362,7 +362,7 @@ namespace PersonalUIHoverCard::LiveData
 		return BuildItem(Item, Env().Viewer ? Env().Viewer() : FViewer(), Env().Names);
 	}
 
-	/** One quiet appraisal for an item with no details (or details from before plan 56), unless one is waited for or was refused. */
+	/** One quiet appraisal for an item with no details (or details from before the Hover Descriptions build), unless one is waited for or was refused. */
 	void RequestIfNeeded(const FItem& Item)
 	{
 		FState& St = S();
@@ -526,7 +526,7 @@ namespace PersonalUIHoverCard::LiveData
 					SetShift(Key == EKeys::LeftShift, bDown);
 				}
 			});
-			// Prompt 3: the game losing focus closes a held card (a Shift release missed meanwhile cannot leave it held).
+			// The game losing focus closes a held card (a Shift release missed meanwhile cannot leave it held).
 			St.ActiveHandle = FSlateApplication::Get().OnApplicationActivationStateChanged().AddLambda([](const bool bActive) { SetActive(bActive); });
 		}
 	}
@@ -815,7 +815,7 @@ bool CheckHeld()
 		return false;
 	}
 	FItem Item;
-	// Plan 57: a Global Inventory row's card closes when its row goes; a record's card has no client object to look for.
+	// A Global Inventory row's card closes when its row goes; a record's card has no client object to look for.
 	const TCHAR* Why = St.bSlot && !St.Slot.IsValid() ? TEXT("its slot went away") : St.Alive && !St.Alive() ? TEXT("its row went away")
 		: !St.bRecord && !FindItem(Card->ItemGuid, Item) ? TEXT("its item went away") : nullptr;
 	if (!Why)
@@ -972,7 +972,7 @@ void TakeReply(const FACEAppraisalInfo& Info)
 	const TSharedPtr<SPersonalUIPopupAnchor> Anchor = St.OpenAnchor.Pin();
 	if (Open && (!Anchor || Anchor->GetPopup() != Open || Open->ItemGuid != Guid || St.bRecord))
 	{
-		// Plan 57: a record's card (another character's item) is never laid out again from a reply.
+		// A record's card (another character's item) is never laid out again from a reply.
 		Open.Reset();
 	}
 	const double* Since = St.Waiting.Find(Guid);

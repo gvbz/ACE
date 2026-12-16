@@ -21,15 +21,15 @@ struct FPersonalUIWindowSpec;
 class SPersonalUIAutopackWindow;
 
 /**
- * New interface, Autopack (plan 41, gvbz 2026-12-08; mock-ups Mockups\Autopack_Window_A.png, _B, _C): the Autopack window, built as
+ * New interface, Autopack (gvbz 2026-12-08; mock-ups Mockups\Autopack_Window_A.png, _B, _C): the Autopack window, built as
  * Find Target's (PersonalUIFindTargetWindow.h). An ordinary own window (AutopackWindow) that blocks nothing, 882 by 700 css px outside at
- * 100% (658 before plan 57) (the thin frame), not sizable: one folder tab Autopack in the title line as Find Target's (the tab row 6 px under the frame's
+ * 100% (658 before the final testing fixes) (the thin frame), not sizable: one folder tab Autopack in the title line as Find Target's (the tab row 6 px under the frame's
  * top, the tab 6 px in, bold 18), Close at the right; no Pin, no title text. Moved by its tab row (standards 4.1), it snaps (4.3),
  * Escape closes it (4.4); its place is kept per computer. Opened and closed by the Backpack's Autopack gem and the key command
  * Autopack (Keybinds group UI, after Hide UI, no key at first); neither acts while Enable Autopack is off.
  * - Every visible edge on the content lines, 16 css px inside the body: the table's top on the top line, the bottom row's foot on the
  *   bottom line, every left and right edge on the same two columns.
- * - The table (an on/off box, #, Rule, Matches cut with ... and its tooltip whole, Backpack): seven rows of 32 (plan 57), the standard scrollbar
+ * - The table (an on/off box, #, Rule, Matches cut with ... and its tooltip whole, Backpack): seven rows of 32, the standard scrollbar
  *   only when needed; the head is not clickable. Under it New Rule, Delete Rule, Add Selected Item, Move Up, Move Down, and Import at
  *   the right end, each not available when it cannot act.
  * - Rule (a heading), the name, Backpack (Main Pack, Pack 1 to Pack 8); the conditions box of fixed height, one condition per line
@@ -65,7 +65,7 @@ namespace PersonalUIAutopackWindow
 	/** Import: the file picker (.utl files), then the file's rules after the existing ones and one chat line. False: no picker opened. */
 	bool Import(const TCHAR* Why);
 	/**
-	 * Long check fixes (plan 46): Clear All asks first, in the question window: Clear all rules?, buttons Clear All and Cancel; Clear
+	 * Long check fixes: Clear All asks first, in the question window: Clear all rules?, buttons Clear All and Cancel; Clear
 	 * All removes every rule of the character's list. Not available when the list is empty. False when nothing was asked.
 	 */
 	inline const TCHAR* const ClearAllQuestion = TEXT("Clear all rules?");
@@ -82,7 +82,7 @@ namespace PersonalUIAutopackWindow
 	void SetQuestionAnswerForTests(TOptional<bool> bClear);
 	/** Tests: the last question asked (empty: none). */
 	const FString& LastQuestionForTests();
-	/** Long check fixes (plan 46): the # cell's room for the text in pixels at a step (it fits three digits). */
+	/** Long check fixes: the # cell's room for the text in pixels at a step (it fits three digits). */
 	int32 NumberRoomPx(int32 Step);
 	/** Reads a .utl file and adds its rules (the import without the picker). Returns the chat line, or the error. */
 	FString ImportFile(const FString& Path, const TCHAR* Why);

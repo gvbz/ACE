@@ -429,7 +429,7 @@ bool FPersonalUIThemeScaleTest::RunTest(const FString& Parameters)
 	Scale.Variable->Set(0, ECVF_SetByConsole);
 
 	// The first-start rule at the border heights.
-	// Plan 48: three bands, 140 and 160 folded into 120.
+	// Three bands, 140 and 160 folded into 120.
 	const TPair<int32, int32> Borders[] = {{600, 80}, {900, 80}, {901, 100}, {1080, 100}, {1200, 100}, {1201, 120}, {1440, 120}, {1600, 120},
 		{1601, 120}, {2000, 120}, {2001, 120}, {2160, 120}};
 	for (const TPair<int32, int32>& Border : Borders)
@@ -464,7 +464,7 @@ bool FPersonalUIThemeScaleTest::RunTest(const FString& Parameters)
 	PersonalUIScale::Update(2160);
 	TestEqual(TEXT("A saved value is not replaced by the height"), PersonalUIScale::Step(), 120);
 	TestEqual(TEXT("No line without a change"), Log.Count(TEXT("PersonalUI:")), 1);
-	TestEqual(TEXT("Plan 48: Defaults' step for the screen seen last (2160 tall): 120"), PersonalUIScale::DefaultStep(), 120);
+	TestEqual(TEXT("Defaults' step for the screen seen last (2160 tall): 120"), PersonalUIScale::DefaultStep(), 120);
 	Log.Lines.Reset();
 	PersonalUIScale::Update(1440);
 	Log.Lines.Reset();
@@ -493,7 +493,7 @@ bool FPersonalUIThemeScaleTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("One broadcast per change (120, 110, 120, 93)"), Changes, 4);
 	TestEqual(TEXT("One line per change"), Log.Count(TEXT("PersonalUI: Interface Scale ")), 3);
 
-	// Plan 48: the range is 80 to 120 by 1; a saved 140 or 160 (from before) reads as 120, and is saved as 120 at the next change.
+	// The range is 80 to 120 by 1; a saved 140 or 160 (from before) reads as 120, and is saved as 120 at the next change.
 	TestTrue(TEXT("80 to 120 are steps"), PersonalUIScale::IsStep(80) && PersonalUIScale::IsStep(87) && PersonalUIScale::IsStep(113) && PersonalUIScale::IsStep(120));
 	TestFalse(TEXT("79, 121, 140 and 160 are not"), PersonalUIScale::IsStep(79) || PersonalUIScale::IsStep(121) || PersonalUIScale::IsStep(140) || PersonalUIScale::IsStep(160));
 	TestEqual(TEXT("Nearest: 92.6 is 93"), PersonalUIScale::NearestStep(92.6f), 93);
@@ -560,7 +560,7 @@ bool FPersonalUIThemeSizesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("48 sizes"), PersonalUISizes::Table().Num(), 48);
 	for (const PersonalUISizes::FSizeRow& Row : PersonalUISizes::Table())
 	{
-		// Plan 48: every step from 80 to 120 by 1. Half to even, as the bake: the 4.5 css gem band is 4 px at 100%.
+		// Every step from 80 to 120 by 1. Half to even, as the bake: the 4.5 css gem band is 4 px at 100%.
 		for (int32 Step = PersonalUISizes::MinStep; Step <= PersonalUISizes::MaxStep; ++Step)
 		{
 			const int32 Expected = int32(FMath::RoundHalfToEven(double(Row.Css) * Step / 100.0));
@@ -611,7 +611,7 @@ bool FPersonalUIThemeSizesTest::RunTest(const FString& Parameters)
 	// Text: Slate size css * 0.75 (the scaler applies the step), the README's per-step sizes, line heights.
 	struct FExpected { int32 Css; float Value[5]; };
 	// 15 css px since 2026-11-29 (the README's "Text at 15 px"; the "Text" table's per-step sizes: 9, 11.25, 13.5, 15.75, 18).
-	// Plan 48: at the five test steps 80, 90, 100, 110, 120.
+	// At the five test steps 80, 90, 100, 110, 120.
 	const FExpected Sizes[] = {{13, {7.8f, 8.775f, 9.75f, 10.725f, 11.7f}}, {15, {9.f, 10.125f, 11.25f, 12.375f, 13.5f}}, {17, {10.2f, 11.475f, 12.75f, 14.025f, 15.3f}}};
 	for (const PersonalUISizes::FTextRow& Text : PersonalUISizes::Texts())
 	{
@@ -649,7 +649,7 @@ bool FPersonalUIThemeSizesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The tooltip title: bold 13/19"), PersonalUIFonts::TipTitle().Css == 13.f && PersonalUIFonts::TipTitle().LineCss == 19.f && PersonalUIFonts::TipTitle().bBold);
 	TestTrue(TEXT("A font spec by default: the shared size"), PersonalUIFonts::FSpec().Css == 15.f && PersonalUIFonts::FSpec().LineCss == 21.f);
 	TestTrue(TEXT("The other specs stay: headings 18/20, small 13/19, counts 12/13"), PersonalUIFonts::Section().Css == 18.f && PersonalUIFonts::Small().Css == 13.f && PersonalUIFonts::Count().Css == 12.f);
-	// Plan 48: at 80, 90, 100, 110, 120.
+	// At 80, 90, 100, 110, 120.
 	const int32 LinePx[] = {17, 19, 21, 23, 25}, RowPx[] = {22, 25, 28, 31, 34}, TablePx[] = {23, 26, 29, 32, 35};
 	for (int32 I = 0; I < PersonalUITestSteps::NumSteps; ++I)
 	{
@@ -683,7 +683,7 @@ bool FPersonalUIThemeStyleTest::RunTest(const FString& Parameters)
 		{
 			continue;
 		}
-		// Plan 48: the baked sets (80, 100, 120 for Interface Scale; 140 and 160 for the Shortcut Menu's own scale).
+		// The baked sets (80, 100, 120 for Interface Scale; 140 and 160 for the Shortcut Menu's own scale).
 		for (const int32 Step : PersonalUISizes::TextureSets)
 		{
 			TestTrue(FString::Printf(TEXT("%s has a size at %d%%"), Name, Step), Piece->Steps.Contains(Step));
@@ -697,7 +697,7 @@ bool FPersonalUIThemeStyleTest::RunTest(const FString& Parameters)
 		{
 			TestFalse(FString::Printf(TEXT("%s at %d%% is read"), Name, Step), Style.IsFallback(Name));
 			const FIntPoint Size = Style.SizePx(Name);
-			// Plan 48: the listed size of the set it is drawn from, or its resampled size between the made steps.
+			// The listed size of the set it is drawn from, or its resampled size between the made steps.
 			TestTrue(FString::Printf(TEXT("%s at %d%% has the listed size"), Name, Step), Size == Style.ManifestSizeAt(Name, Step));
 		}
 		const FSlateBrush* Frame = Style.GetBrush(TEXT("frame_thin"));
@@ -712,7 +712,7 @@ bool FPersonalUIThemeStyleTest::RunTest(const FString& Parameters)
 	for (const int32 Step : PersonalUITestSteps::Steps())
 	{
 		PersonalUIScale::SetTestStep(Step);
-		// Plan 48: a nine-slice is drawn from its set (the matching made step between them), with that set's pad.
+		// A nine-slice is drawn from its set (the matching made step between them), with that set's pad.
 		const int32 Set = Style.SetAt(TEXT("shadow_panel"), Step);
 		const FString Where = FString::Printf(TEXT("shadow_panel at %d%%"), Step);
 		const int32 Pad = Style.PadPx(TEXT("shadow_panel"));
@@ -925,7 +925,7 @@ bool FPersonalUIThemePicturesTest::RunTest(const FString& Parameters)
 			}
 			if (PersonalUIWholePicture::At(Step))
 			{
-				// Plan 48 fixes: no palette rectangles at this step.
+				// Interface Scale fixes: no palette rectangles at this step.
 				continue;
 			}
 			FPicture Reference;
@@ -1048,7 +1048,7 @@ bool FPersonalUIThemePicturesTest::RunTest(const FString& Parameters)
 				LineClient, LineRef, Mean, Share * 100.0, Client.W, Client.H, Reference.W, Reference.H));
 			AddInfo(Summary.Last());
 
-			// The ground's color (stage D1, prompt 1b): the mean of each channel over the body (inside the frame, below the title bar),
+			// The ground's color (stage D1): the mean of each channel over the body (inside the frame, below the title bar),
 			// the text and the buttons left out with 4 css px around them, each picture over its own body. These references draw the
 			// body fade of a short body as CSS did before the 2026-11-25 rule (stops not scaled), so the brightness differs: the color
 			// is compared at the reference's brightness, within 1 level per channel; the raw means are reported.
@@ -1279,7 +1279,7 @@ bool FPersonalUIThemePicturesTest::RunTest(const FString& Parameters)
 			for (int32 I = 0; I < 3; ++I)
 			{
 				FPicture Mark, Empty;
-				// Plan 48: the pictures as drawn at the step (resampled between the made steps).
+				// The pictures as drawn at the step (resampled between the made steps).
 				if (!TestTrue(FString::Printf(TEXT("%s and %s at %d%% read"), MarkPieces[I][0], MarkPieces[I][1], Step),
 					LoadPng(PersonalUITestTextures::Png(MarkPieces[I][0], Step), Mark) && LoadPng(PersonalUITestTextures::Png(MarkPieces[I][1], Step), Empty)))
 				{

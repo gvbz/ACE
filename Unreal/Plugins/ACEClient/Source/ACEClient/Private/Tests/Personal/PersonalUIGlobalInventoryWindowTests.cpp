@@ -1,5 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
-// New interface, Global Inventory (plan 43, 2026-12-09): the window (sizes, columns, the tabs, Remove and its question, the gem's switch),
+// New interface, Global Inventory (2026-12-09): the window (sizes, columns, the tabs, Remove and its question, the gem's switch),
 // the Cantrips and Luminance pages on made-up data, and the pictures with the alignment scan.
 #include "Tests/Personal/PersonalUIChatTestSetup.h"
 #include "Misc/AutomationTest.h"
@@ -246,7 +246,7 @@ bool FPersonalUIGlobalInventoryWindowTest::RunTest(const FString& Parameters)
 	Small.bHasSize = true;
 	Small.InsideCss = FVector2D(200.0, 100.0);
 	D.SetSaved(Win::WindowId, &Small);
-	// Long check fixes (plan 46): the smallest width is set by the longest row of check boxes (16 css px from the frame at both sides).
+	// Long check fixes: the smallest width is set by the longest row of check boxes (16 css px from the frame at both sides).
 	const int32 FramePx = PersonalUISizes::Px(PersonalUISizes::ESize::FrameThin, 100);
 	const int32 Smallest = FMath::Max(1120, SPersonalUIGlobalInventoryWindow::MinInsideWidthPx(100) + 2 * FramePx);
 	TestTrue(FString::Printf(TEXT("the smallest width from the longest row: %d (was 1120)"), Smallest), Smallest > 1120);
@@ -256,7 +256,7 @@ bool FPersonalUIGlobalInventoryWindowTest::RunTest(const FString& Parameters)
 	Big.InsideCss = FVector2D(5000.0, 5000.0);
 	D.SetSaved(Win::WindowId, &Big);
 	TestEqual(TEXT("never over the screen"), D.Rect(Win::WindowId).Size(), D.GetScreen());
-	// Plan 57: at most 1720 wide at 100% (times Interface Scale) on a wide screen; a saved wider size is cut to it when the window opens.
+	// At most 1720 wide at 100% (times Interface Scale) on a wide screen; a saved wider size is cut to it when the window opens.
 	{
 		const FIntPoint Before = D.GetScreen();
 		for (const int32 Step : {100, 80, 120})
@@ -286,7 +286,7 @@ bool FPersonalUIGlobalInventoryWindowTest::RunTest(const FString& Parameters)
 	{
 		const TArray<FIntPoint> Narrow = C->GetItems()->ColumnsPx(1112 - 32 - 2);
 		TestTrue(TEXT("smallest: the fixed columns as drawn, Details the rest"), Narrow.Num() == 6 && Narrow[0].Y == 150 && Narrow[4].Y == 100 && Narrow[5].Y == 1078 - 40 - 720);
-		// Long check fixes (plan 46, item 21): the item icons' column (40 css px) first, as built; then Character 150, Item Name 230, Type 130,
+		// Long check fixes (item 21): the item icons' column (40 css px) first, as built; then Character 150, Item Name 230, Type 130,
 		// Effect 110, Info 100 at every step; Details the rest, growing with the window.
 		for (const int32 Step : PersonalUITestSteps::Steps())
 		{
@@ -308,7 +308,7 @@ bool FPersonalUIGlobalInventoryWindowTest::RunTest(const FString& Parameters)
 		}
 		PersonalUIScale::SetTestStep(100);
 		C->GetItems()->SetStepForTests(100);
-		// Long check fixes (plan 46): Doubles and Worn follow Others with the row's own gap (16 css px), their text orange; each check box
+		// Long check fixes: Doubles and Worn follow Others with the row's own gap (16 css px), their text orange; each check box
 		// takes a click on its box as on its text (its row is hit-testable whatever the window's visibility for it).
 		{
 			// The places are worked out where the window is arranged.
@@ -391,7 +391,7 @@ namespace PersonalUIGlobalInventoryWindowTests
 	}
 }
 
-// Plan 57 (gvbz, 2026-12-15): a row of the table shows the item's hover card, from the item database's record, for every character's
+// (gvbz, 2026-12-15) a row of the table shows the item's hover card, from the item database's record, for every character's
 // items: after the rest on the row, in place of the cut cells' tooltips while Hover Descriptions is on; another character's item is
 // never appraised (none is for a record); one without details shows the short card; a press or leaving the row closes it; held with
 // Shift it stays when the pointer leaves, and closes when its row is no longer shown. With the option off the table shows no cards.
@@ -478,7 +478,7 @@ bool FPersonalUIGlobalInventoryRowCardsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Plan 57 (gvbz, 2026-12-15): a click on a row of an item this character carries also sets the Backpack's own selection (4.6), so its slot
+// (gvbz, 2026-12-15) a click on a row of an item this character carries also sets the Backpack's own selection (4.6), so its slot
 // shows selected on the Backpack page and in the main pack's window. Before, the click set only the client's selected object (the target
 // window followed it); the slots draw the Backpack's selection, which nothing set. A row of another character, or of an item not carried,
 // leaves the selection.
@@ -605,7 +605,7 @@ bool FPersonalUIGlobalInventoryPagesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("no change: not made again"), P->Builds(), 1);
 	const TSharedRef<SPersonalUICharacterSummaryPage> Lum = SNew(SPersonalUICharacterSummaryPage).PageIndex(LuminancePage);
 	TestTrue(TEXT("the Luminance page's lines"), Lum->LineTexts().Contains(TEXT("Heading: Seer: Liam of Gelid")) && Lum->LineTexts().Contains(TEXT("3/5 | Purity | Increase healing rating")));
-	// Long check fixes (plan 46): above every heading after the first, the Information page's gap after a group, 14 css px.
+	// Long check fixes: above every heading after the first, the Information page's gap after a group, 14 css px.
 	for (const TSharedRef<SPersonalUICharacterSummaryPage>& Page : {P, Lum})
 	{
 		const TArray<float>& Gaps = Page->GetHeadingGaps();
@@ -755,7 +755,7 @@ bool FPersonalUIGlobalInventoryPicturesTest::RunTest(const FString& Parameters)
 			Pic::SavePng(Out / FString::Printf(TEXT("%d/%s.png"), Step, Shot.Name), Picture);
 			const int32 Frame = PersonalUISizes::Px(PersonalUISizes::ESize::FrameThin, Step);
 			const int32 In = Frame + Pic::Css(4.f, Step);
-			// Plan 46: the tab row as the main menu window's (its tabs 8 css px down, the row SectionRowPx high).
+			// The tab row as the main menu window's (its tabs 8 css px down, the row SectionRowPx high).
 			const FIntRect Body(In, Frame + PersonalUIMenu::SectionRowPx(Step) + 2, R.Width() - In, R.Height() - In);
 			// The scan: the first and last columns with a vertical gold run, the first and last rows with a horizontal one.
 			int32 SL = -1, SR = -1, ST = -1, SB = -1;

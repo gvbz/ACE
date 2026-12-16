@@ -150,7 +150,7 @@ struct FPersonalUIJournalPage
 
 /**
  * New interface, stage E3: the Quests section's rules, as retail applies them in this client (v166), with gvbz's decisions of
- * 2026-11-27 (prompt E3 1b). No Slate here, so the tests can run every rule on made-up data.
+ * 2026-11-27. No Slate here, so the tests can run every rule on made-up data.
  */
 namespace PersonalUIQuestsModel
 {

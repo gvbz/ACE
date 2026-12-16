@@ -5,7 +5,7 @@
 class UACEDatSubsystem;
 
 /**
- * New interface, plan 51 (gvbz, 2026-12-13; Auto_Buff_Summon_Plan "What it casts by itself"): Auto Buff's planner. No widget, no client
+ * New interface (gvbz, 2026-12-13): Auto Buff's planner. No widget, no client
  * call of its own beyond the readers below (tests give their own), so the rules can be tested alone.
  * - Which: the mastery of every trained and specialized skill; the six attributes; Regeneration, Rejuvenation and Mana Renewal; Armor and
  *   the seven protections; Impenetrability and the seven banes; the auras of the item held when the run starts (a caster: Hermetic Link,

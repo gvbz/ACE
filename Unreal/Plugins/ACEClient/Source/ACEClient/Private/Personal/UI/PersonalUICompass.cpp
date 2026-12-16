@@ -227,7 +227,7 @@ FLayout LayoutForRingPx(int32 RingPx, int32 Step)
 	L.MapRadius = MapSide * 0.5;
 	L.Map = FIntRect(Pad + Band, Pad + Band, Pad + Band + MapSide, Pad + Band + MapSide);
 	L.Size.X = RingPx + 2 * Pad;
-	// The three gems on the band's middle, one gem pitch apart along it. Compass bezel (plan 44): centered between W and N, Remote
+	// The three gems on the band's middle, one gem pitch apart along it. Compass bezel: centered between W and N, Remote
 	// Arrow at NW, Lock Interface one pitch toward W, Find Target one pitch toward N (Lock Interface was at NW).
 	const int32 Gem = PersonalUISizes::Px(PersonalUISizes::ESize::GemSmall, Step);
 	{
@@ -882,7 +882,7 @@ namespace
 			}
 			else if (Verb == TEXT("where") && Args.Num() > 1 && Args[1].ToLower() == TEXT("plate"))
 			{
-				// Plan 46 (a client run): the character's coordinates plate's middle on the desk (desk pixels, as the marks), for a real click.
+				// The character's coordinates plate's middle on the desk (desk pixels, as the marks), for a real click.
 				const TSharedPtr<SPersonalUIFrameWindow> Window = PersonalUIWindows::Find(WindowId);
 				const TSharedPtr<SPersonalUICompass> Piece = Window ? SPersonalUICompass::FindIn(Window->GetContent()) : nullptr;
 				if (Piece)
@@ -894,7 +894,7 @@ namespace
 			}
 			else if (Verb == TEXT("where") && Args.Num() > 1 && Args[1].ToLower() == TEXT("enter"))
 			{
-				// Plan 57 (a client run): the Enter Coordinates gem's middle on the desk, for a real click.
+				// The Enter Coordinates gem's middle on the desk, for a real click.
 				const TSharedPtr<SPersonalUIFrameWindow> Window = PersonalUIWindows::Find(WindowId);
 				const TSharedPtr<SPersonalUICompass> Piece = Window ? SPersonalUICompass::FindIn(Window->GetContent()) : nullptr;
 				if (Piece)

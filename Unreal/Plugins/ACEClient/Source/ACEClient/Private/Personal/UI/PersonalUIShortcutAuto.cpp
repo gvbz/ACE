@@ -177,7 +177,7 @@ void ReadMarks(const FBook& Book, const FWorld& W)
 	{
 		for (int32 Place = 0; Place < PersonalUIShortcuts::Places; ++Place)
 		{
-			// Plan 51: a Summon slot as the item slot of its default essence.
+			// A Summon slot as the item slot of its default essence.
 			const FSlot& Own = Book.At(Page, Place);
 			const FSlot Slot = Own.Kind == PersonalUIShortcuts::EKind::Summon ? PersonalUISummon::ItemSlotOf(Own) : Own;
 			if (Slot.Kind != PersonalUIShortcuts::EKind::Item)
@@ -197,7 +197,7 @@ void ReadMarks(const FBook& Book, const FWorld& W)
 					S.Essences.Add(Key(Page, Place));
 				}
 			}
-			// Plan 51: the uses map covers every essence slot and every Summon slot.
+			// The uses map covers every essence slot and every Summon slot.
 			if (Own.Kind != PersonalUIShortcuts::EKind::Summon && !(Shown && IsEssence(*Shown)))
 			{
 				continue;
@@ -783,7 +783,7 @@ namespace
 		}
 		for (int32 I = 0; I < Book.Slots.Num(); ++I)
 		{
-			// Plan 51: a Summon slot's Autofill Spirit, on its default essence, below its own Autofill Spirit Below.
+			// A Summon slot's Autofill Spirit, on its default essence, below its own Autofill Spirit Below.
 			const FSlot& Own = Book.Slots[I];
 			if (Own.Kind != PersonalUIShortcuts::EKind::Summon || !Own.bAutofill)
 			{
@@ -827,7 +827,7 @@ namespace
 	void DriveAutocast(const FBook& Book, const FWorld& W, double Now)
 	{
 		FState& S = State();
-		// Plan 51: the Summon slot's (an Auto Buff slot has an Autocast of its own); its default essence.
+		// The Summon slot's (an Auto Buff slot has an Autocast of its own); its default essence.
 		const int32 Index = Book.Slots.IndexOfByPredicate([](const FSlot& Slot) { return Slot.bAutocast && Slot.Kind == PersonalUIShortcuts::EKind::Summon; });
 		if (Index == INDEX_NONE)
 		{

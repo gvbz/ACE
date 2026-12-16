@@ -7,7 +7,7 @@
 class SPersonalUIScrollArea;
 
 /**
- * Plan 54 (Settings, Chat): a table whose head stays in place while its rows scroll, inside an SPersonalUIScrollBox as it is built. It is
+ * A table whose head stays in place while its rows scroll, inside an SPersonalUIScrollBox as it is built. It is
  * the box's content, as tall as the head and the rows together; the box scrolls it by its offset. The head is put down by that offset,
  * so it stays at the box's top, and the rows are drawn only under the head (a clip from the head's bottom line), so a row scrolled up
  * goes under the head and is gone. The box's scrollbar runs the box's whole height, the head's too.

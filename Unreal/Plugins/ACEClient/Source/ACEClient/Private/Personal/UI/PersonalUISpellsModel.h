@@ -21,7 +21,7 @@ struct FPersonalUISpell
 	int32 Level = 0;
 	/** The DAT spell table's DisplayOrder (retail's spellbook order, then the id). */
 	uint32 Order = 0;
-	/** Long check fixes (plan 46): the groups the spell is in (PersonalUISpellsModel::EKind bits, from the DAT spell table). */
+	/** Long check fixes: the groups the spell is in (PersonalUISpellsModel::EKind bits, from the DAT spell table). */
 	uint8 Kinds = 0;
 	bool operator==(const FPersonalUISpell& Other) const = default;
 };
@@ -66,7 +66,7 @@ struct FPersonalUISpellsSnapshot
 	TArray<FPersonalUISpell> Spells;
 	/** Retail's spellbook filters as the server keeps them (all on: 0x3FFF). */
 	uint32 Filters = 0x3FFFu;
-	/** Long check fixes (plan 46): the checked Self, Other, Harmful and Beneficial boxes (EKind bits), kept per character. */
+	/** Long check fixes: the checked Self, Other, Harmful and Beneficial boxes (EKind bits), kept per character. */
 	uint8 KindFilters = 0;
 	/** The components the page lists (ListedComponents), in that order. */
 	TArray<FPersonalUIComponent> Components;
@@ -98,7 +98,7 @@ namespace PersonalUISpellsModel
 	bool Passes(const FPersonalUISpell& Spell, uint32 Filters);
 
 	/**
-	 * Long check fixes (plan 46): two more filter groups. Self and Other: the spell table's SelfTargeted flag (0x8); a spell without it
+	 * Long check fixes: two more filter groups. Self and Other: the spell table's SelfTargeted flag (0x8); a spell without it
 	 * that needs a target is Other; an untargeted one (a ring, a recall) is in neither. A beneficial Item Enchantment spell whose target is
 	 * armor, clothing, a weapon or a caster (a bane, Impenetrability) is in both (gvbz, 2026-12-12): its target is an item, so it has no
 	 * Self flag, but it is cast on the character's own equipment. Beneficial: the spell table's Beneficial flag
@@ -195,7 +195,7 @@ namespace PersonalUISpellsModel
 		uint32 Filters = 0x3FFFu;
 		/** The DAT spell table: name, school, level, order. */
 		TFunction<bool(int32 Id, FString& OutName, int32& OutSchool, int32& OutLevel, uint32& OutOrder)> SpellInfo;
-		/** Plan 46: the DAT spell table's groups of a spell (EKind bits), and the checked boxes kept for the character. */
+		/** The DAT spell table's groups of a spell (EKind bits), and the checked boxes kept for the character. */
 		TFunction<uint8(int32 Id)> SpellKinds;
 		uint8 KindFilters = 0;
 		/** The DAT component table (every component); Read takes the listed ones from it. */

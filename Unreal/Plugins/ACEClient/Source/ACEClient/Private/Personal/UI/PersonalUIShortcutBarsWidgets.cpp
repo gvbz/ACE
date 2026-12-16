@@ -57,7 +57,7 @@ namespace PersonalUIShortcutBarsWidgetsData
 	using PersonalUIShortcuts::FSlot;
 	using PersonalUIShortcuts::EKind;
 
-	/** The menu's own sizes at its effective percent: a half up, as before plan 48 (PersonalUISizes::CssPxHalfUp). */
+	/** The menu's own sizes at its effective percent: a half up, as before the Interface Scale build (PersonalUISizes::CssPxHalfUp). */
 	int32 Css(float V, int32 Step)
 	{
 		return PersonalUISizes::CssPxHalfUp(V, Step);
@@ -139,7 +139,7 @@ namespace PersonalUIShortcutBarsWidgetsData
 
 	/**
 	 * The step whose textures a percent draws with: the nearest baked set of 80, 100, 120, 140 and 160 (the Shortcut Menu's own scale
-	 * is between them). Plan 48 keeps this rule as it was (gvbz, 2026-12-11): its pieces are stretched from that set, never resampled.
+	 * is between them). The Interface Scale build keeps this rule as it was (gvbz, 2026-12-11): its pieces are stretched from that set, never resampled.
 	 */
 	int32 TextureStep(int32 Percent)
 	{
@@ -172,7 +172,7 @@ namespace PersonalUIShortcutBarsWidgetsData
 	void PaintPiece(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G, FName Piece, const FIntRect& Box, int32 Percent,
 		const FLinearColor& Tint = FLinearColor::White)
 	{
-		// Plan 48: only at a made step, where the active brush is the baked set's own texture (between them it is resampled).
+		// Only at a made step, where the active brush is the baked set's own texture (between them it is resampled).
 		if (Percent == PersonalUIScale::Step() && Percent == TextureStep(Percent))
 		{
 			PersonalUIControlsData::PaintImage(Out, Layer, G, Piece, Box.Min.X, Box.Min.Y, Box.Width(), Box.Height(), Tint);
@@ -294,7 +294,7 @@ namespace PersonalUIShortcutBarsWidgetsData
 		const float W = float(FMath::CeilToInt(M.X)), H = float(FMath::CeilToInt(M.Y));
 		const int32 X = R.Min.X + Css(PersonalUIShortcutBarsWidgets::AttackLetterLeftCss, Step);
 		const int32 Y = R.Min.Y + Css(PersonalUIShortcutBarsWidgets::AttackLetterTopCss(S.Height), Step);
-		// The dark edge: the letter in black one edge width off in the eight directions, then the letter. Plan 50: in a slot, on a layer of
+		// The dark edge: the letter in black one edge width off in the eight directions, then the letter. The range shading build: in a slot, on a layer of
 		// its own above the range shade.
 		Layer = LetterLayer == INDEX_NONE ? Layer : LetterLayer;
 		const int32 Edge = FMath::Max(1, Css(1.f, Step));
@@ -582,7 +582,7 @@ FLayoutPx Layout(int32 Step, bool bAux, int32 InRows)
 	const int32 Rows = bAux ? 2 : PersonalUIShortcuts::ClampRows(InRows);
 	const int32 Cols = bAux ? PersonalUIShortcuts::AuxColumns : PersonalUIShortcuts::Columns;
 	// The pack windows' grid (PersonalUISlotGrid.h): slots 40, 2 apart both ways, 6 above the head, 8 at the sides and the bottom.
-	// The Shortcut Menu rounds a half up at its effective percent, as before plan 48; the Auxiliary Menu follows Interface Scale, as the
+	// The Shortcut Menu rounds a half up at its effective percent, as before the Interface Scale build; the Auxiliary Menu follows Interface Scale, as the
 	// pack windows its edges line up with.
 	const bool bUp = !bAux;
 	const int32 Slot = PersonalUISlotGrid::SlotPx(Step, bUp);
@@ -646,7 +646,7 @@ FLayoutPx Layout(int32 Step, bool bAux, int32 InRows)
 		L.Pin = FIntRect(L.Close.Min.X - Space - Button, L.Head.Min.Y, L.Close.Min.X - Space, L.Head.Max.Y);
 		L.Larger = FIntRect(L.Pin.Min.X - Space - Button, L.Head.Min.Y, L.Pin.Min.X - Space, L.Head.Max.Y);
 		L.Smaller = FIntRect(L.Larger.Min.X - Space - Button, L.Head.Min.Y, L.Larger.Min.X - Space, L.Head.Max.Y);
-		// Plan 57: Clear Page, a fifth window button left of -, 4 apart as the others.
+		// Clear Page, a fifth window button left of -, 4 apart as the others.
 		L.ClearPage = FIntRect(L.Smaller.Min.X - Space - Button, L.Head.Min.Y, L.Smaller.Min.X - Space, L.Head.Max.Y);
 		L.HeadSpace = FIntRect(L.Head.Min.X, L.Head.Min.Y, L.ClearPage.Min.X - Space, L.Head.Max.Y);
 		// Pinned: the same width, no head and no line; the ground 8 around the slots (and the column), the slots in place.
@@ -749,7 +749,7 @@ FIcons IconsFor(const PersonalUIShortcuts::FSlot& S)
 		Out = IconsForGameIcon(SelfIconId());
 		break;
 	case PersonalUIShortcuts::EKind::Summon:
-		// Plan 51: the default essence's symbol without its level number; with no essence, the essences' ground (the function's cell).
+		// The default essence's symbol without its level number; with no essence, the essences' ground (the function's cell).
 		Out = S.Essences.IsEmpty() ? IconsForGameIcon(PersonalUISummon::GroundIcon) : IconsWithoutOverlay(PersonalUISummon::ItemSlotOf(S));
 		break;
 	case PersonalUIShortcuts::EKind::Item:
@@ -990,7 +990,7 @@ void SPersonalUIShortcutHeadButton::Construct(const FArguments& InArgs)
 void SPersonalUIShortcutHeadButton::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
 {
 	SPersonalUIPressable::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
-	// -, + and Clear Page (plan 57): their label as a tooltip after half a second over them (none on Pin and Close).
+	// -, + and Clear Page: their label as a tooltip after half a second over them (none on Pin and Close).
 	if ((Kind == EKind::Smaller || Kind == EKind::Larger || Kind == EKind::ClearPage) && HoverSince >= 0.0 && !GetPress().IsHeld() && InCurrentTime - HoverSince > .5)
 	{
 		HoverSince = -1.0;
@@ -1041,7 +1041,7 @@ bool SPersonalUIShortcutHeadButton::IsAtLimit() const
 
 bool SPersonalUIShortcutHeadButton::CanActNow() const
 {
-	// Plan 57: Clear Page is not available on an empty page.
+	// Clear Page is not available on an empty page.
 	return !IsAtLimit() && !(Kind == EKind::ClearPage && PersonalUIShortcutBars::IsPageEmpty());
 }
 
@@ -1068,7 +1068,7 @@ FName SPersonalUIShortcutHeadButton::GetPiece() const
 	}
 	if (Kind == EKind::ClearPage)
 	{
-		// Plan 57: the bin baked into the window button's faces as Pin's and Close's signs are; the disabled ink's face on an empty page.
+		// The bin baked into the window button's faces as Pin's and Close's signs are; the disabled ink's face on an empty page.
 		if (!CanActNow())
 		{
 			return FName(TEXT("winbtn_clear_disabled"));
@@ -1330,7 +1330,7 @@ bool SPersonalUIShortcutSlot::MacroShade(FLinearColor& Out) const
 		return false;
 	}
 	const FLinearColor Red = FLinearColor::FromSRGBColor(FColor(0xD7, 0x32, 0x28)).CopyWithNewOpacity(.45f);
-	// Plan 50: an attack slot out of range of the selected enemy: the same red, steady (the flag from the 0.15 s pass).
+	// An attack slot out of range of the selected enemy: the same red, steady (the flag from the 0.15 s pass).
 	if (PersonalUIShortcutBars::IsRangeOutAt(Place))
 	{
 		Out = Red;
@@ -1439,7 +1439,7 @@ void SPersonalUIShortcutSlot::OnMouseLeave(const FPointerEvent& MouseEvent)
 {
 	SPersonalUIPressable::OnMouseLeave(MouseEvent);
 	HoverSince = -1.0;
-	// Plan 56: a card held with Shift stays when the pointer leaves its slot.
+	// A card held with Shift stays when the pointer leaves its slot.
 	if (const TSharedPtr<SPersonalUIShortcutBar> B = Bar.Pin(); B && !PersonalUIHoverCard::KeepOnLeave(B->GetAnchor(), AsShared()))
 	{
 		B->CloseTip();
@@ -1654,7 +1654,7 @@ int32 SPersonalUIShortcutSlot::OnPaint(const FPaintArgs& Args, const FGeometry& 
 		const int32 Down = GetLook() == EPersonalUIPressLook::Held ? Css(1.f, Step) : 0;
 		if (S.Kind == PersonalUIShortcuts::EKind::Melee || S.Kind == PersonalUIShortcuts::EKind::Missile)
 		{
-			// Plan 50: the letter over the range shade (LayerId + 2), under the key label.
+			// The letter over the range shade (LayerId + 2), under the key label.
 			PaintAttack(OutDrawElements, LayerId + 1, AllottedGeometry, FIntRect(0, Down, Size.X, Size.Y + Down), S, Step, Tint, Effect, LayerId + 3);
 		}
 		else
@@ -1871,7 +1871,7 @@ void SPersonalUIShortcutBar::Build()
 		// -, + and Pin: the Shortcut Menu's own scale (80% to 200%, 10 a click) and its pinned state.
 		const FString Id = WindowId;
 		using EHead = SPersonalUIShortcutHeadButton::EKind;
-		// Plan 57: Clear Page asks first, then clears the page shown.
+		// Clear Page asks first, then clears the page shown.
 		SAssignNew(ClearPageButton, SPersonalUIShortcutHeadButton).Kind(EHead::ClearPage).Percent(Step).Bar(Weak).ForceLook(ForceButtonLook)
 			.OnClicked(FSimpleDelegate::CreateLambda([] { PersonalUIShortcutBars::AskClearPage(TEXT("Clear Page")); }));
 		SAssignNew(SmallerButton, SPersonalUIShortcutHeadButton).Kind(EHead::Smaller).Percent(Step).Bar(Weak).ForceLook(ForceButtonLook)
@@ -2126,12 +2126,12 @@ PersonalUIShortcutBarsWidgets::FCardOf PersonalUIShortcutBarsWidgets::CardOf(con
 
 void SPersonalUIShortcutBar::ShowTip(const SPersonalUIShortcutSlot& Slot, FVector2D Absolute)
 {
-	// Plan 56: no other tooltip while a card is held with Shift on this bar.
+	// No other tooltip while a card is held with Shift on this bar.
 	if (!Anchor || Anchor->IsMenuOpen() || PersonalUIHoverCard::IsHeldOn(Anchor))
 	{
 		return;
 	}
-	// Plan 56: Hover Descriptions on, an item slot shows its item's card (the item a use of the slot takes) and a spell slot its
+	// Hover Descriptions on, an item slot shows its item's card (the item a use of the slot takes) and a spell slot its
 	// spell's; a macro's or a function's slot, and an item that is not carried, keep the tooltip.
 	{
 		const PersonalUIShortcuts::FSlot S = Slot.GetSlot();
@@ -2199,7 +2199,7 @@ int32 SPersonalUIShortcutBar::OnPaint(const FPaintArgs& Args, const FGeometry& A
 	int32 Next = LayerId;
 	if (Box.Area() > 0)
 	{
-		// Plan 48: the shared thin border with rounded corners (square while the Shortcut Menu's own scale makes it wider than 1 px).
+		// The shared thin border with rounded corners (square while the Shortcut Menu's own scale makes it wider than 1 px).
 		PersonalUIThinBorder::Paint(OutDrawElements, LayerId, AllottedGeometry, FIntRect(Box.Min - FIntPoint(2 * One), Box.Max + FIntPoint(2 * One)), One, true);
 		Next = PersonalUIStoneGround::Paint(OutDrawElements, LayerId, AllottedGeometry, Box, FIntPoint(2 * One, 2 * One), PersonalUIShortcutBars::GroundAlpha());
 	}
@@ -2289,7 +2289,7 @@ bool WherePoint(const TArray<FString>& Args, FVector2D& Out)
 	}
 	if (P == TEXT("clearpage") && Main)
 	{
-		// Plan 57: the head's Clear Page.
+		// The head's Clear Page.
 		return Middle(Main->GetClearPageButton());
 	}
 	if (P == TEXT("larger") && Main)
@@ -2425,7 +2425,7 @@ bool WherePoint(const TArray<FString>& Args, FVector2D& Out)
 		}
 		if (What == TEXT("list") && Args.IsValidIndex(5))
 		{
-			// Plan 51, for a test run: list casting|added|essences row <n>|button <label> (Casting Items, Additional Spells and Items, Essences).
+			// For a test run: list casting|added|essences row <n>|button <label> (Casting Items, Additional Spells and Items, Essences).
 			const FString Which = Args[3].ToLower();
 			const TSharedPtr<SPersonalUIItemList> L = Which == TEXT("added") ? W->GetAddedList() : Which == TEXT("essences") ? W->GetEssenceList() : W->GetCastingList();
 			if (!L)
@@ -2441,12 +2441,12 @@ bool WherePoint(const TArray<FString>& Args, FVector2D& Out)
 		}
 		if (What == TEXT("autofill"))
 		{
-			// Plan 51: Summon's Autofill Spirit check box.
+			// Summon's Autofill Spirit check box.
 			return Middle(W->GetAutofillCheck());
 		}
 		if (What == TEXT("fillbelow") && Args.IsValidIndex(3) && W->GetFillBelowSlider())
 		{
-			// Plan 51: the point of Autofill Spirit Below's track for a value.
+			// The point of Autofill Spirit Below's track for a value.
 			const TSharedPtr<SPersonalUISlider> S = W->GetFillBelowSlider();
 			if (S->GetPaintSpaceGeometry().GetLocalSize().X <= 0.f)
 			{

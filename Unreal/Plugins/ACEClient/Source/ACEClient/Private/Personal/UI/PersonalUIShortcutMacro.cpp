@@ -125,7 +125,7 @@ namespace PersonalUIShortcutMacroLayout
 	inline constexpr float OptionsLabelY = OptionsY + 20.f + 8.f;
 	inline constexpr float OptionsListY = OptionsLabelY + 21.f + 4.f;
 	/**
-	 * Plan 51 (mock-up AutoBuff_Summon_Function_Tab_Sheet): Additional Spells and Items 16 under Casting Items' buttons, its list 4 under
+	 * Additional Spells and Items 16 under Casting Items' buttons, its list 4 under
 	 * its label; Summon's Autofill Spirit 20 under the Essences' buttons, Autofill Spirit Below 40 under it, its track 23 under the label.
 	 */
 	inline constexpr float ListButtonsEndY = OptionsListY + PersonalUIItemList::BoxCss + PersonalUIItemList::GapCss + 32.f;
@@ -256,7 +256,7 @@ void SPersonalUIShortcutMacroWindow::Construct(const FArguments& InArgs)
 	Tab = TabFor(S);
 	// Automation build B: a Buff Sequence's Casting Items, filled in.
 	CastingDraft = S.Kind == EKind::Buffs ? S.CastingItems : TArray<PersonalUIShortcuts::FListItem>();
-	// Plan 51: Auto Buff's Additional Spells and Items; Summon's essences and fill settings (a new one: Autofill Spirit off, the starting value).
+	// Auto Buff's Additional Spells and Items; Summon's essences and fill settings (a new one: Autofill Spirit off, the starting value).
 	AddedDraft = S.Kind == EKind::Buffs ? S.Added : TArray<PersonalUIShortcuts::FListItem>();
 	EssenceDraft = S.Kind == EKind::Summon ? S.Essences : TArray<PersonalUIShortcuts::FListItem>();
 	bAutofillDraft = S.Kind == EKind::Summon && S.bAutofill;
@@ -710,7 +710,7 @@ void SPersonalUIShortcutMacroWindow::Build()
 	{
 		SAssignNew(CloseButton, SPersonalUIWindowButton).Kind(EPersonalUIWindowButton::Close)
 			.OnClicked(FSimpleDelegate::CreateLambda([Weak] { if (const TSharedPtr<SPersonalUIShortcutMacroWindow> W = Weak.Pin()) W->Cancel(TEXT("close")); }));
-		// Long check fixes (plan 46): the main menu window's place for Close.
+		// Long check fixes: the main menu window's place for Close.
 		Place_(Body, TEXT("close"), CloseButton.ToSharedRef(), PersonalUIMenu::ClosePx(SizePx.X, Step));
 	}
 	// Typing in the name, the commands or the delay chooses the macro (automation build B: the function is cleared).
@@ -793,7 +793,7 @@ void SPersonalUIShortcutMacroWindow::Build()
 		const PersonalUIShortcutBarsWidgets::FIcons Icons = F == EFunction::TargetSelf ? PersonalUIShortcutBarsWidgets::IconsForGameIcon(PersonalUIShortcutBarsWidgets::SelfIconId())
 			: F == EFunction::WandSpell ? PersonalUIShortcutBarsWidgets::IconsForGameIcon(PersonalUIShortcutBarsWidgets::WandItemIconId)
 			: F == EFunction::BuffSequence ? PersonalUIShortcutBarsWidgets::IconsForGameIcon(PersonalUIBuffSequence::IconId())
-			// Plan 51: Summon: the essences' own ground, with no creature on it.
+			// Summon: the essences' own ground, with no creature on it.
 			: F == EFunction::Summon ? PersonalUIShortcutBarsWidgets::IconsForGameIcon(PersonalUISummon::GroundIcon)
 			: Vital.IsSet() ? PersonalUIShortcutBarsWidgets::IconsForGameIcon(PersonalUIShortcutBarsWidgets::RecoveryIconId(Vital.GetValue())) : PersonalUIShortcutBarsWidgets::FIcons();
 		TSharedRef<SPersonalUIItemSlot> Cell = SNew(SPersonalUIItemSlot)
@@ -925,7 +925,7 @@ void SPersonalUIShortcutMacroWindow::BuildFunctionPart()
 				}
 			}));
 		Part(TEXT("casting items"), CastingList.ToSharedRef(), RectCss(16.f, OptionsListY, 572.f, PersonalUIItemList::HeightCss));
-		// Plan 51: Additional Spells and Items: spells and items, Spell or Item (Not Carried) at a row's right, no default.
+		// Additional Spells and Items: spells and items, Spell or Item (Not Carried) at a row's right, no default.
 		const FIntRect AddedR = RectCss(16.f, AddedLabelY, 572.f, 21.f);
 		Part(TEXT("label Additional Spells and Items"), TextAt(PersonalUIBuffSequence::AddedLabel, PersonalUIFonts::Body(), PersonalUIText::Ink(), AddedR.Height(), Step), AddedR);
 		SAssignNew(AddedList, SPersonalUIItemList).Items(AddedDraft).WidthCss(572).bDefault(false)
@@ -944,7 +944,7 @@ void SPersonalUIShortcutMacroWindow::BuildFunctionPart()
 	}
 	if (F.IsSet() && F.GetValue() == EFunction::Summon)
 	{
-		// Plan 51: Summon: Essences (essences only; the top row the default; Not Carried at the right of one not carried), Autofill
+		// Summon: Essences (essences only; the top row the default; Not Carried at the right of one not carried), Autofill
 		// Spirit, Autofill Spirit Below (1 to 49, its value in green at the track's right).
 		Part(TEXT("heading options"), SNew(SPersonalUIHeading).Text(FText::FromString(TEXT("Function Options"))).WidthCss(572), RectCss(16.f, OptionsY, 572.f, 20.f));
 		const FIntRect LabelR = RectCss(16.f, OptionsLabelY, 572.f, 21.f);
@@ -1045,7 +1045,7 @@ bool SPersonalUIShortcutMacroWindow::SaveFunction()
 		break;
 	case EFunction::BuffSequence:
 	{
-		// Automation build B: saved in place: an Auto Buff slot keeps its Autocast and Buff While Idle; with its Casting Items. Plan 51:
+		// Automation build B: saved in place: an Auto Buff slot keeps its Autocast and Buff While Idle; with its Casting Items. The Auto Buff and Summon build:
 		// and its Additional Spells and Items.
 		FSlot Buffs = FSlot::MakeBuffs();
 		Buffs.CastingItems = CastingDraft;
@@ -1055,7 +1055,7 @@ bool SPersonalUIShortcutMacroWindow::SaveFunction()
 	}
 	case EFunction::Summon:
 	{
-		// Plan 51: saved in place (a Summon slot keeps its Autocast), with its essences, Autofill Spirit and Autofill Spirit Below.
+		// Saved in place (a Summon slot keeps its Autocast), with its essences, Autofill Spirit and Autofill Spirit Below.
 		FSlot Slot = FSlot::MakeSummon();
 		Slot.Essences = EssenceDraft;
 		Slot.bAutofill = bAutofillDraft;

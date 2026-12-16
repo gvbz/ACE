@@ -12,7 +12,7 @@ class SPersonalUIPxCanvas;
 class SPersonalUIScrollBox;
 
 /**
- * New interface, automation build B (gvbz, 2026-12-06; Automation_Set_Plan "Item lists as one standard piece", as Virindi Tank's): the
+ * New interface, automation build B (gvbz, 2026-12-06, as Virindi Tank's): the
  * standard item list, one piece that the functions' options use, each with its own rule of what may be added.
  * - A list box of rows (the item's icon and name; Default in green at the right of the top row) and three buttons under it: Add Selected
  *   Item, Set as Default, Remove; a hint under them.
@@ -60,18 +60,18 @@ namespace PersonalUIItemList
 	bool SelectedItem(FACEWorldObject& Out);
 	void SetSelectionForTests(TFunction<bool(FACEWorldObject& Out)> Source);
 	/**
-	 * Plan 51: the spell selected in the Spellbook (PersonalUISpells::SelectedSpell): the front main menu window's, else another open
+	 * The spell selected in the Spellbook (PersonalUISpells::SelectedSpell): the front main menu window's, else another open
 	 * window's Spellbook selection; 0 for none. The game's, or the test's.
 	 */
 	int32 SelectedSpell();
 	void SetSpellSelectionForTests(TFunction<int32()> Source);
-	/** Plan 51: a spell row for a spell: its id, its name from the game's data. */
+	/** A spell row for a spell: its id, its name from the game's data. */
 	FListItem FromSpell(int32 Spell);
-	/** Plan 51: Additional Spells and Items' words at a row's right. */
+	/** Additional Spells and Items' words at a row's right. */
 	inline constexpr const TCHAR* SpellWord = TEXT("Spell");
 	inline constexpr const TCHAR* ItemWord = TEXT("Item");
 	inline constexpr const TCHAR* NotCarriedWord = TEXT("Not Carried");
-	/** Plan 51: the word at a row's right of Additional Spells and Items: Spell; Item, or Not Carried for an item not carried. */
+	/** The word at a row's right of Additional Spells and Items: Spell; Item, or Not Carried for an item not carried. */
 	FString AddedWordOf(const FListItem& Entry);
 
 	// --- Layout (css px at 100%) ----------------------------------------------------------------------------------------------------
@@ -119,7 +119,7 @@ public:
 		/** Automation build C: whether an entry is carried (unset: IsCarried by its id). */
 		SLATE_ARGUMENT(TFunction<bool(const PersonalUIShortcuts::FListItem&)>, IsEntryCarried)
 		/**
-		 * Plan 51: spells may be added too: the middle button is Add Selected Spell (with no default), which adds the Spellbook's selected
+		 * Spells may be added too: the middle button is Add Selected Spell (with no default), which adds the Spellbook's selected
 		 * spell when SpellRule takes it and it is not listed yet. A spell row shows the spell's icon and name.
 		 */
 		SLATE_ARGUMENT(TFunction<bool(int32 Spell)>, SpellRule)
@@ -136,7 +136,7 @@ public:
 	/** The Backpack's selected item can be added now. */
 	bool CanAdd() const;
 	bool CanSetDefault() const { return bDefault && Selected > 0 && Selected < Items.Num(); }
-	/** Plan 51: the Spellbook's selected spell can be added now. */
+	/** The Spellbook's selected spell can be added now. */
 	bool CanAddSpell() const;
 	bool AddSelectedSpell();
 	bool CanRemove() const { return Items.IsValidIndex(Selected); }

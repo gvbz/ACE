@@ -7,14 +7,14 @@ class FOutputDevice;
 class UACEDatSubsystem;
 
 /**
- * New interface: Scrolling Combat Text (plan 52, decided by gvbz on 2026-12-12 and 2026-12-13). The reading and the matching; the
+ * New interface: Scrolling Combat Text (decided by gvbz on 2026-12-12 and 2026-12-13). The reading and the matching; the
  * drawing is SPersonalCombatText (PersonalCombatTextWidget.h).
  * - What shows: above a monster, the player's damage to it (a critical hit apart), Evade when it evades the player's attack, Resist when
  *   it resists the player's spell. Above the player: damage taken, nothing else.
  * - Sources (server v179 checked): the player's melee and missile hits and the monster's evades from FACESession::OnCombatFeedback (a
  *   hit for 0 is told from an evade by the hit's chat line just before it); spell damage, resists and damage over time from the system
  *   chat lines (FACESession::OnChatMessage, no sender); hits on the player from their chat lines.
- * - Placement (gvbz, 2026-12-13; plan 52, "After the testing grounds"): two modes.
+ * - Placement (gvbz, 2026-12-13, after the testing grounds): two modes.
  *   Exact, where the server answered the capability ping with bit 64 (health feedback; Thwargle's server code): the client asks for the
  *   health change message 0xF7D2 (bit 1 of the 0xF7D0 kind 4 subscription, through the Health Bars' hook in SendVRSubscriptions) on a
  *   flat screen while the option is in effect. Each of the player's own lines or hit events is paired with the 0xF7D2 of the same amount

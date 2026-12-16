@@ -211,7 +211,7 @@ bool FPersonalUICompassRulesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the plates are 132 by 28, centered under the ring"), L.Plate[0].Size() == FIntPoint(132, 28) && L.Plate[1].Size() == FIntPoint(132, 28)
 			&& FMath::Abs((L.Plate[0].Min.X + L.Plate[0].Max.X) * 0.5 - L.Center.X) <= 0.5 && L.Plate[0].Min.Y == 12 + int32(Ring) + 15 && L.Plate[1].Min.Y == L.Plate[0].Max.Y + 3);
 		TestTrue(TEXT("the gems are the small gem"), L.LockGem.Size() == FIntPoint(28, 28) && L.EnterGem.Size() == FIntPoint(28, 28));
-		// Compass bezel (plan 44): Remote Arrow at the upper left (NW), Lock Interface one pitch toward W, both on the band.
+		// Compass bezel: Remote Arrow at the upper left (NW), Lock Interface one pitch toward W, both on the band.
 		TestTrue(TEXT("Remote Arrow sits on the band at the upper left"), FMath::IsNearlyEqual(FVector2D::Distance(FVector2D(L.RemoteGem.Min + L.RemoteGem.Max) * 0.5, L.Center), Ring * 0.5 - 7.5, 1.0)
 			&& L.RemoteGem.Min.X < L.Center.X - Ring * 0.25 && L.RemoteGem.Min.Y < L.Center.Y - Ring * 0.25);
 		TestTrue(TEXT("Lock Interface sits on the band, left of Remote Arrow and lower"), FMath::IsNearlyEqual(FVector2D::Distance(FVector2D(L.LockGem.Min + L.LockGem.Max) * 0.5, L.Center), Ring * 0.5 - 7.5, 1.0)
@@ -694,11 +694,11 @@ bool FPersonalUICompassPieceTest::RunTest(const FString& Parameters)
 		D.Options = FPersonalUIDeskOptions();
 	}
 
-	// --- The option on Settings, Config ------------------------------------------------------------------------------------------------------
+	// --- The option on Settings, Game Play ---------------------------------------------------------------------------------------------------
 	{
-		const TSharedRef<SPersonalUISettingsPage> Config = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
+		const TSharedRef<SPersonalUISettingsPage> Config = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::GamePlay);
 		const TSharedPtr<SPersonalUICheck> Rotate = Config->GetCheck(TEXT("Rotate Compass with Character"));
-		if (TestTrue(TEXT("Rotate Compass with Character is on Settings, Config, off by default"), Rotate.IsValid() && !Rotate->IsChecked() && !Compass::IsRotating()))
+		if (TestTrue(TEXT("Rotate Compass with Character is on Settings, Game Play, off by default"), Rotate.IsValid() && !Rotate->IsChecked() && !Compass::IsRotating()))
 		{
 			const int32 Updates = Config->GetInterfaceControlUpdates();
 			Rotate->Click();
@@ -800,7 +800,7 @@ bool FPersonalUICompassCostTest::RunTest(const FString& Parameters)
 		AddInfo(FString::Printf(TEXT("Compass %s, %d frames moving and turning with %d objects listed (%d drawn): the ring made %d times, the graduations %d times, the round map's picture %d times; a frame of the whole desk %.3f ms"),
 			bRotate ? TEXT("turning with the character") : TEXT("north up"), Frames, Piece->GetMarks().Num(), Drawn, Piece->RingBuilds() - Rings, Piece->GraduationBuilds() - Graduations, NewPictures, Seconds * 1000.0 / Frames));
 		TestEqual(TEXT("the ring is not made again while the character moves or turns"), Piece->RingBuilds(), Rings);
-		// Compass bezel (plan 44): the graduations made again on each turned frame while they turn, never north up.
+		// Compass bezel: the graduations made again on each turned frame while they turn, never north up.
 		TestEqual(TEXT("the graduations: made again only when the view turns"), Piece->GraduationBuilds() - Graduations, bRotate ? Frames : 0);
 		TestTrue(FString::Printf(TEXT("the round map's picture is kept (%d builds in %d frames)"), NewPictures, Frames), NewPictures <= 2);
 		TestTrue(TEXT("no widget is made, and the kept disc is cut by its mask"), Piece->GetChildren()->Num() == Kids && Piece->GetPainter().IsKeptWide()
@@ -1378,7 +1378,7 @@ bool FPersonalUICompassPicturesTest::RunTest(const FString& Parameters)
 			const Compass::FLayout& L = Piece->GetLayout();
 			const FIntPoint Origin = D.Rect(Id).Min;
 			const auto AtPx = [&](FVector2D P) { return Picture.At(Origin.X + FMath::FloorToInt32(P.X), Origin.Y + FMath::FloorToInt32(P.Y)); };
-			// Compass bezel (plan 44): the face 8 in, between two graduations (its stop there 177 146 90).
+			// Compass bezel: the face 8 in, between two graduations (its stop there 177 146 90).
 			const FColor Band = AtPx(OnRing(*Piece, 62.5, -double(Css(8.f, Step))));
 			TestTrue(FString::Printf(TEXT("%s: the ring's gold band (%d %d %d)"), *At, Band.R, Band.G, Band.B), FMath::Abs(int32(Band.R) - 177) <= 14 && FMath::Abs(int32(Band.G) - 146) <= 14 && FMath::Abs(int32(Band.B) - 90) <= 14);
 			const FColor Corner = AtPx(L.Center + FVector2D(1.0, 1.0) * (L.RingRadius * 0.9));
@@ -1397,7 +1397,7 @@ bool FPersonalUICompassPicturesTest::RunTest(const FString& Parameters)
 			const FColor Line = AtPx(FVector2D(L.Plate[0].Min.X + L.Plate[0].Width() / 2, L.Plate[0].Min.Y));
 			TestTrue(FString::Printf(TEXT("%s: the plates' thin line (%d %d %d)"), *At, Line.R, Line.G, Line.B), FMath::Abs(int32(Line.R) - 0x90) <= 22 && FMath::Abs(int32(Line.G) - 0x78) <= 22 && FMath::Abs(int32(Line.B) - 0x54) <= 22);
 		}
-		// Compass bezel (plan 44): the graduations north up and turned 30 degrees with the character. The darkest red of the 3 by 3
+		// Compass bezel: the graduations north up and turned 30 degrees with the character. The darkest red of the 3 by 3
 		// pixels at a screen bearing, this many css px in from the ring's outer radius: a long mark's middle is 5.6 in.
 		const auto Darkest = [&](const FPicture& P, double Deg, double InCss)
 		{
@@ -1516,7 +1516,7 @@ bool FPersonalUICompassPicturesTest::RunTest(const FString& Parameters)
 					PersonalUITipPlace::SetCursorReachForTests(TOptional<FVector2D>());
 				}
 			}
-			// Plan 47: the terrain layer, with the world's data from the bake and the Compass's options at first (both on), north up:
+			// The terrain layer, with the world's data from the bake and the Compass's options at first (both on), north up:
 			// Holtburg at 300 m (lines, no red), the coast at 14.0N 82.8W at 150, 400 and 1,000 m (red and lines).
 			if (const PersonalUITerrain::FDataPtr TerrainData = PersonalUITerrainTestData::World())
 			{
@@ -1596,7 +1596,7 @@ bool FPersonalUICompassAutoGemsTest::RunTest(const FString& Parameters)
 		const double ArcA = FMath::DegreesToRadians(Deg(Remote) - Deg(Lock)) * Radius, ArcB = FMath::DegreesToRadians(Deg(Find) - Deg(Remote)) * Radius;
 		TestTrue(FString::Printf(TEXT("%s: one gem pitch (38) apart along the ring (%.1f, %.1f)"), *At, ArcA, ArcB), FMath::Abs(ArcA - 38.0) <= 1.0 && FMath::Abs(ArcB - 38.0) <= 1.0);
 		TestTrue(At + TEXT(": clockwise from Lock Interface toward N: Remote Arrow, then Find Target"), Deg(Lock) < Deg(Remote) && Deg(Remote) < Deg(Find) && Deg(Find) < 360.0);
-		// Compass bezel (plan 44): centered between W and N, Remote Arrow at 315 (within the half pixel a whole-pixel place moves it).
+		// Compass bezel: centered between W and N, Remote Arrow at 315 (within the half pixel a whole-pixel place moves it).
 		const double HalfPxDeg = FMath::RadiansToDegrees(0.75 / Radius);
 		TestTrue(FString::Printf(TEXT("%s: Remote Arrow at 315 (%.2f), Lock Interface and Find Target one pitch either side (%.2f, %.2f)"), *At, Deg(Remote), Deg(Lock), Deg(Find)),
 			FMath::Abs(Deg(Remote) - 315.0) <= HalfPxDeg && FMath::Abs((Deg(Lock) + Deg(Find)) * 0.5 - 315.0) <= HalfPxDeg);
@@ -1627,7 +1627,7 @@ bool FPersonalUICompassAutoGemsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Compass bezel (plan 44, 2026-12-09; the inner edge from plan 46, 2026-12-10): the band's stops as the plans give them; the graduations (every 5 degrees, longer every 15 and
+// Compass bezel (2026-12-09; the inner edge from the long check fixes, 2026-12-10): the band's stops as the plans give them; the graduations (every 5 degrees, longer every 15 and
 // at NE, SE, SW and NW, none at N, E, S and W); the three gems centered between W and N at every step and ring size; the graduations
 // made again when the view turns and the ring not.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUICompassBezelTest, "ACE.Personal.UI.Compass.Bezel",
@@ -1715,7 +1715,7 @@ bool FPersonalUICompassBezelTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Autopack (plan 41): with Enable Find Target off the Find Target gem is drawn not available and a click opens nothing; Remote Arrow's
+// Autopack: with Enable Find Target off the Find Target gem is drawn not available and a click opens nothing; Remote Arrow's
 // gem works as before. On again, the gem opens the window.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUICompassFindTargetSwitchTest, "ACE.Personal.UI.Compass.FindTargetSwitch",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -1899,7 +1899,7 @@ bool FPersonalUICompassAutoRemoteTest::RunTest(const FString& Parameters)
  * List with rows, Options); the Compass at 340 with both gems not lit, with both lit and a red x of each kind, and with Remote Arrow on; the
  * large arrow with its distance, not available, and with the Quick-show key held.
  */
-// Plan 57 (gvbz, 2026-12-15): a click on Enter Coordinates with the input open closes it and clears the destination, by the Map page's
+// (gvbz, 2026-12-15) a click on Enter Coordinates with the input open closes it and clears the destination, by the Map page's
 // clear gem's code: the lower plate empty, no arrow and no distance on the Compass and on Remote Arrow. With the input closed a click
 // opens it; Enter sets what was typed; Escape closes it and keeps the destination.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUICompassEnterClearsTest, "ACE.Personal.UI.Compass.EnterClears",
@@ -2053,7 +2053,7 @@ bool FPersonalUICompassAuto4PicturesTest::RunTest(const FString& Parameters)
 		bool bReady = false;
 		Save(TEXT("Auto4_Compass_GemsOff"), RenderCompass(Root, Screen, false, bReady), Around(CompassId));
 		TestTrue(At + TEXT(": the round map is loaded"), bReady);
-		// Autopack (plan 41): with Enable Find Target off the Find Target gem is drawn not available (Remote Arrow's gem as before).
+		// Autopack: with Enable Find Target off the Find Target gem is drawn not available (Remote Arrow's gem as before).
 		if (Step == 100)
 		{
 			PersonalUIFeatures::ResetForTests(true);
@@ -2078,14 +2078,14 @@ bool FPersonalUICompassAuto4PicturesTest::RunTest(const FString& Parameters)
 		{
 			continue;
 		}
-		// The inside (452 by 468 css px; plan 46, item 23) and the thin frame, each whole pixels at the step (460 by 476 at 100%).
+		// The inside (452 by 468 css px; the long check fixes, item 23) and the thin frame, each whole pixels at the step (460 by 476 at 100%).
 		const int32 Frame = PersonalUISizes::Px(PersonalUISizes::ESize::FrameThin, Step);
 		TestEqual(At + TEXT(": the window's size"), D.Rect(WinId).Size(), FIntPoint(Css(452.f, Step) + 2 * Frame, Css(468.f, Step) + 2 * Frame));
 		Win->ShowTab(FTW::ETab::Detected, TEXT("picture"));
 		Render(Root, Screen);
 		Win->ClickRow(2);
 		Save(TEXT("Auto4_Window_Detected"), Render(Root, Screen), Around(WinId));
-		// Long check fixes (plan 46): no row menu (a left click sets the destination); the picture of the menu is not taken any more.
+		// Long check fixes: no row menu (a left click sets the destination); the picture of the menu is not taken any more.
 		if (Win->GetDetectedRows().IsValidIndex(2))
 		{
 			const FIntRect Box = D.Rect(WinId);
@@ -2335,7 +2335,7 @@ bool FPersonalUICompassCrossPixelsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Long check fixes (plan 46, 2026-12-10): a left click on the character's coordinates plate copies its text as shown and shows the
+// Long check fixes (2026-12-10): a left click on the character's coordinates plate copies its text as shown and shows the
 // notice; indoors (`Dungeon`) nothing is copied; the destination plate copies nothing.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUICompassCopyCoordinatesTest, "ACE.Personal.UI.Compass.CopyCoordinates",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)

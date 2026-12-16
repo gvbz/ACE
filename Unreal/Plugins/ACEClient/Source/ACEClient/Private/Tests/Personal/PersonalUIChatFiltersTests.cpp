@@ -10,7 +10,7 @@
 #include "Personal/UI/PersonalUISettingsPage.h"
 
 /**
- * Plan 54 (2026-12-14): the chat filters of Settings, Chat. The 32 filters against lines of their kind and of a neighboring kind (the
+ * The chat filters of Settings, Chat. The 32 filters against lines of their kind and of a neighboring kind (the
  * game's wording: the client's combat lines, the server's messages, the plugin's examples); a filter unticked for one window through his
  * HandleChatMessage (hidden there, shown in the others; a channel unticked stays hidden); every box ticked: no matching; saved and
  * loaded; Defaults; the new interface off; the cost of a matched line; and the page (the rows, the head in place, the wheel, a box, the
@@ -181,7 +181,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIChatFiltersRulesTest, "ACE.Personal.
 bool FPersonalUIChatFiltersRulesTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIChatFiltersTests;
-	// Plan 54's list, in order.
+	// The chat filters build's list, in order.
 	const TArray<FString> Plan = {TEXT("Spell Damage"), TEXT("Melee and Missile Damage"), TEXT("You Evaded"), TEXT("You Resist a Spell"), TEXT("Fails to Affect You"),
 		TEXT("Periodic Damage"), TEXT("Damage"), TEXT("Your Spell Resisted"), TEXT("Your Attack Evaded"), TEXT("Death Messages"), TEXT("All Casts"), TEXT("Spell Words"),
 		TEXT("Burned Components"), TEXT("Aetheria Surge"), TEXT("Cloak"), TEXT("Dirty Fighting"), TEXT("Salvage"), TEXT("Spell Expired"), TEXT("You Cast"),
@@ -220,7 +220,7 @@ bool FPersonalUIChatFiltersRulesTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// Plan 57 (gvbz, 2026-12-15): You Cast and Others Cast decide their lines; All Casts only the cast lines none of them matches. The other
+// (gvbz, 2026-12-15) You Cast and Others Cast decide their lines; All Casts only the cast lines none of them matches. The other
 // pairs of filters that match one line, each with its example (both hide it, as before).
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIChatFiltersCastGroupsTest, "ACE.Personal.UI.ChatFilters.CastGroups",

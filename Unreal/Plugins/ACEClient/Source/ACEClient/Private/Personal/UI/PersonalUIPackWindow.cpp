@@ -74,7 +74,7 @@ namespace PersonalUIPackWindowData
 		/** The packs row, and the line under it (its thin line's row; the dark edge under it). */
 		FIntRect Row;
 		FIntRect Line;
-		/** Plan 57: the slots' place: 8 columns' run and the rows' height (the scrollbar in the eighth column when it shows). */
+		/** The slots' place: 8 columns' run and the rows' height (the scrollbar in the eighth column when it shows). */
 		FIntRect View;
 		int32 Slot = 0;
 		int32 Gap = 0;
@@ -318,7 +318,7 @@ void SPersonalUIPackWindow::BuildSlot(int32 Slot)
 	{
 		return;
 	}
-	// Plan 57: the slots are the shown pack's (a side pack's, or the main pack's).
+	// The slots are the shown pack's (a side pack's, or the main pack's).
 	PersonalUIBackpack::FDropTarget Target;
 	Target.Kind = PersonalUIBackpack::EDropKind::PackSlot;
 	Target.Pack = GetShownPack();
@@ -347,7 +347,7 @@ void SPersonalUIPackWindow::Show(const FPersonalUIBackpackSnapshot& Snapshot)
 	{
 		return;
 	}
-	// Plan 57: the side pack picked in the row, while it is there and not a focus; else the main pack.
+	// The side pack picked in the row, while it is there and not a focus; else the main pack.
 	const FPersonalUIBackpackPack* Side = SidePack ? Snapshot.FindPack(SidePack) : nullptr;
 	if (SidePack && (!Side || Side->bFocus || Side->Guid == Pack))
 	{
@@ -358,10 +358,16 @@ void SPersonalUIPackWindow::Show(const FPersonalUIBackpackSnapshot& Snapshot)
 	const FPersonalUIBackpackPack* New = Side ? Side : Main;
 	const bool bOther = New->Guid != ShownPack.Guid;
 	const bool bAll = bOther || New->Slots != Holders.Num();
-	const bool bName = Main->Name != MainName;
-	MainName = Main->Name;
+	// The title is the shown pack's name: it changes with the pack shown and follows a rename at once.
+	const bool bName = New->Name != TitleName;
+	TitleName = New->Name;
 	const FPersonalUIBackpackPack Old = ShownPack;
 	ShownPack = *New;
+	// Rename Pack here acts on the shown pack: another pack shown ends a rename of the one before.
+	if (bOther && PersonalUIPackNames::IsRenamingIn(Old.Guid, true))
+	{
+		PersonalUIPackNames::Cancel(TEXT("another pack shown"));
+	}
 	if (bAll)
 	{
 		Holders.Reset();
@@ -409,7 +415,7 @@ void SPersonalUIPackWindow::ClickRowPack(int32 Guid)
 		UE_LOG(LogTemp, Display, TEXT("PersonalUI: pack window: 0x%08X in the packs row: nothing to show (a focus, or not there)"), uint32(Guid));
 		return;
 	}
-	// Plan 57: that pack in place of the main pack's slots; its second click shows the main pack again.
+	// That pack in place of the main pack's slots; its second click shows the main pack again.
 	SidePack = SidePack == Guid ? 0 : Guid;
 	Show(PersonalUIBackpack::Current());
 	Invalidate(EInvalidateWidgetReason::Paint);
@@ -452,7 +458,7 @@ void SPersonalUIPackWindow::BuildRow(const FPersonalUIBackpackSnapshot& Snapshot
 		if (Snapshot.Packs.IsValidIndex(Index))
 		{
 			Guid = Snapshot.Packs[Index].Guid;
-			// The column's piece (the slot host's): its icon, tooltip, drop target and drag. Plan 57: the blue marker while the pack is
+			// The column's piece (the slot host's): its icon, tooltip, drop target and drag. The final testing fixes: the blue marker while the pack is
 			// the one shown, read at every paint; a click shows it, or the main pack again.
 			Place = Host->MakePackPlace(Snapshot.Packs[Index], Index,
 				TAttribute<bool>::CreateLambda([Weak, Guid] { const TSharedPtr<SPersonalUIPackWindow> W = Weak.Pin(); return W && W->GetSidePack() == Guid; }),
@@ -494,13 +500,13 @@ FIntRect SPersonalUIPackWindow::NameRectNow() const
 void SPersonalUIPackWindow::BuildName()
 {
 	using namespace PersonalUIPackWindowData;
-	// The title is the main pack's name, whatever pack shows (plan 57); Rename Pack here renames the main pack.
-	bFieldShown = PersonalUIPackNames::IsRenamingIn(Pack, true);
+	// The title is the shown pack's name (the side pack's while it shows); Rename Pack here renames the shown pack.
+	bFieldShown = PersonalUIPackNames::IsRenamingIn(ShownPack.Guid, true);
 	if (bFieldShown)
 	{
 		NameClick.Reset();
 		const int32 W = FMath::Min(NameRect.Width(), Css(float(PersonalUIPackNames::FieldWidthCss), Step));
-		NameBox->SetContent(PersonalUIPackNames::MakeField(Pack, MainName, true, W));
+		NameBox->SetContent(PersonalUIPackNames::MakeField(ShownPack.Guid, TitleName, true, W));
 	}
 	else
 	{
@@ -508,11 +514,11 @@ void SPersonalUIPackWindow::BuildName()
 		const int32 Button = PersonalUISizes::Px(ESize::WindowButton, Step), NameH = Css(20.f, Step);
 		const int32 Top = PersonalUITextCenter::TextTopPx(float(-(Button - NameH) / 2), float(Button), PersonalUIFonts::Font(NameSpec()), Step);
 		const TWeakPtr<SPersonalUIPackWindow> Weak = SharedThis(this);
-		const int32 PackGuid = Pack;
+		const int32 PackGuid = ShownPack.Guid;
 		const TSharedRef<SWidget> Text = SNew(SBox).VAlign(VAlign_Top).Padding(0.f, Units(FMath::Max(0, Top)), 0.f, 0.f)
 			[
 				SNew(STextBlock)
-				.Text(FText::FromString(MainName))
+				.Text(FText::FromString(TitleName))
 				.Font(PersonalUIFonts::Font(NameSpec()))
 				.ColorAndOpacity(FSlateColor(PersonalUIText::Gold100()))
 				.ShadowOffset(FVector2D(0.f, 1.f))
@@ -551,7 +557,7 @@ void SPersonalUIPackWindow::LayoutAll()
 {
 	using namespace PersonalUIPackWindowData;
 	FPersonalUIDesk& Desk = PersonalUIWindows::Desk();
-	// Plan 57: the rows the window is sized to (its top edge; the desk's size while it is dragged), the columns the shown pack needs.
+	// The rows the window is sized to (its top edge; the desk's size while it is dragged), the columns the shown pack needs.
 	const int32 Rows = Desk.IsOpen(WindowId) ? PersonalUIPackWindows::MainRowsFor(Step, Desk.InsidePx(WindowId).Y, MAX_int32 / 4) : PersonalUIPackWindows::MainDown;
 	const int32 Cols = PersonalUIPackWindows::MainColumnsFor(ShownPack.Slots, Rows);
 	const FIntPoint Steps(Cols, Rows);
@@ -657,7 +663,7 @@ bool SPersonalUIPackWindow::TargetAt(FVector2D Absolute, PersonalUIBackpack::FDr
 		}
 		return true;
 	}
-	// Plan 57: the slots and the ground are the shown pack's.
+	// The slots and the ground are the shown pack's.
 	if (Under(GridHolder))
 	{
 		for (int32 S = 0; S < Holders.Num(); ++S)
@@ -691,9 +697,9 @@ void SPersonalUIPackWindow::Tick(const FGeometry& AllottedGeometry, const double
 	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
 	// The step changed without the scale's event reaching this window: built again first.
 	RebuildForStep();
-	// The window was sized (plan 57: by its top edge): the slots reflow. Rename Pack's field came or went.
+	// The window was sized (the final testing fixes: by its top edge): the slots reflow. Rename Pack's field came or went.
 	LayoutAll();
-	if (bFieldShown != PersonalUIPackNames::IsRenamingIn(Pack, true))
+	if (bFieldShown != PersonalUIPackNames::IsRenamingIn(ShownPack.Guid, true))
 	{
 		BuildName();
 	}
@@ -709,7 +715,7 @@ int32 SPersonalUIPackWindow::OnPaint(const FPaintArgs& Args, const FGeometry& Al
 	// Opacity setting (60% by default), tiled from the ground's top left.
 	const FIntPoint Size = PersonalUIPaint::SizePx(AllottedGeometry);
 	const int32 One = PersonalUISizes::Px(ESize::Outline, Step);
-	// Plan 48: the shared thin border with rounded corners.
+	// The shared thin border with rounded corners.
 	PersonalUIThinBorder::Paint(OutDrawElements, LayerId, AllottedGeometry, FIntRect(0, 0, Size.X, Size.Y), One, true);
 	int32 Next = PersonalUIStoneGround::Paint(OutDrawElements, LayerId, AllottedGeometry, FIntRect(2 * One, 2 * One, Size.X - 2 * One, Size.Y - 2 * One),
 		FIntPoint(2 * One, 2 * One), PersonalUIInterfaceLook::Alpha(PersonalUIInterfaceLook::EOpacity::PackWindow));
@@ -812,7 +818,7 @@ FPersonalUIWindowSpec MakeSpec(int32 Pack)
 	Spec.bOwnLook = true;
 	Spec.bOwnSave = true;
 	Spec.FramePxAt = [](int32 Step) { return FramePx(Step); };
-	// Plan 57 (gvbz, 2026-12-15): sized by its top edge only, in whole slot rows from 13 down to 3; the bottom edge and the width never
+	// (gvbz, 2026-12-15) sized by its top edge only, in whole slot rows from 13 down to 3; the bottom edge and the width never
 	// move (it stays lined up with the target window). The rows are kept with its place (Steps.Y).
 	Spec.Resize = EPersonalUIResize::Top;
 	Spec.StepCss = 42.f;
@@ -851,7 +857,7 @@ bool Open(int32 Pack, TOptional<EPersonalUIPressLook> ForceButtonLook)
 		PersonalUIBackpack::ReadIfPossible();
 	}
 	const FPersonalUIBackpackSnapshot& Snap = PersonalUIBackpack::Current();
-	// Plan 57: only the main pack has a window.
+	// Only the main pack has a window.
 	if (!Snap.bValid || !Snap.FindPack(Pack) || !IsMainPack(Pack))
 	{
 		return false;
@@ -965,7 +971,7 @@ void Tick()
 			Close(Pack, TEXT("hidden"));
 		}
 	}
-	// The window kept for the character comes back (after a login, once its pack is there). Plan 57: a side pack's window kept from
+	// The window kept for the character comes back (after a login, once its pack is there). The final testing fixes: a side pack's window kept from
 	// before is ignored.
 	for (int32 Pack : Kept)
 	{

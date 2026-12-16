@@ -4,7 +4,7 @@
 
 /**
  * The window ground's color in a picture: the mean of each channel over an area, some rectangles left out (text, buttons), for the
- * color checks of the picture tests (stage D1, prompt 1b). The client's area and the reference's area are measured on their own
+ * color checks of the picture tests (stage D1). The client's area and the reference's area are measured on their own
  * pictures, so a reference laid out on fractions of pixels is still compared over the same part of the window.
  */
 namespace PersonalUIGroundCheck

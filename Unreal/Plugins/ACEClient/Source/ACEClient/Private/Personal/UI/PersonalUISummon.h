@@ -6,7 +6,7 @@
 #include "Personal/UI/PersonalUIShortcutModel.h"
 
 /**
- * New interface, plan 51 (gvbz, 2026-12-13; Auto_Buff_Summon_Plan "Summon"): the Summon function. Its slot (EKind::Summon) keeps a list
+ * New interface (gvbz, 2026-12-13): the Summon function. Its slot (EKind::Summon) keeps a list
  * of essences (FSlot::Essences, the default first), Autocast, Autofill Spirit and Autofill Spirit Below.
  * - A press uses the default essence, as an item slot of it would (ItemSlotOf). The slot shows the default's symbol without its level
  *   number, its uses left, the cooldown cover and the Autocast and Autofill Spirit marks, as an essence's slot showed them.

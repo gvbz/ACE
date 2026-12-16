@@ -3,6 +3,7 @@
 // bar's and the jump meter's reads and actions on the binder's combat state.
 #include "Personal/UI/PersonalNewInterface.h"
 #include "ACEClientSubsystem.h"
+#include "ACEGameEngine.h"
 #include "ACEPlayerController.h"
 #include "ACEOpcodes.h"
 #include "Engine/GameInstance.h"
@@ -162,5 +163,5 @@ bool FPersonalNewInterface::TakeNotice(const FString& Message)
 
 bool PersonalCamera::HoverName(const AACEPlayerController* PC, const FString& Name, FVector2D CursorPixels)
 {
-	return PC && PersonalUIHud::TakeHoverName(Name, CursorPixels);
+	return PC && PersonalUIHud::TakeHoverName(Name, CursorPixels, ACEBackgroundActivity::IsWorldViewHidden(PC->GetWorld()));
 }

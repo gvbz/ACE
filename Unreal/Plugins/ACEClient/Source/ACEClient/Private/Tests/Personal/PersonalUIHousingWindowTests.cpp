@@ -21,7 +21,7 @@
 #include "Personal/UI/PersonalUIWindowLayer.h"
 
 /**
- * Housing windows (plan 45, 2026-12-09): the House window and its two questions. No client: a made-up crystal through the window's
+ * Housing windows (2026-12-09): the House window and its two questions. No client: a made-up crystal through the window's
  * source. Pictures go to Saved/Automation/PersonalUI/Housing/<step>/<name>.png (every step; -RenderOffscreen).
  */
 namespace PersonalUIHousingTests

@@ -5,7 +5,7 @@
 #include "Personal/UI/PersonalUIWidgets.h"
 
 /**
- * Plan 48 tests: the rounded corners of a thin border with its dark edge, read from a rendered picture (any type with At(X, Y) giving an
+ * Interface Scale tests: the rounded corners of a thin border with its dark edge, read from a rendered picture (any type with At(X, Y) giving an
  * FColor). The expected pixels are the plan's table, mixed in the stored (sRGB) values as the mock-up did, with B read from the pixels
  * just outside each one: from the outer corner, 68% B + 32% edge, 8% B + 92% edge beside it, 21% edge + 79% line inside; the edge is
  * black at 85% (15% B), the line #907854.

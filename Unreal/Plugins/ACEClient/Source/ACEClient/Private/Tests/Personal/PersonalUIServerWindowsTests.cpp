@@ -1140,7 +1140,7 @@ bool FPersonalUIServerPicturesTest::RunTest(const FString& Parameters)
 			PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Shot.Name, Client, Base);
 			if (PersonalUIWholePicture::At(Step))
 			{
-				// Plan 48 fixes: no palette rectangles at this step.
+				// Interface Scale fixes: no palette rectangles at this step.
 				continue;
 			}
 			if (!Ref.bValid)
@@ -1195,7 +1195,7 @@ bool FPersonalUIServerPicturesTest::RunTest(const FString& Parameters)
 				{
 					continue;
 				}
-				// Long check fixes (plan 46, Examine_Margins_Line_Planned): the reference's row was 16 to 344 css px of the inside with the
+				// Long check fixes (Examine_Margins_Line_Planned): the reference's row was 16 to 344 css px of the inside with the
 				// label and value 8 in; now the label and the value are on the text's edges, 12 from the frame and 12 before the scrollbar's
 				// place (14): 4 css px further left and 6 narrower than the old row.
 				const double RowX = Stats[I].X - Css(4.f, Step), RowW = Stats[I].W - Css(6.f, Step);
@@ -1216,13 +1216,13 @@ bool FPersonalUIServerPicturesTest::RunTest(const FString& Parameters)
 			{
 				if (Content->GetScrollBox() && Content->GetScrollBox()->GetBar())
 				{
-					// Plan 46: the scrollbar reaches down to the line in place of the box (12 css px further, less the line's 2).
+					// The scrollbar reaches down to the line in place of the box (12 css px further, less the line's 2).
 					Check(TEXT("scrollbar"), RectOf(Content->GetScrollBox()->GetBar()), Part.X, Part.Y, Part.W, Part.H + (Ref.Find(TEXT("ac-input")).Num() ? Css(10.f, Step) : 0.0));
 				}
 			}
 			for (const FRefPart& Part : Ref.Find(TEXT("ac-input")))
 			{
-				// Plan 46: no box; the inscription's area from frame to frame under the line, down to the inside's bottom.
+				// No box; the inscription's area from frame to frame under the line, down to the inside's bottom.
 				Check(TEXT("inscription"), RectOf(Content->GetPiece(TEXT("inscription"))), Part.X - Css(16.f, Step), Part.Y, Part.W + Css(32.f, Step), Part.H + Css(18.f, Step));
 				Check(TEXT("inscription line"), RectOf(Content->GetPiece(TEXT("inscription line"))), Part.X - Css(16.f, Step), Part.Y - Css(2.f, Step), Part.W + Css(32.f, Step), Css(2.f, Step));
 			}
@@ -1297,7 +1297,7 @@ bool FPersonalUIServerPicturesTest::RunTest(const FString& Parameters)
 				PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Name, Client, Base);
 				if (PersonalUIWholePicture::At(Step))
 				{
-					// Plan 48 fixes: no palette rectangles at this step.
+					// Interface Scale fixes: no palette rectangles at this step.
 					continue;
 				}
 				if (!Ref.bValid)

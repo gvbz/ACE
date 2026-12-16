@@ -22,7 +22,7 @@ enum class EPersonalUIJournalField : uint8
 };
 
 /**
- * New interface, stage E3: the Quests section's pages in the game (decided by gvbz on the decision sheet and in prompt E3 1b,
+ * New interface, stage E3: the Quests section's pages in the game (decided by gvbz on the decision sheet,
  * 2026-11-27).
  * - Reads the contracts, the carried books and the open book from the client a few times a second while a page is open, and hands
  *   every page the snapshot when it changed.

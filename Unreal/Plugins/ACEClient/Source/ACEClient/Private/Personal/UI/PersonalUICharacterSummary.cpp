@@ -570,7 +570,7 @@ void SPersonalUICharacterSummaryPage::BuildContent()
 	bool bFirst = true;
 	const auto Heading = [&](const FString& S)
 	{
-		// Long check fixes (plan 46): above every heading after the first, the Information page's gap after a group (14 css px).
+		// Long check fixes: above every heading after the first, the Information page's gap after a group (14 css px).
 		if (!bFirst)
 		{
 			Y += GroupGapCss;

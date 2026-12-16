@@ -91,7 +91,7 @@ namespace PersonalUIHudCombatWidgetsData
 		const int32 Step = PersonalUIScale::Step();
 		const FIntPoint Size = PersonalUIPaint::SizePx(G);
 		const int32 L = FMath::Max(1, Css(1.f, Step));
-		// Plan 48: the shared thin border with rounded corners.
+		// The shared thin border with rounded corners.
 		PersonalUIThinBorder::Paint(Out, Layer, G, FIntRect(-2 * L, -2 * L, Size.X + 2 * L, Size.Y + 2 * L), L, true);
 		PersonalUIControlsData::PaintLine(Out, Layer, G, 0, 0, Size.X, Size.Y, FLinearColor(0.f, 0.f, 0.f, Alpha));
 	}

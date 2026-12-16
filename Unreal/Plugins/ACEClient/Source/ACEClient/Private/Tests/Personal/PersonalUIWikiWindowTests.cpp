@@ -205,7 +205,7 @@ bool FPersonalUIWikiWindowTest::RunTest(const FString& Parameters)
 	Wiki::Tick();
 	TestTrue(TEXT("the page stays"), Browser->GetUrl() == TEXT("http://192.168.1.20/wiki/Home"));
 	// A new Interface Scale step: the page is made again on its page, at the new scale.
-	// Plan 48: 120 is the largest step (it was 140).
+	// 120 is the largest step (it was 140).
 	PersonalUIScale::SetTestStep(120);
 	if (const TSharedPtr<SPersonalUIWikiWindow> Again = OpenContent(); TestTrue(TEXT("the window is still there at 120%"), Again.IsValid()))
 	{
@@ -604,7 +604,7 @@ bool FPersonalUIWikiPageSizeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("75%: the browser at 0.75, 1000 px across laid out as 1334 css px"), FMath::IsNearlyEqual(Browser->Scale(), 0.75f) && Browser->ViewSize == FIntPoint(1334, 800) && StandIn.Made == 1);
 	// With Interface Scale: the two multiplied (the browser is made again for the step, on its page).
 	Wiki::ResetPageSize(TEXT("test"));
-	// Plan 48: 120 is the largest step (it was 160).
+	// 120 is the largest step (it was 160).
 	PersonalUIScale::SetTestStep(120);
 	if (const TSharedPtr<SPersonalUIWikiWindow> Again = OpenContent(); TestTrue(TEXT("the window at 120%"), Again.IsValid()))
 	{

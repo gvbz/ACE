@@ -629,7 +629,7 @@ namespace PersonalUIHoverCard::CardData
 			Labels.Insert(Rating.Key, At);
 			Values.Insert(Rating.Value, At);
 		}
-		// Plan 57 (gvbz, 2026-12-15): Vitality is a cell after the other ratings (it was a row under them).
+		// (gvbz, 2026-12-15) Vitality is a cell after the other ratings (it was a row under them).
 		if (const int32 Vitality = Int(D, 379); Vitality > 0 && !Labels.Contains(TEXT("Vitality")))
 		{
 			Values.Add(Number(Vitality));

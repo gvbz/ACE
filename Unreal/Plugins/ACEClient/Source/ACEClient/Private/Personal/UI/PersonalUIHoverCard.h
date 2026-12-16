@@ -4,11 +4,11 @@
 #include "Personal/UI/PersonalUIItemDbStore.h"
 
 /**
- * New interface, Hover Descriptions (plan 56, 2026-12-14): the card shown on hovering an item or a spell, in place of the small
+ * New interface, Hover Descriptions (2026-12-14): the card shown on hovering an item or a spell, in place of the small
  * tooltip. This file is the card's content and its layout, with no Slate and no client, so both are tested alone:
  * - FItem, FViewer, FSpell: what the card is made from (the item as the client has it and its appraised details from the item
  *   database's store; the character, for Requires; a spell's rows from the spell table).
- * - FCard: the head and the sections in the standard's order (Package_Check_Findings_Plan.md, "The card's standard"). A section
+ * - FCard: the head and the sections in the standard's order. A section
  *   with nothing to show is not in the card.
  * - FLayout: the card drawn at a step: every text, box, bar, rule and icon at its place in pixels, with the cuts and the wrapped
  *   lines made. Built once when the card opens and when its details change; the widget only paints it.
@@ -238,7 +238,7 @@ namespace PersonalUIHoverCard
 	/** The card of an item with details; without (Item.Details null): the simple card. */
 	FCard BuildItem(const FItem& Item, const FViewer& Viewer, const FNames& Names);
 	/**
-	 * Plan 57: a card's item from the item database's record (a Global Inventory row, any character's): the stored name, art, class,
+	 * A card's item from the item database's record (a Global Inventory row, any character's): the stored name, art, class,
 	 * material, coverage, slots, structure and workmanship, and the stored details. Value and burden come from the details; with none
 	 * the card is the short card. Never wielded (a record is not the client's object).
 	 */

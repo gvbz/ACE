@@ -105,31 +105,32 @@ namespace PersonalUIAuditFixes2Tests
 	}
 }
 
-// Config: the interface options are rows of User Interface Options (after its present rows), Shortcut Menu Options is the category
-// directly below it; the groups Interface and Shortcut Menu are gone; each still takes effect at once.
+// Game Play: the interface options are rows of User Interface Options (after the client's rows of that group), Shortcut Menu Options is
+// the category directly below it; Config has neither group; each still takes effect at once.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIAudit2ConfigOptionsTest, "ACE.Personal.UI.Audit2.ConfigOptions",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIAudit2ConfigOptionsTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIAuditFixes2Tests;
 	FScope Scope;
-	const TSharedRef<SPersonalUISettingsPage> Config = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
+	const TSharedRef<SPersonalUISettingsPage> Config = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::GamePlay);
 	const TArray<FString>& Headings = Config->GetHeadingTexts();
 	TestFalse(TEXT("no group Interface"), Headings.Contains(TEXT("Interface")));
 	TestFalse(TEXT("no group Shortcut Menu"), Headings.Contains(TEXT("Shortcut Menu")));
-	TestTrue(TEXT("the category User Interface Options"), Headings.Contains(TEXT("User Interface Options")));
-	TestTrue(TEXT("the category Shortcut Menu Options"), Headings.Contains(TEXT("Shortcut Menu Options")));
-	TestEqual(TEXT("Shortcut Menu Options comes directly after User Interface Options"), Headings.IndexOfByKey(FString(TEXT("Shortcut Menu Options"))),
-		Headings.IndexOfByKey(FString(TEXT("User Interface Options"))) + 1);
-	TestEqual(TEXT("Screenshots comes after Shortcut Menu Options"), Headings.IndexOfByKey(FString(TEXT("Screenshots"))),
-		Headings.IndexOfByKey(FString(TEXT("Shortcut Menu Options"))) + 1);
+	TestEqual(TEXT("Game Play: User Interface Options, then Shortcut Menu Options"), FString::Join(Headings, TEXT("|")),
+		FString(TEXT("User Interface Options|Shortcut Menu Options")));
+	{
+		const TSharedRef<SPersonalUISettingsPage> Other = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
+		TestFalse(TEXT("Config: no User Interface Options"), Other->GetHeadingTexts().Contains(TEXT("User Interface Options")));
+		TestFalse(TEXT("Config: no Shortcut Menu Options"), Other->GetHeadingTexts().Contains(TEXT("Shortcut Menu Options")));
+		TestTrue(TEXT("Config: Screenshots stays"), Other->GetHeadingTexts().Contains(TEXT("Screenshots")));
+	}
 	const FIntRect Category = PlacedOf(*Config, TEXT("content:heading User Interface Options"));
 	const FIntRect LastOld = PlacedOf(*Config, TEXT("content:select Lua Plugin Text Scale"));
 	const FIntRect Shortcut = PlacedOf(*Config, TEXT("content:heading Shortcut Menu Options"));
-	const FIntRect Screenshots = PlacedOf(*Config, TEXT("content:heading Screenshots"));
-	TestTrue(TEXT("the present rows are placed"), Category.Height() > 0 && LastOld.Height() > 0 && Shortcut.Height() > 0 && Screenshots.Height() > 0);
+	TestTrue(TEXT("the client's rows are placed"), Category.Height() > 0 && LastOld.Height() > 0 && Shortcut.Height() > 0);
 	// The interface options, in order, between the category's present rows and Shortcut Menu Options.
-	// Plan 48: Interface Scale is a slider in the drop-down's place.
+	// Interface Scale is a slider in the drop-down's place.
 	const TCHAR* Interface[] = {TEXT("content:slider track Interface Scale"), TEXT("content:select Background Color"), TEXT("content:slider track Main Window Opacity"),
 		TEXT("content:slider track Pack Window Opacity"), TEXT("content:toggle Snap Windows"), TEXT("content:toggle Health Bars Above Mobs")};
 	int32 Last = LastOld.Max.Y;
@@ -151,7 +152,6 @@ bool FPersonalUIAudit2ConfigOptionsTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s is under the row before it"), Name), R.Height() > 0 && R.Min.Y >= Last);
 		Last = R.Max.Y;
 	}
-	TestTrue(TEXT("Screenshots is under the Shortcut Menu's options"), Screenshots.Min.Y >= Last);
 	// At once: a toggle of the moved options writes its setting with no Apply.
 	const bool bSnap = PersonalUIWindowSettings::IsSnapSaved();
 	if (const TSharedPtr<SPersonalUICheck> Snap = Config->GetCheck(TEXT("Snap Windows")))
@@ -181,10 +181,9 @@ bool FPersonalUIAudit2ConfigHeightTest::RunTest(const FString& Parameters)
 	const int32 Built = Config->GetBuildCount();
 	const TSharedPtr<SPersonalUIPxCanvas> Canvas = Config->GetCanvas();
 	const TSharedPtr<SPersonalUIScrollBox> Box = Config->GetScrollBox();
-	const TSharedPtr<SPersonalUISlider> Slider = Config->GetSlider(TEXT("Main Window Opacity"));
-	// Plan 48: Interface Scale became a slider; Background Color is the page's drop-down here.
-	const TSharedPtr<SPersonalUISelect> Select = Config->GetSelect(TEXT("Background Color"));
-	const TSharedPtr<SPersonalUICheck> Check = Config->GetCheck(TEXT("Snap Windows"));
+	const TSharedPtr<SPersonalUISlider> Slider = Config->GetSlider(TEXT("Screen Brightness"));
+	const TSharedPtr<SPersonalUISelect> Select = Config->GetSelect(TEXT("Display"));
+	const TSharedPtr<SPersonalUICheck> Check = Config->GetCheck(TEXT("Uniform Dungeon Lighting"));
 	// UI fixes (2026-12-08): the footer is Defaults alone.
 	const TSharedPtr<SPersonalUIButton> Apply = Config->GetButton(TEXT("Defaults"));
 	TestTrue(TEXT("the page's pieces"), Canvas && Box && Slider && Select && Check && Apply);
@@ -194,7 +193,7 @@ bool FPersonalUIAudit2ConfigHeightTest::RunTest(const FString& Parameters)
 	}
 	const int32 View0 = Box->ViewPx();
 	const FIntRect Apply0 = PlacedOf(*Config, TEXT("button Defaults"));
-	const FIntRect Row0 = PlacedOf(*Config, TEXT("content:select Interface Scale"));
+	const FIntRect Row0 = PlacedOf(*Config, TEXT("content:select Display"));
 	int32 Layouts = Config->GetHeightLayouts();
 	// A drag of the bottom frame: a new height at every frame, as the tick reads it from the page's own geometry.
 	for (int32 Extra = 1; Extra <= 300; Extra += 7)
@@ -206,13 +205,13 @@ bool FPersonalUIAudit2ConfigHeightTest::RunTest(const FString& Parameters)
 		TestEqual(At + TEXT("the page was not built again"), Config->GetBuildCount(), Built);
 		TestEqual(At + TEXT("the pieces were moved once"), Config->GetHeightLayouts(), ++Layouts);
 		TestTrue(At + TEXT("the same canvas and scroll box"), Config->GetCanvas() == Canvas && Config->GetScrollBox() == Box);
-		TestTrue(At + TEXT("the same row widgets"), Config->GetSlider(TEXT("Main Window Opacity")) == Slider && Config->GetSelect(TEXT("Background Color")) == Select
-			&& Config->GetCheck(TEXT("Snap Windows")) == Check && Config->GetButton(TEXT("Defaults")) == Apply);
+		TestTrue(At + TEXT("the same row widgets"), Config->GetSlider(TEXT("Screen Brightness")) == Slider && Config->GetSelect(TEXT("Display")) == Select
+			&& Config->GetCheck(TEXT("Uniform Dungeon Lighting")) == Check && Config->GetButton(TEXT("Defaults")) == Apply);
 		TestEqual(At + TEXT("the scroll box is that much taller"), Box->ViewPx(), View0 + Extra);
 		TestEqual(At + TEXT("the footer is that much lower"), PlacedOf(*Config, TEXT("button Defaults")).Min.Y, Apply0.Min.Y + Extra);
 		TestEqual(At + TEXT("the footer on the canvas"), RectOn(Canvas, Apply), PlacedOf(*Config, TEXT("button Defaults")));
 		TestEqual(At + TEXT("the canvas is the page's size"), Canvas->GetSizePx(), Body + FIntPoint(0, Extra));
-		TestEqual(At + TEXT("a row keeps its place in the content"), PlacedOf(*Config, TEXT("content:select Interface Scale")), Row0);
+		TestEqual(At + TEXT("a row keeps its place in the content"), PlacedOf(*Config, TEXT("content:select Display")), Row0);
 	}
 	// The same height again: nothing at all.
 	Config->SetExtraHeightPx(Config->GetExtraHeightPx());
@@ -325,7 +324,7 @@ bool FPersonalUIAudit2ExamineTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the window's scrollbar is the chain bar"), Box->GetBar() && Box->GetBar()->IsChain());
 		TestTrue(TEXT("the inscription box's scrollbar is the chain bar"), Inscription->GetAreaScroll() && Inscription->GetAreaScroll()->GetBar() && Inscription->GetAreaScroll()->GetBar()->IsChain());
 		const int32 Built = W->GetBuildCount();
-		// Long check fixes (plan 46): no box; the area down to the window's bottom (the box's 104 and the 18 under it), the line (2) on it,
+		// Long check fixes: no box; the area down to the window's bottom (the box's 104 and the 18 under it), the line (2) on it,
 		// and what scrolls reaches down to the line.
 		const int32 BoxH = Css(InscriptionBoxCss + 18.f, Step), Below = 0, Gap = Css(InscriptionLineCss, Step);
 		int32 Layouts = W->GetHeightLayouts();

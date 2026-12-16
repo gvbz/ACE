@@ -111,7 +111,7 @@ FResult Reconcile(TArray<FItem>& Items, TConstArrayView<FLiveItem> Live, int64 N
 		}
 		const bool bLookChanged = At && (It.Name != L.Name || It.Icon != L.Icon || It.Overlay != L.Overlay || It.Underlay != L.Underlay
 			|| It.Material != L.Material);
-		// Plan 43's fields count as a move: saved without an appraisal (items saved before they were kept get them so).
+		// The Global Inventory build's fields count as a move: saved without an appraisal (items saved before they were kept get them so).
 		const bool bMoved = At && (It.Stack != L.Stack || It.Place != L.Place || It.Container != L.Container || It.WornSlot != L.WornSlot
 			|| It.MaxStack != L.MaxStack || It.ValidSlots != L.ValidSlots || It.Coverage != L.Coverage || It.Effects != L.Effects || It.ItemType != L.ItemType
 			|| It.Structure != L.Structure || It.MaxStructure != L.MaxStructure || It.Workmanship != L.Workmanship);

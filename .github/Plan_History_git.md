@@ -851,7 +851,7 @@ The Linux profile code in `ACELoginSettings.cpp` and `ACELoginLobby.cpp`, and th
 | | |
 |---|---|
 | Merged | 2026-12-12, client v179, in the commit that added this section |
-| Setting | The `New Interface` entry in Manage Plugins (off by default). `Interface Scale` on the new Config page (80 to 120 %) |
+| Setting | The `New Interface` entry in Manage Plugins (off by default). `Interface Scale` on the Settings, Game Play page (80 to 120 %) |
 | Needs | Nothing else. Turning it off brings back the retail windows and the plugins it turned off |
 
 ### What it does
@@ -861,17 +861,17 @@ A new look and new windows for the whole game screen, drawn by the fork's own co
 ### Main parts
 
 - Main menu window: one window with a row of sections and a row of pages: Backpack; Community (Allegiance, Fellowship, Friends, Squelch); Spells (Spellbook, Components); Character (Attributes, Skills, Titles, Information, Cantrips, Luminance); Quests (Contracts, Journal, Books); World (Map, Atlas, House); Settings (Game Play, Character, Chat, Config, Keybinds). Each section has a key; Shift and click opens a section in a second window. Windows can be moved, resized, pinned (only the page shows) and snapped to each other.
-- Backpack and pack windows: the Backpack page with the character model, the equipment slots and the packs; each pack can also be shown in a window of its own. Inventory sort, pack names, item counts and a split window for stacks.
+- Backpack and the main pack's window: the Backpack page with the character model, the equipment slots and the packs; the main pack's window shows the main pack, or a side pack picked in its row of packs in the main pack's place (side packs have no windows of their own). Inventory sort, pack names, item counts and a split window for stacks.
 - Shortcut Menu and Auxiliary Menu: the Shortcut Menu is a bar of 12 slots in 1 to 4 rows and 8 pages, for items, spells, attacks, target self and macros, kept per server and character. The Auxiliary Menu shows the server's shortcuts 1 to 16. A macro window edits macros with the Action Deck's command syntax and assigns functions to slots: Auto Buff (casts the character's own buffs by itself, with a list of added spells and items), Health, Stamina and Mana Recovery, Summon (a list of summoning essences with Autocast and Autofill Spirit), Auto Combine of partial stacks, ammunition for missile weapons, and Find Target, which watches for named objects as Third Eye does.
 - Chat: a main chat window and chat windows 1 to 4, with a right-click list, a copy menu, Minimize and an option to hide the inputs. They show the client's stored chat lines and send through the client's own chat.
 - On-screen pieces: the vitals in four forms, the target bar in the retail toolbar's layout, the combat bar and jump meter, health bars above monsters the character attacked (option, off by default), the plugin bar in the new look (it lists the client's plugins and calls the client's plugin actions), and the key command Hide UI for screenshots.
 - Map, Atlas and Compass: the Map page shows the world map with Waypoint's marks, routes and destinations, zoomed with the wheel and panned by dragging; the Atlas page lists the bundled places (a copy of the GoArrow place list, with its license) and places the player imports. The Compass replaces the retail radar: a round map in a gold ring that follows the character, with the live objects, the coordinates, an arrow and the distance to the destination. Impassable terrain in red and contour lines are options for the Compass and the Map.
-- Wiki window: an optional window that shows a self-hosted wiki in the engine's browser (option on the Config page, off by default; only private network addresses are taken).
+- Wiki window: an optional window that shows a self-hosted wiki in the engine's browser (option on the Game Play page, off by default; only private network addresses are taken).
 - Autopack: rules that put items into chosen packs (up to 256 rules of up to 8 conditions each), with a window to edit them and an import of `.utl` rule files.
 - Item database and Global Inventory: every character's items are saved with their appraised details and kept current; the Global Inventory window searches and filters them across characters. A Virindi item database can be imported.
 - Housing windows: the House window for the covenant crystal (Buy and Maintenance) in the vendor window's look; every press is the client's own housing step.
 - Server windows in the new look: vendor, trade, loot, salvage, confirmations and questions, the barber and chess.
-- Interface Scale: any whole percent from 80 to 120. With no saved value, the first start picks 80, 100 or 120 % from the monitor's height. The art is made at 80, 100 and 120 % and resampled between them. Character, Config and Keybinds keep their place after a settings change.
+- Interface Scale: any whole percent from 80 to 120. With no saved value, the first start picks 80, 100 or 120 % from the monitor's height. The art is made at 80, 100 and 120 % and resampled between them. Game Play, Character, Config and Keybinds keep their place after a settings change.
 - Keybinds page: the new key set (version 8) with its own key files; retail key files are loaded in the retail keyboard window with the interface off.
 
 ### Auto Buff and Summon
@@ -886,7 +886,7 @@ In the same change, the item list's box holds its three rows whole at every inte
 
 ### Range shading
 
-Added 2026-12-13. With a monster selected in a combat mode, an attack slot of the Shortcut Menu (spell, wand spell, melee, missile) that cannot reach it in that mode turns the red of a pressed macro's slot. The option `Shortcut Range Indicator` on the Config page turns it off (on by default). The rules are the server's, in `PersonalUIRange.*`:
+Added 2026-12-13. With a monster selected in a combat mode, an attack slot of the Shortcut Menu (spell, wand spell, melee, missile) that cannot reach it in that mode turns the red of a pressed macro's slot. The option `Shortcut Range Indicator` on the Game Play page turns it off (on by default). The rules are the server's, in `PersonalUIRange.*`:
 
 - Spells and wand spells: the distance without height, center to center, against the spell's base range plus the trained skill times the spell's range per point, capped at 75 m. A wand spell uses the wand's spellcraft, or the buffed skill without one. Fellowship spells are never shaded.
 - Missiles: the distance with height against the launcher's range, and the server's arrow arc from the shooter's height to the slot's attack height on the target. With fast missiles on, a slot may turn red early, never late.
@@ -898,7 +898,7 @@ The held wand or launcher is appraised once, quietly, when its details are not k
 
 Added 2026-12-14.
 
-- `Scrolling Combat Text` (Settings, Config, off by default): damage numbers, `EVADE` and `RESIST` rise above a monster and fade; damage taken shows above the character in red; a critical hit is larger, orange to red. The numbers are gold with an even shade from top to foot, drawn in code, at one size whatever the `Interface Scale`.
+- `Scrolling Combat Text` (Settings, Game Play, off by default): damage numbers, `EVADE` and `RESIST` rise above a monster and fade; damage taken shows above the character in red; a critical hit is larger, orange to red. The numbers are gold with an even shade from top to foot, drawn in code, at one size whatever the `Interface Scale`.
 - The health bars above monsters and the selection brackets are also drawn at one size whatever the `Interface Scale`.
 - Placement: on a server that sends the health change of each monster with its id (the client asks for it only while the option is on), every monster hit gets its own number, ring spells and damage over time included. On other servers only the selected monster gets numbers: melee and missile hits, and spells when it is the only monster of its name nearby or the spell has one target. Damage over time shows where the server sends its lines.
 - A monster killed by its first hit shows its number where it stood.
@@ -931,7 +931,7 @@ Tests: `PersonalUINearbyTests.cpp`, `PersonalUIFindTargetTests.cpp`.
 
 Added 2026-12-15.
 
-- `Hover Descriptions` (Settings, Config, on by default) replaces the small tooltip on items and spells of the new interface with one card: what the item is for, protections, ratings, properties, tags, spells with the mana bar, needs (green when met, red when not), enchantments, value and burden.
+- `Hover Descriptions` (Settings, Game Play, on by default) replaces the small tooltip on items and spells of the new interface with one card: what the item is for, protections, ratings, properties, tags, spells with the mana bar, needs (green when met, red when not), enchantments, value and burden.
 - The card is 351 px wide at 100 %, with the thin brown border and rows at the size of regular text. A value raised by an enchantment is green. Ratings sit in cells a quarter of the row wide (`Dmg`, `Dmg Res`, `Crit Dmg`, `CDR`). Ratings and properties a server puts only in an item's text are shown in their sections.
 - Holding Shift keeps the card: a spell row opens that spell's card beside it, and the `Enchantments` line opens the list with each enchantment's effect. Near the right edge of the screen it opens at the left.
 - The item database keeps nether protection, which values an enchantment raised and which spells are enchantments.
@@ -954,14 +954,26 @@ Added 2026-12-15, from the final testing of the interface.
 
 Tests: `PersonalUIAutopackTests.cpp`, `PersonalUIBackpackTests.cpp`, `PersonalUIChatFiltersTests.cpp`, `PersonalUICompassTests.cpp`, `PersonalUIGlobalInventoryWindowTests.cpp`, `PersonalUIHoverCardTests.cpp`, `PersonalUIShortcutBarsTests.cpp`, `PersonalUITextSizeTests.cpp`.
 
+### Last fixes
+
+Added 2026-12-15, from the last testing of the interface.
+
+- The name at the top left of the main pack's window is the shown pack's name: the main pack's, or the side pack's while a side pack shows. It follows a rename at once, and `Rename Pack` on it renames the shown pack.
+- The Backpack page's `Ratings` row `Critical Damage Reduction` is named `Critical Damage Resist`.
+- Settings, Game Play is split at the center: the five buttons centered in the left half, and on the right a box with the groups `User Interface Options` and `Shortcut Menu Options`, moved there from Config with all their rows and saved values. Game Play has no `Defaults`, and Config's `Defaults` no longer resets the moved options.
+- Config shows the client's two newer options: `Use AC1 Daytime Sky Colors` with the sky options, and `Lumen Indirect Lighting (Experimental)` with the graphics options where the client supports it. Config's `Defaults` sets them to the client's defaults.
+- The world hover name is hidden while the client's hidden-world view (Alt+H) is on.
+
+Tests: `PersonalUIBackpackTests.cpp`, `PersonalUIHudTests.cpp`, `PersonalUIScaleTests.cpp`, `PersonalUISettingsTests.cpp`, `PersonalUISettingsPicturesTests.cpp`.
+
 ### Files
 
-- Own code: `Private/Personal/UI/` (343 files), tests `Private/Tests/Personal/PersonalUI*Tests.cpp` (64 files), art, fonts and layout data `Data/Personal/UI`, the atlas places `Data/Personal/Atlas`.
-- T edits, marked `// personal: new-interface`: 43 lines in 18 of Thwargle's files. Most are one include and one call into own code: the plugin entry in `UACEPluginSubsystem::Discover`, the key actions in `ACEInputBindings.cpp`, the replaced windows and panel keys in `ACEUIGameplayBinder*.cpp` (14 lines in `ACEUIGameplayBinder.cpp`), mouse look, wheel zoom, the hover name and the 3D view in `ACEPlayerController.cpp` (6), the plugin bar's visibility in `ACEPluginDesktop.cpp`, the two options in `ACERuntimeOptions.h`, and the engine's web browser module in `ACEClient.Build.cs` (for the wiki window).
+- Own code: `Private/Personal/UI/` (366 files), tests `Private/Tests/Personal/PersonalUI*Tests.cpp` (69 files), art, fonts and layout data `Data/Personal/UI`, the atlas places `Data/Personal/Atlas`.
+- T edits, marked `// personal: new-interface`: 44 lines in 18 of Thwargle's files. Most are one include and one call into own code: the plugin entry in `UACEPluginSubsystem::Discover`, the key actions in `ACEInputBindings.cpp`, the replaced windows and panel keys in `ACEUIGameplayBinder*.cpp` (15 lines in `ACEUIGameplayBinder.cpp`), mouse look, wheel zoom, the hover name and the 3D view in `ACEPlayerController.cpp` (6), the plugin bar's visibility in `ACEPluginDesktop.cpp`, the two options in `ACERuntimeOptions.h`, and the engine's web browser module in `ACEClient.Build.cs` (for the wiki window).
 
 ### Tests
 
-`ACE.Personal` (553 tests with `-nullrhi`), and `ACE.Personal.UI` (515 tests with `-RenderOffscreen`) at 80, 90, 100, 110 and 120 %. The picture tests compare the windows with reference pictures that are not in the repository; without them they skip. Thwargle's groups as before: `ACE.Plugins` 95 of 100 (the five failures are his known ones), the weather and sky tests with his known `ACE.RetailParity.Weather` failure, and the launcher and login tests.
+`ACE.Personal` (609 tests with `-nullrhi`), and `ACE.Personal.UI` (570 tests with `-RenderOffscreen`) at 80, 90, 100, 110 and 120 %. The picture tests compare the windows with reference pictures that are not in the repository; without them they skip. Thwargle's groups as before: `ACE.Plugins` 114 of 119 (the five failures are his known ones), the weather and sky tests with his known `ACE.RetailParity.Weather` failure, and the launcher and login tests.
 
 ### Checked
 

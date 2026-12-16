@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 
 /**
- * New interface, stage E5 run 1 (prompt 2): the Settings section's Config page, its rows and its draft.
+ * New interface, stage E5 run 1: the Settings section's Config page: its rows, and reading and setting what is in effect.
  * - The rows are every row of the client's Config page (UACEVideoSettingsWidget) but its Interface group, in the client's order
  *   inside each group, in the README's two columns (left: Sound, Camera, Rendering Quality, Input; right: Graphics, User Interface,
  *   Screenshots), labels in title case.
@@ -14,7 +14,8 @@
  *   written by PersonalUISettingsSave, a second after the last change. A slider's drag sets its option at every step (only the cheap
  *   console variables of brightness, contrast and the light limit, without ACERuntimeOptions::Apply) and in full when it is let go;
  *   the sliders whose change builds the far terrain again (IsSlow) set their option only when let go.
- * - Defaults sets the widget's DefaultsVideo values at once, with Use Mouse Turning on.
+ * - Defaults sets the widget's DefaultsVideo values at once, with Use Mouse Turning on. The rows of User Interface Options are on the
+ *   Game Play page (OnGamePlay) and Defaults leaves them, and Shortcut Menu Options, as they are.
  */
 namespace PersonalUISettingsConfig
 {
@@ -35,7 +36,7 @@ namespace PersonalUISettingsConfig
 	struct FRow
 	{
 		EKind Kind = EKind::Heading;
-		/** The draft's key (a presentation option's key, or the widget's control name). */
+		/** The option's key (a presentation option's key, or the widget's control name). */
 		FString Key;
 		FString Label;
 		/** 0 left, 1 right. */
@@ -51,6 +52,8 @@ namespace PersonalUISettingsConfig
 
 	const TArray<FRow>& Rows();
 	const FRow* FindRow(const FString& Key);
+	/** The rows of the group User Interface Options (its heading too): built on the Game Play page, not on Config. */
+	bool OnGamePlay(const FRow& Row);
 
 	/** What is in effect now, read from where each option is stored (numbers: sliders, check boxes 0/1, a select's index; texts:
 	 *  Resolution, Frame Limit, the screenshot folder; the Legions path is the page's own field). */
@@ -62,14 +65,17 @@ namespace PersonalUISettingsConfig
 	/** UI fixes: the sliders whose change builds or loads anything again (Far Terrain Radius, Far Terrain Objects Radius, Max Fog
 	 *  Distance): set when let go, not during the drag. */
 	bool IsSlow(const FRow& Row);
-	/** A select's choices now (Resolution: the display's sizes for the draft's Display, plus the draft's own). */
+	/** A select's choices now (Resolution: the display's sizes for the Display in effect, plus the size in effect). */
 	TArray<FString> OptionsOf(const FRow& Row);
 	int32 SelectedIndex(const FRow& Row);
 	void Select(const FRow& Row, int32 Index);
 	/** A slider's value as the page shows it (100%, 1.00, 1.5, 90 degrees, 43 landblocks, 8). */
 	FString ValueText(const FRow& Row, float V);
-	/** Use Imported AC2 Sky needs the imported sky; the five AC2 artwork rows need their artwork in the import (IsArtworkAvailable). */
+	/** Use Imported AC2 Sky needs the imported sky; the five AC2 artwork rows need their artwork in the import (IsArtworkAvailable);
+	 *  Use AC1 Daytime Sky Colors needs the imported sky on. */
 	bool IsEnabled(const FRow& Row);
+	/** Lumen Indirect Lighting (Experimental) shows only where ACERuntimeOptions::SupportsDesktopLumenGI() (his page's rule). */
+	bool IsShown(const FRow& Row);
 
 	/**
 	 * Interface v179 fixes (gvbz, 2026-12-10): the five AC2 artwork options of his Config page (LegionsGround, LegionsGrass,
@@ -119,6 +125,8 @@ namespace PersonalUISettingsConfig
 		TFunction<bool(bool& Environment, bool& Cards, bool& DerethTrees, bool& GroundDetail, bool& Boulders)> LegionsCache;
 		/** Import's work (ACELegionsSky::Import), run where Import runs it. Unset: his. */
 		TFunction<bool(const FString& Input, FString& Error)> Import;
+		/** ACERuntimeOptions::SupportsDesktopLumenGI in a test env (unset: false). */
+		TFunction<bool()> SupportsLumen;
 	};
 	void SetEnvForTests(const FEnv* Env);
 	void ResetForTests();

@@ -49,7 +49,7 @@ namespace PersonalUISpells
 	/** Turns a school or a level of retail's spellbook filters on or off (sent to the server as retail does). */
 	void SetSchool(int32 School, bool bOn, const TCHAR* Source);
 	void SetLevel(int32 Level, bool bOn, const TCHAR* Source);
-	/** Long check fixes (plan 46): a Self, Other, Harmful or Beneficial box (PersonalUISpellsModel::EKind), kept per character. */
+	/** Long check fixes: a Self, Other, Harmful or Beneficial box (PersonalUISpellsModel::EKind), kept per character. */
 	void SetKind(uint8 Kind, bool bOn, const TCHAR* Source);
 	/**
 	 * A double click: the spell on the Action Deck's first empty slot; the slot, or INDEX_NONE (a full deck: a chat line). Stage E2

@@ -25,7 +25,7 @@ namespace
 	int32 CachedSavedStep = 0;
 	uint64 CachedFrame = 0;
 	int32 OptionReads = 0;
-	/** Plan 48: the screen height Update last saw (0: not known), for Defaults. */
+	/** The screen height Update last saw (0: not known), for Defaults. */
 	int32 LastScreenHeight = 0;
 
 	void ForgetSavedStep()

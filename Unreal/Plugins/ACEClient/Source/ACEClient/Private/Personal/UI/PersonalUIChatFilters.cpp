@@ -1,4 +1,4 @@
-// New interface, plan 54: chat filters on Settings, Chat (PersonalUIChatFilters.h).
+// New interface: chat filters on Settings, Chat (PersonalUIChatFilters.h).
 #include "Personal/UI/PersonalUIChatFilters.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Personal/UI/PersonalNewInterface.h"
@@ -192,7 +192,7 @@ namespace PersonalUIChatFiltersData
 		UE_LOG(LogTemp, Display, TEXT("PersonalUI: Chat filters %s"), *Line);
 	}
 
-	/** Plan 57: the headings You Cast (3) and Others Cast (4): their filters decide a line before All Casts. */
+	/** The headings You Cast (3) and Others Cast (4): their filters decide a line before All Casts. */
 	bool IsCastGroup(int32 Heading)
 	{
 		return Heading == 3 || Heading == 4;
@@ -340,7 +340,7 @@ uint8 HiddenWindows(const UACEPluginSubsystem* Plugins, const FString& Text, con
 		}
 		return false;
 	};
-	// Plan 57 (gvbz, 2026-12-15): All Casts decides only the cast lines no filter of You Cast or Others Cast matches; a line one of
+	// (gvbz, 2026-12-15) All Casts decides only the cast lines no filter of You Cast or Others Cast matches; a line one of
 	// those matches is decided by it alone (before, any unticked filter that matched hid the line: You Cast ticked did not show the
 	// character's own casts while All Casts was unticked). It is looked at last, and only when it could hide more.
 	const int32 AllCasts = FindFilter(TEXT("all_casts"));

@@ -512,7 +512,7 @@ public:
 	/** Marked line at the top of RefreshVendorOverlays: retail's vendor icons and texts stay hidden while the new window shows. */
 	static bool HideVendorOverlays(UACEUIGameplayBinder* Binder);
 
-	// Housing windows (plan 45, 2026-12-09): the covenant crystal's panel, through the binder's friend line (defined in
+	// Housing windows (2026-12-09): the covenant crystal's panel, through the binder's friend line (defined in
 	// PersonalNewInterfaceHouse.cpp). Retail's house offer, staging and payment stay the source of truth; nothing of their rules changes.
 	/** One requirement of the tab shown: the name as retail writes it (singular for one), paid plus given (at most Required), Required. */
 	struct FRetailHouseLine
@@ -672,7 +672,7 @@ public:
 	/** The lines a chat window keeps (MaxChatLines, 120). */
 	static int32 ChatLineCap();
 	/**
-	 * Plan 54: the windows (bit 0 the main window, 1 to 4 the chat windows) whose chat filters hide a line, from his HandleChatMessage,
+	 * The windows (bit 0 the main window, 1 to 4 the chat windows) whose chat filters hide a line, from his HandleChatMessage,
 	 * once per line; 0 with the new interface off or every filter box ticked (PersonalUIChatFilters.cpp).
 	 */
 	static uint8 ChatFilterHidden(const class UACEPluginSubsystem* Plugins, const FString& Text, const FString& Sender, int32 ChatType);

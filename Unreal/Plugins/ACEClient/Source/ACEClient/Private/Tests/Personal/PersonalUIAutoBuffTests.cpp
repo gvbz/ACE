@@ -11,7 +11,7 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Plan 51 (gvbz, 2026-12-13): Auto Buff's planner (PersonalUIAutoBuffPlan.h) against the game's spell table and against made-up
+ * (gvbz, 2026-12-13) Auto Buff's planner (PersonalUIAutoBuffPlan.h) against the game's spell table and against made-up
  * characters. The slot, the run, the added list, Summon and the pictures are in PersonalUIShortcutBarsTests.cpp.
  */
 namespace PersonalUIAutoBuffTests
@@ -104,7 +104,7 @@ namespace PersonalUIAutoBuffTests
 	}
 }
 
-// The planner against made-up characters (plan 51): which families, the level by the buffed skill less 30, the lower level, an untrained
+// The planner against made-up characters: which families, the level by the buffed skill less 30, the lower level, an untrained
 // school left out, the order of the five groups (the added list is the run's, AutoBuffRun), the auras by the item held, the level asked
 // again after the magic group raised the skill, a heal of a mastery's category and a fellowship spell never taken.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIAutoBuffPlannerTest, "ACE.Personal.UI.AutoBuff.Planner",
@@ -172,7 +172,7 @@ bool FPersonalUIAutoBuffPlannerTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Due and not due (plan 51; the built rule): none on, less than the limit left, a buff of the category at a higher power on, one at a
+// Due and not due (the built rule): none on, less than the limit left, a buff of the category at a higher power on, one at a
 // lower power, an item's buff with no end; 20 minutes with Buff While Idle; a bane by its own record.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIAutoBuffDueTest, "ACE.Personal.UI.AutoBuff.Due",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)

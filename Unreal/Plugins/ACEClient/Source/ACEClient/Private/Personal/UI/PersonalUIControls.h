@@ -44,7 +44,7 @@ namespace PersonalUIText
 	};
 	FInk DrawnInk(const FString& Text, const FSlateFontInfo& Font, int32 Step);
 	/**
-	 * Plan 48 fixes: the same, from the first column of the first glyph that shows to the last one of the last (DrawnInk's box has the
+	 * Interface Scale fixes: the same, from the first column of the first glyph that shows to the last one of the last (DrawnInk's box has the
 	 * glyphs' faint border columns too, one or two on either side by the letter and the step). Read from the font's own pixels, once per
 	 * glyph and size; DrawnInk where they cannot be read.
 	 */
@@ -71,7 +71,7 @@ namespace PersonalUIControls
 	/** Every press (as HandlePressAt) also goes to OnPress while Owner lives: pop-ups that a press outside closes. */
 	void AddPressListener(const TWeakPtr<SWidget>& Owner, TFunction<void(FVector2D)> OnPress);
 	/**
-	 * Plan 56 (holding Shift): every key press and release also goes to OnKey, from the same input processor as the presses (bDown:
+	 * Every key press and release also goes to OnKey, from the same input processor as the presses (bDown:
 	 * pressed). One listener a name; a second with that name replaces the first. The key goes on as usual.
 	 */
 	void SetKeyListener(FName Name, TFunction<void(const FKey& Key, bool bDown)> OnKey);
@@ -204,7 +204,7 @@ public:
 		 * body's 20 css px each), the control centered on the lines. 0: one line.
 		 */
 		SLATE_ARGUMENT(int32, WrapWidthCss)
-		/** Long check fixes (plan 46): the label's ink while enabled (unset: ink; Global Inventory's Doubles and Worn: orange). */
+		/** Long check fixes: the label's ink while enabled (unset: ink; Global Inventory's Doubles and Worn: orange). */
 		SLATE_ARGUMENT(TOptional<FLinearColor>, LabelInk)
 		/** The value. Unbound: the control keeps it. */
 		SLATE_ATTRIBUTE(bool, bChecked)
@@ -490,7 +490,7 @@ public:
 		SLATE_ARGUMENT(bool, bAreaScroll)
 		/** Audit fixes 2 (2026-11-30): that scrollbar is the chain one (the examine window's inscription box). */
 		SLATE_ARGUMENT(bool, bAreaScrollChain)
-		/** Long check fixes (plan 46; the examine window's inscription): no input frame drawn (its 2 css px stay as space), and the
+		/** Long check fixes (the examine window's inscription): no input frame drawn (its 2 css px stay as space), and the
 		 * area's scrollbar always drawn, its handle filling the track while nothing scrolls. */
 		SLATE_ARGUMENT(bool, bAreaBare)
 		SLATE_ARGUMENT(bool, bAreaBarAlways)
@@ -541,7 +541,7 @@ private:
 	void HandleChanged(const FText& Text);
 
 	EPersonalUIInputKind Kind = EPersonalUIInputKind::Single;
-	/** Plan 46: no frame drawn. */
+	/** No frame drawn. */
 	bool bBare = false;
 	float FieldHeightCss = 0.f;
 	TAttribute<int32> MaxLength;
@@ -581,7 +581,7 @@ public:
 		SLATE_ARGUMENT(int32, WidthCss)
 		SLATE_ARGUMENT(TOptional<EPersonalUIPressLook>, ForceLook)
 		/**
-		 * Plan 48 (Interface Scale): the slider takes the keyboard focus when pressed, and while it has it the arrow keys move it one
+		 * The slider takes the keyboard focus when pressed, and while it has it the arrow keys move it one
 		 * step (Left and Down less, Right and Up more), each move changed and committed at once. Off by default.
 		 */
 		SLATE_ARGUMENT(bool, Keys)
@@ -610,7 +610,7 @@ public:
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
-	/** Plan 48: one key's move (-1 less, +1 more): the value one step on, changed and committed. False when it is at its end. */
+	/** One key's move (-1 less, +1 more): the value one step on, changed and committed. False when it is at its end. */
 	bool StepBy(int32 Direction);
 
 private:

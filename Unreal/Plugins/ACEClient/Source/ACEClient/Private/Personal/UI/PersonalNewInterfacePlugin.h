@@ -5,7 +5,7 @@
 class UACEPluginSubsystem;
 
 /**
- * New interface, the plugin entry (2026-11-29; way A of the analysis report 2026-11-28_UI_PluginRegistration): New Interface is an entry
+ * New interface, the plugin entry (2026-11-29): New Interface is an entry
  * of the plugin registry, made in own code. UACEPluginSubsystem::Discover adds it before its enabled-limit pass (two marked lines: the
  * include and the call), so it exists after every Refresh, Install and Remove and counts toward the limit.
  * - id newinterface, api 1, no permissions, presentation {"controls":"none","settings":false,"status":false}: the row shows Enabled and

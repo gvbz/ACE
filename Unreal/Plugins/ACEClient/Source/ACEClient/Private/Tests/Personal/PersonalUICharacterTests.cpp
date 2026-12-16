@@ -1678,7 +1678,7 @@ bool FPersonalUICharacterPicturesTest::RunTest(const FString& Parameters)
 			auto Of = [&](const TSharedPtr<SWidget>& W) { return Local(RectOf(W)); };
 			if (PersonalUIWholePicture::At(Step))
 			{
-				// Plan 48 fixes: no palette rectangles at this step: the whole picture against its reference.
+				// Interface Scale fixes: no palette rectangles at this step: the whole picture against its reference.
 				PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Shot.Name, Client, Base);
 				continue;
 			}

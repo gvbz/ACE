@@ -1,4 +1,4 @@
-// Plan 47 (2026-12-10): what the terrain tests share: the world's terrain data from the far terrain bake, and a place by coordinates.
+// What the terrain tests share: the world's terrain data from the far terrain bake, and a place by coordinates.
 #pragma once
 
 #include "CoreMinimal.h"

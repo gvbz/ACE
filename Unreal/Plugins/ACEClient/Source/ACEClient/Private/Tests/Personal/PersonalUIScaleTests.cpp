@@ -1,4 +1,4 @@
-// New interface, plan 48 (2026-12-11): Interface Scale from 80 to 120% in steps of 1%, the made steps, the resample and the frames.
+// New interface (2026-12-11): Interface Scale from 80 to 120% in steps of 1%, the made steps, the resample and the frames.
 #include "Misc/AutomationTest.h"
 #include "Tests/Personal/PersonalUITestSteps.h"
 #include "HAL/FileManager.h"
@@ -92,7 +92,7 @@ namespace PersonalUIScaleTests
 		FString Id;
 		const EPersonalUISettingsPage Which;
 
-		FConfigScene(FAutomationTestBase& InTest, const FString& Name, EPersonalUISettingsPage InPage = EPersonalUISettingsPage::Config)
+		FConfigScene(FAutomationTestBase& InTest, const FString& Name, EPersonalUISettingsPage InPage = EPersonalUISettingsPage::GamePlay)
 			: Test(InTest)
 			, Which(InPage)
 			, PreviousIni(GGameUserSettingsIni)
@@ -275,7 +275,7 @@ bool FPersonalUIScaleRulesTest::RunTest(const FString& Parameters)
 				++Wrong;
 				continue;
 			}
-			// Its own box at the layout's size, round(px * step / 100), and the step's pad around it (plan 48 fixes: the layout's size wins).
+			// Its own box at the layout's size, round(px * step / 100), and the step's pad around it (Interface Scale fixes: the layout's size wins).
 			const int32 Pad100 = FMath::RoundToInt(Piece->PadCss), Pad = FMath::RoundToInt(Piece->PadCss * Step / 100.f);
 			const FIntPoint Want(int32(FMath::RoundHalfToEven(double(Info->Size.X - 2 * Pad100) * Step / 100.0)) + 2 * Pad,
 				int32(FMath::RoundHalfToEven(double(Info->Size.Y - 2 * Pad100) * Step / 100.0)) + 2 * Pad);
@@ -470,7 +470,7 @@ bool FPersonalUIScaleFrameFilesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Plan 48 fixes: the arrow keys on Config's Interface Scale slider, through Slate's own key routing in a real window: every press applies,
+// Interface Scale fixes: the arrow keys on Config's Interface Scale slider, through Slate's own key routing in a real window: every press applies,
 // also though each change of the scale builds the window and its page again; a press somewhere else ends it.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIScaleSliderKeysTest, "ACE.Personal.UI.Scale.SliderKeys",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -487,7 +487,7 @@ bool FPersonalUIScaleSliderKeysTest::RunTest(const FString& Parameters)
 	auto Slider = [&Scene] { return Scene.Slider(); };
 	auto Key = [&Scene](FKey K) { Scene.Key(K); };
 	auto Click = [&Scene](const TSharedRef<SPersonalUISlider>& S, int32 AtPx) { Scene.Click(S, AtPx); };
-	if (!TestTrue(TEXT("the Interface Scale slider on Config"), Slider().IsValid()))
+	if (!TestTrue(TEXT("the Interface Scale slider on Game Play"), Slider().IsValid()))
 	{
 		return true;
 	}
@@ -541,8 +541,8 @@ bool FPersonalUIScaleSliderKeysTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Config scroll (gvbz, 2026-12-11): Config shows the same part after a change of any setting. The scale builds the window and the page
-// again: the row in view stays at its place (in css px), the control used last stays in view.
+// Settings scroll (gvbz, 2026-12-11): Game Play and Config show the same part after a change of any setting. The scale builds the window
+// and the page again: the row in view stays at its place (in css px), the control used last stays in view.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIScaleConfigScrollTest, "ACE.Personal.UI.Scale.ConfigScroll",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIScaleConfigScrollTest::RunTest(const FString& Parameters)
@@ -565,6 +565,7 @@ bool FPersonalUIScaleConfigScrollTest::RunTest(const FString& Parameters)
 		PersonalUISettingsConfig::SetEnvForTests(nullptr);
 		PersonalUISettingsConfig::ResetForTests();
 	};
+	{
 	FConfigScene Scene(*this, TEXT("PersonalUIScaleConfigScroll"));
 	Scene.bDeskLate = true;
 	Scene.Frame();
@@ -578,21 +579,23 @@ bool FPersonalUIScaleConfigScrollTest::RunTest(const FString& Parameters)
 		TestTrue(What + FString::Printf(TEXT(": the slider in view (%d to %d of %d)"), R.Min.Y, R.Max.Y, Box()->ViewPx()), R.Height() > 0 && R.Min.Y >= 0 && R.Max.Y <= Box()->ViewPx());
 		TestTrue(What + FString::Printf(TEXT(": at its place (%.1f, before %.1f css px)"), Css(R.Min.Y), TopCss), FMath::Abs(Css(R.Min.Y) - TopCss) <= Within);
 	};
-	if (!TestTrue(TEXT("Config with its scroll box"), Scene.Page() && Box() && Box()->IsNeeded() && Scene.Slider()))
+	if (!TestTrue(TEXT("Game Play with its scroll box"), Scene.Page() && Box() && Box()->IsNeeded() && Scene.Slider()))
 	{
 		return true;
 	}
-	// 1. The slider in the lower half of the view: 100 to 110, 110 to 90, every frame of it.
+	// 1. The slider in the view (on Game Play it is near the content's top, under the client's three rows of the group): 100 to 110,
+	// 110 to 90, every frame of it.
 	auto ScrollSliderTo = [&](float Share)
 	{
 		const FIntRect R = Scene.SliderInView();
 		Box()->SetOffsetPx(Box()->GetOffsetPx() + R.Min.Y - FMath::RoundToInt(Box()->ViewPx() * Share));
 		Frames(1);
 	};
-	ScrollSliderTo(.6f);
+	ScrollSliderTo(.1f);
 	const FIntRect Start = Scene.SliderInView();
 	const float StartOffset = Box()->GetOffsetPx();
-	TestTrue(FString::Printf(TEXT("the slider starts in the lower half (%d of %d)"), Start.Min.Y, Box()->ViewPx()), Start.Min.Y >= Box()->ViewPx() / 2 && Start.Max.Y <= Box()->ViewPx());
+	TestTrue(FString::Printf(TEXT("the slider starts in view, scrolled (%d of %d, offset %.0f)"), Start.Min.Y, Box()->ViewPx(), StartOffset),
+		Start.Min.Y > 0 && Start.Max.Y <= Box()->ViewPx() && StartOffset > 0.f);
 	for (const int32 Step : {110, 90, 100})
 	{
 		PersonalUIScale::Save(Step);
@@ -606,11 +609,11 @@ bool FPersonalUIScaleConfigScrollTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("back at 100%: the same scroll position"), Box()->GetOffsetPx(), StartOffset);
 
-	// 2. By keys, the slider at the bottom of the view: in view after every press, and no rounding that adds up.
-	Box()->SetOffsetPx(Box()->GetOffsetPx() + Scene.SliderInView().Max.Y - Box()->ViewPx());
+	// 2. By keys, the slider on the view's top line: in view after every press, and no rounding that adds up.
+	Box()->SetOffsetPx(Box()->GetOffsetPx() + Scene.SliderInView().Min.Y);
 	Frames(2);
 	const float KeyTop = float(Scene.SliderInView().Min.Y), KeyOffset = Box()->GetOffsetPx();
-	TestEqual(TEXT("the slider on the view's bottom line"), Scene.SliderInView().Max.Y, Box()->ViewPx());
+	TestEqual(TEXT("the slider on the view's top line"), Scene.SliderInView().Min.Y, 0);
 	Scene.Click(Scene.Slider().ToSharedRef(), Scene.Slider()->HandleLeftPx(100.f) + 8);
 	for (int32 I = 1; I <= 5; ++I)
 	{
@@ -627,28 +630,6 @@ bool FPersonalUIScaleConfigScrollTest::RunTest(const FString& Parameters)
 	}
 	Frames(6);
 	TestEqual(TEXT("five presses back: the same scroll position"), Box()->GetOffsetPx(), KeyOffset);
-
-	// 3. A window as tall as the screen: at a larger scale its view holds less, and the slider at its bottom stays in view.
-	{
-		FPersonalUIDesk& Desk = PersonalUIWindows::Desk();
-		FPersonalUIWindowSaved Tall;
-		Tall.InsideCss = FVector2D(PersonalUIMenu::InsideWidthCss, 2000.0);
-		Tall.bHasSize = true;
-		// Config's height is kept under the page's own id.
-		Desk.SetSaved(PersonalUIMenu::ConfigPageId, &Tall);
-		Frames(3);
-		const float TallView = Css(Box()->ViewPx());
-		Box()->SetOffsetPx(Box()->GetOffsetPx() + Scene.SliderInView().Max.Y - Box()->ViewPx());
-		Frames(1);
-		Scene.Click(Scene.Slider().ToSharedRef(), Scene.Slider()->HandleLeftPx(110.f) + 8);
-		Frames(8);
-		TestTrue(FString::Printf(TEXT("a tall window: the view holds less (%.0f, before %.0f css px)"), Css(Box()->ViewPx()), TallView), Css(Box()->ViewPx()) < TallView - 20.f);
-		const FIntRect R = Scene.SliderInView();
-		TestTrue(FString::Printf(TEXT("a tall window: the slider in view (%d to %d of %d)"), R.Min.Y, R.Max.Y, Box()->ViewPx()), R.Min.Y >= 0 && R.Max.Y <= Box()->ViewPx());
-		Desk.SetSaved(PersonalUIMenu::ConfigPageId, nullptr);
-		PersonalUIScale::Save(100);
-		Frames(8);
-	}
 
 	// 4. A check box near the bottom: the same scroll position.
 	Box()->SetOffsetPx(Box()->MaxOffsetPx());
@@ -676,6 +657,43 @@ bool FPersonalUIScaleConfigScrollTest::RunTest(const FString& Parameters)
 			Box()->GetOffsetPx() <= Box()->MaxOffsetPx() && Box()->GetOffsetPx() >= Box()->MaxOffsetPx() - 3.f);
 	}
 
+	}
+	{
+	// 3. Config in a window as tall as the screen: at a larger scale its view holds less, and the check box used last, at its bottom,
+	// stays in view.
+	FConfigScene Scene(*this, TEXT("PersonalUIScaleConfigScroll2"), EPersonalUISettingsPage::Config);
+	Scene.bDeskLate = true;
+	Scene.Frame();
+	auto Box = [&Scene] { return Scene.Page()->GetScrollBox(); };
+	auto Frames = [&Scene](int32 N) { for (int32 I = 0; I < N; ++I) { Scene.Frame(); } };
+	auto Css = [](int32 Px) { return Px * 100.f / PersonalUIScale::Step(); };
+	const FString Used = TEXT("check Use Mouse Turning");
+	if (!TestTrue(TEXT("Config with its scroll box and Use Mouse Turning"), Scene.Page() && Box() && Scene.Page()->GetCheck(TEXT("Use Mouse Turning"))))
+	{
+		return true;
+	}
+	{
+		FPersonalUIDesk& Desk = PersonalUIWindows::Desk();
+		FPersonalUIWindowSaved Tall;
+		Tall.InsideCss = FVector2D(PersonalUIMenu::InsideWidthCss, 2000.0);
+		Tall.bHasSize = true;
+		// Config's height is kept under the page's own id.
+		Desk.SetSaved(PersonalUIMenu::ConfigPageId, &Tall);
+		Frames(3);
+		const float TallView = Css(Box()->ViewPx());
+		Box()->SetOffsetPx(Box()->GetOffsetPx() + Scene.InView(Used, Used).Max.Y - Box()->ViewPx());
+		Frames(1);
+		// The box sends the option through the test env (nothing changes): the row is the one used last.
+		Scene.Click(Scene.Page()->GetCheck(TEXT("Use Mouse Turning")).ToSharedRef(), 8);
+		PersonalUIScale::Save(110);
+		Frames(8);
+		TestTrue(FString::Printf(TEXT("a tall window: the view holds less (%.0f, before %.0f css px)"), Css(Box()->ViewPx()), TallView), Css(Box()->ViewPx()) < TallView - 20.f);
+		const FIntRect R = Scene.InView(Used, Used);
+		TestTrue(FString::Printf(TEXT("a tall window: the row used last in view (%d to %d of %d)"), R.Min.Y, R.Max.Y, Box()->ViewPx()), R.Min.Y >= 0 && R.Max.Y <= Box()->ViewPx());
+		Desk.SetSaved(PersonalUIMenu::ConfigPageId, nullptr);
+		PersonalUIScale::Save(100);
+		Frames(8);
+	}
 	// 6. An AC2 artwork row: the import's status line comes above it, and the row stays where it was clicked.
 	const PersonalUISettingsConfig::FRow* Artwork = PersonalUISettingsConfig::FindRow(TEXT("LegionsTrees"));
 	if (TestTrue(TEXT("the AC2 trees row"), Artwork && Scene.Page()->GetCheck(Artwork->Label)))
@@ -690,6 +708,7 @@ bool FPersonalUIScaleConfigScrollTest::RunTest(const FString& Parameters)
 		Frames(8);
 		TestTrue(TEXT("the status line changed and the page was built again"), Scene.Page()->GetConfigStatusText() != Status && Scene.Page()->GetBuildCount() > Built);
 		TestEqual(TEXT("the AC2 row stays at its place"), Scene.InView(Name, Name).Min.Y, Before.Min.Y);
+	}
 	}
 	return true;
 }
@@ -903,7 +922,7 @@ bool FPersonalUIScaleSettingsScrollTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Plan 48 fixes: the Shortcut Menu's own sizes round a half up at its effective percent, as before plan 48; the Auxiliary Menu and every
+// Interface Scale fixes: the Shortcut Menu's own sizes round a half up at its effective percent, as before the Interface Scale build; the Auxiliary Menu and every
 // other size round a half to even.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIScaleShortcutRoundingTest, "ACE.Personal.UI.Scale.ShortcutRounding",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -919,7 +938,7 @@ bool FPersonalUIScaleShortcutRoundingTest::RunTest(const FString& Parameters)
 			Wrong += PersonalUISizes::CssPxHalfUp(Css, Percent) != FMath::RoundToInt(Css * Percent / 100.f) ? 1 : 0;
 		}
 	}
-	TestEqual(TEXT("the Shortcut Menu's rounding is the one from before plan 48"), Wrong, 0);
+	TestEqual(TEXT("the Shortcut Menu's rounding is the one from before the Interface Scale build"), Wrong, 0);
 	TestEqual(TEXT("3 css px at 150%: 5 for the menu"), PersonalUISizes::CssPxHalfUp(3.f, 150), 5);
 	TestEqual(TEXT("11 css px at 150%: 17 for the menu"), PersonalUISizes::CssPxHalfUp(11.f, 150), 17);
 	TestEqual(TEXT("11 css px at 150%: 16 for the interface"), PersonalUISizes::CssPx(11.f, 150), 16);

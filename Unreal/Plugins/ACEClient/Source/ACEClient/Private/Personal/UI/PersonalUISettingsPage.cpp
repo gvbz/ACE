@@ -51,7 +51,7 @@ namespace PersonalUISettingsPageData
 		return S;
 	}
 
-	/** Plan 54: a text cut with an ellipsis to fit a width in pixels as it is drawn at the step (whole when it fits). */
+	/** A text cut with an ellipsis to fit a width in pixels as it is drawn at the step (whole when it fits). */
 	FString FitText(const FString& Text, const FSlateFontInfo& Font, int32 WidthPx, int32 Step)
 	{
 		if (Text.IsEmpty() || PersonalUIText::DrawnWidthPx(Text, Font, Step) <= WidthPx)
@@ -90,7 +90,7 @@ namespace PersonalUISettingsPageData
 SPersonalUISettingsPage::~SPersonalUISettingsPage()
 {
 	// Settings fixes: an opacity being dragged when the page goes (a section or page change, the window closed) is saved.
-	if (Page == EPersonalUISettingsPage::Config)
+	if (Page == EPersonalUISettingsPage::GamePlay)
 	{
 		PersonalUIInterfaceLook::SavePending();
 	}
@@ -207,7 +207,8 @@ FString SPersonalUISettingsPage::LastUsedRow() const
 FPersonalUISettingsPlace SPersonalUISettingsPage::TakePlace() const
 {
 	FPersonalUISettingsPlace Place;
-	const bool bKeeps = Page == EPersonalUISettingsPage::Config || Page == EPersonalUISettingsPage::Character || Page == EPersonalUISettingsPage::Keybinds;
+	const bool bKeeps = Page == EPersonalUISettingsPage::GamePlay || Page == EPersonalUISettingsPage::Config || Page == EPersonalUISettingsPage::Character
+		|| Page == EPersonalUISettingsPage::Keybinds;
 	if (!bKeeps || !ScrollBox)
 	{
 		return Place;
@@ -352,7 +353,7 @@ void SPersonalUISettingsPage::AddFooter(float RightCss)
 namespace PersonalUISettingsPageData
 {
 	/**
-	 * Plan 48: the slider that had the keyboard focus when it committed a value (Interface Scale), for the page that is built in its
+	 * The slider that had the keyboard focus when it committed a value (Interface Scale), for the page that is built in its
 	 * place when the scale changes. Good for a few frames: a commit that changes nothing builds nothing.
 	 */
 	struct FFocusedSlider
@@ -527,7 +528,7 @@ void SPersonalUISettingsPage::Build()
 	default: break;
 	}
 	ChildSlot[Canvas.ToSharedRef()];
-	if (Page == EPersonalUISettingsPage::Config)
+	if (Page == EPersonalUISettingsPage::Config || Page == EPersonalUISettingsPage::GamePlay)
 	{
 		// Built with what is in effect now: set again only after a change.
 		DraftControlsRevision = PersonalUISettingsConfig::Revision();
@@ -556,8 +557,14 @@ void SPersonalUISettingsPage::UpdateDraftControls()
 			Each.Slider->SetValue(V);
 		}
 	}
-	for (const FDraftCheck& Each : DraftChecks)
+	for (FDraftCheck& Each : DraftChecks)
 	{
+		// A row whose availability follows another option (Use AC1 Daytime Sky Colors) is set available or not in place.
+		if (Each.Enabled && Each.Check && Each.Enabled() != Each.bEnabled)
+		{
+			Each.bEnabled = !Each.bEnabled;
+			Each.Check->SetEnabled(Each.bEnabled);
+		}
 		if (Each.Check && Each.Check->IsChecked() != (Each.bEnabled && Each.Get()))
 		{
 			Each.Check->SetChecked(Each.bEnabled && Each.Get());
@@ -716,7 +723,7 @@ void SPersonalUISettingsPage::Tick(const FGeometry& AllottedGeometry, const doub
 		}
 		return;
 	}
-	// Plan 48: the slider built in place of the one with the keyboard focus takes it, once it is in its window.
+	// The slider built in place of the one with the keyboard focus takes it, once it is in its window.
 	if (const TSharedPtr<SPersonalUISlider> S = SliderToFocus.Pin())
 	{
 		if (FSlateApplication::Get().SetKeyboardFocus(S, EFocusCause::SetDirectly) || !PersonalUISettingsPageData::FocusedSlider.Is(WindowId, PersonalUISettingsPageData::FocusedSlider.Label))
@@ -732,7 +739,7 @@ void SPersonalUISettingsPage::Tick(const FGeometry& AllottedGeometry, const doub
 		InterfaceControlsRevision = PersonalUIInterfaceLook::OptionsRevision();
 		UpdateInterfaceControls();
 	}
-	if (Page == EPersonalUISettingsPage::Config)
+	if (Page == EPersonalUISettingsPage::Config || Page == EPersonalUISettingsPage::GamePlay)
 	{
 		const uint32 Revision = PersonalUISettingsConfig::Revision();
 		const uint32 Live = PersonalUISettingsConfig::LiveRevision();
@@ -862,25 +869,43 @@ TSharedPtr<SPersonalUISelect> SPersonalUISettingsPage::GetSelect(const FString& 
 void SPersonalUISettingsPage::BuildGamePlay()
 {
 	using namespace PersonalUISettingsPageData;
-	// Left: five menu buttons 276 by 32, 42 apart, from 28,16.
+	// The body split at its center, 16 between the halves; each half 16 from its edge of the page (the page area's margins).
+	const float Half = (Area.Width() - 16.f) / 2.f;
+	// Left: the five menu buttons, 276 by 32, 42 apart, centered across the left half, at the top.
+	const float ButtonW = 276.f;
 	const TConstArrayView<const TCHAR*> Labels = PersonalUISettings::GamePlayButtons();
 	for (int32 I = 0; I < Labels.Num(); ++I)
 	{
 		const FString Label = Labels[I];
-		AddButton(Label, RectCss(28.f, 16.f + 42.f * I, 276.f, 32.f), true, FSimpleDelegate::CreateLambda([Label] { PersonalUISettings::ClickGamePlay(Label, TEXT("click")); }));
+		AddButton(Label, RectCss(Area.Left() + (Half - ButtonW) / 2.f, Area.Top() + 42.f * I, ButtonW, 32.f), true,
+			FSimpleDelegate::CreateLambda([Label] { PersonalUISettings::ClickGamePlay(Label, TEXT("click")); }));
 	}
-	// 2026-11-30 (gvbz, audit): the Interface and Shortcut Menu groups are on the Config page (BuildInterfaceGroups).
+	// Right: User Interface Options and Shortcut Menu Options in a scroll box as Config's (its thin line and the standard scrollbar), the
+	// rows, headings and spacing Config's, in one column; the box from the page area's top to its bottom.
+	const float BoxX = Area.Left() + Half + 16.f, BoxW = Area.Right() - BoxX, BoxH = Area.Height();
+	const float ContentW = BoxW - 14.f;
+	const float ColX[2] = {10.f, 10.f};
+	const float ColW[2] = {ContentW - 20.f, ContentW - 20.f};
+	float ColY[2] = {0.f, 12.f};
+	bool bFirst[2] = {true, true};
+	TSharedRef<SPersonalUIPxCanvas> Content = SNew(SPersonalUIPxCanvas);
+	BuildConfigRows(&Content.Get(), ColX, ColW, ColY, bFirst, true);
+	BuildInterfaceGroups(&Content.Get(), ColX, ColW, ColY, bFirst);
+	ContentCss = ColY[1] + 2.f;
+	Content->SetSizePx(FIntPoint(SpCss(ContentW, Step), SpCss(ContentCss, Step)));
+	SAssignNew(ScrollBox, SPersonalUIScrollBox).WidthCss(int32(BoxW)).HeightCss(int32(BoxH)).StepCss(31)[Content];
+	Place(TEXT("scroll box"), ScrollBox.ToSharedRef(), RectCss(BoxX, Area.Top(), BoxW, BoxH));
 }
 
-// --- Interface and Shortcut Menu (on Config since 2026-11-30) -----------------------------------------------------------------
+// --- Interface and Shortcut Menu (on Game Play) -------------------------------------------------------------------------------
 
 void SPersonalUISettingsPage::BuildInterfaceGroups(SPersonalUIPxCanvas* On, const float ColX[2], const float ColW[2], float ColY[2], bool bFirst[2])
 {
 	using namespace PersonalUISettingsPageData;
 	using PersonalUIInterfaceLook::EOpacity;
-	// 2026-11-30 (gvbz, audit): moved here from the Game Play page, each still taking effect at once (no Apply). Audit fixes 2: in the right
-	// column, the interface options as rows of User Interface Options (after its present rows, no heading of their own), then the category
-	// Shortcut Menu Options; a slider row 47, a select row 32, a toggle row 22, 10 between rows, 20 between groups.
+	// Each takes effect at once. In column 1: the interface options as rows of User Interface Options (after the client's rows of that
+	// group, no heading of their own), then the category Shortcut Menu Options; a slider row 47, a select row 32, a toggle row 22, 10
+	// between rows, 20 between groups.
 	auto Heading = [&](int32 C, const TCHAR* Text)
 	{
 		ColY[C] += bFirst[C] ? 0.f : 10.f;
@@ -895,7 +920,7 @@ void SPersonalUISettingsPage::BuildInterfaceGroups(SPersonalUIPxCanvas* On, cons
 		const int32 C = 1;
 		const float X = ColX[C] + 12.f, W = ColW[C] - 24.f;
 		float& Y = ColY[C];
-		// Plan 48 (2026-12-11): a slider from 80 to 120% by 1, as the opacity sliders, in the drop-down's place. The value shows while
+		// A slider from 80 to 120% by 1, as the opacity sliders, in the drop-down's place. The value shows while
 		// dragging; the scale changes when the handle is let go, or when an arrow key moves it.
 		AddSlider(TEXT("Interface Scale"), X, Y, W, float(PersonalUISizes::MinStep), float(PersonalUISizes::MaxStep), 1.f,
 			[] { return float(PersonalUIScale::SavedStep()); },
@@ -950,11 +975,11 @@ void SPersonalUISettingsPage::BuildInterfaceGroups(SPersonalUIPxCanvas* On, cons
 		AddToggle(TEXT("Health Bars Above Mobs"), X, Y, [] { return PersonalHealthBars::IsOn(); },
 			[](bool bOn) { PersonalHealthBars::SetOn(bOn); UE_LOG(LogTemp, Display, TEXT("PersonalUI: Settings Health Bars Above Mobs %d"), bOn ? 1 : 0); }, true, On);
 		Y += 22.f + 10.f;
-		// Plan 52 (gvbz, 2026-12-13): Scrolling Combat Text, directly after Health Bars Above Mobs; off at first, at once, per computer.
+		// (gvbz, 2026-12-13) Scrolling Combat Text, directly after Health Bars Above Mobs; off at first, at once, per computer.
 		AddToggle(TEXT("Scrolling Combat Text"), X, Y, [] { return PersonalCombatText::IsOn(); },
 			[](bool bOn) { PersonalCombatText::SetOn(bOn, TEXT("Settings")); }, true, On);
 		Y += 22.f + 10.f;
-		// Plan 56 (gvbz, 2026-12-14): Hover Descriptions, directly after Scrolling Combat Text; on at first, at once, per computer.
+		// (gvbz, 2026-12-14) Hover Descriptions, directly after Scrolling Combat Text; on at first, at once, per computer.
 		AddToggle(PersonalUIHoverCard::OptionLabel, X, Y, [] { return PersonalUIHoverCard::IsOn(); },
 			[](bool bOn) { PersonalUIHoverCard::SetOn(bOn, TEXT("Settings")); }, true, On);
 		Y += 22.f + 10.f;
@@ -962,7 +987,7 @@ void SPersonalUISettingsPage::BuildInterfaceGroups(SPersonalUIPxCanvas* On, cons
 		AddToggle(TEXT("Rotate Compass with Character"), X, Y, [] { return PersonalUICompass::IsRotating(); },
 			[](bool bOn) { PersonalUICompass::SetRotating(bOn, TEXT("Settings")); }, true, On);
 		Y += 22.f + 10.f;
-		// Plan 47 (gvbz, 2026-12-10): impassable terrain and contour lines on the Compass and the Map page; per computer, at once.
+		// (gvbz, 2026-12-10) impassable terrain and contour lines on the Compass and the Map page; per computer, at once.
 		for (int32 I = 0; I < PersonalUITerrain::NumOptions; ++I)
 		{
 			const PersonalUITerrain::EOption Option = PersonalUITerrain::EOption(I);
@@ -985,7 +1010,7 @@ void SPersonalUISettingsPage::BuildInterfaceGroups(SPersonalUIPxCanvas* On, cons
 			UpdateWikiField();
 		}
 		Y += 32.f + 10.f;
-		// Autopack (plan 41, gvbz 2026-12-08): the three switches of whole features, check boxes as Self Hosted Wiki Page's, on by
+		// Autopack (gvbz 2026-12-08): the three switches of whole features, check boxes as Self Hosted Wiki Page's, on by
 		// default, acting at once, kept per computer (PersonalUIFeatures).
 		for (int32 I = 0; I < PersonalUIFeatures::NumFeatures; ++I)
 		{
@@ -1042,8 +1067,8 @@ void SPersonalUISettingsPage::BuildInterfaceGroups(SPersonalUIPxCanvas* On, cons
 		AddToggle(TEXT("Cooldown Timers"), X, Y, [] { return PersonalUIShortcutBars::CooldownTimers(); },
 			[](bool bOn) { PersonalUIShortcutBars::SetCooldownTimers(bOn); }, true, On);
 		Y += 22.f + 10.f;
-		// Plan 51 (gvbz, 2026-12-13): Autofill Spirit Below is a setting of each Summon slot since; its row here is gone.
-		// Plan 50 (gvbz, 2026-12-12): the attack slots' range shade, last in the group.
+		// (gvbz, 2026-12-13) Autofill Spirit Below is a setting of each Summon slot since; its row here is gone.
+		// (gvbz, 2026-12-12) the attack slots' range shade, last in the group.
 		AddToggle(TEXT("Shortcut Range Indicator"), X, Y, [] { return PersonalUIShortcutBars::RangeIndicator(); },
 			[](bool bOn) { PersonalUIShortcutBars::SetRangeIndicator(bOn); }, true, On);
 		Y += 22.f + 10.f;
@@ -1134,7 +1159,7 @@ void SPersonalUISettingsPage::BuildChat()
 {
 	using namespace PersonalUISettingsPageData;
 	// The table box (516 wide, filling the content area's height): the head's two rows of 29 with the thin line, then the rows of 29:
-	// the 15 channels, and plan 54's chat filters, each heading a row of its own and its filters under it. The head stays in place and
+	// the 15 channels, and the chat filters build's chat filters, each heading a row of its own and its filters under it. The head stays in place and
 	// the rows under it scroll (SPersonalUIHeadTable), with the box's scrollbar; the five box columns move left by the bar's width.
 	const float TableW = 516.f, Row = 29.f;
 	// The columns follow their text (settings_rects.json at 15 px text, 2026-11-29): Channel 219, Main 92.73, each window 51.05.
@@ -1196,7 +1221,7 @@ void SPersonalUISettingsPage::BuildChat()
 				.OnChanged(FOnPersonalUIBool::CreateLambda([W, G](bool bOn) { PersonalUISettings::SetChatGroup(W, G, bOn, TEXT("click")); })));
 		}
 	}
-	// Plan 54: the filters, under their headings (a heading: its name in the head's gold and the thin line under it, no boxes).
+	// The filters, under their headings (a heading: its name in the head's gold and the thin line under it, no boxes).
 	int32 Line = PersonalUISettings::ChatGroups().Num();
 	int32 Heading = INDEX_NONE;
 	for (int32 I = 0; I < PersonalUIChatFilters::Filters().Num(); ++I)
@@ -1241,34 +1266,21 @@ void SPersonalUISettingsPage::BuildChat()
 
 // --- Config -------------------------------------------------------------------------------------------------------------------
 
-void SPersonalUISettingsPage::BuildConfig()
+void SPersonalUISettingsPage::BuildConfigRows(SPersonalUIPxCanvas* On, const float ColX[2], const float ColW[2], float ColY[2], bool bFirst[2], bool bGamePlay)
 {
 	using namespace PersonalUISettingsPageData;
 	using PersonalUISettingsConfig::EKind;
 	using PersonalUISettingsConfig::FRow;
-	// One scroll box as on Character, the footer on the bottom line. Two columns (settings_rects.json at 15 px text, 2026-11-29: the
-	// columns follow their text): left 378.14 css px from 10, right 403.86 from 412.14 at the card's size; a row 12 in from its column at
-	// each side. A slider row 47, a select or field row 32, a check row 21, 10 between rows, 20 between groups, a heading 20 and 10 under it.
-	const float BoxW = Area.Width(), BoxH = ConfigBoxHeightCss();
-	const float ContentW = BoxW - 14.f;
-	const float ColX[2] = {10.f, 10.f + 378.14f + 24.f};
-	const float ColW[2] = {378.14f, ContentW - ColX[1] - 10.f};
-	float ColY[2] = {12.f, 12.f};
-	bool bFirst[2] = {true, true};
-	TSharedRef<SPersonalUIPxCanvas> Content = SNew(SPersonalUIPxCanvas);
-	// Audit fixes 2 (gvbz, 2026-11-30): the interface options follow the present rows of User Interface Options, and Shortcut Menu Options
-	// is the category directly below it (before the column's next category).
-	bool bInInterface = false, bInterfaceDone = false;
+	// A slider row 47, a select or field row 32, a check row 21, 10 between rows, 20 between groups, a heading 20 and 10 under it; a row 12
+	// in from its column at each side.
 	for (const FRow& R : PersonalUISettingsConfig::Rows())
 	{
-		const int32 C = R.Column;
-		if (R.Kind == EKind::Heading && bInInterface && C == 1)
+		if (PersonalUISettingsConfig::OnGamePlay(R) != bGamePlay || !PersonalUISettingsConfig::IsShown(R))
 		{
-			BuildInterfaceGroups(&Content.Get(), ColX, ColW, ColY, bFirst);
-			bInInterface = false;
-			bInterfaceDone = true;
+			continue;
 		}
-		bInInterface |= R.Kind == EKind::Heading && R.Key == TEXT("User Interface Options");
+		// Game Play has one column (column 1 of the arrays).
+		const int32 C = bGamePlay ? 1 : R.Column;
 		float& Y = ColY[C];
 		const float X = ColX[C] + 12.f, W = ColW[C] - 24.f;
 		const FString Key = R.Key;
@@ -1276,7 +1288,7 @@ void SPersonalUISettingsPage::BuildConfig()
 		{
 		case EKind::Heading:
 			Y += bFirst[C] ? 0.f : 10.f;
-			AddHeading(R.Label, ColX[C], Y, ColW[C], &Content.Get());
+			AddHeading(R.Label, ColX[C], Y, ColW[C], On);
 			Y += 30.f;
 			bFirst[C] = false;
 			continue;
@@ -1289,7 +1301,7 @@ void SPersonalUISettingsPage::BuildConfig()
 			const bool bSlow = PersonalUISettingsConfig::IsSlow(R);
 			AddSlider(R.Label, X, Y, W, R.Min, R.Max, R.Step, [Key] { return PersonalUISettingsConfig::Value(Key); },
 				[Key, bSlow](float V) { if (!bSlow) { PersonalUISettingsConfig::SetValue(Key, V, false); } },
-				[Row](float V) { return PersonalUISettingsConfig::ValueText(Row, V); }, &Content.Get(),
+				[Row](float V) { return PersonalUISettingsConfig::ValueText(Row, V); }, On,
 				[Key](float V) { PersonalUISettingsConfig::SetValue(Key, V, true); });
 			Y += 47.f;
 			break;
@@ -1298,7 +1310,9 @@ void SPersonalUISettingsPage::BuildConfig()
 		{
 			TGuardValue<bool> FollowDraft(bFollowDraft, true);
 			AddToggle(R.Label, X, Y, [Key] { return PersonalUISettingsConfig::Value(Key) > .5f; },
-				[Key](bool bOn) { PersonalUISettingsConfig::SetValue(Key, bOn ? 1.f : 0.f); }, PersonalUISettingsConfig::IsEnabled(R), &Content.Get(), EPersonalUICheckKind::Checkbox);
+				[Key](bool bOn) { PersonalUISettingsConfig::SetValue(Key, bOn ? 1.f : 0.f); }, PersonalUISettingsConfig::IsEnabled(R), On, EPersonalUICheckKind::Checkbox);
+			const FRow Row = R;
+			DraftChecks.Last().Enabled = [Row] { return PersonalUISettingsConfig::IsEnabled(Row); };
 			Y += 21.f;
 			break;
 		}
@@ -1308,14 +1322,14 @@ void SPersonalUISettingsPage::BuildConfig()
 			// A choice takes effect at once. UI fixes: it can change the box's width (the chosen text) and Resolution's list (Display):
 			// the select is set in place (UpdateConfigSelects), nothing is built again.
 			AddSelect(R.Label, X, Y, W, 0.f, PersonalUISettingsConfig::OptionsOf(R), PersonalUISettingsConfig::SelectedIndex(R),
-				[Row](int32 Index) { PersonalUISettingsConfig::Select(Row, Index); }, &Content.Get());
+				[Row](int32 Index) { PersonalUISettingsConfig::Select(Row, Index); }, On);
 			FConfigSelect Record;
 			Record.Key = R.Key;
 			Record.Label = R.Label;
 			Record.X = X;
 			Record.Y = Y;
 			Record.W = W;
-			Record.On = Content;
+			Record.On = StaticCastSharedRef<SPersonalUIPxCanvas>(On->AsShared());
 			Record.LabelText = SelectLabels.FindRef(R.Label);
 			ConfigSelects.Add(Record);
 			Y += 32.f;
@@ -1348,7 +1362,7 @@ void SPersonalUISettingsPage::BuildConfig()
 			for (int32 I = 0; I < Lines.Num(); ++I)
 			{
 				StatusLines.Add(AddText(I == 0 ? FString(TEXT("status")) : FString::Printf(TEXT("status %d"), I + 1), Lines[I], RectCss(X, Y + 21.f * I, W, 21.f), false,
-					PersonalUIText::Ink(), HAlign_Left, &Content.Get()));
+					PersonalUIText::Ink(), HAlign_Left, On));
 			}
 			Y += 21.f * Lines.Num();
 			break;
@@ -1370,7 +1384,7 @@ void SPersonalUISettingsPage::BuildConfig()
 					.OnTextCommitted(FOnTextCommitted::CreateLambda([Key](const FText& T, ETextCommit::Type) { PersonalUISettingsConfig::SetText(Key, T.ToString()); }));
 			Field->SetEnabled(PersonalUISettingsConfig::IsEnabled(R));
 			Fields.Add(Key, Field);
-			Place(TEXT("field ") + R.Label, Field, RectCss(X, Y, FieldW, 32.f), &Content.Get());
+			Place(TEXT("field ") + R.Label, Field, RectCss(X, Y, FieldW, 32.f), On);
 			auto AddRowButton = [&](const TCHAR* Label, float BX, float BW, TFunction<void()> Do)
 			{
 				const FString Name = FString(Label) + (bLegions ? TEXT("") : TEXT(" (Screenshots)"));
@@ -1379,7 +1393,7 @@ void SPersonalUISettingsPage::BuildConfig()
 				Buttons.Add(Name, B);
 				ButtonLabels.Add(Name);
 				const FIntRect Place32 = RectCss(BX, Y, BW, 32.f);
-				Place(TEXT("button ") + Name, B, FIntRect(Place32.Min, FIntPoint(Place32.Max.X, Place32.Min.Y + PersonalUISizes::Px(PersonalUISizes::ESize::ButtonHeight, Step))), &Content.Get());
+				Place(TEXT("button ") + Name, B, FIntRect(Place32.Min, FIntPoint(Place32.Max.X, Place32.Min.Y + PersonalUISizes::Px(PersonalUISizes::ESize::ButtonHeight, Step))), On);
 			};
 			AddRowButton(TEXT("Browse..."), X + FieldW + 8.f, BrowseW, [bLegions]
 			{
@@ -1396,10 +1410,23 @@ void SPersonalUISettingsPage::BuildConfig()
 		}
 		Y += 10.f;
 	}
-	if (!bInterfaceDone)
-	{
-		BuildInterfaceGroups(&Content.Get(), ColX, ColW, ColY, bFirst);
-	}
+}
+
+void SPersonalUISettingsPage::BuildConfig()
+{
+	using namespace PersonalUISettingsPageData;
+	// One scroll box as on Character, the footer on the bottom line. Two columns (settings_rects.json at 15 px text, 2026-11-29: the
+	// columns follow their text): left 378.14 css px from 10, right 403.86 from 412.14 at the card's size; a row 12 in from its column at
+	// each side. A slider row 47, a select or field row 32, a check row 21, 10 between rows, 20 between groups, a heading 20 and 10 under it.
+	const float BoxW = Area.Width(), BoxH = ConfigBoxHeightCss();
+	const float ContentW = BoxW - 14.f;
+	const float ColX[2] = {10.f, 10.f + 378.14f + 24.f};
+	const float ColW[2] = {378.14f, ContentW - ColX[1] - 10.f};
+	float ColY[2] = {12.f, 12.f};
+	bool bFirst[2] = {true, true};
+	TSharedRef<SPersonalUIPxCanvas> Content = SNew(SPersonalUIPxCanvas);
+	// The groups User Interface Options and Shortcut Menu Options are on Game Play: whatever followed them closes up.
+	BuildConfigRows(&Content.Get(), ColX, ColW, ColY, bFirst, false);
 	ContentCss = FMath::Max(ColY[0], ColY[1]) + 2.f;
 	Content->SetSizePx(FIntPoint(SpCss(ContentW, Step), SpCss(ContentCss, Step)));
 	SAssignNew(ScrollBox, SPersonalUIScrollBox).WidthCss(int32(BoxW)).HeightCss(int32(BoxH)).StepCss(31)[Content];

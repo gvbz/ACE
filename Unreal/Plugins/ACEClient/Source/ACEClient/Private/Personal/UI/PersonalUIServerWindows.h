@@ -7,7 +7,7 @@ class UACEClientSubsystem;
 class UACEUIGameplayBinder;
 
 /**
- * New interface, stage G (2026-11-30): what the windows the server opens share (the analysis report's sections 9.1 to 9.4).
+ * New interface, stage G (2026-11-30): what the windows the server opens share.
  * - Drop targets: a new window registers a target function under its desk id; the Backpack asks it where it looks for a target
  *   (NewWindowTargetAt), so the window takes drops from the Backpack page, the pack windows and the main pack's window. Today's
  *   own desk windows block drops; a registered one gives its own answer.

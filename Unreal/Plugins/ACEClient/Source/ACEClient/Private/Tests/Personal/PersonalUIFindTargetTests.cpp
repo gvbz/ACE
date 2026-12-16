@@ -427,7 +427,7 @@ namespace PersonalUIFindTargetTestsData
 	};
 }
 
-// Steps 5 and 6: the window opens and closes (its key command's action), 460 by 476 at 100% (plan 46, item 23), the three tabs, Escape, the place kept, the
+// Steps 5 and 6: the window opens and closes (its key command's action), 460 by 476 at 100% (item 23), the three tabs, Escape, the place kept, the
 // tab it opens on; the rows' clicks and Set as Destination; the filter; each button's not available cases.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIFindTargetWindowTest, "ACE.Personal.UI.FindTarget.Window",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -440,8 +440,8 @@ bool FPersonalUIFindTargetWindowTest::RunTest(const FString& Parameters)
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
 	Toggle(TEXT("test"));
 	TestTrue(TEXT("Toggle opens it"), IsOpen());
-	TestEqual(TEXT("460 by 476 outside at 100% (plan 46, item 23; was 612 by 444)"), D.Rect(WindowId).Size(), FIntPoint(460, 476));
-	// Plan 55: Nearby is the first tab and the one shown when it opens.
+	TestEqual(TEXT("460 by 476 outside at 100% (was 612 by 444)"), D.Rect(WindowId).Size(), FIntPoint(460, 476));
+	// Nearby is the first tab and the one shown when it opens.
 	TestEqual(TEXT("it opens on Nearby"), Tab(), ETab::Nearby);
 	const FPersonalUIWindowSpec* S = D.FindSpec(WindowId);
 	TestTrue(TEXT("not sizable, snaps, no Pin, kept per computer (not its owner's), in the Escape order"), S && S->Resize == EPersonalUIResize::None && S->bSnaps && !S->bPin && !S->bOwnSave && !S->bHud && !S->bNoEscape);
@@ -459,7 +459,7 @@ bool FPersonalUIFindTargetWindowTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Toggle closes it"), IsOpen());
 	Open(TEXT("test"));
 	TestEqual(TEXT("the place kept"), D.Rect(WindowId).Min, FIntPoint(123, 234));
-	TestEqual(TEXT("it opens on Nearby again, whatever tab it last showed (plan 55)"), Tab(), ETab::Nearby);
+	TestEqual(TEXT("it opens on Nearby again, whatever tab it last showed"), Tab(), ETab::Nearby);
 	TestTrue(TEXT("Escape closes it"), FPersonalNewInterface::HandleEscape(false) && !IsOpen());
 	Open(TEXT("test"));
 	W = Scope.Window();
@@ -482,7 +482,7 @@ bool FPersonalUIFindTargetWindowTest::RunTest(const FString& Parameters)
 	Scope.Out.Reset();
 	W->ClickRow(1);
 	TestTrue(TEXT("a left click selects the row and the object in the world"), W->GetSelectedGuid() == 1 && Scope.Out.Contains(TEXT("select 1")));
-	// Long check fixes (plan 46): a left click also sets the destination; a right click opens no menu.
+	// Long check fixes: a left click also sets the destination; a right click opens no menu.
 	W->RightClickRow(0, FVector2D(300.0, 300.0));
 	TestTrue(TEXT("a right click: no menu, nothing selected"), W->GetSelectedGuid() == 1 && !W->IsMenuOpen());
 	W->ClickRow(0);
@@ -547,7 +547,7 @@ bool FPersonalUIFindTargetWindowTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Long check fixes (plan 46, item 23; FindTarget_Narrow_*.png): the window 460 by 476 outside at 100%, every size worked out from the
+// Long check fixes (item 23; FindTarget_Narrow_*.png): the window 460 by 476 outside at 100%, every size worked out from the
 // content's edges (16 css px in from the frame) and the 12 css px gap at every step. Detected: the filter and the list across, one more row
 // in view. Watch List: Exact Name ends at the right edge, Name 12 before it; the list across, ending 12 above the buttons; Add Name, Add
 // Selected Target, Remove in a row from the left edge, 12 apart, each as wide as its text needs, ending 16 above the inside's end.

@@ -4,7 +4,7 @@
 
 /**
  * New interface: the sizes of the theme per Interface Scale step, in physical pixels. Interface Scale is any whole percent from 80
- * to 120 (plan 48, 2026-12-11). Each size is round(css px * step / 100), a half rounded to the even number, so lines stay on whole
+ * to 120 (2026-12-11). Each size is round(css px * step / 100), a half rounded to the even number, so lines stay on whole
  * pixels. This is the one place the client keeps them.
  */
 namespace PersonalUISizes
@@ -111,7 +111,7 @@ namespace PersonalUISizes
 	int32 CssPx(float Css, int32 Step);
 
 	/**
-	 * The Shortcut Menu's own rule at its effective percent (Interface Scale times its own scale), as before plan 48 (gvbz, 2026-12-11):
+	 * The Shortcut Menu's own rule at its effective percent (Interface Scale times its own scale), as before the Interface Scale build (gvbz, 2026-12-11):
 	 * a half rounds up. Every size the menu works out for itself goes through it.
 	 */
 	int32 CssPxHalfUp(float Css, int32 Percent);

@@ -35,7 +35,7 @@ namespace PersonalUIMapPerf
 		/** Map build 3, the Compass: SPersonalUICompass::Update (with its look at the objects) and its OnPaint (with the painter's build). */
 		CompassUpdate,
 		CompassPaint,
-		/** Plan 47: the terrain layers' Ask on the game thread (with taking a made picture and its texture). */
+		/** The terrain layers' Ask on the game thread (with taking a made picture and its texture). */
 		TerrainAsk,
 		Count,
 	};
@@ -57,7 +57,7 @@ namespace PersonalUIMapPerf
 		/** Map build 3, the Compass: looks at which objects are listed, and marks drawn (summed over the frames). */
 		CompassLists,
 		CompassMarks,
-		/** Plan 47: terrain layer pictures started on a worker. */
+		/** Terrain layer pictures started on a worker. */
 		TerrainBuilds,
 		Count,
 	};

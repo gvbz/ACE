@@ -1,4 +1,4 @@
-// New interface, plan 51: the Summon function (PersonalUISummon.h).
+// New interface: the Summon function (PersonalUISummon.h).
 #include "Personal/UI/PersonalUISummon.h"
 #include "Personal/UI/PersonalUIShortcutAuto.h"
 

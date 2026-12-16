@@ -29,7 +29,7 @@
 namespace PersonalUIHudWidgetsData
 {
 	/**
-	 * Long check fixes (plan 46, item 22): the Effects window at its normal height (576 css px inside). Its line above the description
+	 * Long check fixes (item 22): the Effects window at its normal height (576 css px inside). Its line above the description
 	 * is as far from the bottom frame as the examine window's line above the inscription area (124 css px; was 108, at 468); the list
 	 * ends 10 above the line, the description starts 10 under it; the window's size is unchanged.
 	 */
@@ -37,7 +37,7 @@ namespace PersonalUIHudWidgetsData
 	constexpr float EffectsLineTopCss = EffectsInsideHeightCss - PersonalUIExamine::InscriptionLineFromBottomCss;
 	constexpr float EffectsListBottomCss = EffectsLineTopCss - 10.f;
 	constexpr float EffectsDescriptionTopCss = EffectsLineTopCss + 2.f + 10.f;
-	static_assert(EffectsLineTopCss == 452.f, "plan 46, item 22: the line 16 css px higher than before (468)");
+	static_assert(EffectsLineTopCss == 452.f, "the line 16 css px higher than before (468)");
 	int32 Css(float Value, int32 Step)
 	{
 		return PersonalUISizes::CssPx(Value, Step);
@@ -211,13 +211,13 @@ namespace PersonalUIHudWidgetsData
 
 	/**
 	 * After-merge build 2: the vitals' frame drawn in code, as the status bar's ring is: a dark edge, the thin line (thin-line) inside it,
-	 * the black ground inside the line. It replaces the gold frame (vitals_frame). Plan 48 fixes (gvbz, 2026-12-11): the dark edge is the
+	 * the black ground inside the line. It replaces the gold frame (vitals_frame). Interface Scale fixes (gvbz, 2026-12-11): the dark edge is the
 	 * window's outermost pixel, as every other window's (it was drawn one pixel outside the window).
 	 */
 	void PaintVitalsFrame(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G, FIntPoint Size, int32 Step)
 	{
 		const int32 L = FMath::Max(1, Css(1.f, Step));
-		// Plan 48: the shared thin border with rounded corners.
+		// The shared thin border with rounded corners.
 		PersonalUIThinBorder::Paint(Out, Layer, G, FIntRect(0, 0, Size.X, Size.Y), L, true);
 		PersonalUIControlsData::PaintLine(Out, Layer, G, 2 * L, 2 * L, Size.X - 4 * L, Size.Y - 4 * L, FLinearColor::Black);
 	}
@@ -393,13 +393,24 @@ void SPersonalUIVitalsBody::BuildFor(FIntPoint SizePx, int32 Step)
 			FText Text;
 			int32 BoxW = -1;
 			int32 Step = 0;
+			/** The values the text was made from: the text is formatted again only when they change. */
+			int32 Current = MIN_int32;
+			int32 Max = MIN_int32;
+			bool bShareShown = false;
 			int32 Left = 0;
 		};
 		const TSharedRef<FCache> Cache = MakeShared<FCache>();
 		auto TextOf = [this, I, Cache]
 		{
-			const PersonalUIHud::FVitals V = PersonalUIHud::Vitals();
-			const FString Now = bShare ? V.Get(I).Percent() : V.Get(I).Numbers();
+			const PersonalUIHud::FVital Vital = PersonalUIHud::Vitals().Get(I);
+			if (Vital.Current == Cache->Current && Vital.Max == Cache->Max && bShare == Cache->bShareShown)
+			{
+				return Cache->Text;
+			}
+			Cache->Current = Vital.Current;
+			Cache->Max = Vital.Max;
+			Cache->bShareShown = bShare;
+			const FString Now = bShare ? Vital.Percent() : Vital.Numbers();
 			if (Now != Cache->String || Cache->Text.IsEmpty() != Now.IsEmpty())
 			{
 				Cache->String = Now;
@@ -937,7 +948,7 @@ int32 SPersonalUIStatusBar::OnPaint(const FPaintArgs& Args, const FGeometry& All
 	const int32 Step = PersonalUIScale::Step();
 	const FIntPoint Size = PersonalUIPaint::SizePx(AllottedGeometry);
 	const int32 L = FMath::Max(1, Css(1.f, Step));
-	// The dark edge, the thin line (outside the window; plan 48: the shared thin border with rounded corners), then the black ground
+	// The dark edge, the thin line (outside the window; the Interface Scale build: the shared thin border with rounded corners), then the black ground
 	// at 45% inside it.
 	PersonalUIThinBorder::Paint(OutDrawElements, LayerId, AllottedGeometry, FIntRect(-2 * L, -2 * L, Size.X + 2 * L, Size.Y + 2 * L), L, true);
 	PersonalUIControlsData::PaintLine(OutDrawElements, LayerId, AllottedGeometry, 0, 0, Size.X, Size.Y, FLinearColor(0.f, 0.f, 0.f, 0.45f));
@@ -1081,7 +1092,7 @@ void SPersonalUIEffects::Build()
 	BuiltHeightPx = InsideH;
 	ExtraPx = InsideH - Css(576.f, Step);
 	Canvas->SetSizePx(FIntPoint(InsideW, InsideH));
-	// The list: a scroll box of 316 (plan 46: 336, the window as wide as the examine window) by 448 at 12,10 with the chained bar; rows of 32 (the list look, the icon 26, the time at the right).
+	// The list: a scroll box of 316 (the long check fixes: 336, the window as wide as the examine window) by 448 at 12,10 with the chained bar; rows of 32 (the list look, the icon 26, the time at the right).
 	const FIntRect BoxRect(Css(12.f, Step), Css(10.f, Step), Css(PersonalUIHud::EffectsInsideWidthCss - 12.f, Step), EffectsListBottomPx(Step) + ExtraPx);
 	const int32 ContentW = BoxRect.Width() - SPersonalUIScrollbar::ThicknessPx();
 	TSharedRef<SPersonalUIPxCanvas> Content = SNew(SPersonalUIPxCanvas);
@@ -1178,7 +1189,7 @@ void SPersonalUIEffects::BuildDescription()
 	HintBox.Reset();
 	Hint.Reset();
 	BuiltSelected = PersonalUIHud::SelectedSpell();
-	// The description box: 316 wide (plan 46: 336) at 12, 464 to 564 (plan 46 item 22; was 480), the name's line, then the text's lines 6 under it.
+	// The description box: 316 wide (the long check fixes: 336) at 12, 464 to 564 (the long check fixes; was 480), the name's line, then the text's lines 6 under it.
 	const FIntRect Box(Css(12.f, Step), EffectsDescriptionTopPx(Step) + ExtraPx, Css(PersonalUIHud::EffectsInsideWidthCss - 12.f, Step), Css(564.f, Step) + ExtraPx);
 	const PersonalUIFonts::FSpec Body = PersonalUIFonts::Body();
 	const int32 LineH = PersonalUIFonts::LineHeightPx(Body, Step);
@@ -1352,7 +1363,7 @@ void SPersonalUIEffects::Tick(const FGeometry& AllottedGeometry, const double In
 	{
 		BuildDescription();
 	}
-	// Plan 56 (Hover Descriptions): the pointer resting on a row shows that spell's card (the rows have no tooltip of their own).
+	// The pointer resting on a row shows that spell's card (the rows have no tooltip of their own).
 	{
 		// The row is looked for when the pointer has moved or the list has changed or scrolled, not at each tick.
 		const uint32 Revision = HashCombine(GetTypeHash(BuildCount), GetTypeHash(ScrollBox ? FMath::RoundToInt(ScrollBox->GetOffsetPx()) : 0));

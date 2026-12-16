@@ -107,7 +107,7 @@ bool FPersonalUIPreMergeEffectsHeightTest::RunTest(const FString& Parameters)
 		PersonalUIHud::SetSpellTextForTests(nullptr);
 		PersonalUIHud::SetShowTimesForTests({});
 	};
-	// Long check fixes (plan 46): the Effects window is the examine window's width.
+	// Long check fixes: the Effects window is the examine window's width.
 	const int32 W = Css(PersonalUIHud::EffectsInsideWidthCss, 100), H0 = Css(576.f, 100);
 	const TSharedRef<SPersonalUIEffects> E = SNew(SPersonalUIEffects).List(PersonalUIHud::EEffects::Beneficial).Now(100.0);
 	E->SlatePrepass(1.f);
@@ -198,7 +198,7 @@ bool FPersonalUIPreMergeEffectsHeightTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("normal size: the line"), RectOn(Canvas, E->GetRuleLine()), Rule0);
 	return true;
 }
-// Long check fixes (plan 46, item 22): the Effects window's line above the description is as far from the bottom frame as the examine
+// Long check fixes (item 22): the Effects window's line above the description is as far from the bottom frame as the examine
 // window's line above an item's inscription area (124 css px, the examine's own sizes and rounding) at every step; the list ends 10 css
 // px above the line (16 sooner than before), the description starts 10 under it; the window's size is unchanged.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPreMergeEffectsLineTest, "ACE.Personal.UI.PreMerge.EffectsLine",

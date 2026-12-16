@@ -163,11 +163,11 @@ bool FPersonalUIWikiPicturesTest::RunTest(const FString& Parameters)
 			for (const bool bOn : {false, true})
 			{
 				Wiki::SetOn(bOn, TEXT("test"));
-				const TSharedRef<SPersonalUISettingsPage> Config = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
+				const TSharedRef<SPersonalUISettingsPage> Config = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::GamePlay);
 				const TSharedPtr<SPersonalUICheck> Check = Config->GetCheck(Wiki::OptionLabel);
 				const TSharedPtr<SPersonalUITextInput> Field = Config->GetField(SPersonalUISettingsPage::WikiAddressField);
 				const FIntRect* CheckAt = Config->GetPlaced().Find(*(FString(TEXT("content:check ")) + Wiki::OptionLabel));
-				if (!TestTrue(At + TEXT(": the Config page's two rows"), Check.IsValid() && Field.IsValid() && CheckAt && Config->GetScrollBox().IsValid()))
+				if (!TestTrue(At + TEXT(": the Game Play page's two rows"), Check.IsValid() && Field.IsValid() && CheckAt && Config->GetScrollBox().IsValid()))
 				{
 					return false;
 				}

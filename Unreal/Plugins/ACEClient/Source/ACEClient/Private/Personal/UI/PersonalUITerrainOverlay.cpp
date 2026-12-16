@@ -471,7 +471,7 @@ void MakePixels(const FData& Data, const FLayerAsk& Ask, TArray<FColor>& Out)
 namespace
 {
 	FAutoConsoleCommand TerrainCommand(TEXT("personal.UI.Terrain"),
-		TEXT("Plan 47, impassable terrain and contour lines: limit <metres> sets the Map page's limit for the session (not saved); limit alone prints it. describe."),
+		TEXT("Impassable terrain and contour lines: limit <metres> sets the Map page's limit for the session (not saved); limit alone prints it. describe."),
 		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
 		{
 			const FString Verb = Args.Num() > 0 ? Args[0].ToLower() : FString(TEXT("describe"));

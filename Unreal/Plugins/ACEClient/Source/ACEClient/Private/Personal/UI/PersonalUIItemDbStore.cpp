@@ -102,7 +102,7 @@ namespace PersonalUIItemDbStoreData
 		{
 			W.WriteValue(TEXT("inscription"), D.Inscription);
 		}
-		// Plan 56: written only when set, so details from before stay as they were until appraised again.
+		// Written only when set, so details from before stay as they were until appraised again.
 		if (D.Format != 0)
 		{
 			W.WriteValue(TEXT("format"), D.Format);
@@ -277,12 +277,12 @@ namespace PersonalUIItemDbStoreData
 		if (O->TryGetObjectField(TEXT("details"), Details) && Details && Details->IsValid())
 		{
 			It.Details = ReadDetails(*Details);
-			// Plan 43: a weapon appraised before its profile was kept under Decal's keys (218103842 and the others) is appraised once more.
+			// A weapon appraised before its profile was kept under Decal's keys (218103842 and the others) is appraised once more.
 			if (It.Details && It.Details->bWeapon && !It.Details->Ints.Contains(218103842u))
 			{
 				It.bStale = true;
 			}
-			// Plan 56: details from before the nether protection, the enchantment words and the enchantment marks were kept are
+			// Details from before the nether protection, the enchantment words and the enchantment marks were kept are
 			// appraised once more, at the queue's pace (the old details stay until then).
 			if (It.Details && !It.Details->HasHoverData())
 			{
@@ -367,7 +367,7 @@ TSharedRef<const FDetails> DetailsOf(const FACEAppraisalInfo& Info, TFunctionRef
 	D->WeaponLength = Info.WeaponLength;
 	D->WeaponMaxVelocity = Info.WeaponMaxVelocity;
 	D->Inscription = Info.Inscription;
-	// Plan 56: the nether protection (the wire's seventh), the three enchantment words, and the spells cast on the item.
+	// The nether protection (the wire's seventh), the three enchantment words, and the spells cast on the item.
 	D->Format = DetailsFormat;
 	D->Nether = Info.ArmorResistances.IsValidIndex(6) ? double(Info.ArmorResistances[6]) : -1.0;
 	D->Raised[0] = uint32(Info.ArmorEnchantments);
@@ -380,7 +380,7 @@ TSharedRef<const FDetails> DetailsOf(const FACEAppraisalInfo& Info, TFunctionRef
 			D->EnchantSpells.AddUnique(int32(uint32(Entry) & 0x7FFFFFFFu));
 		}
 	}
-	// Plan 43: the weapon profile and the armor's protections also under Decal's keys, as the client gives them to plugins
+	// The weapon profile and the armor's protections also under Decal's keys, as the client gives them to plugins
 	// (ACEPluginAutomation.cpp) and as Virindi saved them, so the Global Inventory rules read live and imported items alike.
 	if (Info.bHasWeaponProfile)
 	{

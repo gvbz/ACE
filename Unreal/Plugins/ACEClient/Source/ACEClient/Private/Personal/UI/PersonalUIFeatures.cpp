@@ -95,8 +95,8 @@ void SetOn(EFeature Feature, bool bOn, const TCHAR* Why)
 		PersonalUIFindTarget::NoteSwitched(bOn);
 		break;
 	case EFeature::GlobalInventory:
-		// Plan 42: the item database follows it in its tick (PersonalUIItemDb::Tick: off, it stops; on, it starts as after a login).
-		// Plan 43: off closes the Global Inventory window.
+		// The item database follows it in its tick (PersonalUIItemDb::Tick: off, it stops; on, it starts as after a login).
+		// Off closes the Global Inventory window.
 		PersonalUIGlobalInventoryWindow::NoteSwitched(bOn);
 		break;
 	}
@@ -110,7 +110,7 @@ int32 Serial()
 
 bool IsGlobalInventoryAvailable()
 {
-	// Plan 43: the gem opens the window while the option is on; off, it is drawn not available (standards 3.8).
+	// The gem opens the window while the option is on; off, it is drawn not available (standards 3.8).
 	return IsOn(EFeature::GlobalInventory);
 }
 

@@ -1,4 +1,4 @@
-// New interface, item database: the interface for plan 43 and the client's side (PersonalUIItemDb.h).
+// New interface, item database: the interface for the Global Inventory build and the client's side (PersonalUIItemDb.h).
 #include "Personal/UI/PersonalUIItemDb.h"
 #include "ACEClientSubsystem.h"
 #include "ACESession.h"
@@ -88,7 +88,7 @@ namespace PersonalUIItemDbData
 
 	/** The packs are read at most this often after an inventory change. */
 	constexpr double LookSeconds = 0.5;
-	/** A change is saved this long after it at most (plan 42: at most every 10 seconds). */
+	/** A change is saved this long after it at most (the item database build: at most every 10 seconds). */
 	constexpr double SaveSeconds = 10.0;
 
 	UACEClientSubsystem* Client()
@@ -276,7 +276,7 @@ namespace PersonalUIItemDbData
 			return;
 		}
 		const bool bAsked = St.Queue.IsPending(Info.ObjectGuid);
-		// Plan 43: a storage item's refusal or late reply slows that opening to one a second.
+		// A storage item's refusal or late reply slows that opening to one a second.
 		if (!Info.bSuccess)
 		{
 			St.Queue.Refused(Info.ObjectGuid);
@@ -425,13 +425,13 @@ namespace PersonalUIItemDbData
 	};
 
 	/**
-	 * Plan 43: the house storage of the character's own house open (Collect::IsOwnHouseStorage): its contents saved under its name and
+	 * The house storage of the character's own house open (Collect::IsOwnHouseStorage): its contents saved under its name and
 	 * id, again when they change, while it stays open. Any other container is not saved and its items not appraised.
 	 */
 	void WatchStorage(const FStorageView& View, double Now)
 	{
 		FState& St = S();
-		// Plan 43, Search Containers While Open off: nothing of a storage is saved or appraised (storages saved earlier stay).
+		// Search Containers While Open off: nothing of a storage is saved or appraised (storages saved earlier stay).
 		const int32 Guid = PersonalUIGlobalInventory::SearchContainers() ? View.OpenGuid : 0;
 		const TMap<int32, FACEWorldObject>& Objects = *View.Objects;
 		const FACEWorldObject* Box = Guid ? Objects.Find(Guid) : nullptr;
@@ -902,7 +902,7 @@ void Tick()
 	{
 		// Every tick while a storage is open (its four a second keep their pace), else four times a second.
 		St.NextQueueLook = St.OpenStorage ? Now : Now + 0.25;
-		// Plan 43: Appraise Items Automatically off: the queue sends nothing (the store still follows the inventory).
+		// Appraise Items Automatically off: the queue sends nothing (the store still follows the inventory).
 		Appraise(Now, PersonalUIFeatures::IsOn(PersonalUIFeatures::EFeature::GlobalInventory) && PersonalUIGlobalInventory::AppraiseAutomatically(), [C](int32 Guid) { C->RequestBackgroundAppraisal(Guid); }, [C](int32 Guid) { C->BackgroundAppraisals.Remove(Guid); });
 	}
 	if (St.bDirty && Now - St.DirtySince >= SaveSeconds && Now - St.LastSave >= SaveSeconds)
@@ -936,7 +936,7 @@ FString Describe()
 			Have += It.bWantsDetails && It.HasDetails() && !It.bStale;
 		}
 	}
-	// Plan 43: the open storage's pace (its appraisals sent, the reply times, slowed or not).
+	// The open storage's pace (its appraisals sent, the reply times, slowed or not).
 	const TArray<double>& Times = St.Queue.FastReplyTimes();
 	double Sum = 0.0, Most = 0.0;
 	for (const double T : Times)

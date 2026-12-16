@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
-// New interface, Hover Descriptions (plan 56, 2026-12-14): the card of each kind of the mock-ups from fixed data (gvbz's examine pictures
-// Personal/Logs/Check78/Check78_Examine_*.png), the colors, the cuts, the simple card and its one request, the store change, the option,
+// New interface, Hover Descriptions (2026-12-14): the card of each kind of the mock-ups from fixed data (gvbz's examine pictures),
+// the colors, the cuts, the simple card and its one request, the store change, the option,
 // and the pictures.
 #include "Misc/AutomationTest.h"
 #include "Tests/Personal/PersonalUITestSteps.h"
@@ -465,7 +465,7 @@ namespace PersonalUIHoverCard::Tests
 
 		/** The items as they are once appraised (the reply's details), by id. */
 		TMap<int32, FItem> Full_;
-		/** Prompt 2: more spells the table has (their sentence), the short effect lines, and whether the pointer rests on the card's slot. */
+		/** More spells the table has (their sentence), the short effect lines, and whether the pointer rests on the card's slot. */
 		TMap<int32, FSpell> MoreSpells;
 		TMap<int32, FString> Effects;
 		bool bOverSlot = false;
@@ -953,8 +953,8 @@ bool FPersonalUIHoverCardOpenTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Defaults with it on: nothing to do"), SetDefault());
 	// The option's row: in User Interface Options, directly after Scrolling Combat Text.
 	{
-		const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::Config);
-		TestTrue(TEXT("Config: the check box Hover Descriptions"), Page->GetCheck(TEXT("Hover Descriptions")).IsValid());
+		const TSharedRef<SPersonalUISettingsPage> Page = SNew(SPersonalUISettingsPage).Page(EPersonalUISettingsPage::GamePlay);
+		TestTrue(TEXT("Game Play: the check box Hover Descriptions"), Page->GetCheck(TEXT("Hover Descriptions")).IsValid());
 	}
 	// The cost: a card is laid out when it opens and when its details change, never when it is painted.
 	{
@@ -1072,7 +1072,7 @@ bool FPersonalUIHoverCardStoreTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// --- Prompt 2 (2026-12-14): the fixes to the card, holding Shift, the short effect lines ----------------------------------------
+// --- 2026-12-14: the fixes to the card, holding Shift, the short effect lines ----------------------------------------
 
 namespace PersonalUIHoverCard::Tests
 {
@@ -1348,7 +1348,7 @@ bool FPersonalUIHoverCardFixesTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("the text at its right 14"), FontOf(Boots, TEXT("Spellcraft 370")), int32(EFont::Regular14));
 		TestEqual(TEXT("a tag 14 bold"), FontOf(Boots, TEXT("Dyeable")), int32(EFont::Bold14));
 		TestEqual(TEXT("a protection's word 14"), FontOf(Boots, TEXT("Average")), int32(EFont::Regular14));
-		// Plan 57: Vitality is a Ratings cell (its label 12, its value 17 bold); a Properties row stands for a row.
+		// Vitality is a Ratings cell (its label 12, its value 17 bold); a Properties row stands for a row.
 		TestEqual(TEXT("a row's label 15"), FontOf(Boots, TEXT("Magic Defense")), int32(EFont::Regular15));
 		TestEqual(TEXT("a row's value 15 bold"), FontOf(Boots, TEXT("+1")), int32(EFont::Bold15));
 		TestEqual(TEXT("Vitality's cell: its label 12"), FontOf(Boots, TEXT("Vitality")), int32(EFont::Regular12));
@@ -1395,7 +1395,7 @@ bool FPersonalUIHoverCardFixesTest::RunTest(const FString& Parameters)
 	{
 		const FCard Boots = GvbzCard(GvbzBoots());
 		const FSection* Ratings = Boots.Find(ESection::Ratings);
-		// Plan 57: Vitality is the third cell, after the other ratings; no row under them.
+		// Vitality is the third cell, after the other ratings; no row under them.
 		TestTrue(TEXT("three ratings in one row of four, Vitality the last; no row under them"), Ratings && Ratings->Rows.Num() == 2 && Ratings->Rows[1].Kind == ERow::Cells
 			&& Ratings->Rows[1].Items.Num() == 3 && Ratings->Rows[1].Across == 4 && Ratings->Rows[1].Items2.Last() == TEXT("Vitality") && Ratings->Rows[1].Items.Last() == TEXT("5"));
 		// The row's inside is 351 - 2 * 14 = 323: a quarter is 80.75, less 2 design px at each side.
@@ -1418,7 +1418,7 @@ bool FPersonalUIHoverCardFixesTest::RunTest(const FString& Parameters)
 			&& FMath::Abs(Six[5].Width() - Six[0].Width()) <= 1);
 		TestTrue(TEXT("the labels, exactly"), RatingLabel(TEXT("Damage")) == TEXT("Dmg") && RatingLabel(TEXT("Damage Resist Rating")) == TEXT("Dmg Res")
 			&& RatingLabel(TEXT("PvE Crit Damage Rating")) == TEXT("Crit Dmg") && RatingLabel(TEXT("Crit Damage Resist")) == TEXT("CDR"));
-		// Prompt 3: Nether Resist is Nether Res, the data's cell label, so a text's rating and the data's are one cell.
+		// Nether Resist is Nether Res, the data's cell label, so a text's rating and the data's are one cell.
 		TestTrue(TEXT("Nether Resist is Nether Res"), RatingLabel(TEXT("Nether Resist Rating")) == TEXT("Nether Res") && RatingLabel(TEXT("PvE Nether Damage Resistance Rating")) == TEXT("Nether Res"));
 	}
 	// Ratings and properties found only in the item's text.
@@ -1700,7 +1700,7 @@ bool FPersonalUIHoverCardShiftTest::RunTest(const FString& Parameters)
 		Host->CloseTip();
 		TestTrue(TEXT("and the host knows no open tooltip"), Host->GetOpenTipText().IsEmpty());
 	}
-	// Prompt 3: the game losing focus closes a held card and its second window; Shift then counts as up (its release is not seen).
+	// The game losing focus closes a held card and its second window; Shift then counts as up (its release is not seen).
 	{
 		Scope.bOverSlot = true;
 		Slot->ShowTooltip(FVector2D(500, 400));
@@ -1720,7 +1720,7 @@ bool FPersonalUIHoverCardShiftTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("focus lost: the next card opens as a tooltip, not held"), CardOn(Anchor).IsValid() && !CardOn(Anchor)->IsHeld());
 		Anchor->Close();
 	}
-	// Prompt 3: a held card closes when its slot goes away (the item moved or used up, its window closed), or its item does.
+	// A held card closes when its slot goes away (the item moved or used up, its window closed), or its item does.
 	{
 		TSharedPtr<SPersonalUIItemSlot> Gone = SNew(SPersonalUIItemSlot).Kind(EPersonalUISlotKind::Filled).TooltipTitle(FText::FromString(TEXT("Dragon Lord's Tunic"))).HoverItem(2);
 		const TSharedPtr<SPersonalUIPopupAnchor> GoneAnchor = Gone->GetAnchor();
@@ -1852,7 +1852,7 @@ bool FPersonalUIHoverCardPicturesTest::RunTest(const FString& Parameters)
 		{TEXT("Bow"), Card(Bow())}, {TEXT("Bracelet"), Card(Bracelet())}, {TEXT("Essence"), Card(Essence())}, {TEXT("Kit"), Card(ManaKit())},
 		{TEXT("Taper"), Card(Taper(true))}, {TEXT("Taper_Simple"), Card(Taper(false))}, {TEXT("Mana_Stone"), Card(Stone())}, {TEXT("Salvage"), Card(SteelSalvage())},
 		{TEXT("Spell"), BuildSpell(Deception())},
-		// Prompt 2: gvbz's staff and boots, as the mock-up of the scaled card draws them (Hover_Scaled_Standard_OnScreen_3440x1440.png).
+		// Gvbz's staff and boots, as the mock-up of the scaled card draws them (Hover_Scaled_Standard_OnScreen_3440x1440.png).
 		{TEXT("Scaled_Staff"), GvbzCard(GvbzStaff())}, {TEXT("Scaled_Boots"), GvbzCard(GvbzBoots())}};
 	for (const int32 Step : PersonalUITestSteps::Steps())
 	{
@@ -1927,7 +1927,7 @@ bool FPersonalUIHoverCardPicturesTest::RunTest(const FString& Parameters)
 				Said.Add(FString::Printf(TEXT("%s %d%s"), Label, Wide, Wide <= Room ? TEXT("") : TEXT(" (cut)")));
 			}
 			AddInfo(FString::Printf(TEXT("%d%%: Ratings cell labels, px of %d: %s"), Step, Room, *FString::Join(Said, TEXT(", "))));
-			// Prompt 3: an item with all nine ratings, laid out at this step: every label drawn whole in its cell (Nether Res, not Nether Resist).
+			// An item with all nine ratings, laid out at this step: every label drawn whole in its cell (Nether Res, not Nether Resist).
 			TSharedPtr<FDetails> D = MakeShared<FDetails>();
 			for (uint32 Key = 370; Key <= 378; ++Key)
 			{

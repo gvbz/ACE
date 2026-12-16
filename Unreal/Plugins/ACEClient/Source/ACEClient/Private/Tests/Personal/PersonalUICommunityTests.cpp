@@ -1725,7 +1725,7 @@ bool FPersonalUICommunityPicturesTest::RunTest(const FString& Parameters)
 			}
 			if (PersonalUIWholePicture::At(Step))
 			{
-				// Plan 48 fixes: no palette rectangles at this step.
+				// Interface Scale fixes: no palette rectangles at this step.
 				continue;
 			}
 			FPicture Reference;
@@ -2409,7 +2409,7 @@ bool FPersonalUICommunityPicturesTest::RunTest(const FString& Parameters)
 								const double Off = (Ink.X + Ink.Y + 1) / 2.0 - (In.Min.X + In.Max.X) / 2.0;
 								TestTrue(FString::Printf(TEXT("%s: vitals numbers centered across (off %+.2f px)"), *At, Off), Ink.X <= Ink.Y && FMath::Abs(Off) <= 1.0);
 								Centering.Add(FString::Printf(TEXT("Vitals numbers (%s) | %d | across off %+.2f px"), *Bar->GetText(), Step, Off));
-								// Plan 48 fixes: the figures on their own: the bar's colored pixels black, the figures' greys kept. At 90% a figure's stem
+								// Interface Scale fixes: the figures on their own: the bar's colored pixels black, the figures' greys kept. At 90% a figure's stem
 								// falls on two pixels, each grey, no lighter than the gold bar's brightest rows, and was not told from them.
 								FPicture Figures = Pic;
 								for (int32 Y = FMath::Max(0, In.Min.Y); Y < FMath::Min(Pic.H, In.Max.Y); ++Y)

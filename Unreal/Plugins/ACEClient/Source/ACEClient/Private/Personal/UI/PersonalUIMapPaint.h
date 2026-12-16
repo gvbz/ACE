@@ -23,7 +23,7 @@ struct FPersonalUIMapPaintArgs
 	double FloorHeight = 0.0;
 	/** Indoors: the floor polygons are shaded (Fill Walkable Areas). */
 	bool bFillFloors = false;
-	/** Plan 47: the view's terrain layer (impassable terrain, contour lines), drawn over the map outdoors; null for none. */
+	/** The view's terrain layer (impassable terrain, contour lines), drawn over the map outdoors; null for none. */
 	const FPersonalUITerrainLayer* Terrain = nullptr;
 };
 
@@ -108,7 +108,7 @@ public:
 		Tile,
 		Fill,
 		Lines,
-		/** Plan 47: the terrain layer's picture, over the tiles. */
+		/** The terrain layer's picture, over the tiles. */
 		Terrain,
 	};
 	/** Waypoint's dungeon colors and line widths (ACEWaypointPanel.cpp:562, 847): [0] the other floors, [1] the floors near the height. */
@@ -140,7 +140,7 @@ private:
 		uint32 FarVersion = 0;
 		uint32 TilesVersion = 0;
 		uint32 DungeonVersion = 0;
-		/** Plan 47: the terrain layer's version (0 with none). */
+		/** The terrain layer's version (0 with none). */
 		uint32 TerrainVersion = 0;
 		/** Which floors are bright. */
 		uint32 NearHash = 0;

@@ -1969,7 +1969,7 @@ bool FPersonalUIQuestsPicturesTest::RunTest(const FString& Parameters)
 			}
 			if (PersonalUIWholePicture::At(Step))
 			{
-				// Plan 48 fixes: no palette rectangles at this step.
+				// Interface Scale fixes: no palette rectangles at this step.
 				continue;
 			}
 			FPicture Reference;
@@ -2669,7 +2669,7 @@ bool FPersonalUIQuestsWritableButtonsTest::RunTest(const FString& Parameters)
 	S.bValid = true;
 	S.Books = {BookItem(1002, TEXT("Blank Book"))};
 	PersonalUIQuests::SetSnapshotForTests(&S);
-	// Plan 48: the five test steps.
+	// The five test steps.
 	for (const int32 Step : PersonalUITestSteps::AllSteps)
 	{
 		PersonalUIScale::SetTestStep(Step);
@@ -2715,7 +2715,7 @@ bool FPersonalUIQuestsWritableButtonsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Long check fixes (plan 46, 2026-12-10): a choice in the book list always changes the page. Right after a choice the old book was
+// Long check fixes (2026-12-10): a choice in the book list always changes the page. Right after a choice the old book was
 // asked for again (the snapshot still had it open) and its reply put it back; now nothing but the chosen book is asked for, also
 // with many quick choices and replies coming late.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIQuestsBookChoicesTest, "ACE.Personal.UI.Quests.BookChoices",

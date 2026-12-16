@@ -7,7 +7,7 @@
 struct FPersonalUIMenuItem;
 
 /**
- * New interface, inventory sort (2026-12-05; Inventory_Sort_Plan.md): the Sort gem of a pack heading on the Backpack page.
+ * New interface, inventory sort (2026-12-05): the Sort gem of a pack heading on the Backpack page.
  * - One sort type for every pack (Item Type, Weight, Value), kept per computer in GameUserSettings.ini ([Personal.UI] SortType),
  *   where the interface's other per-computer options are; Item Type with nothing saved.
  * - A sort is planned once, at the click (PersonalUISort), and sent as one series of moves through the Backpack's queue: one step

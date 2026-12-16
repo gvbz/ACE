@@ -135,9 +135,9 @@ TArray<ACEInputBindings::FAction> Actions()
 	Result.Emplace(ACEInputBindings::Action(PersonalUIFindTarget::KeyCommand), PersonalUIFindTarget::KeyLabel, TEXT("UI"), TArray<FInputChord>());
 	// Hide UI (2026-12-08): hides the interface and shows it again, after Find Target; no key in the retail set (the new set's table has Alt+X).
 	Result.Emplace(ACEInputBindings::Action(PersonalUIHide::KeyCommand), PersonalUIHide::KeyLabel, TEXT("UI"), TArray<FInputChord>());
-	// Autopack (plan 41): opens and closes the Autopack window, after Hide UI; no key in either set.
+	// Autopack: opens and closes the Autopack window, after Hide UI; no key in either set.
 	Result.Emplace(ACEInputBindings::Action(PersonalUIAutopackWindow::KeyCommand), PersonalUIAutopackWindow::KeyLabel, TEXT("UI"), TArray<FInputChord>());
-	// Global Inventory (plan 43): opens and closes its window, after Autopack; no key in either set.
+	// Global Inventory: opens and closes its window, after Autopack; no key in either set.
 	Result.Emplace(ACEInputBindings::Action(PersonalUIGlobalInventoryWindow::KeyCommand), PersonalUIGlobalInventoryWindow::KeyLabel, TEXT("UI"), TArray<FInputChord>());
 	// Run 2 (2026-11-29): one command per page tab of the main menu window, no default keys (PersonalUIKeybinds).
 	Result.Append(PersonalUIKeybinds::PageActions());
@@ -194,12 +194,12 @@ void Poll(APlayerController* PC)
 	{
 		PersonalUIFindTargetWindow::Toggle(TEXT("key"));
 	}
-	// Autopack (plan 41): opens and closes its window; nothing while Enable Autopack is off (PersonalUIAutopackWindow::Open).
+	// Autopack: opens and closes its window; nothing while Enable Autopack is off (PersonalUIAutopackWindow::Open).
 	if (ACEInputBindings::Pressed(PC, ACEInputBindings::Action(PersonalUIAutopackWindow::KeyCommand)))
 	{
 		PersonalUIAutopackWindow::Toggle(TEXT("key"));
 	}
-	// Global Inventory (plan 43): opens and closes its window; nothing while Enable Global Inventory is off (PersonalUIGlobalInventoryWindow::Open).
+	// Global Inventory: opens and closes its window; nothing while Enable Global Inventory is off (PersonalUIGlobalInventoryWindow::Open).
 	if (ACEInputBindings::Pressed(PC, ACEInputBindings::Action(PersonalUIGlobalInventoryWindow::KeyCommand)))
 	{
 		PersonalUIGlobalInventoryWindow::Toggle(TEXT("key"));

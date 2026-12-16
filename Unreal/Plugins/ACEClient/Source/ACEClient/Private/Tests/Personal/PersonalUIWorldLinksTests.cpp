@@ -394,7 +394,7 @@ bool FPersonalUIWorldPicturesTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(At + TEXT(": the Map page's window has the normal size"), D.InsidePx(Id) == FIntPoint(Css(872.f, Step), Css(692.f, Step)));
 		Save(TEXT("Map_Page"), Crop(Picture, D.Rect(Id)));
-		// Plan 47: at 100%, both Map options on (2 km across: 50 m lines), with the world's data from the bake.
+		// At 100%, both Map options on (2 km across: 50 m lines), with the world's data from the bake.
 		if (Step == 100)
 		{
 			if (const PersonalUITerrain::FDataPtr TerrainData = PersonalUITerrainTestData::World())

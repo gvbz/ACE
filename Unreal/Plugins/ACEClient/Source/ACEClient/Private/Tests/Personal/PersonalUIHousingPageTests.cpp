@@ -24,7 +24,7 @@
 #include "Personal/UI/PersonalUIWorld.h"
 
 /**
- * Housing windows (plan 45, 2026-12-09): the World section's House page (its rows and their rules against fixed times, the link, House
+ * Housing windows (2026-12-09): the World section's House page (its rows and their rules against fixed times, the link, House
  * Recall) and its pictures in the three states (with the chat tests' setup: the main menu window). Pictures go to
  * Saved/Automation/PersonalUI/Housing/<step>/<name>.png.
  */

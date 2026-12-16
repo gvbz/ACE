@@ -133,7 +133,7 @@ public:
 		SLATE_ARGUMENT(TOptional<EPersonalUIPressLook>, ForceLook)
 		/** Pictures: the handle at this start and length (css px along the track), as the palette's board draws it. */
 		SLATE_ARGUMENT(TOptional<FVector2D>, ForceThumbCss)
-		/** Long check fixes (plan 46; the examine window's inscription): always drawn; with nothing to scroll the handle fills the track. */
+		/** Long check fixes (the examine window's inscription): always drawn; with nothing to scroll the handle fills the track. */
 		SLATE_ARGUMENT(bool, bAlways)
 		/** The new offset after an arrow, a page, a drag or the wheel. */
 		SLATE_EVENT(FOnPersonalUIValue, OnScrolled)
@@ -252,7 +252,7 @@ public:
 		SLATE_ARGUMENT(TOptional<FVector2D>, ForceThumbCss)
 		/** Stage D4 (a pack window's slots): no list box drawn under the content; the bar and its lines as usual. */
 		SLATE_ARGUMENT(bool, bBare)
-		/** Long check fixes (plan 46): the bar always drawn (the handle fills the track with nothing to scroll); the content beside it. */
+		/** Long check fixes: the bar always drawn (the handle fills the track with nothing to scroll); the content beside it. */
 		SLATE_ARGUMENT(bool, bAlwaysBar)
 		SLATE_DEFAULT_SLOT(FArguments, Content)
 	SLATE_END_ARGS()
@@ -314,7 +314,7 @@ public:
 		/** Stage E2: an icon before the text (IconCss square, space-3 before the text), centered on the row as the text; 0: none. */
 		SLATE_ARGUMENT(int32, IconCss)
 		SLATE_ATTRIBUTE(const FSlateBrush*, Icon)
-		/** Plan 55 (the Nearby tab): css px left free before the icon and the text (a group's triangle); 0: none. */
+		/** Css px left free before the icon and the text (a group's triangle); 0: none. */
 		SLATE_ARGUMENT(int32, LeadCss)
 	SLATE_END_ARGS()
 

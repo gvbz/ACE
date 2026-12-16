@@ -45,7 +45,7 @@ namespace PersonalUIAutopackWindowData
 	using namespace PersonalUIAutopack;
 
 	/**
-	 * The layout in css px from the inside's top left (the mock-ups, 882 by 700 outside at 100% since plan 57): the content lines 16 inside the body
+	 * The layout in css px from the inside's top left (the mock-ups, 882 by 700 outside at 100% since the final testing fixes): the content lines 16 inside the body
 	 * (the body starts under the tab row), the left and right columns at 16 and 858, the top line at 52, the bottom line at 676.
 	 */
 	inline constexpr float Left = 16.f;
@@ -57,7 +57,7 @@ namespace PersonalUIAutopackWindowData
 	inline constexpr int32 RowsShown = 7;
 	inline constexpr float ButtonH = 32.f;
 	inline constexpr float ButtonGap = 10.f;
-	/** The table: the head row, seven rows (plan 57), the box's two lines. */
+	/** The table: the head row, seven rows, the box's two lines. */
 	inline constexpr float TableY = Top;
 	inline float TableH() { return PersonalUITableHead::HeightCss() + RowsShown * RowCss + 2.f; }
 	inline constexpr float ButtonsY = 321.f;
@@ -86,7 +86,7 @@ namespace PersonalUIAutopackWindowData
 	inline constexpr int32 CheckColumns = 3;
 	/** The table's columns from its left: the box, #, Rule, Matches, Backpack (its right end the table's). */
 	inline constexpr float CheckColX = 10.f;
-	// Long check fixes (plan 46): # fits three digits (the widest, 900, is 28 css px in the body text; 32 of room and the cells' 8 at each
+	// Long check fixes: # fits three digits (the widest, 900, is 28 css px in the body text; 32 of room and the cells' 8 at each
 	// side), so a number is never cut; the Rule column starts that much later.
 	inline constexpr float NumL = 36.f, NumR = 36.f + 32.f + 16.f, RuleL = NumR + 8.f, RuleR = 262.f, MatchL = 262.f, MatchR = 720.f, PackL = 720.f;
 	inline constexpr float CellPad = 8.f;
@@ -97,10 +97,10 @@ namespace PersonalUIAutopackWindowData
 		TSharedPtr<SPersonalUIAutopackWindow> Content;
 		bool bClosingOwn = false;
 		TOptional<FString> PickerAnswer;
-		/** Plan 46: Clear All's question, for the tests. */
+		/** Clear All's question, for the tests. */
 		TOptional<bool> QuestionAnswer;
 		FString LastQuestion;
-		/** The Clear All question while it is shown (the open mark: plan 46 after section 74). */
+		/** The Clear All question while it is shown (the open mark: the long check fixes). */
 		TWeakPtr<SPersonalUIConfirm> Question;
 		bool bPickerOpen = false;
 		FString LastImport;
@@ -306,7 +306,7 @@ void SPersonalUIAutopackWindow::Build()
 	{
 		SAssignNew(CloseButton, SPersonalUIWindowButton).Kind(EPersonalUIWindowButton::Close)
 			.OnClicked(FSimpleDelegate::CreateLambda([] { PersonalUIAutopackWindow::Close(TEXT("close")); }));
-		// Long check fixes (plan 46): the main menu window's place for Close.
+		// Long check fixes: the main menu window's place for Close.
 		Place(Body, TEXT("close"), CloseButton.ToSharedRef(), PersonalUIMenu::ClosePx(SizePx.X, Step));
 	}
 
@@ -390,7 +390,7 @@ void SPersonalUIAutopackWindow::Build()
 		[Weak] { if (const TSharedPtr<SPersonalUIAutopackWindow> W = Weak.Pin()) W->AddCondition(TEXT("Add Condition")); });
 	AddButton(TEXT("Autopack"), Right - 118.f, BottomRowY, 118.f, [Weak] { const TSharedPtr<SPersonalUIAutopackWindow> W = Weak.Pin(); return W && W->CanRun(); },
 		[] { PersonalUIAutopackRun::Start(TEXT("Autopack button")); });
-	// Long check fixes (plan 46, Autopack_ClearAll_Sheet): Clear All, the same red button, 12 css px to Autopack's left.
+	// Long check fixes (Autopack_ClearAll_Sheet): Clear All, the same red button, 12 css px to Autopack's left.
 	AddButton(TEXT("Clear All"), Right - 118.f - 12.f - 118.f, BottomRowY, 118.f, [] { return PersonalUIAutopackWindow::CanClearAll(); },
 		[] { PersonalUIAutopackWindow::AskClearAll(TEXT("Clear All")); });
 
@@ -1253,7 +1253,7 @@ FString ImportFile(const FString& Path, const TCHAR* Why)
 	PersonalUIAutopack::Log(FString::Printf(TEXT("import of '%s' (%s): %d added, %d skipped (%s), %d did not fit, %d header rows"), *Path, Why, Added, R.Skipped.Num(),
 		*FString::Join(R.Skipped, TEXT("; ")), R.Rules.Num() - Added, R.Headers));
 	Chat(W.LastImport);
-	// Long check fixes (plan 46): what could not be read is reported (the count of rules left out), the rest is imported.
+	// Long check fixes: what could not be read is reported (the count of rules left out), the rest is imported.
 	if (R.Skipped.Num() > 0 || R.Rules.Num() > Added)
 	{
 		PersonalUIShortcutBars::Notice(W.LastImport);
@@ -1264,7 +1264,7 @@ FString ImportFile(const FString& Path, const TCHAR* Why)
 namespace
 {
 #if PLATFORM_WINDOWS
-	/** The Windows file picker, on the calling thread (a worker thread: plan 46). Empty when closed without a file; false when it failed. */
+	/** The Windows file picker, on the calling thread (a worker thread: the long check fixes). Empty when closed without a file; false when it failed. */
 	bool PickProfile(void* Parent, FString& OutPath)
 	{
 		const HRESULT Init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -1338,7 +1338,7 @@ bool Import(const TCHAR* Why)
 		return true;
 	}
 #if PLATFORM_WINDOWS
-	// Long check fixes (plan 46): the picker used to run on the game thread, so the client stood still while it was open; after 75 s
+	// Long check fixes: the picker used to run on the game thread, so the client stood still while it was open; after 75 s
 	// (gvbz, 2026-12-10) the connection's receive timeout ended the session, which dropped to the character screen (the file was read
 	// whole: 170 rules, 27 header rows). Now the picker has its own thread, owned by the game's window; the game keeps running (and the
 	// connection alive), and the file chosen is imported on the game thread when it closes. Import is not available meanwhile.
@@ -1361,7 +1361,7 @@ bool Import(const TCHAR* Why)
 
 bool IsClearAllAsked()
 {
-	// Long check fixes (plan 46, after section 74): the open mark was a flag cleared only by the answer (Clear All, Cancel, Escape), so a
+	// Long check fixes: the open mark was a flag cleared only by the answer (Clear All, Cancel, Escape), so a
 	// question closed another way (the Autopack window closed, another question in its place, a logout) left Clear All unavailable for
 	// good. Now it is the question window itself: open while it is the one shown, on a layer that is still there.
 	FWindowState& W = WindowState();

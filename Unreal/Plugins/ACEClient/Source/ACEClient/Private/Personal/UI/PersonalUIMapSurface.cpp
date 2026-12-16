@@ -152,7 +152,7 @@ namespace PersonalUIMapSurfaceData
 	};
 
 	/**
-	 * Housing windows (plan 45): the house mark, as the mock-up draws it (Mockups_2026-12-10_housing.py house_mark): in a 14 css px box
+	 * Housing windows: the house mark, as the mock-up draws it (Mockups_2026-12-10_housing.py house_mark): in a 14 css px box
 	 * around the place, a dark house 12 across, the gold one inside it and the dark door, at the marks' sizes (times the step).
 	 */
 	void HouseMark(FSolid& Solid, FVector2D At, double F)
@@ -620,7 +620,7 @@ void SPersonalUIMapSurface::Update(FIntPoint WidgetSizePx)
 		{
 			Source.Ask(ViewName(), View, EPersonalUIMapShape::Rectangle);
 		}
-		// Plan 47: the terrain layer, outdoors only, with the Map page's two options, while the view is at most the limit across (its
+		// The terrain layer, outdoors only, with the Map page's two options, while the view is at most the limit across (its
 		// longer side); the contour step by its width.
 		using PersonalUITerrain::EOption;
 		const bool bTerrain = PersonalUITerrain::MapShows(View, PersonalUIWorld::IsIndoors(Player));
@@ -881,7 +881,7 @@ int32 SPersonalUIMapSurface::OnPaint(const FPaintArgs& Args, const FGeometry& Al
 			const FVector2D At = Laid + Single.At;
 			if (Marks.IsValidIndex(Single.Mark) && Marks[Single.Mark].Kind == EPersonalUIMapMark::House)
 			{
-				// Housing windows (plan 45): a small gold house with a dark edge (12 css px), its door dark (the mock-up's shape).
+				// Housing windows: a small gold house with a dark edge (12 css px), its door dark (the mock-up's shape).
 				PersonalUIMapSurfaceData::HouseMark(Kept.Diamonds, At, F);
 				continue;
 			}

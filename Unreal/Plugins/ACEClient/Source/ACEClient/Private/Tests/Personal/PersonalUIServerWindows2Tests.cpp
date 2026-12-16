@@ -443,7 +443,7 @@ bool FPersonalUIServer2ExamineLayoutTest::RunTest(const FString& Parameters)
 	const FIntRect Box = RectOf(C->GetPiece(TEXT("inscription")));
 	const FIntRect Sign = RectOf(C->GetPiece(TEXT("signature")));
 	TestTrue(FString::Printf(TEXT("signature under the inscription box (box bottom %d, signature top %d)"), Box.Max.Y, Sign.Min.Y), Sign.Min.Y >= Box.Max.Y - 1);
-	// Long check fixes (plan 46, Examine_Margins_Line_Planned): no inscription box. The title's line from frame to frame, the area under it
+	// Long check fixes (Examine_Margins_Line_Planned): no inscription box. The title's line from frame to frame, the area under it
 	// from frame to frame (its own scrollbar at the right, always drawn), the signature at the text's right edge (12 before the
 	// scrollbar's place) under the area; the text, the labels and the values 12 from the frame and 12 before the scrollbar's place.
 	const FIntRect Body = D.BodyRect(WindowId);
@@ -460,7 +460,7 @@ bool FPersonalUIServer2ExamineLayoutTest::RunTest(const FString& Parameters)
 		&& C->GetInscriptionBox()->GetAreaScroll()->GetBar()->IsDrawn() && !C->GetInscriptionBox()->GetAreaScroll()->IsNeeded());
 	TestTrue(TEXT("what scrolls reaches down to the line"), RectOf(C->GetScrollBox()).Max.Y == Line.Min.Y);
 	TestTrue(TEXT("an item that fits has nothing to scroll"), C->GetScrollBox().IsValid() && !C->GetScrollBox()->IsNeeded());
-	// Plan 46: an item's rows on the text's edges.
+	// An item's rows on the text's edges.
 	{
 		FModel Rows = Item;
 		Rows.TopRows = {FRow{TEXT("Value"), TEXT("18,000")}, FRow{TEXT("Burden"), TEXT("350")}};
@@ -1224,7 +1224,7 @@ bool FPersonalUIServer2PicturesTest::RunTest(const FString& Parameters)
 			PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Shot.Name, Client, Base);
 			if (PersonalUIWholePicture::At(Step))
 			{
-				// Plan 48 fixes: no palette rectangles at this step.
+				// Interface Scale fixes: no palette rectangles at this step.
 				continue;
 			}
 			if (!Ref.bValid)
@@ -1267,7 +1267,7 @@ bool FPersonalUIServer2PicturesTest::RunTest(const FString& Parameters)
 			const TSharedPtr<SPersonalUIFrameWindow> Frame = PersonalUIWindows::Find(Shot.WindowId);
 			const TSharedPtr<SWidget> Content = Frame ? Frame->GetContent() : nullptr;
 			TSharedPtr<SWidget> CloseButton;
-			// Long check fixes (plan 46): the vendor's tabs and Close where the main menu window has them: the tabs 6 css px lower than the
+			// Long check fixes: the vendor's tabs and Close where the main menu window has them: the tabs 6 css px lower than the
 			// reference (8 down, not 2), Close 7 down (not 5) with its right edge 9 css px from the inside's right (not 2).
 			bool bTitleTabs = false;
 			if (const TSharedPtr<SPersonalUIVendor> V = SPersonalUIVendor::FindIn(Content))

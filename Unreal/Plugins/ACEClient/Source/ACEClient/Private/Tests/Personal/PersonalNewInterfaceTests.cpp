@@ -204,7 +204,7 @@ bool FPersonalNewInterfaceKeysTest::RunTest(const FString& Parameters)
 	// The wiki window's fixes (2026-12-05): and the Wiki Window entry.
 	// Automation build 4 (2026-12-07): and the Find Target entry. Hide UI (2026-12-08): and the Hide UI entry. Autopack (2026-12-08): and the Autopack entry.
 	TestEqual(TEXT("Two own actions, the Wiki Window, Find Target, Hide UI, Autopack and Global Inventory entries, the page commands and the Shortcut Bars' commands"), Count, 2 + 5 + PersonalUIKeybinds::PageActions().Num() + PersonalUIShortcutBars::Actions().Num());
-	TestEqual(TEXT("22 page commands (plan 43: Cantrips and Luminance)"), PersonalUIKeybinds::PageActions().Num(), 22);
+	TestEqual(TEXT("22 page commands (Cantrips and Luminance)"), PersonalUIKeybinds::PageActions().Num(), 22);
 	TestNull(TEXT("No Books action"), ACEInputBindings::Actions().FindByPredicate([](const ACEInputBindings::FAction& A) { return A.Key == ACEInputBindings::Action(TEXT("personal.Books")); }));
 
 	const FString ExportPath = FPaths::ProjectSavedDir() / TEXT("Automation/PersonalNewInterface/Keys.keymap");

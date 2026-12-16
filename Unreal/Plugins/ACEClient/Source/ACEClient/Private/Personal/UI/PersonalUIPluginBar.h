@@ -8,7 +8,7 @@ class UTexture2D;
 struct FPersonalUIWindowSpec;
 
 /**
- * New interface, the plugin bar (gvbz, 2026-12-03; the analysis report 2026-12-03_UI_PluginBar_Chat_Map_Analysis_P1_partA).
+ * New interface, the plugin bar (gvbz, 2026-12-03).
  * Thwargle's bar cannot be restyled where it is, so while the new interface is on an own bar takes its place: a window of the Shortcut
  * Menu's kind (own look, an on-screen piece, Pin, snapping, no resize) that reads his public plugin state and calls his public actions.
  * His bar is collapsed while the new interface is on (one marked line in SACEPluginDesktop::Refresh, which binds his bar's visibility to

@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 
 /**
- * The Unreal console in a game mode run (plan 52, gvbz 2026-12-13: the combat text is tuned by console values). The client clears the
+ * The Unreal console in a game mode run (gvbz 2026-12-13: the combat text is tuned by console values). The client clears the
  * console keys (DefaultInput.ini, and AACEPlayerController::SetupInputComponent at every possession), so no key opens the console. With
  * -PersonalConsoleKey=<key name> (Start-GameRun.ps1 passes ScrollLock) the key is put back on the list whenever it is missing. Only in
  * editor builds (WITH_EDITOR): the package never has it, with or without the switch.

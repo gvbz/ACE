@@ -947,7 +947,7 @@ bool RecordLocation(const TCHAR* Source)
 int32 ShownBook()
 {
 	const FState& S = State();
-	// Long check fixes (plan 46): the session's open book as it is now, before the snapshot (read a few times a second). Right after
+	// Long check fixes: the session's open book as it is now, before the snapshot (read a few times a second). Right after
 	// a choice the snapshot still had the book before it open, KeepBookInStep asked the server for that book again, and its reply,
 	// coming after the chosen one's, put it back on the page.
 	if (FACESession* Sess = Session())
@@ -1004,7 +1004,7 @@ void SelectBook(int32 Guid, const TCHAR* Source)
 		Env().OpenBook(Guid);
 	}
 	Log(FString::Printf(TEXT("books (%s): '%s' (0x%08X) chosen%s; asked the server for it"), Source, *Item->Name, uint32(Guid), bSent ? TEXT(", the shown page sent first") : TEXT("")));
-	// Plan 46: the pages follow the choice at once (the book before it is closed).
+	// The pages follow the choice at once (the book before it is closed).
 	ReadNow();
 }
 
@@ -1239,7 +1239,7 @@ void RegisterTakeover()
 		{
 			return;
 		}
-		// Plan 46: the reply for a book chosen before the last choice (the server answers in order): the choice stays, and the
+		// The reply for a book chosen before the last choice (the server answers in order): the choice stays, and the
 		// book asked for last replaces it when its reply comes.
 		if (bPage && S.RequestedBook != 0 && S.RequestedBook == S.ChosenBook && FPlatformTime::Seconds() - S.RequestedAt < 3.0)
 		{

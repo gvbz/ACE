@@ -55,8 +55,8 @@ namespace PersonalUIAfterMerge1FixesTests
 	{
 		TSharedRef<SPersonalUISettingsPage> Page;
 		FGeometry G;
-		FConfigPage()
-			: Page(PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config))
+		explicit FConfigPage(EPersonalUISettingsPage Which = EPersonalUISettingsPage::Config)
+			: Page(PersonalUISettings::MakePage(TEXT("Test"), Which))
 		{
 			Page->SlatePrepass(1.f);
 			const FIntPoint Body = FPersonalUIPageArea::SectionBodyPx(PersonalUIMenu::FindSection(TEXT("Settings")), 100);
@@ -318,7 +318,7 @@ bool FPersonalUIAfterMerge2InterfaceOptionsTest::RunTest(const FString& Paramete
 		GConfig->Remove(GGameUserSettingsIni);
 		GGameUserSettingsIni = PreviousIni;
 	};
-	FConfigPage C;
+	FConfigPage C(EPersonalUISettingsPage::GamePlay);
 	C.Tick();
 	const int32 First = C.Page->GetInterfaceControlUpdates();
 	C.Tick(10);

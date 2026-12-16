@@ -963,7 +963,7 @@ void SPersonalUIVendor::Build()
 	SAssignNew(CloseButton, SPersonalUIWindowButton).Kind(EPersonalUIWindowButton::Close).ForceLook(ForceLook)
 		.OnClicked(FSimpleDelegate::CreateLambda([] { PersonalUIVendor::CloseByPlayer(TEXT("close")); }));
 	const int32 B = PersonalUISizes::Px(PersonalUISizes::ESize::WindowButton, Step);
-	// Long check fixes (plan 46): the tabs and Close where the main menu window has them.
+	// Long check fixes: the tabs and Close where the main menu window has them.
 	Canvas->Add(CloseButton.ToSharedRef(), PersonalUIMenu::ClosePx(InsideW, Step));
 
 	FTexts T = TextsFor(V, Source.Object);

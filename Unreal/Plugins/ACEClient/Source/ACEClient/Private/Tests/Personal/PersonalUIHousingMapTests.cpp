@@ -23,7 +23,7 @@
 #include "Personal/UI/PersonalUIWorld.h"
 
 /**
- * Housing windows (plan 45, 2026-12-09): the house mark of the Map page (its facts and its place among the marks) and its picture on the
+ * Housing windows (2026-12-09): the house mark of the Map page (its facts and its place among the marks) and its picture on the
  * built Map page (with the chat tests' setup and the DAT files). Pictures go to Saved/Automation/PersonalUI/Housing/<step>/<name>.png.
  */
 namespace PersonalUIHousingMapTests

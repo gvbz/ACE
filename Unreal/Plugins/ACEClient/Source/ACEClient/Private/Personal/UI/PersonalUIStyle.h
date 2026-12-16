@@ -18,7 +18,7 @@ struct FSlateBrush;
  * are swapped in place when the step changes, so pieces look them up by name each time they paint. A missing or unreadable file
  * gives one error line and a plain colored brush, never a crash.
  *
- * Plan 48 (2026-12-11): Interface Scale is any whole percent from 80 to 120, with baked sets at the made steps 80, 100 and 120.
+ * Interface Scale is any whole percent from 80 to 120, with baked sets at the made steps 80, 100 and 120.
  * - At a made step every piece is that set's own texture.
  * - Between them: nine-slices, tiles and the flat line heading_line are drawn 1:1 from the matching made step
  *   (PersonalUISizes::MatchingMadeStep: 80 for 80 to 87%, 100 for 88 to 112%, 120 for 113 to 120%). The other pictures (art,
@@ -69,38 +69,38 @@ public:
 	TArray<FString> SymbolNames(bool bSmall);
 	/** The manifest lists the piece. */
 	bool HasPiece(FName Piece) { return FindPiece(Piece) != nullptr; }
-	/** Plan 48 tests: every piece the manifest lists. */
+	/** Interface Scale tests: every piece the manifest lists. */
 	TArray<FName> PieceNames();
 
 	/** Loads the active step's textures if they are not the ones in the brushes (PersonalUIScale::Step). */
 	void SyncStep();
 	int32 LoadedStep() const { return Loaded; }
 
-	/** Plan 48: a piece's pictures are resampled between the made steps (its kind is image, and it is not the flat line heading_line). */
+	/** A piece's pictures are resampled between the made steps (its kind is image, and it is not the flat line heading_line). */
 	static bool IsResampledKind(const FPiece& Piece);
 	/**
-	 * Plan 48: the baked set a piece is drawn from at a step: the step itself at a baked set (80 to 160), 0 for a resampled piece
+	 * The baked set a piece is drawn from at a step: the step itself at a baked set (80 to 160), 0 for a resampled piece
 	 * between the made steps, else the matching made step.
 	 */
 	int32 SetAt(FName Piece, int32 Step);
 	/**
-	 * Plan 48: the size a piece's texture has at a step, from the manifest: the baked set's own, or for a resampled piece its own box
+	 * The size a piece's texture has at a step, from the manifest: the baked set's own, or for a resampled piece its own box
 	 * and its pad at the step (BoxAt). Zero when the manifest does not list it.
 	 */
 	FIntPoint ManifestSizeAt(FName Piece, int32 Step);
 	/**
-	 * Plan 48: a picture's own box (its 100% size without the pad) in its texture at a step: from the pad, round(pad * step / 100), each
+	 * A picture's own box (its 100% size without the pad) in its texture at a step: from the pad, round(pad * step / 100), each
 	 * side round(px * step / 100), a half to even, at least 1. It is the size the piece has in the layout, so the layout's size wins over
 	 * the whole picture's size times step / 100 where the two differ by a pixel.
 	 */
 	static FIntRect BoxAt(FIntPoint Size100, float PadCss, int32 Step);
 	/**
-	 * Plan 48 (tests and measuring): the BGRA pixels a piece is drawn with at a step: its set's file, or the resample from the next larger
+	 * The BGRA pixels a piece is drawn with at a step: its set's file, or the resample from the next larger
 	 * made step, made as the step change makes it. False when the manifest does not list it or the file cannot be read.
 	 */
 	bool DrawnPixels(FName Piece, int32 Step, TArray<uint8>& OutBgra, FIntPoint& OutSize);
 
-	/** Plan 48: what the last change of step cost and what it kept (logged as PersonalUIStyle: textures at <step>%). */
+	/** What the last change of step cost and what it kept (logged as PersonalUIStyle: textures at <step>%). */
 	struct FStepChange
 	{
 		int32 Step = 0;
@@ -113,7 +113,7 @@ public:
 		double TotalMs = 0.0;
 	};
 	const FStepChange& LastStepChange() const { return LastChange; }
-	/** Plan 48: the BGRA bytes kept per baked set loaded (key 80 to 160), and the resampled set's (key 0). */
+	/** The BGRA bytes kept per baked set loaded (key 80 to 160), and the resampled set's (key 0). */
 	TMap<int32, int64> TextureBytes() const;
 
 	/** The brush of a piece at the active step; a plain color when its file is missing. Never null. */
@@ -135,7 +135,7 @@ public:
 	};
 	FDrawn Drawn(FName Piece);
 	/**
-	 * Plan 48 fixes: Drawn for a picture drawn to a layout size (its own box, without the pad). Between the made steps, where that size is
+	 * Interface Scale fixes: Drawn for a picture drawn to a layout size (its own box, without the pad). Between the made steps, where that size is
 	 * a pixel from the picture's (a box laid out by its rounded edges), the picture resampled to exactly that size, made once and let go
 	 * with the resampled set. Otherwise Drawn.
 	 */
@@ -197,19 +197,19 @@ private:
 	void LoadStep(int32 Step);
 	/** Reads one piece's texture at a step into Textures (or marks it a fallback with one error line). */
 	void LoadOne(FName Name, int32 Step);
-	/** Plan 48: as LoadOne; with bPreread, from pixels the task threads read (Raw null: the file could not be read). */
+	/** As LoadOne; with bPreread, from pixels the task threads read (Raw null: the file could not be read). */
 	void LoadOneFrom(FName Name, int32 Step, bool bPreread, const TArray64<uint8>* Raw, FIntPoint RawSize);
 	/** Points a piece's brush at its texture at the loaded step, or at its fallback. */
 	void Apply(FName Name);
-	/** Plan 48: the texture a piece is drawn with at the loaded step (its set's, or the resampled one), or null. */
+	/** The texture a piece is drawn with at the loaded step (its set's, or the resampled one), or null. */
 	UTexture2D* ActiveTexture(FName Name);
-	/** Plan 48: the pad baked around a piece as drawn at the loaded step (the set's pad, or the step's for a resampled piece). */
+	/** The pad baked around a piece as drawn at the loaded step (the set's pad, or the step's for a resampled piece). */
 	int32 ActivePad(const FPiece& Piece);
-	/** Plan 48: loads a piece for the loaded step: its set's texture, or its resampled picture. */
+	/** Loads a piece for the loaded step: its set's texture, or its resampled picture. */
 	void LoadActive(FName Name);
-	/** Plan 48: resamples pieces for the loaded step (the task threads read and resample, then the textures are made here). */
+	/** Resamples pieces for the loaded step (the task threads read and resample, then the textures are made here). */
 	void Resample(const TArray<FName>& Names);
-	/** Plan 48: the resampled set of the step before goes to RetiredResampled; it is let go a few frames later. */
+	/** The resampled set of the step before goes to RetiredResampled; it is let go a few frames later. */
 	void RetireResampled();
 	/** A piece outside BakedPieces: loaded at the active step the first time it is asked for. */
 	void EnsurePiece(FName Piece);
@@ -232,10 +232,10 @@ private:
 	/** Textures from before a folder change (tests), kept for the same reason. */
 	TArray<TStrongObjectPtr<UTexture2D>> Retired;
 	TMap<int32, TSet<FName>> StepFallbacks;
-	/** Plan 48: the active step's resampled pictures (between the made steps), and those that could not be made. */
+	/** The active step's resampled pictures (between the made steps), and those that could not be made. */
 	TMap<FName, TStrongObjectPtr<UTexture2D>> Resampled;
 	TSet<FName> ResampleFailed;
-	/** Plan 48 fixes: the pictures resampled to a layout's own size (DrawnTo), by piece and size (null: could not be made). */
+	/** Interface Scale fixes: the pictures resampled to a layout's own size (DrawnTo), by piece and size (null: could not be made). */
 	struct FExact
 	{
 		TStrongObjectPtr<UTexture2D> Texture;
@@ -243,7 +243,7 @@ private:
 	};
 	TMap<TPair<FName, FIntPoint>, TSharedPtr<FExact>> Exact;
 	TArray<TSharedPtr<FExact>> RetiredExact;
-	/** Plan 48: the step before's resampled pictures, kept until RetiredFrame + 3 so no frame in flight draws a freed texture. */
+	/** The step before's resampled pictures, kept until RetiredFrame + 3 so no frame in flight draws a freed texture. */
 	TArray<TStrongObjectPtr<UTexture2D>> RetiredResampled;
 	uint64 RetiredFrame = 0;
 	FStepChange LastChange;

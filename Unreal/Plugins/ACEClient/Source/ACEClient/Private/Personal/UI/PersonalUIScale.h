@@ -5,7 +5,7 @@
 #include "Widgets/Layout/SDPIScaler.h"
 
 /**
- * New interface: the Interface Scale setting, any whole percent from 80 to 120 (plan 48, 2026-12-11; it was 80, 100, 120, 140, 160).
+ * New interface: the Interface Scale setting, any whole percent from 80 to 120 (2026-12-11; it was 80, 100, 120, 140, 160).
  * - Saved as the option PersonalInterfaceScale. With no saved value (first start), the step comes from the monitor's height:
  *   up to 900 pixels 80%, up to 1200 100%, taller 120%; then it is saved. A saved 140 or 160 reads as 120 (and is saved as such at
  *   the next change); the option's own range in ACERuntimeOptions stays 80 to 160.
@@ -25,7 +25,7 @@ namespace PersonalUIScale
 	/** A whole percent from 80 to 120. */
 	bool IsStep(int32 Value);
 	/**
-	 * The Shortcut Menu's own rule (its pieces' textures at its own scale, as before plan 48): the nearest of the baked sets 80, 100,
+	 * The Shortcut Menu's own rule (its pieces' textures at its own scale, as before the Interface Scale build): the nearest of the baked sets 80, 100,
 	 * 120, 140 and 160, rounded to 20 (80 for anything lower, 160 for anything higher).
 	 */
 	int32 NearestTextureSet(float Percent);
@@ -45,9 +45,9 @@ namespace PersonalUIScale
 	int32 SavedStep();
 	/** Saves a step as the option. */
 	void Save(int32 Step);
-	/** Plan 48: the first-start step for the screen as Update last saw it (100 before a height is known). */
+	/** The first-start step for the screen as Update last saw it (100 before a height is known). */
 	int32 DefaultStep();
-	/** Plan 48: Config's Defaults: saves DefaultStep. True when the option changed. */
+	/** Config's Defaults: saves DefaultStep. True when the option changed. */
 	bool SetDefault();
 
 	/**

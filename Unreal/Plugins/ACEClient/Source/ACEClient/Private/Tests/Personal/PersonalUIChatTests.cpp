@@ -926,7 +926,7 @@ bool FPersonalUIChatSelectTest::RunTest(const FString& Parameters)
 		}
 		Chat::SyncForTests();
 	};
-	// Plan 48: 120 is the largest step (it was 140).
+	// 120 is the largest step (it was 140).
 	for (const int32 Step : {100, 120})
 	{
 		const FString At = FString::Printf(TEXT("%d%%: "), Step);
@@ -1196,7 +1196,7 @@ bool FPersonalUIChatMoveSizeTest::RunTest(const FString& Parameters)
 	// The desk's options are the test's here (the subsystem the game instance started would read the UI lock and Quick-show at every paint).
 	PersonalUIWindows::SetOptionsSource(nullptr);
 	const FIntPoint Screen(1600, 1000);
-	// Plan 48: 120 is the largest step (it was 140).
+	// 120 is the largest step (it was 140).
 	for (const int32 Step : {100, 120})
 	{
 		const FString S = FString::Printf(TEXT("%d%%: "), Step);
@@ -1624,7 +1624,7 @@ bool FPersonalUIChatPicturesTest::RunTest(const FString& Parameters)
 		const FIntRect Win = Desk.Rect(Chat::WindowId);
 		const PersonalUIChatWidgets::FLayoutPx L = Chat::LastLayout();
 		TestEqual(At + TEXT(": the window is where it was placed"), Win, Start);
-		// Plan 48: the thin border's rounded corners, at the made steps.
+		// The thin border's rounded corners, at the made steps.
 		if (Step == 80 || Step == 100 || Step == 120)
 		{
 			TArray<FString> CornerLines;
@@ -1632,7 +1632,7 @@ bool FPersonalUIChatPicturesTest::RunTest(const FString& Parameters)
 			const TSharedRef<SWidget> Flat = SNew(SOverlay) + SOverlay::Slot()[SNew(SColorBlock).Color(FLinearColor(.1f, .14f, .18f))] + SOverlay::Slot()[DeskRoot()];
 			Render(Flat, Screen);
 			const FPicture OnFlat = Render(Flat, Screen);
-			// The bottom right corner is left out: the input row's piece drawn over the frame there shades its line (before plan 48 too).
+			// The bottom right corner is left out: the input row's piece drawn over the frame there shades its line (before the Interface Scale build too).
 			const bool bCorners = PersonalUICornerCheck::AllCorners(OnFlat, Win, CornerLines, 7);
 			for (const FString& Line : CornerLines)
 			{

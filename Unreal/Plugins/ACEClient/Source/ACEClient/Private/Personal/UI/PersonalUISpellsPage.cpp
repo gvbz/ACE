@@ -387,7 +387,7 @@ void SPersonalUISpellsPage::Tick(const FGeometry& AllottedGeometry, const double
 		{
 			RevealSpell(Spell);
 		}
-		// Plan 56 (Hover Descriptions): the pointer resting on a spell's row shows that spell's card (the rows have no tooltip of their own).
+		// The pointer resting on a spell's row shows that spell's card (the rows have no tooltip of their own).
 		// The row is looked for when the pointer has moved or the list has changed or scrolled, not at each tick.
 		const uint32 Revision = HashCombine(RowsRevision, GetTypeHash(ScrollBox ? FMath::RoundToInt(ScrollBox->GetOffsetPx()) : 0));
 		const FVector2D Pointer = FSlateApplication::IsInitialized() ? FVector2D(FSlateApplication::Get().GetCursorPos()) : FVector2D::ZeroVector;
@@ -470,7 +470,7 @@ void SPersonalUISpellsPage::BuildSpellbook()
 	AddHeading(TEXT("Spell Description"), X, DescriptionTop);
 	// The check boxes' columns: two with a 16 gap, four with 16 gaps, across the column less its 12 css px at each side.
 	const float LevelW = (Inner - 3.f * 16.f) / 4.f;
-	// Plan 46: a box on the Levels grid is at least as wide as its label needs (Creature and Beneficial run past the column, as the
+	// A box on the Levels grid is at least as wide as its label needs (Creature and Beneficial run past the column, as the
 	// mock-up draws them), so no label is cut.
 	const auto RoomCss = [this, LevelW](const FString& Text)
 	{
@@ -489,10 +489,10 @@ void SPersonalUISpellsPage::BuildSpellbook()
 			.bChecked_Lambda([Weak, School] { const TSharedPtr<SPersonalUISpellsPage> P = Weak.Pin(); return P && PersonalUISpellsModel::IsSchoolOn(P->Shown.Filters, School); })
 			.OnChanged(FOnPersonalUIBool::CreateLambda([School](bool bOn) { PersonalUISpells::SetSchool(School, bOn, TEXT("click")); }));
 		SchoolChecks.Add(Check);
-		// Long check fixes (plan 46): on the Levels grid's first two columns (Item and War on the second).
+		// Long check fixes: on the Levels grid's first two columns (Item and War on the second).
 		Canvas->Add(Check, CheckRect(X + 12.f + float(I % 2) * (LevelW + 16.f), 48.f + float(I / 2) * CheckStep, RoomCss(PersonalUISpellsModel::SchoolLabel(School))));
 	}
-	// Plan 46: Self and Other on the third column, Harmful and Beneficial on the fourth.
+	// Self and Other on the third column, Harmful and Beneficial on the fourth.
 	KindChecks.Reset();
 	const TArray<uint8>& Kinds = PersonalUISpellsModel::KindsInPageOrder();
 	for (int32 I = 0; I < Kinds.Num(); ++I)

@@ -291,7 +291,7 @@ bool FPersonalUIControlsPicturesTest::RunTest(const FString& Parameters)
 		PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, TEXT("B2_States"), Client, Out / FString::Printf(TEXT("%d/B2_States"), Step));
 		if (PersonalUIWholePicture::At(Step))
 		{
-			// Plan 48 fixes: no palette rectangles at this step.
+			// Interface Scale fixes: no palette rectangles at this step.
 			continue;
 		}
 		FPicture Reference;
@@ -480,7 +480,7 @@ bool FPersonalUIControlsPicturesTest::RunTest(const FString& Parameters)
 		for (int32 I = 0; I < 3; ++I)
 		{
 			FPicture Mark, Empty;
-			// Plan 48: the pictures as drawn at the step (resampled between the made steps).
+			// The pictures as drawn at the step (resampled between the made steps).
 			if (!TestTrue(FString::Printf(TEXT("%s at %d%% read"), MarkPieces[I][0], Step), LoadPng(PersonalUITestTextures::Png(MarkPieces[I][0], Step), Mark)
 				&& LoadPng(PersonalUITestTextures::Png(MarkPieces[I][1], Step), Empty)))
 			{
@@ -983,7 +983,7 @@ bool FPersonalUIControlsWindowPicturesTest::RunTest(const FString& Parameters)
 		PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, TEXT("B2_Window"), Client, Out / FString::Printf(TEXT("%d/B2_Window"), Step));
 		if (PersonalUIWholePicture::At(Step))
 		{
-			// Plan 48 fixes: no palette rectangles at this step.
+			// Interface Scale fixes: no palette rectangles at this step.
 			continue;
 		}
 		FPicture Reference;
@@ -1069,7 +1069,7 @@ bool FPersonalUIControlsWindowPicturesTest::RunTest(const FString& Parameters)
 					const FIntRect Band(C.Min.X, C.Min.Y + Css(32.f * Row), C.Max.X - Css(14.f), FMath::Min(C.Max.Y, C.Min.Y + Css(32.f * (Row + 1))));
 					Inset(Band, 6, 4, 6, 6);
 				}
-				// The thin lines (stage D1, prompt 1c: every thin 1 css px line is thin-line, #907854): the box's line (the list_box
+				// The thin lines (stage D1: every thin 1 css px line is thin-line, #907854): the box's line (the list_box
 				// bake), the line between the list and the scrollbar and the lines at the scrollbar's two caps (drawn in code), in the
 				// client's picture and at the same place of the reference. At 80 the art's own line (the box's) is mixed with its edge
 				// (0.8 px): there it only has to be the reference's color.

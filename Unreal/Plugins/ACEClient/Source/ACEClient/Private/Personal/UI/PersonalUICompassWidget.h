@@ -25,7 +25,7 @@ namespace PersonalUICompassWidgetData { struct FKept; }
  * - Drawn in code: the ring (a band of the same width at every size, in the colors measured in the mock-up), the letters, the view
  *   cone, the character's arrow, the plates, the destination arrow, the texts. The two gems are the built small gem.
  * - Standards 3.8: every place is worked out from the size of the frame being drawn. The ring's vertices are kept until the size,
- *   the step or the place on screen changes; the bezel's graduations (plan 44) have their own vertices, made again also when the view
+ *   the step or the place on screen changes; the bezel's graduations have their own vertices, made again also when the view
  *   turns. Which objects are listed is looked at ListSeconds apart; their places follow them every
  *   frame as a few numbers each, without a layout pass and without a widget for a mark.
  * - The mouse: a wheel turn over the round map zooms it; a left click on a mark selects the object, a right click also examines it;
@@ -76,18 +76,18 @@ public:
 	int32 ListBuilds() const { return ListBuildCount; }
 	/** Times the ring's vertices were made. */
 	int32 RingBuilds() const;
-	/** The ring's band across: css px from the outer radius (inward negative) and the sRGB color there (plan 44's table). */
+	/** The ring's band across: css px from the outer radius (inward negative) and the sRGB color there (the Compass bezel build's table). */
 	struct FRingStop
 	{
 		float Css;
 		FColor Color;
 	};
 	static TConstArrayView<FRingStop> RingStops();
-	/** Compass bezel (plan 44): times the graduations' vertices were made, and how many there are now (8 a mark). */
+	/** Compass bezel: times the graduations' vertices were made, and how many there are now (8 a mark). */
 	int32 GraduationBuilds() const;
 	int32 GraduationVertices() const;
 	const FPersonalUIMapPainter& GetPainter() const { return Painter; }
-	/** Plan 47: the terrain layer (impassable terrain, contour lines). */
+	/** The terrain layer (impassable terrain, contour lines). */
 	const FPersonalUITerrainLayer& GetTerrain() const { return Terrain; }
 	/** A letter's middle in the widget's pixels: 0 N, 1 E, 2 S, 3 W. */
 	FVector2D LetterPx(int32 Which) const;
@@ -147,7 +147,7 @@ public:
 	bool WheelAt(FVector2D WidgetPx, float Notches);
 	/** A click (press and release) at a point: the guid of the mark it took, or 0. */
 	int32 ClickAt(FVector2D WidgetPx, bool bRight);
-	/** Long check fixes (plan 46): a left click released on the character's coordinates plate copies its text. True when copied. */
+	/** Long check fixes: a left click released on the character's coordinates plate copies its text. True when copied. */
 	bool PlateClickAt(FVector2D WidgetPx);
 	/** A drag on the ring's band from one point to another, as the pointer's (the ring's middle stays). True when the piece may be sized now. */
 	bool SizeBy(FVector2D FromWidgetPx, FVector2D ToWidgetPx);
@@ -158,7 +158,7 @@ public:
 	/** Enter with this text: true when it was taken (the destination is set and the input closed). */
 	bool SubmitInput(const FString& Text);
 	/**
-	 * Plan 57: a click on Enter Coordinates. With the input open (or open when the gem was pressed: the press takes the keyboard from
+	 * A click on Enter Coordinates. With the input open (or open when the gem was pressed: the press takes the keyboard from
 	 * it): the input closes and the destination is cleared, by the Map page's clear gem's code. With it closed: it opens.
 	 */
 	void EnterGemClicked();
@@ -263,7 +263,7 @@ private:
 	bool bInputOpen = false;
 	bool bRefocus = false;
 	bool bInputFocused = false;
-	/** Plan 57: the input was open when Enter Coordinates was pressed (the press took the keyboard and closed it). */
+	/** The input was open when Enter Coordinates was pressed (the press took the keyboard and closed it). */
 	bool bOpenAtGemPress = false;
 
 	// The press.

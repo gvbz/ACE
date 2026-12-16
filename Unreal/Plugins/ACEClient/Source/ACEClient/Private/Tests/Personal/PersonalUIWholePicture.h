@@ -10,7 +10,7 @@
 #include "Personal/UI/PersonalUISizes.h"
 
 /**
- * Plan 48 fixes (2026-12-11): the picture tests at a step without palette rectangles (the palette was rendered at the made steps only).
+ * Interface Scale fixes (2026-12-11): the picture tests at a step without palette rectangles (the palette was rendered at the made steps only).
  * There the client's whole picture is compared with its reference, Reference/<step>/<name>.png, a picture of the client taken before: the
  * same size, and the pixels within the tolerance the tests have at 100%. Nothing is left out: the same build draws the same pixels.
  * 80 and 120 are compared the same way, there with the slots of made-up items left out, as the tests leave them out at 100%.

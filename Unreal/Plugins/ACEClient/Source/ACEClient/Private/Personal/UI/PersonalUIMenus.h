@@ -241,7 +241,7 @@ public:
 		/** The tooltip on hover; empty: none. */
 		SLATE_ARGUMENT(FText, TooltipTitle)
 		SLATE_ARGUMENT(TArray<FPersonalUITipLine>, TooltipLines)
-		/** Plan 56: the item the slot shows (0: none). With Hover Descriptions on, its card opens in place of the tooltip. */
+		/** The item the slot shows (0: none). With Hover Descriptions on, its card opens in place of the tooltip. */
 		SLATE_ARGUMENT(int32, HoverItem)
 		SLATE_EVENT(FSimpleDelegate, OnClicked)
 		SLATE_EVENT(FSimpleDelegate, OnDragStarted)

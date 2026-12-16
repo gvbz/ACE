@@ -358,7 +358,7 @@ namespace
 			{
 				IO->SetNumberField(TEXT("vital"), I.Vital);
 			}
-			// Plan 51: a spell row (Additional Spells and Items).
+			// A spell row (Additional Spells and Items).
 			if (I.Spell)
 			{
 				IO->SetNumberField(TEXT("spell"), I.Spell);
@@ -380,7 +380,7 @@ namespace
 		{
 			const TSharedPtr<FJsonObject> IO = IV.IsValid() ? IV->AsObject() : nullptr;
 			FListItem I;
-			// Plan 51: a spell row has a spell and no item id; it is listed once too.
+			// A spell row has a spell and no item id; it is listed once too.
 			if (IO)
 			{
 				IO->TryGetNumberField(TEXT("guid"), I.Guid);
@@ -496,14 +496,14 @@ TSharedRef<FJsonObject> ToJson(const FBook& Book)
 					}
 					O->SetArrayField(TEXT("casting_items"), List);
 				}
-				// Plan 51: its Additional Spells and Items, written only when there are any.
+				// Its Additional Spells and Items, written only when there are any.
 				if (S.Added.Num())
 				{
 					O->SetArrayField(TEXT("added"), ListToJson(S.Added));
 				}
 				break;
 			case EKind::Summon:
-				// Plan 51: Autocast and Autofill Spirit written only when on; Autofill Spirit Below always; the essences when there are any.
+				// Autocast and Autofill Spirit written only when on; Autofill Spirit Below always; the essences when there are any.
 				if (S.bAutocast)
 				{
 					O->SetBoolField(TEXT("autocast"), true);
@@ -728,14 +728,14 @@ bool FromJson(const TSharedPtr<FJsonObject>& Json, FBook& Out, FString& Error, T
 						S.CastingItems.Add(I);
 					}
 				}
-				// Plan 51: its Additional Spells and Items.
+				// Its Additional Spells and Items.
 				ListFromJson(O, TEXT("added"), S.Added, [&](const FString& Text) { Problem(FString::Printf(TEXT("page %d place %d: %s"), P, Place, *Text)); });
 				// Automation build 3 changes: the item spells it cast, in a file from before the second changes: taken over.
 				ReadCasts(O);
 			}
 			else if (S.Kind == EKind::Summon)
 			{
-				// Plan 51: Summon keeps Autocast, Autofill Spirit, Autofill Spirit Below (checked) and its essences (items only).
+				// Summon keeps Autocast, Autofill Spirit, Autofill Spirit Below (checked) and its essences (items only).
 				const bool bAuto = S.bAutocast, bFill = S.bAutofill;
 				int32 Below = StartFillBelow();
 				O->TryGetNumberField(TEXT("fill_below"), Below);
@@ -748,7 +748,7 @@ bool FromJson(const TSharedPtr<FJsonObject>& Json, FBook& Out, FString& Error, T
 			}
 			else if (S.Kind == EKind::Item && (S.bAutocast || S.bAutofill))
 			{
-				// Plan 51 (gvbz, 2026-12-13): an essence slot saved with Autocast or Autofill Spirit on (only an essence's slot had the rows)
+				// (gvbz, 2026-12-13) an essence slot saved with Autocast or Autofill Spirit on (only an essence's slot had the rows)
 				// becomes a Summon slot with that essence as the default and the same settings.
 				FListItem Essence;
 				Essence.Guid = S.Guid;
@@ -787,7 +787,7 @@ bool FromJson(const TSharedPtr<FJsonObject>& Json, FBook& Out, FString& Error, T
 			}
 			else
 			{
-				// Plan 51: a plain item slot has no automation rows.
+				// A plain item slot has no automation rows.
 				S.bAutocast = false;
 				S.bAutofill = false;
 			}
@@ -806,7 +806,7 @@ bool FromJson(const TSharedPtr<FJsonObject>& Json, FBook& Out, FString& Error, T
 
 EAutoKind AutoKindOf(const FSlot& Slot)
 {
-	// Plan 51: one Summon slot has Autocast; an item slot has none since.
+	// One Summon slot has Autocast; an item slot has none since.
 	switch (Slot.Kind)
 	{
 	case EKind::Buffs: return EAutoKind::Buffs;

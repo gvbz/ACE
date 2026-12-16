@@ -29,7 +29,7 @@ class SPersonalUIFindTargetWindow;
  * - Detected: Filter by Name, then the list box to the page's bottom: rows of 32 (the name, the distance in whole meters in the options'
  *   green), nearest first, the standard scrollbar only when the rows do not fit. The rows are built again only when the targets' ids or
  *   order change or the filter changes; the distances follow by their binding. A left click selects the row and the object in the world;
- *   a right click selects it and opens a menu with Set as Destination. Long check fixes (plan 46): a left click selects it and sets it
+ *   a right click selects it and opens a menu with Set as Destination. Long check fixes: a left click selects it and sets it
  *   as the destination (where it is then); no right-click menu.
  * - Watch List: Name over the list's width with Exact Name at its right; the list box (each row its own check box, the name, Exact or
  *   Contains in grey; a name that is off dimmed); Add Name, Add Selected Target, Remove at the list's right.
@@ -39,11 +39,11 @@ class SPersonalUIFindTargetWindow;
  */
 namespace PersonalUIFindTargetWindow
 {
-	/** The inside (css px, inside the thin frame): 452 by 468, 460 by 476 outside (long check fixes, plan 46 item 23; was 604 by 436). */
+	/** The inside (css px, inside the thin frame): 452 by 468, 460 by 476 outside (long check fixes, the long check fixes; was 604 by 436). */
 	inline constexpr float InsideWidthCss = 452.f;
 	inline constexpr float InsideHeightCss = 468.f;
 	inline constexpr float TabRowCss = 36.f;
-	/** Plan 55: Nearby first, and the tab shown whenever the window opens. */
+	/** Nearby first, and the tab shown whenever the window opens. */
 	enum class ETab : uint8
 	{
 		Nearby,
@@ -97,7 +97,7 @@ private:
 };
 
 /**
- * Plan 55: a Nearby row. A group row has a gold triangle before its icon (down: open, right: closed), drawn in code; a press and release
+ * A Nearby row. A group row has a gold triangle before its icon (down: open, right: closed), drawn in code; a press and release
  * on the triangle's place, or a double click on a group row, opens or closes the group (OnToggle) and selects nothing. Any other release
  * over the row acts as a list row's (OnClicked).
  */
@@ -176,7 +176,7 @@ public:
 	/** The rows' texts as shown: "Drudge Skulker 38 m". */
 	TArray<FString> DetectedTexts() const;
 
-	// --- Nearby (plan 55) ---
+	// --- Nearby ---
 	/** A build of the objects now (as each second), and the rows from it. */
 	void BuildNearbyNow(const TCHAR* Why);
 	/** The rows as shown and their widgets. */

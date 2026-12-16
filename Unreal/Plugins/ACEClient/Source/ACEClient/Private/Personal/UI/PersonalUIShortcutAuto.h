@@ -8,7 +8,7 @@
 class FACESession;
 
 /**
- * New interface, after-merge build 4b (gvbz, 2026-12-01 and 2026-12-02; the analysis report 2026-12-02_UI_Build4b_Analysis): what the
+ * New interface, after-merge build 4b (gvbz, 2026-12-01 and 2026-12-02): what the
  * Shortcut Menu does by itself, driven by its pass (every 0.15 s from the menu's tick, while the menu is shown; PersonalUIShortcutBars::Tick).
  * - Ammunition: a missile weapon (bow, crossbow, atlatl) wielded from a slot takes the ammunition of the nearest slot above it (the same
  *   column, the rows shown, the first one counted upward whose ammunition is exactly the weapon's kind). It is wielded once the weapon's swap
@@ -104,7 +104,7 @@ namespace PersonalUIShortcutAuto
 	/** The ammunition waiting for its weapon, or 0. */
 	int32 PendingAmmo();
 	/**
-	 * The swap's fix (2026-12-04; the research report 2026-12-04_UI_SwapResearch, cause C): the ammunition step never changes worn
+	 * The swap's fix (2026-12-04): the ammunition step never changes worn
 	 * ammunition in a combat mode. The server's reload chain keeps the ammunition it was made with: stowed then, the old one is drawn in
 	 * the hand and the new one is not. So, when the weapon's swap has ended:
 	 * - the worn ammunition is of the class of the one above (the same stack, or another stack of it): nothing;
@@ -121,7 +121,7 @@ namespace PersonalUIShortcutAuto
 	bool InPeace(const FWorld& W);
 
 	// --- Fix round B (2026-12-03): the swap between missile weapons in a combat mode ---------------------------------------------------
-	// The analysis report 2026-12-03_UI_Checks_Analysis, Part B. The server refuses a launcher while ammunition of another kind is worn, so
+	// The server refuses a launcher while ammunition of another kind is worn, so
 	// the client stows it; done in a combat mode, the server leaves that mode on the way and several requests for missile mode raced. So,
 	// only when ammunition of another kind than the launcher's is worn (by AmmoType, no shared bit) and the press comes in a combat mode
 	// (one the server confirmed), the slot's use is this sequence, one request at a time, each after the one before was confirmed:
@@ -134,7 +134,7 @@ namespace PersonalUIShortcutAuto
 	// same kind worn, no ammunition worn, a press in peace mode or with no confirmed mode, a weapon that is no launcher) is as before,
 	// with nothing added.
 	//
-	// The swap's fix (2026-12-04; the research report 2026-12-04_UI_SwapResearch, choice 2): the sequence is the slot's use for every
+	// The swap's fix (2026-12-04): the sequence is the slot's use for every
 	// swap between launchers from a confirmed combat mode, the same kind included (bow to bow). Through his session such a swap leaves
 	// about 3 s of stance animation queued on the server; a press before it has drained puts the character out of combat mode. Through
 	// peace mode it does not, and it is faster. Step 3 is then: the ammunition of the slot above is wielded when it is of another class

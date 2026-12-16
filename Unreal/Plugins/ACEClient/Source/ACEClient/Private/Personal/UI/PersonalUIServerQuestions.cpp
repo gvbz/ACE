@@ -107,7 +107,7 @@ namespace
 
 FPersonalUIConfirmForm ConfirmationForm(const FString& Prompt)
 {
-	// Housing windows (plan 45, standards 3.9): the client's two house questions have a title and their own buttons.
+	// Housing windows (standards 3.9): the client's two house questions have a title and their own buttons.
 	if (Prompt == HouseBuyText() || Prompt == HouseMaintenanceText())
 	{
 		return HouseForm(Prompt == HouseBuyText());

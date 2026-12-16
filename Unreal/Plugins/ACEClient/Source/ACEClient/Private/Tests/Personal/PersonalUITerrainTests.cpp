@@ -1,4 +1,4 @@
-// Plan 47 (2026-12-10): impassable terrain and contour lines on the Compass and the Map page.
+// Impassable terrain and contour lines on the Compass and the Map page.
 // - Rules: against Thwargle's own, for the landblocks around Holtburg and the steep coast at 14.0N 82.8W: every ground triangle of his
 //   landblock meshes that his ACEPluginTerrain::Shade colors as too steep (Slopes on) is marked by the data, and no other; the open sea
 //   agrees with his mesh builder's BlockWaterType. With the layer's build times at 1,000 m (Compass) and 4 km (Map page).
@@ -471,7 +471,7 @@ bool FPersonalUITerrainOptionsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("kept: Compass Contour Lines off"), GConfig->GetBool(TEXT("Personal.UI"), TEXT("CompassContourLines"), bKept, GGameUserSettingsIni) && !bKept);
 	ResetOptionsForTests();
 	TestTrue(TEXT("read again after a start"), IsOn(EOption::MapRed) && !IsOn(EOption::CompassLines));
-	// Config's Defaults sets them as at first.
+	// Config's Defaults leaves them (they are on Game Play, which has no Defaults); their own Defaults sets them as at first.
 	PersonalUIScale::SetTestStep(100);
 	PersonalUISettingsConfig::FEnv Env;
 	PersonalUISettingsConfig::SetEnvForTests(&Env);
@@ -481,9 +481,11 @@ bool FPersonalUITerrainOptionsTest::RunTest(const FString& Parameters)
 		PersonalUIScale::SetTestStep(0);
 	};
 	PersonalUISettingsConfig::Defaults(TEXT("test"));
+	TestTrue(TEXT("Config's Defaults: the options as they were"), IsOn(EOption::MapRed) && !IsOn(EOption::CompassLines));
+	PersonalUITerrain::Defaults(TEXT("test"));
 	TestTrue(TEXT("Defaults: Compass on, Map page off"), IsOn(EOption::CompassRed) && IsOn(EOption::CompassLines) && !IsOn(EOption::MapRed) && !IsOn(EOption::MapLines));
-	// The four rows on Config, after Rotate Compass with Character, in this order.
-	const TSharedRef<SPersonalUISettingsPage> Page = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
+	// The four rows on Game Play, after Rotate Compass with Character, in this order.
+	const TSharedRef<SPersonalUISettingsPage> Page = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::GamePlay);
 	const TArray<FString>& Keys = Page->GetCheckKeys();
 	const int32 Rotate = Keys.IndexOfByKey(FString(TEXT("Rotate Compass with Character")));
 	bool bOrder = Keys.IsValidIndex(Rotate + 4);
@@ -491,9 +493,9 @@ bool FPersonalUITerrainOptionsTest::RunTest(const FString& Parameters)
 	{
 		bOrder = Keys[Rotate + 1 + I] == Labels[I];
 	}
-	TestTrue(TEXT("Config: the four rows after Rotate Compass with Character"), bOrder);
+	TestTrue(TEXT("Game Play: the four rows after Rotate Compass with Character"), bOrder);
 	const TSharedPtr<SPersonalUICheck> Map = Page->GetCheck(TEXT("Map Impassable Terrain"));
-	TestTrue(TEXT("Config: the rows show the options"), Page->GetCheck(TEXT("Compass Impassable Terrain")) && Page->GetCheck(TEXT("Compass Impassable Terrain"))->IsChecked() && Map && !Map->IsChecked());
+	TestTrue(TEXT("Game Play: the rows show the options"), Page->GetCheck(TEXT("Compass Impassable Terrain")) && Page->GetCheck(TEXT("Compass Impassable Terrain"))->IsChecked() && Map && !Map->IsChecked());
 	return true;
 }
 

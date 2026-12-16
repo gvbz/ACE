@@ -4,7 +4,7 @@
 #include "Mods/ACEPluginSubsystem.h"
 
 /**
- * Plan 54 (gvbz, 2026-12-14): the line filters of gvbz's Chat Filters plugin (2.0.6, main.lua CATS), built into Settings, Chat.
+ * (gvbz, 2026-12-14) the line filters of gvbz's Chat Filters plugin (2.0.6, main.lua CATS), built into Settings, Chat.
  * - 32 filters under 7 headings. Each matches as the plugin's rules do: message type, sender kind (a line with no sender is the
  *   server's unless the rule says another kind or any), and the text (contains, starts with, exact or a pattern; case ignored unless
  *   the plugin's rule is case sensitive). Matched with the client's own plugin-rule matcher (UACEPluginSubsystem::MatchesPluginChat).
@@ -12,7 +12,7 @@
  *   one hides it there. A filter only hides: the channel boxes decide as before, and the plugin's own rules still apply.
  * - A line is matched once, when it arrives (HiddenWindows, from his HandleChatMessage): the windows it is hidden in. With every box
  *   ticked nothing is matched. With the new interface off nothing runs.
- * - Plan 57 (gvbz, 2026-12-15): a line that a filter of You Cast or Others Cast matches is decided by those filters alone; All Casts
+ * - The final testing fixes (gvbz, 2026-12-15): a line that a filter of You Cast or Others Cast matches is decided by those filters alone; All Casts
  *   decides only the cast lines no other filter matches. Any other two filters that match one line both hide it, as before.
  * - All boxes start ticked. Kept per computer in GameUserSettings.ini ([Personal.UI] ChatFilters: key:mask of the unticked windows).
  *   A box acts at once; Settings, Chat's Defaults ticks every box again.
@@ -25,7 +25,7 @@ namespace PersonalUIChatFilters
 	{
 		/** The plugin's key (its saved name). */
 		const TCHAR* Key = nullptr;
-		/** The row's name (plan 54's list). */
+		/** The row's name (the chat filters build's list). */
 		const TCHAR* Name = nullptr;
 		int32 Heading = 0;
 		/** The plugin's rules: any one that matches matches the filter. */

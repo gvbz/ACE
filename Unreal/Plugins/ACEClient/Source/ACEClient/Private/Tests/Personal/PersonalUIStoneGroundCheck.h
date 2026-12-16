@@ -27,7 +27,7 @@ namespace PersonalUIStoneGroundCheck
 	inline bool LoadTile(const TCHAR* Name, int32 Step, FTile& Out)
 	{
 		TArray<uint8> Bytes;
-		// Plan 48: the tile of the set it is drawn from (the matching made step between the made steps).
+		// The tile of the set it is drawn from (the matching made step between the made steps).
 		const int32 Set = FPersonalUIStyle::Get().SetAt(Name, Step);
 		if (!FFileHelper::LoadFileToArray(Bytes, *(FPersonalUIStyle::DataDir() / FString::Printf(TEXT("Textures/%d/%s.png"), Set, Name)), FILEREAD_Silent))
 		{

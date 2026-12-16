@@ -11,6 +11,7 @@
 #include "ImageUtils.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -43,7 +44,7 @@
 #include "Personal/UI/PersonalUIWindowLayer.h"
 
 /**
- * Stage E5 run 1 (prompt 2): the four Settings pages against the palette's references (Reference/<step>/Settings_*.png with
+ * Stage E5 run 1: the four Settings pages against the palette's references (Reference/<step>/Settings_*.png with
  * settings_rects.json), each page set to the state its reference shows (README, second delivery). The picture helpers are copies of
  * the Community tests' ones, in this file's own namespace.
  */
@@ -215,6 +216,178 @@ namespace PersonalUISettingsPicturesTests
 	}
 }
 
+namespace PersonalUISettingsPicturesTests
+{
+	TSharedRef<FJsonValue> RectValue(const FIntRect& R)
+	{
+		return MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueNumber>(R.Min.X), MakeShared<FJsonValueNumber>(R.Min.Y),
+			MakeShared<FJsonValueNumber>(R.Width()), MakeShared<FJsonValueNumber>(R.Height())});
+	}
+
+	FIntRect DrawnRect(const TSharedPtr<SWidget>& W, FIntPoint Origin)
+	{
+		if (!W)
+		{
+			return FIntRect();
+		}
+		const FGeometry& G = W->GetCachedGeometry();
+		const FVector2D A = FVector2D(G.GetAbsolutePosition()), S = FVector2D(G.GetAbsoluteSize());
+		return FIntRect(FMath::RoundToInt(A.X) - Origin.X, FMath::RoundToInt(A.Y) - Origin.Y, FMath::RoundToInt(A.X + S.X) - Origin.X, FMath::RoundToInt(A.Y + S.Y) - Origin.Y);
+	}
+
+	/** A page's pieces as drawn, in settings_rects.json's form (pixels from the picture's top left, the window 48 css px in). */
+	TSharedRef<FJsonObject> WriteRects(const SPersonalUISettingsPage& P, const FIntRect& Window, FIntPoint Origin, int32 Step)
+	{
+		auto Css = [Step](float V) { return PersonalUISizes::CssPx(V, Step); };
+		// A piece of the scroll box's content not laid out (out of view): its place in the content, moved as a drawn piece's is.
+		FIntPoint ContentDelta = FIntPoint::ZeroValue;
+		for (int32 I = 0; I < P.GetHeadings().Num(); ++I)
+		{
+			const FIntRect* At = P.GetPlaced().Find(TEXT("content:heading ") + P.GetHeadingTexts()[I]);
+			const FIntRect Drawn = DrawnRect(P.GetHeadings()[I], Origin);
+			if (At && Drawn.Width() > 0)
+			{
+				ContentDelta = Drawn.Min - At->Min;
+				break;
+			}
+		}
+		auto OfNamed = [&](const TSharedPtr<SWidget>& W, const FString& PlacedName)
+		{
+			const FIntRect R = DrawnRect(W, Origin);
+			const FIntRect* At = PlacedName.IsEmpty() ? nullptr : P.GetPlaced().Find(TEXT("content:") + PlacedName);
+			return R.Width() > 0 || !At ? R : FIntRect(At->Min + ContentDelta, At->Max + ContentDelta);
+		};
+		auto Of = [&](const TSharedPtr<SWidget>& W) { return DrawnRect(W, Origin); };
+		const TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
+		auto Rects = [](const TArray<FIntRect>& List)
+		{
+			TArray<TSharedPtr<FJsonValue>> Out;
+			for (const FIntRect& R : List)
+			{
+				Out.Add(RectValue(R));
+			}
+			return Out;
+		};
+		auto Named = [](const FString& TextKey, const FString& Text, const FIntRect& R)
+		{
+			const TSharedRef<FJsonObject> E = MakeShared<FJsonObject>();
+			E->SetStringField(TextKey, Text);
+			E->SetField(TEXT("rect"), RectValue(R));
+			return E;
+		};
+		O->SetField(TEXT("window"), RectValue(Window));
+		const TSharedPtr<SPersonalUIScrollBox> Box = P.GetScrollBox();
+		O->SetArrayField(TEXT("scroll_boxes"), Rects(Box ? TArray<FIntRect>{Of(Box)} : TArray<FIntRect>()));
+		O->SetArrayField(TEXT("scrollbars"), Rects(Box && Box->IsNeeded() ? TArray<FIntRect>{Of(Box->GetBar())} : TArray<FIntRect>()));
+		if (Box)
+		{
+			const FIntRect B = Of(Box);
+			O->SetArrayField(TEXT("scroll_content"), Rects({FIntRect(B.Min, FIntPoint(B.Max.X, B.Min.Y + Css(P.GetContentHeightCss())))}));
+		}
+		TArray<TSharedPtr<FJsonValue>> Headings, Buttons, Checks, Sliders, Selects, Inputs;
+		for (int32 I = 0; I < P.GetHeadings().Num(); ++I)
+		{
+			Headings.Add(MakeShared<FJsonValueObject>(Named(TEXT("text"), P.GetHeadingTexts()[I], OfNamed(P.GetHeadings()[I], TEXT("heading ") + P.GetHeadingTexts()[I]))));
+		}
+		for (const FString& Label : P.GetButtonLabels())
+		{
+			FString Text = Label;
+			Text.RemoveFromEnd(TEXT(" (Screenshots)"));
+			Buttons.Add(MakeShared<FJsonValueObject>(Named(TEXT("text"), Text, OfNamed(P.GetButton(Label), TEXT("button ") + Label))));
+		}
+		for (const FString& Key : P.GetCheckKeys())
+		{
+			const TSharedPtr<SPersonalUICheck> W = P.GetCheck(Key);
+			const bool bToggle = W && W->GetKind() == EPersonalUICheckKind::Toggle;
+			const FIntRect R = OfNamed(W, (bToggle ? TEXT("toggle ") : TEXT("check ")) + Key);
+			const int32 BoxW = bToggle ? Css(40.f) : Css(20.f), BoxH = bToggle ? Css(22.f) : Css(20.f);
+			const TSharedRef<FJsonObject> E = Named(TEXT("text"), Key, R);
+			E->SetField(TEXT("box"), RectValue(FIntRect(FIntPoint(R.Min.X, R.Min.Y + (R.Height() - BoxH) / 2), FIntPoint(R.Min.X + BoxW, R.Min.Y + (R.Height() - BoxH) / 2 + BoxH))));
+			E->SetBoolField(TEXT("checked"), W && W->IsChecked());
+			E->SetBoolField(TEXT("disabled"), W && !W->IsEnabled());
+			E->SetBoolField(TEXT("toggle"), bToggle);
+			Checks.Add(MakeShared<FJsonValueObject>(E));
+		}
+		for (const TPair<FString, FIntRect>& Placed : P.GetPlaced())
+		{
+			FString Label = Placed.Key;
+			if (Label.RemoveFromStart(TEXT("content:slider track ")) || Label.RemoveFromStart(TEXT("slider track ")))
+			{
+				const TSharedPtr<SPersonalUISlider> W = P.GetSlider(Label);
+				const FIntRect T = OfNamed(W, TEXT("slider track ") + Label);
+				const FIntRect Row(T.Min.X, T.Min.Y - Css(25.f), T.Max.X, T.Max.Y);
+				const TSharedRef<FJsonObject> E = Named(TEXT("label"), Label, Row);
+				E->SetStringField(TEXT("value"), P.GetSliderValueText(Label));
+				E->SetField(TEXT("label_rect"), RectValue(FIntRect(Row.Min, FIntPoint(Row.Max.X, Row.Min.Y + Css(21.f)))));
+				E->SetField(TEXT("value_rect"), RectValue(FIntRect(Row.Min, FIntPoint(Row.Max.X, Row.Min.Y + Css(21.f)))));
+				E->SetField(TEXT("track"), RectValue(T));
+				Sliders.Add(MakeShared<FJsonValueObject>(E));
+			}
+			else if ((Label.RemoveFromStart(TEXT("content:select ")) || Label.RemoveFromStart(TEXT("select "))) && !Label.StartsWith(TEXT("label ")))
+			{
+				const TSharedPtr<SPersonalUISelect> W = P.GetSelect(Label);
+				const FIntRect R = OfNamed(W, TEXT("select ") + Label);
+				const FIntRect Face = W && DrawnRect(W->GetFace(), Origin).Width() > 0 ? Of(W->GetFace()) : R;
+				const TSharedRef<FJsonObject> E = Named(TEXT("label"), Label, R);
+				E->SetStringField(TEXT("value"), W ? W->GetSelectedText() : FString());
+				E->SetField(TEXT("label_rect"), RectValue(R));
+				E->SetField(TEXT("box"), RectValue(Face));
+				Selects.Add(MakeShared<FJsonValueObject>(E));
+			}
+		}
+		for (const TCHAR* Key : {TEXT("LegionsDatPath"), TEXT("ScreenshotDirectory"), SPersonalUISettingsPage::WikiAddressField})
+		{
+			if (const TSharedPtr<SPersonalUITextInput> F = P.GetField(Key))
+			{
+				const FString FieldName = FString(Key) == TEXT("LegionsDatPath") ? TEXT("field AC2 Folder or portal.dat")
+					: FString(Key) == TEXT("ScreenshotDirectory") ? TEXT("field Save Screenshots To") : TEXT("field Wiki Address");
+				const TSharedRef<FJsonObject> E = Named(TEXT("label"), Key, OfNamed(F, FieldName));
+				E->SetStringField(TEXT("value"), F->GetText().ToString());
+				Inputs.Add(MakeShared<FJsonValueObject>(E));
+			}
+		}
+		O->SetArrayField(TEXT("headings"), Headings);
+		O->SetArrayField(TEXT("buttons"), Buttons);
+		O->SetArrayField(TEXT("checks"), Checks);
+		O->SetArrayField(TEXT("sliders"), Sliders);
+		O->SetArrayField(TEXT("selects"), Selects);
+		O->SetArrayField(TEXT("inputs"), Inputs);
+		O->SetArrayField(TEXT("other_text"), {});
+		if (P.GetPage() == EPersonalUISettingsPage::Chat)
+		{
+			// The rows under the head: a channel, a filter heading or a filter, each with its name's cell (its text as shown) and its boxes.
+			TArray<TSharedPtr<FJsonValue>> Rows;
+			const TSharedPtr<SPersonalUICheck> Anchor = P.GetCheck(TEXT("1:1"));
+			const FIntRect* AnchorAt = P.GetPlaced().Find(TEXT("content:check 1:1"));
+			const FIntPoint Delta = Anchor && AnchorAt ? Of(Anchor).Min - AnchorAt->Min : FIntPoint::ZeroValue;
+			TArray<TPair<int32, TSharedRef<FJsonObject>>> Sorted;
+			for (const TPair<FString, FIntRect>& Placed : P.GetPlaced())
+			{
+				FString Name = Placed.Key;
+				if (!Name.RemoveFromStart(TEXT("content:")) || !(Name.StartsWith(TEXT("row ")) || Name.StartsWith(TEXT("filter row ")) || Name.StartsWith(TEXT("heading row "))))
+				{
+					continue;
+				}
+				const FIntRect Cell(Placed.Value.Min + Delta, Placed.Value.Max + Delta);
+				const FIntRect Row(Box ? Of(Box).Min.X : Cell.Min.X, Cell.Min.Y, Box ? Of(Box).Max.X : Cell.Max.X, Cell.Max.Y);
+				const TSharedRef<FJsonObject> E = MakeShared<FJsonObject>();
+				E->SetField(TEXT("rect"), RectValue(Row));
+				E->SetBoolField(TEXT("selected"), false);
+				E->SetArrayField(TEXT("cells"), {MakeShared<FJsonValueObject>(Named(TEXT("text"), P.GetRowText(Name), Cell))});
+				Sorted.Add({Row.Min.Y, E});
+			}
+			Sorted.Sort([](const TPair<int32, TSharedRef<FJsonObject>>& A, const TPair<int32, TSharedRef<FJsonObject>>& B) { return A.Key < B.Key; });
+			for (const TPair<int32, TSharedRef<FJsonObject>>& Each : Sorted)
+			{
+				Rows.Add(MakeShared<FJsonValueObject>(Each.Value));
+			}
+			O->SetArrayField(TEXT("table_all_rows"), Rows);
+			O->SetArrayField(TEXT("table_rows"), Rows);
+		}
+		return O;
+	}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUISettingsPicturesTest, "ACE.Personal.UI.Settings.Pictures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUISettingsPicturesTest::RunTest(const FString& Parameters)
@@ -273,6 +446,10 @@ bool FPersonalUISettingsPicturesTest::RunTest(const FString& Parameters)
 		GGameUserSettingsIni = PreviousIni;
 	};
 	const FString Out = PictureDir() / TEXT("Settings");
+	// -PersonalUIWriteSettingsRects: the rectangles of Game Play, Config and Chat as this build places them, at the made steps, in
+	// settings_rects.json's form (Settings/settings_rects_client.json), for the reference's rect file when a page's layout changes.
+	const bool bWriteRects = FParse::Param(FCommandLine::Get(), TEXT("PersonalUIWriteSettingsRects"));
+	const TSharedRef<FJsonObject> Written = MakeShared<FJsonObject>();
 	TArray<FString> Summary = {TEXT("Picture | step | worst rect (px, piece) | pixels outside the text: mean, share > 24 | sizes")};
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
 	const int32 Section = PersonalUIMenu::FindSection(TEXT("Settings"));
@@ -358,9 +535,26 @@ bool FPersonalUISettingsPicturesTest::RunTest(const FString& Parameters)
 			const FPicture Client = Crop(Picture, FIntRect(Origin, WindowRect.Max + FIntPoint(M, M)));
 			const FString Base = Out / FString::Printf(TEXT("%d/%s"), Step, Shot.Name);
 			SavePng(Base + TEXT(".png"), Client);
+			if (bWriteRects && !PersonalUIWholePicture::At(Step) && (Shot.Page == EPersonalUISettingsPage::GamePlay || Shot.Page == EPersonalUISettingsPage::Config
+				|| Shot.Page == EPersonalUISettingsPage::Chat))
+			{
+				for (const TSharedRef<SPersonalUISettingsPage>& Each : PersonalUISettings::Pages())
+				{
+					if (Each->GetWindowId() == Id && Each->GetPage() == Shot.Page)
+					{
+						TSharedPtr<FJsonObject> StepOut;
+						const FString Key = FString::FromInt(Step);
+						if (!Written->HasField(Key))
+						{
+							Written->SetObjectField(Key, MakeShared<FJsonObject>());
+						}
+						Written->GetObjectField(Key)->SetObjectField(Shot.Name, PersonalUISettingsPicturesTests::WriteRects(*Each, FIntRect(WindowRect.Min - Origin, WindowRect.Max - Origin), Origin, Step));
+					}
+				}
+			}
 			if (Shot.Page == EPersonalUISettingsPage::Chat)
 			{
-				// Plan 54: the filter rows under the channels, the head in place, the box columns moved left by the bar. The palette's
+				// The filter rows under the channels, the head in place, the box columns moved left by the bar. The palette's
 				// rectangles show the table before it; the page is compared whole with its picture at every step, at the top of the list
 				// and scrolled to its last row (Settings_Chat_Scrolled).
 				PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Shot.Name, Client, Base);
@@ -384,7 +578,7 @@ bool FPersonalUISettingsPicturesTest::RunTest(const FString& Parameters)
 			}
 			if (PersonalUIWholePicture::At(Step))
 			{
-				// Plan 48 fixes: no palette rectangles at this step.
+				// Interface Scale fixes: no palette rectangles at this step.
 				continue;
 			}
 			FPicture Reference;
@@ -757,6 +951,14 @@ bool FPersonalUISettingsPicturesTest::RunTest(const FString& Parameters)
 		}
 	}
 	FFileHelper::SaveStringArrayToFile(Summary, *(Out / TEXT("Summary.txt")));
+	if (bWriteRects)
+	{
+		FString Json;
+		const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Json);
+		FJsonSerializer::Serialize(Written, Writer);
+		FFileHelper::SaveStringToFile(Json, *(Out / TEXT("settings_rects_client.json")));
+		AddInfo(TEXT("rectangles written: ") + Out / TEXT("settings_rects_client.json"));
+	}
 	return true;
 }
 #endif

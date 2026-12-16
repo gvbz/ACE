@@ -164,7 +164,7 @@ FItem Convert(uint32 ObjectId, const FString& ObjectName, int32 ObjectClass, con
 	It.Icon = IconDid(Det->Ints.FindRef(KeyIcon));
 	It.Overlay = IconDid(Det->Ints.FindRef(KeyOverlay));
 	It.Underlay = IconDid(Det->Ints.FindRef(KeyUnderlay));
-	// Plan 43: what the live client keeps of an item without an appraisal (FItem).
+	// What the live client keeps of an item without an appraisal (FItem).
 	It.MaxStack = Det->Ints.FindRef(KeyStackMax);
 	It.ValidSlots = int64(uint32(Det->Ints.FindRef(KeyValidSlots)));
 	It.Coverage = Det->Ints.FindRef(218103821u);

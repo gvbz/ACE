@@ -5,7 +5,7 @@
 #include "Dom/JsonObject.h"
 
 /**
- * New interface, automation build 4 (gvbz, 2026-12-05 and 2026-12-07; Automation_Set_Plan "Build 4"): Find Target, which takes over Third
+ * New interface, automation build 4 (gvbz, 2026-12-05 and 2026-12-07): Find Target, which takes over Third
  * Eye's functions. This file holds its rules and its state, with no Slate: the watch list, the options, the detection, what is new, the
  * chat line and the sound's request, the world marks. The window is PersonalUIFindTargetWindow.h; the Compass draws its red x.
  *
@@ -96,7 +96,7 @@ namespace PersonalUIFindTarget
 		FString SoundFile;
 		FString SoundName;
 		int32 VolumePercent = 70;
-		/** Plan 55, the Nearby tab: the order (0 Default, 1 Distance, 2 Name, 3 Relevance), Expand All, and the kind boxes (ticked: shown). */
+		/** The Nearby tab: the order (0 Default, 1 Distance, 2 Name, 3 Relevance), Expand All, and the kind boxes (ticked: shown). */
 		int32 NearbySort = 3;
 		bool bNearbyExpand = false;
 		bool bNearbyPlayers = true;
@@ -200,7 +200,7 @@ namespace PersonalUIFindTarget
 	/** A chosen file's own copy and its name; Use Default sets the default again. */
 	void SetSoundFile(const FString& File, const FString& Name, const TCHAR* Why);
 	void UseDefaultSound(const TCHAR* Why);
-	/** Plan 55: the Nearby tab's options, kept with the others. Which: 0 Players, 1 Monsters, 2 Other. */
+	/** The Nearby tab's options, kept with the others. Which: 0 Players, 1 Monsters, 2 Other. */
 	void SetNearbySort(int32 Sort, const TCHAR* Why);
 	void SetNearbyExpand(bool bOn, const TCHAR* Why);
 	void SetNearbyShow(int32 Which, bool bOn, const TCHAR* Why);
@@ -217,7 +217,7 @@ namespace PersonalUIFindTarget
 	/** A look now (tests and the console). */
 	void LookNow(const TCHAR* Why);
 	/**
-	 * Autopack (plan 41): Enable Find Target switched. Off: the last look's targets, the chat lines waiting and the world marks are
+	 * Autopack: Enable Find Target switched. Off: the last look's targets, the chat lines waiting and the world marks are
 	 * dropped; no look runs while it is off (Tick, LookNow). On: the character's state is read again and a look runs at once, as after a
 	 * login.
 	 */

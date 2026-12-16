@@ -9,7 +9,7 @@
 class FACESession;
 
 /**
- * New interface, automation build C (gvbz, 2026-12-06 and 2026-12-07; Automation_Set_Plan "Build C"): the rule of the three recovery
+ * New interface, automation build C (gvbz, 2026-12-06 and 2026-12-07): the rule of the three recovery
  * functions, Health Recovery, Stamina Recovery and Mana Recovery, as Virindi Tank's vital recovery.
  * - When it starts: with Autocast on a recovery slot (one per function and character, PersonalUIShortcuts::AutocastHolder), whenever its
  *   vital, in percent of its largest value, is under Combat Threshold in a fight or under Non-Combat Threshold otherwise, in any mode. A

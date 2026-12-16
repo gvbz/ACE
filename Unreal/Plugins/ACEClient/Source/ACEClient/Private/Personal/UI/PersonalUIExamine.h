@@ -127,7 +127,7 @@ namespace PersonalUIExamine
 	/** The inscription box: four lines of 21 with 10 above and below, frame included. */
 	inline constexpr float InscriptionBoxCss = 104.f;
 	/**
-	 * Long check fixes (plan 46): every kind's labels, text and values start this far from the frame at the left and end this far
+	 * Long check fixes: every kind's labels, text and values start this far from the frame at the left and end this far
 	 * before the scrollbar's place at the right (the bar's place is kept so the text does not move when the bar shows).
 	 */
 	inline constexpr float MarginCss = 12.f;
@@ -137,7 +137,7 @@ namespace PersonalUIExamine
 	/** An item's inscription: the line in place of the box (the title's line, 2 css px), then the area under it. */
 	inline constexpr float InscriptionLineCss = 2.f;
 	/**
-	 * Long check fixes (plan 46, item 22): the line's top above the bottom frame with no signature (the line, the area and its 18 under
+	 * Long check fixes (item 22): the line's top above the bottom frame with no signature (the line, the area and its 18 under
 	 * it): 124 css px. The Effects window's line above the description is as far from its bottom frame.
 	 */
 	inline constexpr float InscriptionLineFromBottomCss = InscriptionLineCss + InscriptionBoxCss + 18.f;

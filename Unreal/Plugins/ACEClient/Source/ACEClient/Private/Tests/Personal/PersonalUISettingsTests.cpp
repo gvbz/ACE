@@ -31,6 +31,8 @@
 #include "UI/ACEUIResourceResolver.h"
 #include "UI/ACEVideoSettingsWidget.h"
 #include "Personal/UI/PersonalUISettingsConfig.h"
+#include "Personal/UI/PersonalCombatText.h"
+#include "Personal/UI/PersonalUIShortcutBars.h"
 #include "ACECameraSettings.h"
 #include "ACERuntimeOptions.h"
 #include "ACEScreenshotSettings.h"
@@ -403,9 +405,50 @@ bool FPersonalUISettingsPagesTest::RunTest(const FString& Parameters)
 		TestEqual(At + TEXT("Game Play buttons"), FString::Join(G->GetButtonLabels(), TEXT("|")), FString(TEXT("Leave World|Quit|Help|Plugin Manager|Reset Graphics")));
 		TestEqual(At + TEXT("the first button 16 from the top"), PlacedRect(G->GetPlaced(), TEXT("button Leave World")).Min.Y, Pad);
 		TestEqual(At + TEXT("the buttons close up: Help 42 under Quit"), PlacedRect(G->GetPlaced(), TEXT("button Help")).Min.Y, PersonalUISizes::CssPx(16.f + 84.f, Step));
-		// 2026-11-30 (gvbz, audit): the Interface and Shortcut Menu groups moved to Config (checked there, below); Game Play has the buttons only.
-		TestEqual(At + TEXT("Game Play has no group"), G->GetHeadingTexts().Num(), 0);
-		TestEqual(At + TEXT("Game Play has no toggle"), G->GetCheckKeys().Num(), 0);
+		// The body split at its center, 16 between the halves: the buttons centered across the left half, the box of User Interface
+		// Options and Shortcut Menu Options in the right half, as far from the right edge as the left half is from the left one.
+		{
+			const FIntRect GBox = PlacedRect(G->GetPlaced(), TEXT("scroll box"));
+			const int32 Gap = PersonalUISizes::CssPx(16.f, Step);
+			const int32 LeftEnd = GBox.Min.X - Gap;
+			TestTrue(At + TEXT("Game Play: the box from the top to the bottom line"), GBox.Min.Y == Pad && FMath::Abs(GBox.Max.Y - Bottom(G->GetArea())) <= 1);
+			TestTrue(At + FString::Printf(TEXT("Game Play: the box 16 from the right (%d, %d)"), GBox.Max.X, Right(G->GetArea())), FMath::Abs(GBox.Max.X - Right(G->GetArea())) <= 1);
+			TestTrue(At + FString::Printf(TEXT("Game Play: the halves as wide (%d, %d)"), LeftEnd - Pad, GBox.Width()), FMath::Abs((LeftEnd - Pad) - GBox.Width()) <= 1);
+			TestTrue(At + TEXT("Game Play: the split at the page's center"), FMath::Abs((LeftEnd + GBox.Min.X) - PersonalUISizes::CssPx(G->GetArea().Left() + G->GetArea().Right(), Step)) <= 2);
+			for (const FString& Label : G->GetButtonLabels())
+			{
+				const FIntRect B = PlacedRect(G->GetPlaced(), TEXT("button ") + Label);
+				TestTrue(At + FString::Printf(TEXT("Game Play: %s 276 wide"), *Label), FMath::Abs(B.Width() - PersonalUISizes::CssPx(276.f, Step)) <= 1);
+				TestTrue(At + FString::Printf(TEXT("Game Play: %s centered across the left half (%d to %d in %d to %d)"), *Label, B.Min.X, B.Max.X, Pad, LeftEnd),
+					FMath::Abs((B.Min.X - Pad) - (LeftEnd - B.Max.X)) <= 1);
+			}
+			TestFalse(At + TEXT("Game Play: no Defaults"), G->GetButton(TEXT("Defaults")).IsValid());
+			TestTrue(At + TEXT("Game Play: the box scrolls"), G->GetScrollBox().IsValid() && G->GetContentHeightCss() > G->GetArea().Height());
+			TestEqual(At + TEXT("Game Play: the two groups"), FString::Join(G->GetHeadingTexts(), TEXT("|")), FString(TEXT("User Interface Options|Shortcut Menu Options")));
+			// Every row inside the box's content, left of the scrollbar.
+			const int32 ContentW = GBox.Width() - PersonalUISizes::CssPx(14.f, Step);
+			for (const TPair<FString, FIntRect>& P : G->GetPlaced())
+			{
+				if (P.Key.StartsWith(TEXT("content:")))
+				{
+					TestTrue(At + FString::Printf(TEXT("Game Play: %s inside the box (%d to %d of %d)"), *P.Key, P.Value.Min.X, P.Value.Max.X, ContentW), P.Value.Min.X >= 0 && P.Value.Max.X <= ContentW + 1);
+				}
+			}
+			// The rows, in their order: the client's rows of User Interface Options, the interface options, then Shortcut Menu Options.
+			const TCHAR* Order[] = {TEXT("content:heading User Interface Options"), TEXT("content:select Chat Font"), TEXT("content:select Chat Font Size"),
+				TEXT("content:select Lua Plugin Text Scale"), TEXT("content:slider track Interface Scale"), TEXT("content:select Background Color"),
+				TEXT("content:slider track Main Window Opacity"), TEXT("content:slider track Pack Window Opacity"), TEXT("content:toggle Snap Windows"),
+				TEXT("content:toggle Health Bars Above Mobs"), TEXT("content:heading Shortcut Menu Options"), TEXT("content:select Shortcut Menu Rows"),
+				TEXT("content:toggle Shortcut Range Indicator")};
+			int32 Last = -1;
+			for (const TCHAR* Name : Order)
+			{
+				const FIntRect R = PlacedRect(G->GetPlaced(), Name);
+				TestTrue(At + FString::Printf(TEXT("Game Play: %s under the row before it"), Name), R.Height() > 0 && R.Min.Y > Last);
+				Last = R.Min.Y;
+			}
+			TestEqual(At + TEXT("Pack Window Opacity shows 60"), G->GetSlider(TEXT("Pack Window Opacity"))->GetValue(), 60.f);
+		}
 
 		// Character.
 		const TSharedRef<SPersonalUISettingsPage> C = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Character);
@@ -425,9 +468,9 @@ bool FPersonalUISettingsPagesTest::RunTest(const FString& Parameters)
 		TestEqual(At + TEXT("75 check boxes less the main window's Gameplay"), H->GetCheckKeys().FilterByPredicate([](const FString& K) { return K.Contains(TEXT(":")); }).Num(), 74);
 		TestFalse(At + TEXT("no box for the main window's Gameplay (Always)"), H->GetCheck(TEXT("0:0")).IsValid());
 		TestTrue(At + TEXT("the table fills the column to the bottom line"), FMath::Abs(PlacedRect(H->GetPlaced(), TEXT("table box")).Max.Y - Bottom(H->GetArea())) <= 1);
-		// Plan 54: the chat filters' rows under the channels: the table scrolls, with its bar.
+		// The chat filters' rows under the channels: the table scrolls, with its bar.
 		H->SlatePrepass(1.f);
-		TestTrue(At + TEXT("plan 54: the table scrolls (the filter rows)"), H->GetScrollBox()->IsNeeded());
+		TestTrue(At + TEXT("the table scrolls (the filter rows)"), H->GetScrollBox()->IsNeeded());
 		TestTrue(At + TEXT("the footer on the bottom line"), FMath::Abs(PlacedRect(H->GetPlaced(), TEXT("button Defaults")).Max.Y - Bottom(H->GetArea())) <= 1);
 		// Own chat windows, build 2: Hide Chat Window Inputs is no row on the Settings pages any more (the setting is only in the Chat
 		// box's right-click list); the sliders above its old place are where they were.
@@ -443,25 +486,13 @@ bool FPersonalUISettingsPagesTest::RunTest(const FString& Parameters)
 		TestEqual(At + TEXT("Config: the scroll box 16 from the left and top"), ConfigBox.Min, FIntPoint(Pad, Pad));
 		TestTrue(At + TEXT("Config: the footer on the bottom line"), FMath::Abs(PlacedRect(G2->GetPlaced(), TEXT("button Defaults")).Max.Y - Bottom(G2->GetArea())) <= 1);
 		TestTrue(At + TEXT("Config: the footer ends 16 from the right"), FMath::Abs(PlacedRect(G2->GetPlaced(), TEXT("button Defaults")).Max.X - Right(G2->GetArea())) <= 1);
-		TestEqual(At + TEXT("Config: 8 headings (its 7, with Shortcut Menu Options under User Interface Options)"), FString::Join(G2->GetHeadingTexts(), TEXT("|")),
-			FString(TEXT("Sound Options|Camera Options|Graphics Options|Rendering Quality Options|Input Options|User Interface Options|Shortcut Menu Options|Screenshots")));
-		// Audit fixes 2 (gvbz, 2026-11-30): the interface options are rows of User Interface Options; Shortcut Menu Options is directly below
-		// it, in the same (right) column.
-		TestEqual(At + TEXT("Config: Shortcut Menu Options in the column of User Interface Options"), PlacedRect(G2->GetPlaced(), TEXT("content:heading Shortcut Menu Options")).Min.X,
-			PlacedRect(G2->GetPlaced(), TEXT("content:heading User Interface Options")).Min.X);
-		TestTrue(At + TEXT("Config: Shortcut Menu Options under the interface options, Screenshots under it"),
-			PlacedRect(G2->GetPlaced(), TEXT("content:heading Shortcut Menu Options")).Min.Y > PlacedRect(G2->GetPlaced(), TEXT("content:toggle Health Bars Above Mobs")).Max.Y
-			&& PlacedRect(G2->GetPlaced(), TEXT("content:heading Screenshots")).Min.Y > PlacedRect(G2->GetPlaced(), TEXT("content:toggle Show Key Labels")).Max.Y);
-		// Plan 48: Interface Scale is a slider.
-		TestTrue(At + TEXT("Config: the Interface rows"), G2->GetSlider(TEXT("Interface Scale")).IsValid() && G2->GetSelect(TEXT("Background Color")).IsValid()
-			&& G2->GetSlider(TEXT("Main Window Opacity")).IsValid() && G2->GetSlider(TEXT("Pack Window Opacity")).IsValid() && !G2->GetSlider(TEXT("Target Bar Opacity")).IsValid());
-		for (const TCHAR* Toggle : {TEXT("Snap Windows"), TEXT("Health Bars Above Mobs"), TEXT("Show Auxiliary Shortcut Menu"), TEXT("Show Target Effect Timers"), TEXT("Show Key Labels")})
-		{
-			TestTrue(At + FString::Printf(TEXT("Config: the toggle %s"), Toggle), G2->GetCheck(Toggle).IsValid());
-		}
+		// User Interface Options and Shortcut Menu Options are on Game Play; what followed them closes up.
+		TestEqual(At + TEXT("Config: 6 headings"), FString::Join(G2->GetHeadingTexts(), TEXT("|")),
+			FString(TEXT("Sound Options|Camera Options|Graphics Options|Rendering Quality Options|Input Options|Screenshots")));
+		TestTrue(At + TEXT("Config: none of the moved rows"), !G2->GetSlider(TEXT("Interface Scale")).IsValid() && !G2->GetSelect(TEXT("Chat Font")).IsValid()
+			&& !G2->GetCheck(TEXT("Snap Windows")).IsValid() && !G2->GetSelect(TEXT("Shortcut Menu Rows")).IsValid());
 		// After-merge build 2 (gvbz, 2026-12-01): Vertical Vitals Bars left Config (the vitals' buttons switch the saved form).
 		TestFalse(At + TEXT("no Vertical Vitals Bars on Config"), G2->GetCheck(TEXT("Vertical Vitals Bars")).IsValid());
-		TestEqual(At + TEXT("Pack Window Opacity shows 60"), G2->GetSlider(TEXT("Pack Window Opacity"))->GetValue(), 60.f);
 		TestTrue(At + TEXT("Config: the content scrolls"), G2->GetContentHeightCss() > 538.f);
 		TestTrue(At + TEXT("Config: the two fields"), G2->GetField(TEXT("LegionsDatPath")).IsValid() && G2->GetField(TEXT("ScreenshotDirectory")).IsValid());
 	}
@@ -583,8 +614,9 @@ bool FPersonalUISettingsConfigRowsTest::RunTest(const FString& Parameters)
 	int32 Sliders = 0, Checks = 0, Selects = 0, Fields = 0;
 	for (const FRow& R : Rows())
 	{
+		// Lumen Indirect Lighting (Experimental) is a row where his page shows it (SupportsDesktopLumenGI), as the client's page counted here.
 		Sliders += R.Kind == EKind::Slider ? 1 : 0;
-		Checks += R.Kind == EKind::Check ? 1 : 0;
+		Checks += R.Kind == EKind::Check && IsShown(R) ? 1 : 0;
 		Selects += R.Kind == EKind::Select ? 1 : 0;
 		Fields += R.Kind == EKind::Legions || R.Kind == EKind::Screenshots ? 1 : 0;
 	}
@@ -598,7 +630,7 @@ bool FPersonalUISettingsConfigRowsTest::RunTest(const FString& Parameters)
 	int32 At = 0;
 	for (const FRow& R : Rows())
 	{
-		if (R.Kind == EKind::Legions || R.Kind == EKind::Status)
+		if (R.Kind == EKind::Legions || R.Kind == EKind::Status || !IsShown(R))
 		{
 			continue;
 		}
@@ -610,6 +642,122 @@ bool FPersonalUISettingsConfigRowsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("no Interface group on the page"), Rows().ContainsByPredicate([](const FRow& R) { return R.Label == TEXT("Interface") || R.Key == TEXT("PersonalNewInterface"); }));
 	TestEqual(TEXT("Use Mouse Turning is the last row of Input Options"), Rows()[Rows().IndexOfByPredicate([](const FRow& R) { return R.Label == TEXT("User Interface Options"); }) - 1].Label,
 		FString(TEXT("Use Mouse Turning")));
+	return true;
+}
+
+// Thwargle's two options of v180 to v184 on Config: Use AC1 Daytime Sky Colors with his sky rows, available while the imported sky is on,
+// and Lumen Indirect Lighting (Experimental) after Uniform Dungeon Lighting, shown only where SupportsDesktopLumenGI(); both set and
+// applied at once. Config's Defaults sets both to his defaults (the colors on, Lumen off) and leaves the options that moved to Game Play.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUISettingsConfigNewOptionsTest, "ACE.Personal.UI.Settings.ConfigNewOptions",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUISettingsConfigNewOptionsTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUISettingsConfig;
+	using namespace PersonalUISettingsTests;
+	FSettingsWorld W;
+	PersonalUIScale::SetTestStep(100);
+	bool bLumen = false;
+	FEnv Env;
+	Env.SetEngine = [](const FString&, float, const FString&) {};
+	Env.SendOption = [](int32, bool) {};
+	Env.ResetRetail = [] {};
+	Env.LegionsCache = [](bool& E, bool& C, bool& T, bool& G, bool& B) { E = C = T = G = B = true; return true; };
+	Env.SupportsLumen = [&bLumen] { return bLumen; };
+	SetEnvForTests(&Env);
+	ResetForTests();
+	const float WasSky = ACERuntimeOptions::Get(TEXT("LegionsSky")), WasColors = ACERuntimeOptions::Get(TEXT("LegionsAC1DayColors")),
+		WasLumen = ACERuntimeOptions::Get(TEXT("DesktopLumenGI")), WasFont = ACERuntimeOptions::Get(TEXT("ChatFontSize"));
+	const bool bWasCombat = PersonalCombatText::IsOn(), bWasRange = PersonalUIShortcutBars::RangeIndicator();
+	ON_SCOPE_EXIT
+	{
+		ACERuntimeOptions::Set(TEXT("LegionsSky"), WasSky);
+		ACERuntimeOptions::Set(TEXT("LegionsAC1DayColors"), WasColors);
+		ACERuntimeOptions::Set(TEXT("DesktopLumenGI"), WasLumen);
+		ACERuntimeOptions::Set(TEXT("ChatFontSize"), WasFont);
+		ACERuntimeOptions::Apply();
+		PersonalCombatText::SetOn(bWasCombat, TEXT("test"));
+		PersonalUIShortcutBars::SetRangeIndicator(bWasRange);
+		SetEnvForTests(nullptr);
+		ResetForTests();
+		PersonalUIScale::SetTestStep(0);
+	};
+	const FRow* Colors = FindRow(TEXT("LegionsAC1DayColors"));
+	const FRow* Lumen = FindRow(TEXT("DesktopLumenGI"));
+	if (!TestTrue(TEXT("both rows"), Colors && Lumen))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the label Use AC1 Daytime Sky Colors"), Colors->Label, FString(TEXT("Use AC1 Daytime Sky Colors")));
+	TestEqual(TEXT("the label Lumen Indirect Lighting (Experimental)"), Lumen->Label, FString(TEXT("Lumen Indirect Lighting (Experimental)")));
+	TestTrue(TEXT("both check boxes, in the right column"), Colors->Kind == EKind::Check && Lumen->Kind == EKind::Check && Colors->Column == 1 && Lumen->Column == 1);
+	const int32 SkyAt = Rows().IndexOfByPredicate([](const FRow& R) { return R.Key == TEXT("LegionsSky"); });
+	const int32 ColorsAt = Rows().IndexOfByPredicate([](const FRow& R) { return R.Key == TEXT("LegionsAC1DayColors"); });
+	const int32 GroundAt = Rows().IndexOfByPredicate([](const FRow& R) { return R.Key == TEXT("LegionsGround"); });
+	const int32 DungeonAt = Rows().IndexOfByPredicate([](const FRow& R) { return R.Key == TEXT("UniformDungeonLighting"); });
+	TestTrue(TEXT("the colors after Use Imported AC2 Sky, first of the AC2 toggles"), SkyAt < ColorsAt && ColorsAt + 1 == GroundAt);
+	TestEqual(TEXT("Lumen directly after Uniform Dungeon Lighting"), Rows().IndexOfByPredicate([](const FRow& R) { return R.Key == TEXT("DesktopLumenGI"); }), DungeonAt + 1);
+
+	// Lumen shown only where it can run.
+	{
+		bLumen = false;
+		const TSharedRef<SPersonalUISettingsPage> Page = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
+		TestFalse(TEXT("no Lumen: no row"), Page->GetCheck(Lumen->Label).IsValid() || Page->GetPlaced().Contains(TEXT("content:check ") + Lumen->Label));
+	}
+	bLumen = true;
+	const TSharedRef<SPersonalUISettingsPage> Page = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
+	const TSharedPtr<SPersonalUICheck> LumenBox = Page->GetCheck(Lumen->Label);
+	const FIntRect* LumenAt = Page->GetPlaced().Find(TEXT("content:check ") + Lumen->Label);
+	const FIntRect* DungeonRect = Page->GetPlaced().Find(TEXT("content:check ") + FindRow(TEXT("UniformDungeonLighting"))->Label);
+	if (TestTrue(TEXT("Lumen supported: the row"), LumenBox.IsValid() && LumenAt && DungeonRect))
+	{
+		TestTrue(TEXT("under Uniform Dungeon Lighting, in its column"), LumenAt->Min.X == DungeonRect->Min.X && LumenAt->Min.Y > DungeonRect->Max.Y);
+		ACERuntimeOptions::Set(TEXT("DesktopLumenGI"), 0.f);
+		LumenBox->Click();
+		TestTrue(TEXT("a click turns Lumen on at once"), ACERuntimeOptions::Get(TEXT("DesktopLumenGI")) > .5f);
+	}
+	const FIntPoint Body = FPersonalUIPageArea::SectionBodyPx(PersonalUIMenu::FindSection(TEXT("Settings")), 100);
+	const FGeometry G = FGeometry::MakeRoot(FVector2D(PersonalUIScale::Units(Body.X), PersonalUIScale::Units(Body.Y)), FSlateLayoutTransform(PersonalUIScale::Factor()));
+
+	// The colors: available while the imported sky is on; the box follows in place.
+	SetValue(TEXT("LegionsSky"), 0.f);
+	ACERuntimeOptions::Set(TEXT("LegionsAC1DayColors"), 1.f);
+	Page->Tick(G, 0.0, 0.f);
+	const TSharedPtr<SPersonalUICheck> ColorsBox = Page->GetCheck(Colors->Label);
+	if (TestTrue(TEXT("the colors' row"), ColorsBox.IsValid()))
+	{
+		const int32 Built = Page->GetBuildCount();
+		TestTrue(TEXT("the imported sky off: not available, not ticked"), !ColorsBox->IsEnabled() && !ColorsBox->IsChecked() && !IsEnabled(*Colors));
+		SetValue(TEXT("LegionsAC1DayColors"), 0.f);
+		TestTrue(TEXT("not available: a set does nothing"), ACERuntimeOptions::Get(TEXT("LegionsAC1DayColors")) > .5f);
+		SetValue(TEXT("LegionsSky"), 1.f);
+		Page->Tick(G, 0.0, 0.f);
+		TestTrue(TEXT("the imported sky on: available and ticked (on by default)"), ColorsBox->IsEnabled() && ColorsBox->IsChecked() && Page->GetCheck(Colors->Label) == ColorsBox);
+		TestEqual(TEXT("set in place, nothing built"), Page->GetBuildCount(), Built);
+		ColorsBox->Click();
+		TestTrue(TEXT("a click turns the colors off at once"), ACERuntimeOptions::Get(TEXT("LegionsAC1DayColors")) <= .5f);
+		TestEqual(TEXT("his line"), Status(), FString(TEXT("Outdoor artwork updated.")));
+	}
+
+	// Defaults: both to his defaults; the moved options as they are.
+	ACERuntimeOptions::Set(TEXT("LegionsAC1DayColors"), 0.f);
+	ACERuntimeOptions::Set(TEXT("DesktopLumenGI"), 1.f);
+	ACERuntimeOptions::Set(TEXT("ChatFontSize"), 3.f);
+	PersonalCombatText::SetOn(true, TEXT("test"));
+	PersonalUIShortcutBars::SetRangeIndicator(false);
+	const int32 ScaleBefore = PersonalUIScale::SavedStep();
+	Defaults(TEXT("test"));
+	TestTrue(TEXT("Defaults: AC1 daytime sky colors on"), ACERuntimeOptions::Get(TEXT("LegionsAC1DayColors")) > .5f);
+	TestTrue(TEXT("Defaults: Lumen off"), ACERuntimeOptions::Get(TEXT("DesktopLumenGI")) <= .5f);
+	TestEqual(TEXT("Defaults leaves Chat Font Size (on Game Play)"), FMath::RoundToInt(ACERuntimeOptions::Get(TEXT("ChatFontSize"))), 3);
+	TestTrue(TEXT("Defaults leaves Scrolling Combat Text on"), PersonalCombatText::IsOn());
+	TestFalse(TEXT("Defaults leaves Shortcut Range Indicator off"), PersonalUIShortcutBars::RangeIndicator());
+	TestEqual(TEXT("Defaults leaves Interface Scale"), PersonalUIScale::SavedStep(), ScaleBefore);
+	Page->Tick(G, 0.0, 0.f);
+	// The colors' click above set the import's status line: the page was laid out again, with new check boxes.
+	if (const TSharedPtr<SPersonalUICheck> Now = Page->GetCheck(Lumen->Label))
+	{
+		TestFalse(TEXT("the Lumen box follows"), Now->IsChecked());
+	}
 	return true;
 }
 
@@ -670,9 +818,11 @@ bool FPersonalUISettingsConfigArtworkTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the field's hint"), Rows()[Field].Label, FString(TEXT("AC2 Folder or portal.dat")));
 	TestEqual(TEXT("the row's retail label (his)"), Rows()[Field].RetailLabel, FString(TEXT("AC2 folder or portal.dat")));
 	TestTrue(TEXT("the status line under the field"), Rows()[Field + 1].Kind == EKind::Status && Rows()[Field + 1].Column == 1);
+	// Thwargle's v184: Use AC1 Daytime Sky Colors first of his sky toggles, then the five.
+	TestEqual(TEXT("then Use AC1 Daytime Sky Colors"), Rows()[Field + 2].Key, FString(TEXT("LegionsAC1DayColors")));
 	for (int32 I = 0; I < 5; ++I)
 	{
-		const FRow& R = Rows()[Field + 2 + I];
+		const FRow& R = Rows()[Field + 3 + I];
 		TestTrue(FString::Printf(TEXT("row %d: %s, a check box in the right column"), I + 1, Labels[I]), R.Kind == EKind::Check && R.Key == Keys[I] && R.Label == Labels[I] && R.Column == 1);
 	}
 

@@ -8,7 +8,7 @@ class FACESession;
 class UACEDatSubsystem;
 
 /**
- * New interface, plan 50 (gvbz, 2026-12-12): the range rules of the Shortcut Menu's attack slots, as the server checks them (ACE.Server,
+ * New interface (gvbz, 2026-12-12): the range rules of the Shortcut Menu's attack slots, as the server checks them (ACE.Server,
  * read for client v179). No widget code: the Shortcut Menu's world pass (PersonalUIShortcutBars.cpp) fills FFacts and asks Judge per slot.
  * - Spell: in range when the flat distance (no height), center to center, is at most min(base range + skill x range per point, 75 m),
  *   skill = the school's InitLevel + Ranks (Player_Magic.cs VerifySpellRange).

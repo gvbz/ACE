@@ -12,7 +12,7 @@ struct FPersonalFarTerrainBake;
 enum class EPersonalUIMapShape : uint8;
 
 /**
- * Plan 47 (2026-12-10): impassable terrain and contour lines on the Compass and the Map page.
+ * Impassable terrain and contour lines on the Compass and the Map page.
  *
  * - The data: kept from the far terrain bake once it is loaded (its own load on a worker, from the bake's disk cache or a build; the
  *   map source's bake and its letting go are not touched): each corner's height index and the height table, a bit per ground

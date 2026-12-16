@@ -4,7 +4,7 @@
 #include "Personal/UI/PersonalUIGlobalInventoryRules.h"
 
 /**
- * New interface, Global Inventory (plan 43, 2026-12-09): what the Global Inventory window shows, with no Slate. Reads plan 42's store
+ * New interface, Global Inventory (2026-12-09): what the Global Inventory window shows, with no Slate. Reads the item database build's store
  * (PersonalUIItemDb.h); the rules are the plugin's (PersonalUIGlobalInventoryRules.h).
  * - Options, per computer ([Personal.UI] in GameUserSettings): Appraise Items Automatically and Search Containers While Open (both on at
  *   first); the filter, the boxes, the sort and the window's last tab (shared by all characters).
@@ -75,7 +75,7 @@ namespace PersonalUIGlobalInventory
 	/** The selected row (its character, storage and id), or none. */
 	bool IsSelected(const FRow& Row);
 	/**
-	 * Plan 57: the item database's record of a shown row, for its hover card: the logged-in character's from the store in memory, another
+	 * The item database's record of a shown row, for its hover card: the logged-in character's from the store in memory, another
 	 * character's from its file as last read. bLive: the logged-in character's item outside a storage (the client may know it).
 	 */
 	bool RecordOf(int32 ShownIndex, PersonalUIItemDb::FItem& Out, bool& bLive);
@@ -103,7 +103,7 @@ namespace PersonalUIGlobalInventory
 
 	// --- Settings ---
 	bool CanImport();
-	/** The file picker for a .db (Find Target's own dialog, as Autopack's import), then plan 42's import. */
+	/** The file picker for a .db (Find Target's own dialog, as Autopack's import), then the item database build's import. */
 	void ImportWithPicker(const TCHAR* Why);
 	bool ImportFile(const FString& Path, const TCHAR* Why);
 

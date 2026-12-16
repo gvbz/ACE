@@ -10,7 +10,7 @@
 #include "UObject/StrongObjectPtr.h"
 
 /**
- * Plan 50 (gvbz, 2026-12-12): the range rules of the Shortcut Menu's attack slots (PersonalUIRange.h). The formulas against a table, the
+ * (gvbz, 2026-12-12) the range rules of the Shortcut Menu's attack slots (PersonalUIRange.h). The formulas against a table, the
  * DAT's range text for every spell, and the attack spell rule. The slots, the option and the pictures are in PersonalUIShortcutBarsTests.cpp.
  */
 namespace PersonalUIRangeTests
@@ -186,7 +186,7 @@ bool FPersonalUIRangeFormulasTest::RunTest(const FString& Parameters)
 }
 
 // Missile limit fix (2026-12-13): the server's two tests (the distance with height, and the arc aimed at the slot's height) against the
-// edges measured on ace-test (Gvbz, Obsidian Golem; Personal\Reports\2026-12-13_UI_Range_Shade_Fixes_P1.md). Each case: the farthest
+// edges measured on ace-test (Gvbz, Obsidian Golem). Each case: the farthest
 // place the server took the shot (in) and the nearest one it answered "Out of Range!" (out), 0.5 m apart.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIRangeMissileMeasuredTest, "ACE.Personal.UI.Range.MissileMeasured",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)

@@ -46,7 +46,7 @@ namespace PersonalUITargetToolbarData
 	/** A piece's texture size at a step from the manifest (the image's whole size, its pad included). */
 	FIntPoint TtPieceSize(FName Piece, int32 Step, FIntPoint Fallback)
 	{
-		// Plan 48: the size drawn at any step from 80 to 120 (a resampled piece's between the made steps).
+		// The size drawn at any step from 80 to 120 (a resampled piece's between the made steps).
 		const FIntPoint Size = FPersonalUIStyle::Get().ManifestSizeAt(Piece, Step);
 		return Size.X > 0 ? Size : Fallback;
 	}
@@ -361,7 +361,7 @@ FEnv LiveEnv()
 			PersonalUIShortcutBars::SetMenuShown(!PersonalUIShortcutBars::IsMenuShown(), TEXT("target bar"));
 			return;
 		}
-		// Long check fixes (plan 46): each gem opens its own window on the page its section last showed, and leaves the others as they
+		// Long check fixes: each gem opens its own window on the page its section last showed, and leaves the others as they
 		// are; lit, a press closes the window that shows its section (its own first). The keys never change a gem's window.
 		PersonalUIMenu::GemPress(TtSectionIndex(Gem), TEXT("target bar"));
 	};
@@ -772,7 +772,7 @@ int32 SPersonalUITargetToolbar::OnPaint(const FPaintArgs& Args, const FGeometry&
 	const float GroundAlpha = PersonalUIInterfaceLook::Alpha(PersonalUIInterfaceLook::EOpacity::TargetBar);
 	{
 		const int32 One = L.Frame / 2;
-		// Plan 48: the shared thin border with rounded corners.
+		// The shared thin border with rounded corners.
 		PersonalUIThinBorder::Paint(OutDrawElements, LayerId, AllottedGeometry, FIntRect(0, 0, Size.X, Size.Y), One, true);
 	}
 	if (GroundAlpha >= 1.f)

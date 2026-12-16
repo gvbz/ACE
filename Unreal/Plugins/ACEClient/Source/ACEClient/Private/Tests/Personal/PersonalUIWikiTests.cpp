@@ -151,10 +151,10 @@ bool FPersonalUIWikiOptionTest::RunTest(const FString& Parameters)
 	FOptionScope Scope;
 	PersonalUIScale::SetTestStep(100);
 	ON_SCOPE_EXIT { PersonalUIScale::SetTestStep(0); };
-	const TSharedRef<SPersonalUISettingsPage> Config = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
+	const TSharedRef<SPersonalUISettingsPage> Config = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::GamePlay);
 	const TSharedPtr<SPersonalUICheck> Check = Config->GetCheck(Wiki::OptionLabel);
 	const TSharedPtr<SPersonalUITextInput> Field = Config->GetField(SPersonalUISettingsPage::WikiAddressField);
-	if (!TestTrue(TEXT("the check box Self Hosted Wiki Page and the address box are on Settings, Config"), Check.IsValid() && Field.IsValid()))
+	if (!TestTrue(TEXT("the check box Self Hosted Wiki Page and the address box are on Settings, Game Play"), Check.IsValid() && Field.IsValid()))
 	{
 		return false;
 	}
@@ -165,7 +165,7 @@ bool FPersonalUIWikiOptionTest::RunTest(const FString& Parameters)
 	// The two rows: the check box in the rows of User Interface Options, the address box under it, 32 high, as wide as the rows.
 	const FIntRect* CheckAt = Config->GetPlaced().Find(*(FString(TEXT("content:check ")) + Wiki::OptionLabel));
 	const FIntRect* FieldAt = Config->GetPlaced().Find(TEXT("content:field Wiki Address"));
-	// Plan 47: the four terrain rows come between Rotate Compass with Character and this one; the last of them is Map Contour Lines.
+	// The four terrain rows come between Rotate Compass with Character and this one; the last of them is Map Contour Lines.
 	const FIntRect* Above = Config->GetPlaced().Find(TEXT("content:check Map Contour Lines"));
 	if (TestTrue(TEXT("both rows are placed, under Map Contour Lines"), CheckAt && FieldAt && Above))
 	{
@@ -185,7 +185,7 @@ bool FPersonalUIWikiOptionTest::RunTest(const FString& Parameters)
 	// A page made while the option is on, with an address kept: the box shows it.
 	Wiki::SetOn(true, TEXT("test"));
 	Wiki::SetAddressText(TEXT("http://192.168.1.20/wiki/Home"), TEXT("test"));
-	const TSharedRef<SPersonalUISettingsPage> Again = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
+	const TSharedRef<SPersonalUISettingsPage> Again = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::GamePlay);
 	const TSharedPtr<SPersonalUITextInput> FieldAgain = Again->GetField(SPersonalUISettingsPage::WikiAddressField);
 	TestTrue(TEXT("made with the option on: checked, the address shown, available"), Again->GetCheck(Wiki::OptionLabel)->IsChecked() && FieldAgain->IsEnabled()
 		&& FieldAgain->GetText().ToString() == TEXT("http://192.168.1.20/wiki/Home"));

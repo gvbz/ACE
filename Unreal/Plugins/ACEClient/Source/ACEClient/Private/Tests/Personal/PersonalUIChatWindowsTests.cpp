@@ -931,7 +931,7 @@ bool FPersonalUIChatWindowMoveSizeTest::RunTest(const FString& Parameters)
 	PersonalUIWindows::SetOptionsSource(nullptr);
 	const FIntPoint Screen(1600, 1000);
 	const TCHAR* Id = Chat::WindowIdOf(2);
-	// Plan 48: 120 is the largest step (it was 140).
+	// 120 is the largest step (it was 140).
 	for (const int32 Step : {100, 120})
 	{
 		const FString S = FString::Printf(TEXT("%d%%: "), Step);

@@ -11,7 +11,7 @@
  *   and the bottom. With no head (the Auxiliary Menu, a pinned Shortcut Menu's ground) 8 all around.
  * Values are in physical pixels at a percent: the size table at a step (80, 100, 120, 140, 160), round(css * percent / 100) at any other
  * percent (the Shortcut Menu's own scale).
- * bHalfUp: the Shortcut Menu's own rounding (PersonalUISizes::CssPxHalfUp, a half up, as before plan 48); else a half to even, as every
+ * bHalfUp: the Shortcut Menu's own rounding (PersonalUISizes::CssPxHalfUp, a half up, as before the Interface Scale build); else a half to even, as every
  * other size of the interface.
  */
 namespace PersonalUISlotGrid

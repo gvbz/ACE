@@ -329,7 +329,7 @@ void Tick(float DeltaTime)
 {
 	PersonalUIMapDestination::Tick();
 	PersonalUIAtlas::Tick();
-	// Housing windows (plan 45): the house's facts (the one query on entering the world, the map's house mark).
+	// Housing windows: the house's facts (the one query on entering the world, the map's house mark).
 	PersonalUIHousing::Tick();
 }
 

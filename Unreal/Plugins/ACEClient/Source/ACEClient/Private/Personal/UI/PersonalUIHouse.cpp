@@ -1,4 +1,4 @@
-// Housing windows (plan 45, 2026-12-09): the House window (PersonalUIHouse.h).
+// Housing windows (2026-12-09): the House window (PersonalUIHouse.h).
 #include "Personal/UI/PersonalUIHouse.h"
 #include "Personal/UI/PersonalUIMenu.h"
 #include "Personal/UI/PersonalNewInterface.h"
@@ -688,7 +688,7 @@ void SPersonalUIHouse::Build()
 	SAssignNew(CloseButton, SPersonalUIWindowButton).Kind(EPersonalUIWindowButton::Close).ForceLook(ForceLook)
 		.OnClicked(FSimpleDelegate::CreateLambda([] { PersonalUIHouse::CloseByPlayer(TEXT("close")); }));
 	const int32 B = PersonalUISizes::Px(PersonalUISizes::ESize::WindowButton, Step);
-	// Long check fixes (plan 46): the tabs and Close where the main menu window has them.
+	// Long check fixes: the tabs and Close where the main menu window has them.
 	Canvas->Add(CloseButton.ToSharedRef(), PersonalUIMenu::ClosePx(InsideW, Step));
 
 	// The buttons: Clear Item and Clear List (120) at 14,48 and 14,86, as the vendor's; the payment button (150) ending where the mock-up

@@ -86,7 +86,7 @@ private:
 };
 
 /**
- * Settings scroll (gvbz, 2026-12-11): the part of a Config, Character or Keybinds page in view, kept by its content: a row (the control
+ * Settings scroll (gvbz, 2026-12-11): the part of a Game Play, Config, Character or Keybinds page in view, kept by its content: a row (the control
  * used last, on Keybinds the selected row, when it is in view, else the first row in view) and how far it is below the view's top, in
  * css px. Good at any scale and after rows came or went.
  */
@@ -126,13 +126,13 @@ private:
 /**
  * New interface, stage E5 run 1: a page of the Settings section in a main menu window (README "Stage E5, run 1", settings_rects.json;
  * every number css px from the page's body, which is the reference's canvas less the body's 52,130).
- * - Game Play: six menu buttons at the left. 2026-11-30 (gvbz, audit): the Interface group (Interface Scale, Background Color, the two
- *   opacity sliders, Snap Windows, Health Bars Above Mobs; Vertical Vitals Bars left in after-merge build 2) and the Shortcut Menu group are on Config, each still
- *   taking effect at once; Config can be dragged taller from the bottom frame.
+ * - Game Play: the body split at its center (16 between the halves): the five menu buttons centered across the left half, and in the
+ *   right half a scroll box with User Interface Options (the client's rows of that group, then the interface options) and Shortcut
+ *   Menu Options, each taking effect at once. No Defaults.
  * - Character: the client's 52 options under their 6 headings in two columns in one scroll box, and Defaults.
  * - Chat: the table (a row per channel group; Main and chat windows 1 to 4), the two opacity sliders, and Defaults.
  *   (Hide Chat Window Inputs is no row here since build 2 of the own chat windows: it is in the Chat box's right-click list.)
- * - Config: the client's Config rows, and Defaults.
+ * - Config: the client's Config rows but User Interface Options, and Defaults; it can be dragged taller from the bottom frame.
  * - Keybinds (run 2): the group list, the table of commands with Key 1, Key 2 and Gamepad cells, Load File... and Save As... with the
  *   file's name, and Defaults (PersonalUIKeybinds, PersonalUISettingsKeybinds.cpp).
  * - UI fixes (gvbz, 2026-12-08): on Character, Chat, Config and Keybinds every option takes effect when it is changed; no Apply and no
@@ -156,10 +156,10 @@ public:
 	// The pieces (tests and the console).
 	TSharedPtr<SPersonalUIPxCanvas> GetCanvas() const { return Canvas; }
 	TSharedPtr<SPersonalUIScrollBox> GetScrollBox() const { return ScrollBox; }
-	/** Plan 54: Chat's table (its head stays in place), and a row's name as shown (cut with an ellipsis when too long). */
+	/** Chat's table (its head stays in place), and a row's name as shown (cut with an ellipsis when too long). */
 	TSharedPtr<SPersonalUIHeadTable> GetHeadTable() const { return HeadTable; }
 	FString GetRowText(const FString& Key) const { const FString* T = RowTexts.Find(Key); return T ? *T : FString(); }
-	/** Plan 54: a row's name in the body text, cut with an ellipsis to a width in pixels at a step (whole when it fits). */
+	/** A row's name in the body text, cut with an ellipsis to a width in pixels at a step (whole when it fits). */
 	static FString FitRowName(const FString& Text, int32 WidthPx, int32 Step);
 	TSharedPtr<SPersonalUIButton> GetButton(const FString& Label) const;
 	const TArray<FString>& GetButtonLabels() const { return ButtonLabels; }
@@ -172,10 +172,9 @@ public:
 	TSharedPtr<SPersonalUISelect> GetSelect(const FString& Label) const;
 	/** The wiki window: the key of the wiki's address box among the fields. */
 	static inline const TCHAR* const WikiAddressField = TEXT("WikiAddress");
-	/** Config: the two folder fields by their draft key (LegionsDatPath, ScreenshotDirectory), and the wiki's address (WikiAddressField). */
+	/** Config: the two folder fields by their option key (LegionsDatPath, ScreenshotDirectory); Game Play: the wiki's address (WikiAddressField). */
 	TSharedPtr<SPersonalUITextInput> GetField(const FString& Key) const { const TSharedPtr<SPersonalUITextInput>* F = Fields.Find(Key); return F ? *F : nullptr; }
-	/** Tests: build again now (as the next tick would after a choice). */
-	/** Built again now, keeping the scroll box's place (a display change kept or reverted). */
+	/** Tests: built again now, keeping the scroll box's place (the page sets its controls in place; nothing else calls this). */
 	void RebuildNow();
 	/** Tests: how many times the page was built (a slider's step builds nothing). */
 	int32 GetBuildCount() const { return BuildCount; }
@@ -183,7 +182,7 @@ public:
 	FString GetConfigStatusText() const;
 	/** Fixes after build 1: how often Config set its controls from what is in effect (once per change). */
 	int32 GetDraftControlUpdates() const { return DraftControlUpdates; }
-	/** After-merge build 2 (tests): how often Config's interface option controls were set (once per change of an option). */
+	/** Tests: how often Game Play's interface option controls were set (once per change of an option). */
 	int32 GetInterfaceControlUpdates() const { return InterfaceControlUpdates; }
 	/** Fixes after build 1 (tests): the value text a slider shows. */
 	FString GetSliderValueText(const FString& Label) const;
@@ -227,7 +226,7 @@ private:
 	void AddFooter(float RightCss);
 	/**
 	 * Set: every step of a drag (in effect at once, nothing written); Commit (optional): the press's end, the value to keep.
-	 * bApplyOnRelease (plan 48, Interface Scale): the value text follows the drag, and the arrow keys move the slider (each move
+	 * bApplyOnRelease (Interface Scale): the value text follows the drag, and the arrow keys move the slider (each move
 	 * committed at once). A commit can change the scale, which builds the page (and its window) again: the new page's slider takes the
 	 * keyboard focus the old one had, so the arrow keys go on until the pointer presses somewhere else.
 	 */
@@ -244,7 +243,9 @@ private:
 	void BuildCharacter();
 	void BuildChat();
 	void BuildConfig();
-	/** Audit fixes 2: the interface options (rows of User Interface Options) and the category Shortcut Menu Options, in the right column. */
+	/** Config's rows (PersonalUISettingsConfig::Rows) of one page: Game Play's (User Interface Options, in column 1) or Config's. */
+	void BuildConfigRows(SPersonalUIPxCanvas* On, const float ColX[2], const float ColW[2], float ColY[2], bool bFirst[2], bool bGamePlay);
+	/** Game Play: the interface options (rows of User Interface Options) and the category Shortcut Menu Options, in column 1. */
 	void BuildInterfaceGroups(SPersonalUIPxCanvas* On, const float ColX[2], const float ColW[2], float ColY[2], bool bFirst[2]);
 	void BuildKeybinds();
 	void LayOutConfigHeight();
@@ -282,7 +283,7 @@ private:
 	TMap<FString, TSharedPtr<SPersonalUICheck>> Checks;
 	TArray<FString> CheckKeys;
 	TMap<FString, TSharedPtr<SPersonalUISlider>> Sliders;
-	/** Plan 48: the slider that takes the keyboard focus at the next tick (the one it replaces had it). */
+	/** The slider that takes the keyboard focus at the next tick (the one it replaces had it). */
 	TWeakPtr<SPersonalUISlider> SliderToFocus;
 	TMap<FString, TSharedPtr<SPersonalUISelect>> Selects;
 	TMap<FString, TSharedPtr<SPersonalUITextInput>> Fields;
@@ -310,6 +311,8 @@ private:
 		TSharedPtr<SPersonalUICheck> Check;
 		TFunction<bool()> Get;
 		bool bEnabled = true;
+		/** Optional: the row's availability now (set in place when it changes). */
+		TFunction<bool()> Enabled;
 	};
 	TArray<FDraftSlider> DraftSliders;
 	TArray<FDraftCheck> DraftChecks;

@@ -296,7 +296,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIAfterMerge1MarkTest, "ACE.Personal.U
 bool FPersonalUIAfterMerge1MarkTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIAfterMerge1Tests;
-	// Plan 48: 12 css px at the five test steps.
+	// 12 css px at the five test steps.
 	const TMap<int32, int32> Sizes = {{80, 10}, {90, 11}, {100, 12}, {110, 13}, {120, 14}};
 	for (const int32 Step : PersonalUITestSteps::AllSteps)
 	{

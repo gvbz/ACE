@@ -526,7 +526,7 @@ namespace PersonalUITextCenteringTests
 		TSharedPtr<SWidget> List;
 		int32 RowIndex = 0;
 		int32 RowCount = 1;
-		/** The inside by the whole-pixel layout box (as prompt 1 measured it), from the box's top: for the report. */
+		/** The inside by the whole-pixel layout box (as first measured), from the box's top: for the report. */
 		float LayoutTop = 0.f;
 		float LayoutHeight = 0.f;
 		/** The inside the client centers the text in, from the box's top (the piece's InsidePx). */
@@ -1102,7 +1102,7 @@ bool FPersonalUITextCenteringTest::RunTest(const FString& Parameters)
 		Table.Add(FString::Printf(TEXT("| %s | %s |"), *Name, *FString::Join(Rows[Name], TEXT(" | "))));
 	}
 	Table.Add(TEXT(""));
-	Table.Add(TEXT("The drawn inside's middle minus the layout box's inside middle (as prompt 1 took it) / the client's inside middle (from the bake)"));
+	Table.Add(TEXT("The drawn inside's middle minus the layout box's inside middle (as first taken) / the client's inside middle (from the bake)"));
 	Table.Add(TEXT("minus the drawn inside's middle, device px:"));
 	Table.Add(TEXT(""));
 	Table.Add(TEXT("| Piece | 80 | 100 | 120 | 140 | 160 |"));
@@ -1165,7 +1165,7 @@ bool FPersonalUIChainScrollbarTest::RunTest(const FString& Parameters)
 			int32 Link = 0;
 			if (Manifest->TryGetObjectField(TEXT("pieces"), Pieces) && (*Pieces)->TryGetObjectField(Name, Piece) && (*Piece)->TryGetObjectField(TEXT("link_px"), Links))
 			{
-				// Plan 48: a tile is drawn from its set (the matching made step between the made steps).
+				// A tile is drawn from its set (the matching made step between the made steps).
 				Link = int32((*Links)->GetNumberField(FString::FromInt(FPersonalUIStyle::Get().SetAt(FName(*Name), Step))));
 			}
 			if (!TestTrue(FString::Printf(TEXT("%s at %d%%: link_px in the manifest"), *Name, Step), Link > 0))

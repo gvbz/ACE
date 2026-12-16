@@ -40,7 +40,7 @@ namespace PersonalUIBuffSequenceData
 		FString Progress;
 		/** Started by Autocast. */
 		bool bAuto = false;
-		/** Plan 51: the spell sent for the entry in progress (its level then, or an item's SpellDID). */
+		/** The spell sent for the entry in progress (its level then, or an item's SpellDID). */
 		int32 SentSpell = 0;
 	};
 
@@ -110,7 +110,7 @@ namespace PersonalUIBuffSequenceData
 		/** Held back until (the hub's clock): a slot by page * Places + place, and a spell Autocast just cast. */
 		TMap<int32, double> SlotHold;
 		TMap<int32, double> SpellHold;
-		/** Plan 51: the tests' runs (PersonalUIBuffSequence::SetRunsForTests). */
+		/** The tests' runs (PersonalUIBuffSequence::SetRunsForTests). */
 		TFunction<TArray<int32>(const PersonalUIShortcuts::FSlot&, const PersonalUIShortcutBars::FWorld&)> TestRuns;
 		/** The live facts' memory: the fight's last event, the place and health at the look before, the session whose chat is heard. */
 		double LastFightAt = -1.e9;
@@ -292,7 +292,7 @@ namespace PersonalUIBuffSequenceData
 			bCast ? TEXT("cast") : TEXT("passed over"), Why, R.Index + 1, R.Spells.Num()));
 		(bCast ? R.Cast : R.Passed) += 1;
 		// Autocast: a spell it cast is not looked at again for a while (the buff's update may trail the answer).
-		// Automation build 3 changes: an item spell the sequence cast is tracked from here (by hand or by Autocast). Plan 51: the spell
+		// Automation build 3 changes: an item spell the sequence cast is tracked from here (by hand or by Autocast). The Auto Buff and Summon build: the spell
 		// sent (the level then, or the item's spell).
 		if (bCast && R.SentSpell)
 		{
@@ -401,7 +401,7 @@ bool IsSelfBuff(int32 SpellId)
 	return SpellOf(SpellId).IsSelfBuff();
 }
 
-// --- Plan 51: the run's list ------------------------------------------------------------------------------------------------------
+// --- The run's list ------------------------------------------------------------------------------------------------------
 
 PersonalUIAutoBuffPlan::FCharacter CharacterOf(const PersonalUIShortcutBars::FWorld& W)
 {
@@ -696,7 +696,7 @@ int32 EntrySpell(int32 Entry, const PersonalUIShortcutBars::FWorld& W, double No
 	int32 Spell = 0;
 	if (IsItemEntry(Entry))
 	{
-		// Plan 51: an item of Additional Spells and Items: carried, its cooldown not running.
+		// An item of Additional Spells and Items: carried, its cooldown not running.
 		const FACEWorldObject* Item = PersonalUIShortcutAuto::Find(W, Entry);
 		if (!Item || Item->SpellDID <= 0)
 		{
@@ -854,7 +854,7 @@ void AutoLook(const FBook& Book, const PersonalUIShortcutBars::FWorld& W, double
 			continue;
 		}
 		const int32 Page = I / PersonalUIShortcuts::Places, Place = I % PersonalUIShortcuts::Places;
-		// Plan 51: the run's list (the planner's, then Additional Spells and Items), its due entries not held back.
+		// The run's list (the planner's, then Additional Spells and Items), its due entries not held back.
 		const TArray<int32> Due = DueList(Book, Slot, W, Facts, Limit, Now, true);
 		if (Due.Num())
 		{
@@ -1450,7 +1450,7 @@ FString Describe(const FBook& Book, const PersonalUIShortcutBars::FWorld& W, dou
 		const TArray<int32> List = RunList(Slot, W);
 		Out += FString::Printf(TEXT("; slot page %d place %d: Autocast %s, Buff While Idle %s, held back %.0f s, Casting Items [%s], caster for a run 0x%08X, %d added, run of %d:"), Page + 1, Place + 1,
 			Slot.bAutocast ? TEXT("on") : TEXT("off"), Slot.bIdle ? TEXT("on") : TEXT("off"), HoldLeft(Page, Place, Now), *Items, uint32(CasterFor(Slot, W)), Slot.Added.Num(), List.Num());
-		// Plan 51: the planner's list, then the added entries, each with its time left and whether it is due.
+		// The planner's list, then the added entries, each with its time left and whether it is due.
 		for (const int32 Entry : List)
 		{
 			const FACEWorldObject* Item = IsItemEntry(Entry) ? PersonalUIShortcutAuto::Find(W, Entry) : nullptr;
@@ -1510,7 +1510,7 @@ void Advance(const PersonalUIShortcutBars::FWorld& W, double Now)
 	const int32 Entry = R.Spells[R.Index];
 	if (IsItemEntry(Entry))
 	{
-		// Plan 51: an item of Additional Spells and Items is used (no casting item, no fizzle); its answer is the use's (UseDone).
+		// An item of Additional Spells and Items is used (no casting item, no fizzle); its answer is the use's (UseDone).
 		const FACEWorldObject* Item = PersonalUIShortcutAuto::Find(W, Entry);
 		if (!Item)
 		{
@@ -1532,7 +1532,7 @@ void Advance(const PersonalUIShortcutBars::FWorld& W, double Now)
 	}
 	else
 	{
-		// Plan 51: the family's level now (the spells cast before may have raised the skill).
+		// The family's level now (the spells cast before may have raised the skill).
 		const int32 Spell = SpellNow(Entry, W);
 		if (!Spell)
 		{

@@ -11,7 +11,7 @@ class SPersonalUICoordinateLink;
 class SPersonalUICharacterRow;
 
 /**
- * Housing windows (plan 45, 2026-12-09): the World section's House page, the house mark of the Map page and House Recall.
+ * Housing windows (2026-12-09): the World section's House page, the house mark of the Map page and House Recall.
  * - The house's facts: the server's HouseData (a house owned, also for another character of the account) or HouseStatus (none), the
  *   purchase time (the player's quality 199). The page asks the server (SendHouseQuery) when it opens, as retail; the client also asks once
  *   on entering the world, for the map mark; the server sends the data again itself after a buy or a payment.

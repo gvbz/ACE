@@ -49,8 +49,8 @@ private:
 };
 
 /**
- * New interface, stage E3: a page of the Quests section in a main menu window (decided by gvbz on the decision sheet and in
- * prompt E3 1b, 2026-11-27; laid out as the palette's cards and quests_rects.json):
+ * New interface, stage E3: a page of the Quests section in a main menu window (decided by gvbz on the decision sheet,
+ * 2026-11-27; laid out as the palette's cards and quests_rects.json):
  * - Contracts: a scroll box holding the table (its head row Contract, Status stays in place; a click on a head sorts by it, a
  *   second click reverses); right of it the selected contract: its name (the row Contract, wrapped), Status, Contact, Contact Location, Quest Area,
  *   Timing, its text and Abandon. With no contracts the list says No active contracts. and the right side shows nothing.

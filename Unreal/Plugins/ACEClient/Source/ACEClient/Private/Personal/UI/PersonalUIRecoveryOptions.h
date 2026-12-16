@@ -5,7 +5,7 @@
 class FJsonObject;
 
 /**
- * New interface, automation build C (gvbz, 2026-12-06 and 2026-12-07; Automation_Set_Plan "Build C"): the options of the three recovery
+ * New interface, automation build C (gvbz, 2026-12-06 and 2026-12-07): the options of the three recovery
  * functions (Health Recovery, Stamina Recovery, Mana Recovery), with no Slate and no client, so they can be tested alone.
  * - Combat Threshold (in a fight) and Non-Combat Threshold (not in a fight): 5 to 95% in steps of 5. Emergency Below (Health Recovery
  *   only): 0 to 95% in steps of 5, 0 turns it off.

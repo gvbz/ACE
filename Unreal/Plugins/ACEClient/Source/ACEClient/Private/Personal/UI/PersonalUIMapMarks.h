@@ -11,7 +11,7 @@ enum class EPersonalUIMapMark : uint8
 	Town,
 	Portal,
 	PointOfInterest,
-	/** Housing windows (plan 45): the landscape house the character owns, at its outdoor cell. */
+	/** Housing windows: the landscape house the character owns, at its outdoor cell. */
 	House,
 };
 
@@ -42,7 +42,7 @@ struct FPersonalUIMapMarkOptions
 	bool bDungeon = false;
 	uint32 Landblock = 0;
 	FString Filter;
-	/** Housing windows (plan 45): the house's coordinates (unset: no house). Shown outdoors with no Show box of its own. */
+	/** Housing windows: the house's coordinates (unset: no house). Shown outdoors with no Show box of its own. */
 	TOptional<FVector2D> House;
 };
 

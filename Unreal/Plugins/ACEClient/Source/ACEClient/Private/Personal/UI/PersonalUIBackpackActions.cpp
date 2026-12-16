@@ -517,7 +517,7 @@ FDropPlan PlanDrop(const FPersonalUIBackpackSnapshot& Snapshot, TConstArrayView<
 			Plan.Steps.Add(Step);
 			return Plan;
 		case EDropKind::Retail:
-			// Housing windows (plan 45): part of a stack on the House window: retail's staging splits it first.
+			// Housing windows: part of a stack on the House window: retail's staging splits it first.
 			if (Target.RetailKind == ERetailKind::House)
 			{
 				if (!Facts.HouseTakes || Facts.HouseTakes(Items[0]))
@@ -680,7 +680,7 @@ FDropPlan PlanDrop(const FPersonalUIBackpackSnapshot& Snapshot, TConstArrayView<
 				Step.Kind = EStepKind::SalvageAdd;
 				break;
 			case ERetailKind::House:
-				// Housing windows (plan 45): only what the house still needs (the cursor shows it does not fit otherwise).
+				// Housing windows: only what the house still needs (the cursor shows it does not fit otherwise).
 				if (Facts.HouseTakes && !Facts.HouseTakes(Guid))
 				{
 					continue;
@@ -812,7 +812,7 @@ FPackDropPlan PlanPackDrop(const FPersonalUIBackpackSnapshot& Snapshot, const FO
 	}
 	// Server windows run 2: a side pack onto the new vendor or salvage window: retail's own add of the pack (its items, by retail's
 	// rules and messages), one step; onto the new trade window: its items one at a time, as several items dropped there.
-	// Housing windows (plan 45): onto the House window: its items one at a time but the protected ones, as onto the trade window.
+	// Housing windows: onto the House window: its items one at a time but the protected ones, as onto the trade window.
 	if (Pack && !Pack->bMain && Target.Kind == EDropKind::Retail && Target.bOwnWindow
 		&& (Target.RetailKind == ERetailKind::VendorSell || Target.RetailKind == ERetailKind::Salvage || Target.RetailKind == ERetailKind::Trade
 			|| Target.RetailKind == ERetailKind::House))

@@ -1690,7 +1690,7 @@ bool FPersonalUIWindowFramePicturesTest::RunTest(const FString& Parameters)
 		// Quick-show held from here on, for the drags below; no window is pinned, so nothing is drawn differently.
 		D.Options.bQuickShow = true;
 
-		// The thin frame's line (stage D1, prompt 1c: every thin line is thin-line, #907854): TestChat's and TestSlots' outermost
+		// The thin frame's line (stage D1: every thin line is thin-line, #907854): TestChat's and TestSlots' outermost
 		// frame pixel, at the middle of the left edge. Their frame is the frame_thin bake, which has that color already.
 		for (const TCHAR* Id : {TEXT("TestChat"), TEXT("TestSlots")})
 		{
@@ -1800,7 +1800,7 @@ bool FPersonalUIWindowFramePicturesTest::RunTest(const FString& Parameters)
 				LeftRef.Mean <= 1.0 && RightRef.Mean <= 1.0 && LeftRef.Share <= 0.005 && RightRef.Share <= 0.005);
 		}
 
-		// The ground's color (stage D1, prompt 1b): TestFull's body (its caption's row and 8 css px at the sides and bottom left out)
+		// The ground's color (stage D1): TestFull's body (its caption's row and 8 css px at the sides and bottom left out)
 		// against the reference ConfirmDeletePage's body (the text and buttons left out with 4 css px around them). The two bodies
 		// differ in height, so their fades differ: the color is compared at the reference's brightness, within 1 level per channel;
 		// the raw means are reported. At 90 and 110 (no palette rectangles) the body's places are the 100% ones at the step's scale.

@@ -428,7 +428,7 @@ void FPersonalUIBackpackSlotHost::TickTips(double Now)
 		}
 	}
 	const bool bPressed = FSlateApplication::Get().GetPressedMouseButtons().Num() > 0;
-	// Plan 56: a card held with Shift stays when the pointer leaves its piece (a press closes it as before); nothing else opens meanwhile.
+	// A card held with Shift stays when the pointer leaves its piece (a press closes it as before); nothing else opens meanwhile.
 	if (!bPressed && !OpenTipText.IsEmpty() && Hovered != TipWidget.Pin() && PersonalUIHoverCard::KeepOnLeave(TipAnchor, TipWidget.Pin()))
 	{
 		return;
@@ -446,7 +446,7 @@ void FPersonalUIBackpackSlotHost::TickTips(double Now)
 	}
 	else if (Hovered && !bTipDone && Now - TipSince > 0.5)
 	{
-		// Plan 56: an item's card in place of its tooltip while Hover Descriptions is on.
+		// An item's card in place of its tooltip while Hover Descriptions is on.
 		OpenTipOrCard(Text, TipItemFor(Hovered), FVector2D(FSlateApplication::Get().GetCursorPos()));
 		bTipDone = true;
 	}

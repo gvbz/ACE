@@ -64,7 +64,7 @@ namespace PersonalUIShortcutBarsData
 		bool bNoDrag = false;
 		/** After-merge build 4a. */
 		bool bCooldowns = true;
-		/** Plan 50. */
+		/** The range shading build. */
 		bool bRange = true;
 		/** After-merge build 4b. */
 		int32 FillBelow = PersonalUIShortcutBars::DefaultAutofillBelow;
@@ -140,7 +140,7 @@ namespace PersonalUIShortcutBarsData
 		/** The slots' key labels, made again after a change (Redraw) or half a second. */
 		TMap<FKey, FString> KeyLabels;
 		double KeyLabelsUntil = 0.0;
-		/** Plan 50: the places of the page RangePage whose attack slot is out of range (one bit a place), and the pass's counters. */
+		/** The places of the page RangePage whose attack slot is out of range (one bit a place), and the pass's counters. */
 		uint64 RangeOut = 0;
 		int32 RangePage = INDEX_NONE;
 		int32 RangeWork = 0;
@@ -183,7 +183,7 @@ namespace PersonalUIShortcutBarsData
 			GConfig->GetBool(OptionSection, TEXT("ShortcutRangeIndicator"), O.bRange, GGameUserSettingsIni);
 			GConfig->GetInt(OptionSection, TEXT("AutofillSpiritBelow"), O.FillBelow, GGameUserSettingsIni);
 			O.FillBelow = FMath::Clamp(O.FillBelow, PersonalUIShortcutBars::MinAutofillBelow, PersonalUIShortcutBars::MaxAutofillBelow);
-			// Plan 51: the value set there is the starting value of a new Summon slot and of one made from an old essence slot.
+			// The value set there is the starting value of a new Summon slot and of one made from an old essence slot.
 			PersonalUIShortcuts::SetStartFillBelow(O.FillBelow);
 			O.Rows = PersonalUIShortcuts::ClampRows(O.Rows);
 			O.Opacity = FMath::Clamp(O.Opacity, PersonalUIShortcutBars::MinOpacity, PersonalUIShortcutBars::MaxOpacity);
@@ -579,7 +579,7 @@ namespace PersonalUIShortcutBarsData
 	/** The bars' widgets (the ones on the desk now). */
 	TSharedPtr<SPersonalUIShortcutBar> FindBar(const TCHAR* Id);
 
-	/** An attack slot (plan 50): a spell, a wand spell, a melee or a missile attack. */
+	/** An attack slot: a spell, a wand spell, a melee or a missile attack. */
 	bool IsRangeKind(EKind Kind)
 	{
 		return Kind == EKind::Spell || Kind == EKind::Wand || Kind == EKind::Melee || Kind == EKind::Missile;
@@ -608,7 +608,7 @@ namespace PersonalUIShortcutBarsData
 	}
 
 	/**
-	 * Plan 50: the range flags after a read of the world. With the option on, the menu shown, in a combat mode and an enemy selected (the
+	 * The range flags after a read of the world. With the option on, the menu shown, in a combat mode and an enemy selected (the
 	 * facts active): one judgment per showing attack slot of the page shown (PersonalUIRange::Judge), flagged when out of range and drawn
 	 * available. Every other case clears them. Only a slot whose flag changed is repainted; nothing is built again.
 	 */
@@ -673,11 +673,11 @@ namespace PersonalUIShortcutBarsData
 			++H.WorldSerial;
 			PersonalUIShortcutBars::SyncWandSlots(H.World);
 			PersonalUIShortcutBars::SyncItemStacks(H.World);
-			// Plan 51: a Summon slot's next essence when its default is gone or spent.
+			// A Summon slot's next essence when its default is gone or spent.
 			PersonalUIShortcutBars::SyncSummonDefaults(H.World);
 			// After-merge build 4b: the essence marks' facts (uses left, peace).
 			PersonalUIShortcutAuto::ReadMarks(H.Book, H.World);
-			// Plan 50: the attack slots' range flags.
+			// The attack slots' range flags.
 			SyncRange(H.World);
 		}
 	}
@@ -725,7 +725,7 @@ namespace PersonalUIShortcutBarsData
 		if (bTestRead && H.TestWorld.IsSet())
 		{
 			++H.WorldSerial;
-			// Plan 50: a test's read is a new read for the range flags too.
+			// A test's read is a new read for the range flags too.
 			SyncRange(H.TestWorld.GetValue());
 		}
 		if (H.WorldSerial == H.PassSerial)
@@ -1191,7 +1191,7 @@ double CooldownEndAt(int32 Place)
 		return H.TestCooldownEnd;
 	}
 	const FSlot& S = H.Book.Shown(Place);
-	// Items only; the cooldown that belongs to the slot is found in the cached ready pass. Plan 51: a Summon slot's default essence's.
+	// Items only; the cooldown that belongs to the slot is found in the cached ready pass. The Auto Buff and Summon build: a Summon slot's default essence's.
 	return S.Kind == EKind::Item ? Ready(S).CooldownEnd : S.Kind == EKind::Summon ? Ready(PersonalUISummon::ItemSlotOf(S)).CooldownEnd : 0.0;
 }
 
@@ -1318,7 +1318,7 @@ bool BindInPlace(int32 Place, const FSlot& Slot, const TCHAR* Source, int32 Page
 	return true;
 }
 
-/** Clear Slot's code: a running macro on the slot stopped, the slot emptied. Plan 57: Clear Page runs it for every slot. */
+/** Clear Slot's code: a running macro on the slot stopped, the slot emptied. The final testing fixes: Clear Page runs it for every slot. */
 static bool ClearPlace(int32 Place, const TCHAR* Source)
 {
 	using namespace PersonalUIShortcutBarsData;
@@ -1781,7 +1781,7 @@ bool SyncSummonDefaults(const FWorld& W)
 		{
 			continue;
 		}
-		// Plan 51: the default not carried or at 0 uses: the next carried essence with uses becomes the default (kept so).
+		// The default not carried or at 0 uses: the next carried essence with uses becomes the default (kept so).
 		const int32 Next = PersonalUISummon::NextDefault(S.Essences, W);
 		if (Next == INDEX_NONE)
 		{
@@ -1852,7 +1852,7 @@ FReady ReadyIn(const FSlot& S, const FWorld& W)
 		R.bReady = W.Player != 0;
 		return R;
 	}
-	// Plan 51: a Summon slot as an item slot of its default essence.
+	// A Summon slot as an item slot of its default essence.
 	if (S.Kind == EKind::Summon)
 	{
 		if (S.Essences.IsEmpty())
@@ -2059,7 +2059,7 @@ FWorld WorldFrom(UACEClientSubsystem* C)
 			W.SelectedAttackAt = Mark->LastAttack;
 		}
 	}
-	// Plan 50: the range facts, only with Shortcut Range Indicator on, in a combat mode and with an enemy selected.
+	// The range facts, only with Shortcut Range Indicator on, in a combat mode and with an enemy selected.
 	const bool bCombat = W.ConfirmedMode == int32(ACECombatMode::Magic) || W.ConfirmedMode == int32(ACECombatMode::Melee) || W.ConfirmedMode == int32(ACECombatMode::Missile);
 	const FACEWorldObject* Target = W.bSelectedEnemy && bCombat && RangeIndicator() ? Objects.Find(W.Selected) : nullptr;
 	const FACEPosition Self = C->GetPlayerPosition();
@@ -2161,7 +2161,7 @@ void SetWorldForTests(TOptional<FWorld> World)
 		SyncSummonDefaults(Hub().TestWorld.GetValue());
 		PersonalUIShortcutAuto::ReadMarks(Hub().Book, Hub().TestWorld.GetValue());
 	}
-	// Plan 50: the range flags follow the test's world (none: cleared).
+	// The range flags follow the test's world (none: cleared).
 	SyncRange(Hub().TestWorld.IsSet() ? Hub().TestWorld.GetValue() : FWorld());
 	Redraw();
 }
@@ -2379,7 +2379,7 @@ bool UseAt(int32 Page, int32 Place, const TCHAR* Source)
 		UseChanger(S.Element, Source);
 		break;
 	case EKind::Summon:
-		// Plan 51: the default essence, as its item slot's use.
+		// The default essence, as its item slot's use.
 		if (E.UseItem)
 		{
 			E.UseItem(R.Guid);
@@ -2387,7 +2387,7 @@ bool UseAt(int32 Page, int32 Place, const TCHAR* Source)
 		break;
 	case EKind::Buffs:
 	{
-		// Plan 51: Auto Buff: its run (the planner's, then Additional Spells and Items); Auto Buff fixes: all of it, due or not; with
+		// Auto Buff: its run (the planner's, then Additional Spells and Items); Auto Buff fixes: all of it, due or not; with
 		// nothing to cast it does nothing and shows nothing. Automation build B: from any mode a run can start from, with a caster held or one of its Casting Items wielded for it.
 		const FWorld& World = H.TestWorld.IsSet() ? H.TestWorld.GetValue() : H.World;
 		const TArray<int32> Spells = PersonalUIBuffSequence::PressList(H.Book, Page, Place, World, MacroNow());
@@ -2455,7 +2455,7 @@ FEssenceMarks EssenceMarksAt(int32 Place)
 		M.bIdle = S.bAutocast && S.bIdle;
 		return M;
 	}
-	// Plan 51: Summon's marks (a plain essence slot has none).
+	// Summon's marks (a plain essence slot has none).
 	if (S.Kind != EKind::Summon)
 	{
 		return M;
@@ -2525,7 +2525,7 @@ bool SetEssenceRow(int32 Page, int32 Place, bool bAutocastRow, bool bOn, const T
 	using namespace PersonalUIShortcutBarsData;
 	SyncCharacter();
 	FHub& H = Hub();
-	// Plan 51: a Summon slot's Autocast and Autofill Spirit.
+	// A Summon slot's Autocast and Autofill Spirit.
 	if (!FBook::IsValid(Page, Place) || H.Book.At(Page, Place).Kind != EKind::Summon)
 	{
 		return false;
@@ -2681,7 +2681,7 @@ bool MenuRowSwitch(int32 Place, const FString& Item, bool& bOn)
 	}
 	const FSlot& S = Book().Shown(Place);
 	bOn = bCast ? S.bAutocast : S.bAutofill;
-	// Plan 51: Summon's Autocast (its Autofill Spirit is a check box of its options); an item slot has no rows.
+	// Summon's Autocast (its Autofill Spirit is a check box of its options); an item slot has no rows.
 	return bCast && (S.Kind == EKind::Buffs || S.Kind == EKind::Summon || PersonalUIShortcuts::IsRecovery(S.Kind));
 }
 
@@ -3491,7 +3491,7 @@ TArray<FString> MenuItems(bool bAux, int32 Place)
 		Items.Remove(TEXT("Edit Macro..."));
 		Items.Insert(TEXT("Edit Macro..."), bExamine ? 1 : 0);
 	}
-	// Plan 51: Summon has Autocast after these, as Auto Buff; a plain essence's slot has no automation rows since.
+	// Summon has Autocast after these, as Auto Buff; a plain essence's slot has no automation rows since.
 	if (S.Kind == EKind::Summon)
 	{
 		Items.Add(PersonalUIShortcutAuto::AutocastRow);
@@ -3604,7 +3604,7 @@ namespace PersonalUIShortcutBarsConsole
 		TEXT("opacity <20-100> | aux 0|1 | timers 0|1 | labels 0|1 | clear <place> | spell <place> <spell id> | item <place> <hex id> | ")
 		TEXT("attack <place> melee|missile low|medium|high | self <place> | stop (the macro) | macro <place> (the macro window) | ")
 		TEXT("auxuse <slot 1-16> | auxclear <slot> | setkey <place> | menu <place> <item> | macrofield name|commands|delay|search <text> | ")
-		TEXT("where slot <place> | where aux <slot> | where arrow up|down|left|right | where smaller|larger|clearpage | where close | where head main|aux | where macro tab macro|function, macro head, macro close (automation build B tabs) | where mainmenu tab <section>|head (the front main menu window) | where macro recovery slider <label> <percent>|radio normal|emergency|row <n>|button <label>|items row <n>|items button <label> (automation build C) | where macro list casting|added|essences row <n>|button <label>, macro autofill, macro fillbelow <value> (plan 51): desktop pixels, for a real click. ")
+		TEXT("where slot <place> | where aux <slot> | where arrow up|down|left|right | where smaller|larger|clearpage | where close | where head main|aux | where macro tab macro|function, macro head, macro close (automation build B tabs) | where mainmenu tab <section>|head (the front main menu window) | where macro recovery slider <label> <percent>|radio normal|emergency|row <n>|button <label>|items row <n>|items button <label> (automation build C) | where macro list casting|added|essences row <n>|button <label>, macro autofill, macro fillbelow <value>: desktop pixels, for a real click. ")
 		TEXT("After-merge build 3: pin 0|1 (the Shortcut Menu; pin main|aux 0|1 too) | show 0|1 (shown or closed) | hideblank 0|1 | nodrag 0|1 (the two options) | ")
 		TEXT("testfill (the page shown cleared, Target Self on slots 1 and 3 of row 1). ")
 		TEXT("Fixes after build 3: testmacro 1 (a macro named Test on slot 1 of row 1 of the page shown, started; it only waits, an hour) | testmacro 0 (stopped) | ")
@@ -3613,7 +3613,7 @@ namespace PersonalUIShortcutBarsConsole
 		TEXT("changers (the seven element changers on slots 1 to 7 of the top row, as Yes) | testwar (five fire war spells on slots 8 to 12 of row 1: ")
 		TEXT("a bolt, an arc and a streak of level 1, a volley and a blast of level 3) | changer fire|frost|acid|lightning|pierce|bludgeon|slash ")
 		TEXT("(that changer used on the page shown) | testcooldown <seconds> (a cooldown cover on slot 1 of row 1 counting down; 0 ends it). ")
-		TEXT("Plan 50: range (the mode, the target, the three distances and each showing attack slot's limit and range flag, in the log) | range 0|1 (Shortcut Range Indicator, then the same). ")
+		TEXT("range (the mode, the target, the three distances and each showing attack slot's limit and range flag, in the log) | range 0|1 (Shortcut Range Indicator, then the same). ")
 		TEXT("After-merge build 4b: testessence cast|paused|fill ... (slot 1 of row 1 of the page shown drawn with those essence marks, pictures only; ")
 		TEXT("0 ends it) | essence <row 1-4> <slot 1-12> autocast|autofill 0|1 (an essence's row switched as its menu would). ")
 		TEXT("Fixes after build 4b: testuses <n> (slot 1 of row 1 of the page shown drawn with n uses left, pictures only) | testuses off. ")
@@ -3919,7 +3919,7 @@ namespace PersonalUIShortcutBarsConsole
 			}
 			else if (Verb == TEXT("range"))
 			{
-				// Plan 50: range (the mode, the target, the distances and each showing attack slot's limit and flag) | range 0|1 (the option).
+				// Range (the mode, the target, the distances and each showing attack slot's limit and flag) | range 0|1 (the option).
 				if (Args.Num() > 1)
 				{
 					SetRangeIndicator(FCString::Atoi(*Args[1]) != 0);
@@ -4004,7 +4004,7 @@ namespace PersonalUIShortcutBarsConsole
 			}
 			else if ((Verb == TEXT("castselect") || Verb == TEXT("castdrop")) && Args.Num() > 1)
 			{
-				// Automation build B, for a test run: the first carried item of a class selected alone in the Backpack, or dropped. Plan 51: or
+				// Automation build B, for a test run: the first carried item of a class selected alone in the Backpack, or dropped. The Auto Buff and Summon build: or
 				// the carried item of an id given in hex with 0x.
 				const bool bId = Args[1].StartsWith(TEXT("0x"));
 				const int32 Wcid = bId ? int32(uint32(FCString::Strtoui64(*Args[1].RightChop(2), nullptr, 16))) : FCString::Atoi(*Args[1]);

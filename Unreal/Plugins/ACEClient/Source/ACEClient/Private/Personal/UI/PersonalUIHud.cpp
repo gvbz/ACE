@@ -1189,7 +1189,7 @@ void SetHoverNameOnForTests(TOptional<bool> bOn)
 	PersonalUIHudData::Hud().TestHoverOn = bOn;
 }
 
-bool TakeHoverName(const FString& Name, FVector2D CursorAbsolute)
+bool TakeHoverName(const FString& Name, FVector2D CursorAbsolute, bool bWorldHidden)
 {
 	using namespace PersonalUIHudData;
 	if (!FPersonalNewInterface::IsActive())
@@ -1197,7 +1197,8 @@ bool TakeHoverName(const FString& Name, FVector2D CursorAbsolute)
 		return false;
 	}
 	FHudState& S = Hud();
-	S.HoverName = IsHoverNameOn() ? Name : FString();
+	// No name over a hidden world (Alt+H); it shows again with the world.
+	S.HoverName = IsHoverNameOn() && !bWorldHidden ? Name : FString();
 	S.HoverCursor = CursorAbsolute;
 	S.HoverFrame = GFrameCounter;
 	return true;
@@ -1769,7 +1770,7 @@ int32 ChatStateSerial()
 
 TConstArrayView<const TCHAR*> CharacterSections()
 {
-	// Autopack (plan 41): "Autopack", the character's rule list. Long check fixes (plan 46): "Spellbook", the Self, Other, Harmful and
+	// Autopack: "Autopack", the character's rule list. Long check fixes: "Spellbook", the Self, Other, Harmful and
 	// Beneficial boxes.
 	static const TCHAR* Names[] = {TEXT("FindTarget"), TEXT("RemoteArrow"), TEXT("Autopack"), TEXT("Spellbook")};
 	return Names;
@@ -1943,7 +1944,7 @@ namespace PersonalUIHudData
 		return Spec;
 	}
 
-	static_assert(PersonalUIHud::EffectsInsideWidthCss == PersonalUIExamine::InsideWidthCss, "plan 46: the Effects window is the examine window's width");
+	static_assert(PersonalUIHud::EffectsInsideWidthCss == PersonalUIExamine::InsideWidthCss, "the Effects window is the examine window's width");
 
 	FPersonalUIWindowSpec EffectsSpec(PersonalUIHud::EEffects List)
 	{
@@ -1955,7 +1956,7 @@ namespace PersonalUIHudData
 		Spec.bPin = false;
 		Spec.bSnaps = true;
 		Spec.bOwnSave = true;
-		// 348 by 624 css px with the thin frame (4) and the title bar (40): the inside 340 by 576. Long check fixes (plan 46): as wide as
+		// 348 by 624 css px with the thin frame (4) and the title bar (40): the inside 340 by 576. Long check fixes: as wide as
 		// the examine window, 368 outside (the inside 360).
 		Spec.DefaultInsideCss = FVector2D(double(EffectsInsideWidthCss), 576.0);
 		// 2026-11-30 (gvbz, audit): sizable from the bottom edge; never shorter than three rows of the list over the description (224).
@@ -2320,7 +2321,7 @@ namespace PersonalUIHudConsole
 				}
 				else if (P == TEXT("packclose"))
 				{
-					// 2026-11-29, test runs: the main pack's window's Close button, for a real click (plan 57: no side pack windows).
+					// 2026-11-29, test runs: the main pack's window's Close button, for a real click (the final testing fixes: no side pack windows).
 					const TSharedPtr<SPersonalUIPackWindow> Main = PersonalUIPackWindows::FindMain();
 					bFound = Main && Abs(Main->GetCloseButton(), At);
 				}
@@ -2328,7 +2329,7 @@ namespace PersonalUIHudConsole
 				{
 					// 2026-11-30, test runs: the main pack window's pieces for real clicks and drags: packrow <n> (the nth place of the packs
 					// row), packslot <n> (its nth item slot), packedge top|right|bottom|corner (2 css px in from that edge, where a sizable
-					// window's resize band is; plan 57: only the top sizes it), packhead (the head's empty part, between the name and Close).
+					// window's resize band is; the final testing fixes: only the top sizes it), packhead (the head's empty part, between the name and Close).
 					const TSharedPtr<SPersonalUIPackWindow> Main = PersonalUIPackWindows::FindMain();
 					const int32 N = Args.Num() > 2 ? FCString::Atoi(*Args[2]) - 1 : 0;
 					if (Main && P == TEXT("packrow"))

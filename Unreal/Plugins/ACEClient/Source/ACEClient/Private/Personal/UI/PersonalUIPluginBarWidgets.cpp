@@ -481,7 +481,7 @@ int32 SPersonalUIPluginBarWidget::OnPaint(const FPaintArgs& Args, const FGeometr
 	{
 		const int32 One = PersonalUIPluginBarWidgets::FramePx(BuiltStep) / 2;
 		const FIntRect Box(2 * One, 2 * One, L.Size.X - 2 * One, L.Size.Y - 2 * One);
-		// Plan 48: the shared thin border with rounded corners.
+		// The shared thin border with rounded corners.
 		PersonalUIThinBorder::Paint(OutDrawElements, LayerId, AllottedGeometry, FIntRect(Box.Min - FIntPoint(2 * One), Box.Max + FIntPoint(2 * One)), One, true);
 		Next = PersonalUIStoneGround::Paint(OutDrawElements, LayerId, AllottedGeometry, Box, FIntPoint(2 * One, 2 * One), 1.f);
 	}

@@ -6,7 +6,7 @@
 #include "Personal/UI/PersonalUISizes.h"
 
 /**
- * The Interface Scale steps a test runs its checks and pictures at: 80, 90, 100, 110 and 120 since plan 48 (2026-12-11; Interface Scale
+ * The Interface Scale steps a test runs its checks and pictures at: 80, 90, 100, 110 and 120 since the Interface Scale build (2026-12-11; Interface Scale
  * is any whole percent from 80 to 120, with made steps at 80, 100 and 120). All five by default. With -PersonalUITestSteps=100 on the
  * command line: only that one; with a list (-PersonalUITestSteps=81,93,117): those. Build runs since 2026-11-30 use 100 only (the
  * picture tests at 100%); the full run before a merge gives no switch and runs every step.

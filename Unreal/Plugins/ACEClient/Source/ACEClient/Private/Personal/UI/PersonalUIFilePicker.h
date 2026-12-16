@@ -1,4 +1,4 @@
-// Long check fixes (plan 46, after section 74): a Windows file or folder picker on its own thread, owned by the game's window. The game
+// Long check fixes: a Windows file or folder picker on its own thread, owned by the game's window. The game
 // keeps running (and the connection alive) however long it is open; the answer comes back on the game thread. Used by Find Target's
 // Choose Sound..., the item database's Import VGI Database... and the settings' Browse... buttons (Autopack's Import has its own, the first).
 #pragma once

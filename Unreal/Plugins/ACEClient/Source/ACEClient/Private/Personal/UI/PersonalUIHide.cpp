@@ -338,9 +338,9 @@ TArray<FKey> BlockedCommands()
 	}
 	Out.Add(Action(PersonalUIWiki::KeyCommand));
 	Out.Add(Action(PersonalUIFindTarget::KeyCommand));
-	// Autopack (plan 41): its window's key.
+	// Autopack: its window's key.
 	Out.Add(Action(PersonalUIAutopackWindow::KeyCommand));
-	// Global Inventory (plan 43): its window's key.
+	// Global Inventory: its window's key.
 	Out.Add(Action(PersonalUIGlobalInventoryWindow::KeyCommand));
 	for (const PersonalUIKeybinds::FTabCommand& T : PersonalUIKeybinds::TabCommands())
 	{

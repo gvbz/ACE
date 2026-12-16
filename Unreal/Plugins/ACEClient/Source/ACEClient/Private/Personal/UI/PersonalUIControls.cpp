@@ -605,7 +605,7 @@ void SPersonalUICheck::Construct(const FArguments& InArgs)
 		Label = LabelLines[0];
 		ChildSlot
 		[
-			// Long check fixes (plan 46): the row takes the hit, so a click on the box acts as one on the text whatever visibility the
+			// Long check fixes: the row takes the hit, so a click on the box acts as one on the text whatever visibility the
 			// owner gives the check (SelfHitTestInvisible left only the text hit-testable).
 			SNew(SBox)
 			.Visibility(EVisibility::Visible)
@@ -622,7 +622,7 @@ void SPersonalUICheck::Construct(const FArguments& InArgs)
 	}
 	ChildSlot
 	[
-		// Long check fixes (plan 46): the row takes the hit (the box as the text), whatever visibility the owner gives the check.
+		// Long check fixes: the row takes the hit (the box as the text), whatever visibility the owner gives the check.
 		SNew(SBox)
 		.Visibility(EVisibility::Visible)
 		.WidthOverride(Units(Width))
@@ -1598,7 +1598,7 @@ void SPersonalUISlider::Construct(const FArguments& InArgs)
 	ChildSlot[SNew(SBox).WidthOverride(Units(SizePx.X)).HeightOverride(Units(SizePx.Y))];
 	if (bKeys)
 	{
-		// Plan 48: a press anywhere else takes the arrow keys from it, also on a piece that takes no focus itself.
+		// A press anywhere else takes the arrow keys from it, also on a piece that takes no focus itself.
 		PersonalUIControls::AddPressListener(SharedThis(this), [Weak = TWeakPtr<SPersonalUISlider>(SharedThis(this))](FVector2D Absolute)
 		{
 			const TSharedPtr<SPersonalUISlider> S = Weak.Pin();
@@ -1665,7 +1665,7 @@ FReply SPersonalUISlider::OnMouseButtonDown(const FGeometry& MyGeometry, const F
 	FReply Reply = SPersonalUIPressable::OnMouseButtonDown(MyGeometry, MouseEvent);
 	if (bKeys && GetPress().IsHeld())
 	{
-		// Plan 48: the arrow keys move it from now on, until the focus goes elsewhere.
+		// The arrow keys move it from now on, until the focus goes elsewhere.
 		Reply.SetUserFocus(SharedThis(this), EFocusCause::Mouse);
 	}
 	if (GetPress().IsHeld())

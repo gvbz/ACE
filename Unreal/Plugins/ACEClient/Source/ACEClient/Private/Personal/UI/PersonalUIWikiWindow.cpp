@@ -1105,7 +1105,7 @@ void ResetPageForTests()
 namespace
 {
 	/**
-	 * Long check fixes (plan 46): a client run's record of the frames while a page loads. For <frames> frames from the command, each
+	 * Long check fixes: a client run's record of the frames while a page loads. For <frames> frames from the command, each
 	 * frame's time and whether the page was loading; with <every> over 0, a screenshot (with the interface) every <every> frames to
 	 * Saved/Screenshots/<name>/<n>.png, the next one only after the last was written. Run-only; costs nothing until asked.
 	 */
@@ -1265,7 +1265,7 @@ namespace
 			}
 			else if (Verb == TEXT("burst"))
 			{
-				// burst <frames> <every> <name>: the frames while a page loads (a client run; plan 46).
+				// burst <frames> <every> <name>: the frames while a page loads (a client run).
 				StartBurst(FCString::Atoi(*Rest), Args.Num() > 2 ? FCString::Atoi(*Args[2]) : 0, Args.Num() > 3 ? Args[3] : FString());
 			}
 			else if (Verb == TEXT("find"))

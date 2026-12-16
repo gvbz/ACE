@@ -617,7 +617,7 @@ int32 SPersonalUIChatBody::OnPaint(const FPaintArgs& Args, const FGeometry& Allo
 	const FIntRect Whole(0, 0, L.Size.X, L.Size.Y);
 	auto PaintFrame = [&](int32 Layer)
 	{
-		// Plan 48: the shared thin border with rounded corners.
+		// The shared thin border with rounded corners.
 		PersonalUIThinBorder::Paint(OutDrawElements, Layer, AllottedGeometry, Whole, One, true);
 	};
 	// A chat window's frame and the line under its title bar are drawn over its pieces (below): Close sits flush in the corner, and the
@@ -686,7 +686,7 @@ int32 SPersonalUIChatMinimized::OnPaint(const FPaintArgs& Args, const FGeometry&
 	const int32 F = PersonalUIChatWidgets::FramePx(PersonalUIScale::Step());
 	const int32 One = FMath::Max(1, F / 2);
 	const FIntRect Whole(0, 0, Size.X, Size.Y);
-	// Plan 48: the shared thin border with rounded corners.
+	// The shared thin border with rounded corners.
 	PersonalUIThinBorder::Paint(OutDrawElements, LayerId, AllottedGeometry, Whole, One, true);
 	Fill(OutDrawElements, LayerId, AllottedGeometry, FIntRect(F, F, Size.X - F, Size.Y - F), PersonalUIChatWidgets::GroundColor());
 	FArrangedChildren Arranged(EVisibility::Visible);

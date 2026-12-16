@@ -33,7 +33,7 @@ namespace PersonalUIItemDb
 		int32 MaxStack = 0;
 		/** The equip slots it can go in (ValidLocations): the sigil slots tell aetheria. */
 		int64 ValidSlots = 0;
-		/** Plan 43 (FItem has them): coverage, icon effects, item type, structure and the most, salvage's workmanship (-1: none). */
+		/** Coverage, icon effects, item type, structure and the most, salvage's workmanship (-1: none). */
 		int32 Coverage = 0;
 		int32 Effects = 0;
 		int32 ItemType = 0;
@@ -85,7 +85,7 @@ namespace PersonalUIItemDb
 		 */
 		constexpr int32 HouseStorageClassId = 9687;
 		/**
-		 * Plan 43, Search Containers While Open: a house storage of the character's own house, the only container saved and appraised
+		 * Search Containers While Open: a house storage of the character's own house, the only container saved and appraised
 		 * while open. A storage takes its house's owner (House.cs 236, SetLinkProperties), which its description carries (weenie
 		 * header flag HouseOwner 0x02000000) and PublicUpdateInstanceID 32 updates. Every other container (a chest in the world, a
 		 * corpse, a vendor, another player's or an allegiance mansion's storage, an unowned house's storage) is not.

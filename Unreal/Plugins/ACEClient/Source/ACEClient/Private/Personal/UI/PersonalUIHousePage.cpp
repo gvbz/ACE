@@ -1,4 +1,4 @@
-// Housing windows (plan 45, 2026-12-09): the World section's House page, the house's facts, the map mark and House Recall
+// Housing windows (2026-12-09): the World section's House page, the house's facts, the map mark and House Recall
 // (PersonalUIHousePage.h).
 #include "Personal/UI/PersonalUIHousePage.h"
 #include "Personal/UI/PersonalNewInterface.h"

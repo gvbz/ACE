@@ -4,7 +4,7 @@
 #include "Personal/UI/PersonalUIAutopack.h"
 
 /**
- * New interface, Autopack (plan 41): the reader of VTank's .utl loot profiles (Mag-Tools and Utility Belt autopack profiles), with no
+ * New interface, Autopack: the reader of VTank's .utl loot profiles (Mag-Tools and Utility Belt autopack profiles), with no
  * Slate. Read from gvbz's example and the G_Mule files (2026-12-08):
  * - "UTL", the version (1), the number of rules; then each rule: its name, an info line, "priority;action;requirement types", the
  *   Keep # count when the action is 10, then each requirement as a length line (the characters of its value lines, each with its line

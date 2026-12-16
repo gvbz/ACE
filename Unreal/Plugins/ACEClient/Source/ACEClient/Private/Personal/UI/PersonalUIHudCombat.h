@@ -13,7 +13,7 @@ class UACEUIGameplayBinder;
 
 /**
  * New interface, stage F run 2 (2026-11-29): the combat bar and the jump meter (the texture README's "Combat bar" and "Jump meter",
- * hud_rects.json; the analysis report 2026-11-29_UI_StageF_Analysis, parts 2 and 3).
+ * hud_rects.json).
  * - The combat bar: one own window in place of retail's (RootGameplay_FloatyCombatPanel_Field, registered as replaced in every mode).
  *   It shows the binder's own combat state and drives it through the binder's friend line, as retail's bar does: a press on a height
  *   button is retail's pointer press on its button (the charge starts, held), the release anywhere is retail's release; a press or a

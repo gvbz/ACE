@@ -391,7 +391,7 @@ FVector2f FPersonalUIMapPainter::OnScreenNow(FVector2f Kept) const
 
 namespace
 {
-	/** Plan 47: what the terrain layer's picture is now, for the key (0 with no layer). */
+	/** What the terrain layer's picture is now, for the key (0 with no layer). */
 	uint32 TerrainVersionOf(const FPersonalUIMapPaintArgs& Args)
 	{
 		return Args.Terrain ? Args.Terrain->Version() + 1u : 0u;
@@ -710,7 +710,7 @@ void FPersonalUIMapPainter::BuildOutdoors(FPersonalUIMapSource& Source, const FP
 		}
 	}
 
-	// Plan 47: the terrain layer over the map picture, at the map box it was made for; it slides and turns with the rest.
+	// The terrain layer over the map picture, at the map box it was made for; it slides and turns with the rest.
 	if (UTexture2D* TerrainTexture = Args.Terrain ? Args.Terrain->Texture() : nullptr)
 	{
 		const FBox2D Box = Args.Terrain->Box();

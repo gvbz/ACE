@@ -1,5 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
-// New interface, Autopack (plan 41, 2026-12-08): the three Enable options, the rules, the .utl reader, the window and the run.
+// New interface, Autopack (2026-12-08): the three Enable options, the rules, the .utl reader, the window and the run.
 #include "Tests/Personal/PersonalUIChatTestSetup.h"
 #include "Misc/AutomationTest.h"
 #include "HAL/FileManager.h"
@@ -195,7 +195,7 @@ bool FPersonalUIAutopackSwitchesTest::RunTest(const FString& Parameters)
 	SetOn(EFeature::Autopack, true, TEXT("test"));
 	TestTrue(TEXT("on again"), IsOn(EFeature::Autopack) && PersonalUIAutopackWindow::IsAvailable());
 	// Global Inventory: only the option and the gem's state in this build.
-	TestTrue(TEXT("Global Inventory on: the gem available (plan 43)"), IsGlobalInventoryAvailable());
+	TestTrue(TEXT("Global Inventory on: the gem available"), IsGlobalInventoryAvailable());
 	SetOn(EFeature::GlobalInventory, false, TEXT("test"));
 	TestTrue(TEXT("Global Inventory off: the option off, the gem not available"), !IsOn(EFeature::GlobalInventory) && !IsGlobalInventoryAvailable());
 	SetOn(EFeature::GlobalInventory, true, TEXT("test"));
@@ -244,7 +244,7 @@ bool FPersonalUIAutopackSwitchesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Step 5: the three check boxes on Settings, Config, User Interface Options, after Self Hosted Wiki Page and its address field, in
+// Step 5: the three check boxes on Settings, Game Play, User Interface Options, after Self Hosted Wiki Page and its address field, in
 // order, as its check box; a click acts at once; a change made elsewhere is followed.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIAutopackConfigBoxesTest, "ACE.Personal.UI.Autopack.ConfigBoxes",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -255,7 +255,7 @@ bool FPersonalUIAutopackConfigBoxesTest::RunTest(const FString& Parameters)
 	FSettingsScope Settings(TEXT("ConfigBoxes"));
 	PersonalUIScale::SetTestStep(100);
 	ON_SCOPE_EXIT { PersonalUIScale::SetTestStep(0); };
-	const TSharedRef<SPersonalUISettingsPage> Config = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
+	const TSharedRef<SPersonalUISettingsPage> Config = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::GamePlay);
 	const FIntRect* Field = Config->GetPlaced().Find(TEXT("content:field Wiki Address"));
 	const FIntRect* Wiki = Config->GetPlaced().Find(*(FString(TEXT("content:check ")) + PersonalUIWiki::OptionLabel));
 	if (!TestTrue(TEXT("the wiki's check box and address field"), Field && Wiki))
@@ -634,7 +634,7 @@ namespace PersonalUIAutopackTests
 	}
 }
 
-// Step 8: the window: 882 by 700 at 100% (plan 57; 658 before), the spec (not sizable, snaps, no Pin, kept per computer, Escape), opened and closed by the gem's
+// Step 8: the window: 882 by 700 at 100% (658 before), the spec (not sizable, snaps, no Pin, kept per computer, Escape), opened and closed by the gem's
 // call and the key command's, nothing with Enable Autopack off; the table's rows and texts, selection, each button and when it is not
 // available, the editor and the condition lines set in place (nothing built again), Add Selected Item, Import through the picker's
 // answer, the key command in the group UI after Hide UI with no key, and the Matches tooltip.
@@ -649,7 +649,7 @@ bool FPersonalUIAutopackWindowTest::RunTest(const FString& Parameters)
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
 	Win::Toggle(TEXT("test"));
 	TestTrue(TEXT("Toggle opens it"), Win::IsOpen());
-	TestEqual(TEXT("882 by 700 outside at 100% (plan 57)"), D.Rect(Win::WindowId).Size(), FIntPoint(882, 700));
+	TestEqual(TEXT("882 by 700 outside at 100%"), D.Rect(Win::WindowId).Size(), FIntPoint(882, 700));
 	const FPersonalUIWindowSpec* S = D.FindSpec(Win::WindowId);
 	TestTrue(TEXT("not sizable, snaps, no Pin, kept per computer, in the Escape order"), S && S->Resize == EPersonalUIResize::None && S->bSnaps && !S->bPin && !S->bOwnSave && !S->bHud && !S->bNoEscape);
 	TSharedPtr<SPersonalUIAutopackWindow> W = Scope.Window();
@@ -672,7 +672,7 @@ bool FPersonalUIAutopackWindowTest::RunTest(const FString& Parameters)
 	Win::Open(TEXT("test"));
 	W = Scope.Window();
 	const int32 Builds = W->Builds();
-	// Plan 57: the 42 px went to a seventh rule row and a conditions box 10 px taller (193 css px); the box's top 32 lower. Each box is
+	// The 42 px went to a seventh rule row and a conditions box 10 px taller (193 css px); the box's top 32 lower. Each box is
 	// placed 1 px inside its gold line (BoxRectPx), so its view is 2 px less than its css height.
 	TestEqual(TEXT("seven rule rows show: the table's view is the head, 7 rows of 32"), W->GetTableBox()->ViewPx(),
 		PersonalUISizes::CssPx(PersonalUITableHead::HeightCss(), 100) + 7 * 32);
@@ -879,7 +879,7 @@ namespace PersonalUIAutopackTests
 // Step 10: pictures of the window as the mock-ups (A: three conditions; B: a class and body parts; C: five conditions scrolling) at
 // 100%, and A at every other step; each with the alignment scan (the gold lines' first and last column and row in the body on the
 // content lines, 16 inside it). The pictures go to Saved/Automation/PersonalUI/Autopack/<step>/.
-// Long check fixes (plan 46, 2026-12-10): gvbz's profile (Advis Eveldan.autopack.utl, a VTank loot profile) imported in full through the
+// Long check fixes (2026-12-10): gvbz's profile (Advis Eveldan.autopack.utl, a VTank loot profile) imported in full through the
 // picker (the session ended because the picker stood the game still for 75 s, not because of the file); the # column fits every number up
 // to the limit at every step; Clear All asks first and clears the list, not available when it is empty.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIAutopackLongCheckTest, "ACE.Personal.UI.Autopack.LongCheck",
@@ -948,7 +948,7 @@ bool FPersonalUIAutopackLongCheckTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Long check fixes (plan 46, after section 74): the Clear All question's open mark is cleared however its window closes (Clear All,
+// Long check fixes: the Clear All question's open mark is cleared however its window closes (Clear All,
 // Cancel, Escape, Close, without an answer, the Autopack window closed, a logout); after each, Clear All asks again. The question is the
 // real window, on a layer of the test's own.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIAutopackClearAllCloseTest, "ACE.Personal.UI.Autopack.ClearAllClose",
@@ -1089,7 +1089,7 @@ bool FPersonalUIAutopackPicturesTest::RunTest(const FString& Parameters)
 			// The body: inside the frame, under the tab row.
 			// The body: inside the frame (and its inner edge, 4 css px), under the tab row.
 			const int32 In = Frame + Pic::Css(4.f, Step);
-			// Plan 46: the tab row as the main menu window's (its tabs 8 css px down, the row SectionRowPx high).
+			// The tab row as the main menu window's (its tabs 8 css px down, the row SectionRowPx high).
 			const FIntRect Body(In, Frame + PersonalUIMenu::SectionRowPx(Step) + 2, R.Width() - In, R.Height() - In);
 			const FScan S = ScanGold(Picture, Body, Pic::Css(24.f, Step), Pic::Css(60.f, Step));
 			const int32 EL = Frame + Pic::Css(16.f, Step), ER = Frame + Pic::Css(858.f, Step) - 1, ET = Frame + Pic::Css(52.f, Step), EB = Frame + Pic::Css(676.f, Step) - 1;

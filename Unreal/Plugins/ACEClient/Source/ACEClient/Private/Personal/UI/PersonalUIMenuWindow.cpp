@@ -197,7 +197,7 @@ void SPersonalUIMenuWindow::Refresh()
 		}
 		else if (Section == PersonalUIMenu::FindSection(TEXT("Character")) && PageIndex >= PersonalUICharacterSummary::CantripsPage && !PersonalUIBackpack::AreEmptyPagesForTests())
 		{
-			// Plan 43: Cantrips and Luminance.
+			// Cantrips and Luminance.
 			Page = SNew(SBox).Tag(PageTag)[PersonalUICharacterSummary::MakePage(Id, PageIndex)];
 		}
 		else if (Section == PersonalUIMenu::FindSection(TEXT("Character")) && PageIndex != INDEX_NONE && !PersonalUIBackpack::AreEmptyPagesForTests())

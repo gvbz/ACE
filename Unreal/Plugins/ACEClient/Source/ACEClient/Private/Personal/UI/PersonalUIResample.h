@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 
 /**
- * New interface, plan 48 (Interface Scale from 80 to 120% in steps of 1%): the resample that makes the art and control pictures of a
+ * New interface (Interface Scale from 80 to 120% in steps of 1%): the resample that makes the art and control pictures of a
  * step between the made steps (80, 100, 120) from the next larger made step. A separable Lanczos filter (a = 3, widened by the
  * reduction as a downscaling filter) on premultiplied alpha, the values as stored (sRGB), as the mock-ups' script did
  * (Mockups_2026-12-11_scale_art.py: Pillow's LANCZOS on premultiplied channels). Own code, so no engine module is added.

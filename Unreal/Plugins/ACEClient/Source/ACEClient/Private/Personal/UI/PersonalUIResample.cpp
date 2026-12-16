@@ -1,4 +1,4 @@
-// New interface: the resample of plan 48 (PersonalUIResample.h).
+// New interface: the resample of the Interface Scale build (PersonalUIResample.h).
 #include "Personal/UI/PersonalUIResample.h"
 
 namespace PersonalUIResample

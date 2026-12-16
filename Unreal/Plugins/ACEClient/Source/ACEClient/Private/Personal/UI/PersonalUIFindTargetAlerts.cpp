@@ -282,7 +282,7 @@ bool ChooseSound(TFunction<void(const FString& File, const FString& Name)> Done)
 		SoundChosen(A.TestAnswer.GetValue(), Done);
 		return true;
 	}
-	// Long check fixes (plan 46, after section 74): the dialog ran on the game thread, so the client stood still while it was open and
+	// Long check fixes: the dialog ran on the game thread, so the client stood still while it was open and
 	// the session ended after 75 s (the connection's receive timeout), as Autopack's Import did. Now it has its own thread; the file chosen
 	// is taken on the game thread when it closes. Another Choose Sound... is not available meanwhile.
 	PersonalUIFilePicker::FOptions Options;

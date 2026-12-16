@@ -1,5 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
-// New interface, item database (plan 42, 2026-12-08): the store, the collector, the quiet appraisals, storage, the Virindi import and
+// New interface, item database (2026-12-08): the store, the collector, the quiet appraisals, storage, the Virindi import and
 // the switches, with no client.
 #include "Misc/AutomationTest.h"
 #include "HAL/FileManager.h"
@@ -83,7 +83,7 @@ namespace PersonalUIItemDbTests
 		D->WeaponLength = 1.5;
 		D->WeaponMaxVelocity = 0.0;
 		D->Inscription = TEXT("Line one\nLine two");
-		// Plan 56: details as made now (details from before are appraised once more; PersonalUIHoverCardTests has those).
+		// Details as made now (details from before are appraised once more; PersonalUIHoverCardTests has those).
 		D->Format = DetailsFormat;
 		D->Nether = 0.75;
 		D->Raised[0] = 0x00010001u;
@@ -126,7 +126,7 @@ bool FPersonalUIItemDbStoreTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("file in Root/<server>/<character>.json"), Path.EndsWith(TEXT("/ace-test/Gvbz.json")) && IFileManager::Get().FileExists(*Path));
 	FString Text;
 	FFileHelper::LoadFileToString(Text, *Path);
-	// Plan 56: version 2 (the nether protection, the enchantment words and marks).
+	// Version 2 (the nether protection, the enchantment words and marks).
 	TestTrue(TEXT("the version number at the top"), Text.StartsWith(TEXT("{\"version\":2,")));
 
 	FCharacter Back;
@@ -473,7 +473,7 @@ bool FPersonalUIItemDbStorageTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Plan 43, 2026-12-09: Search Containers While Open saves and appraises only the house storage of the character's own house. The
+// 2026-12-09: Search Containers While Open saves and appraises only the house storage of the character's own house. The
 // session's part comes from stand-ins: each container's and item's description as the server sends it (PublicWeenieDesc, read by
 // the client's own parser; the house owner as ACE.Server WorldObject_Networking.cs 163 writes it) and the containers' contents.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIItemDbHouseStorageTest, "ACE.Personal.UI.ItemDb.HouseStorage",

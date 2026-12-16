@@ -70,7 +70,7 @@ namespace PersonalUIStyleData
 	}
 
 	/**
-	 * Plan 48: a picture of the source set resampled to Size, its own box there (SrcBox) landing on Box (on any thread; the ImageWrapper
+	 * A picture of the source set resampled to Size, its own box there (SrcBox) landing on Box (on any thread; the ImageWrapper
 	 * module loaded first).
 	 */
 	bool ReadResampled(const FString& Path, const FIntRect& SrcBox, FIntPoint Size, const FIntRect& Box, TArray<uint8>& Out)
@@ -80,7 +80,7 @@ namespace PersonalUIStyleData
 		return Size.X > 0 && Size.Y > 0 && ReadPng(Path, Raw, SrcSize) && PersonalUIResample::Lanczos(Raw.GetData(), SrcSize.X, SrcSize.Y, SrcBox, Size.X, Size.Y, Box, Out);
 	}
 
-	/** Plan 48: the one picture of kind image that is a flat line, drawn from the matching made step rather than resampled. */
+	/** The one picture of kind image that is a flat line, drawn from the matching made step rather than resampled. */
 	const FName HeadingLine(TEXT("heading_line"));
 
 	/** A texture from BGRA pixels, set up as every texture of the theme: drawn 1:1 on whole pixels, nearest filtering, one mip. */
@@ -411,7 +411,7 @@ void FPersonalUIStyle::LoadStep(int32 Step)
 	{
 		Names.AddUnique(Name);
 	}
-	// Plan 48: a set's files are read and decoded on the task threads (a whole set at a change of step), the textures made here.
+	// A set's files are read and decoded on the task threads (a whole set at a change of step), the textures made here.
 	struct FRead
 	{
 		FString Path;
@@ -677,7 +677,7 @@ void FPersonalUIStyle::Apply(FName Name)
 	Brush.TintColor = FSlateColor(FLinearColor::White);
 	if (Piece->Kind == EKind::NineSlice)
 	{
-		// Plan 48: the margins of the set it is drawn from.
+		// The margins of the set it is drawn from.
 		const FStepInfo* Info = Piece->Steps.Find(SetAt(Name, Step));
 		const FMargin Px = Info ? Info->MarginsPx : FMargin(0.f);
 		Brush.DrawAs = ESlateBrushDrawType::Box;
@@ -759,7 +759,7 @@ void FPersonalUIStyle::SyncStep()
 	}
 	const double Start = FPlatformTime::Seconds();
 	EnsureManifest();
-	// Plan 48: the baked set the nine-slices, tiles and flat lines are drawn from (the step's own at a made step).
+	// The baked set the nine-slices, tiles and flat lines are drawn from (the step's own at a made step).
 	LoadStep(PersonalUISizes::IsTextureSet(Step) ? Step : PersonalUISizes::MatchingMadeStep(Step));
 	RetireResampled();
 	Loaded = Step;

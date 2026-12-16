@@ -54,7 +54,7 @@ namespace
 		FSlateBrush Brush;
 	};
 
-	/** Plan 46: the Self, Other, Harmful and Beneficial boxes, kept per character in UIHud.json ("Spellbook": "groups"). */
+	/** The Self, Other, Harmful and Beneficial boxes, kept per character in UIHud.json ("Spellbook": "groups"). */
 	uint8 KindFiltersKept()
 	{
 		const TSharedPtr<FJsonObject> Section = PersonalUIHud::CharacterSection(TEXT("Spellbook"));
@@ -69,7 +69,7 @@ namespace
 		int32 School = 0;
 		int32 Level = 0;
 		uint32 Order = 0;
-		/** Plan 46: the groups (PersonalUISpellsModel::EKind bits). */
+		/** The groups (PersonalUISpellsModel::EKind bits). */
 		uint8 Kinds = 0;
 	};
 
@@ -374,7 +374,7 @@ namespace
 					Fresh.bFound = W->TryGetSpellInfo(uint32(Id), Fresh.Name, Icon);
 					W->TryGetSpellSchoolAndLevel(uint32(Id), Sch, Lev);
 					W->TryGetSpellDisplayOrder(uint32(Id), Fresh.Order);
-					// Plan 46: the groups, from the table's flags, target type and duration.
+					// The groups, from the table's flags, target type and duration.
 					uint32 Power = 0, Category = 0, Flags = 0, TargetFlags = 0, TargetType = 0;
 					double Duration = 0.0;
 					uint32 PluginSchool = 0;
@@ -1593,7 +1593,7 @@ namespace
 				const TArray<TSharedPtr<SPersonalUICheck>>& Checks = V == TEXT("school") ? Page->GetSchoolChecks() : V == TEXT("group") ? Page->GetKindChecks() : Page->GetLevelChecks();
 				if (V == TEXT("group"))
 				{
-					// Plan 46: Self, Other, Harmful, Beneficial.
+					// Self, Other, Harmful, Beneficial.
 					const TArray<uint8>& Order = PersonalUISpellsModel::KindsInPageOrder();
 					for (int32 I = 0; I < Order.Num(); ++I)
 					{

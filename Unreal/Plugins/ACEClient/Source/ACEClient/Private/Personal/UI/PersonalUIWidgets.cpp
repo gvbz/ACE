@@ -641,7 +641,7 @@ int32 SPersonalUIWindow::PaintPinned(FSlateWindowElementList& OutDrawElements, i
 		}
 	};
 	// 1. and 2. box-shadow 0 0 0 1px rgba(0,0,0,.85) outside the window, and the border 1px solid thin-line on its outer pixels.
-	// Plan 48: the shared thin border with rounded corners (it was the panel's own corner: dark with 20% line).
+	// The shared thin border with rounded corners (it was the panel's own corner: dark with 20% line).
 	PersonalUIThinBorder::Paint(OutDrawElements, LayerId, AllottedGeometry, FIntRect(-O, Top - O, Size.X + O, Size.Y + O), O, true);
 	// 3. Inside the line: the ground, stone and grain. They are where the unpinned window draws them (gvbz, 2026-11-27): tiled from
 	//    the window's inside top left (F, F), not from the pinned box, and only cut off at the line. Before, they were tiled from the

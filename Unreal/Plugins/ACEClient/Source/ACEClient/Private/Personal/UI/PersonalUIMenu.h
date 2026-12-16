@@ -63,7 +63,7 @@ namespace PersonalUIMenu
 	/** The section row (8 css px over the tabs, then the tabs) and the page tab row (2 css px, then the tabs), in pixels at a step. */
 	int32 SectionRowPx(int32 Step);
 	/**
-	 * Long check fixes (plan 46, standards 3.10): every window with tabs in its title line places them as this window does: the
+	 * Long check fixes (standards 3.10): every window with tabs in its title line places them as this window does: the
 	 * section tabs 8 css px under the inside's top, from its left (the row SectionRowPx high); and Close where this window has it,
 	 * centered between the row's top and its line, its right edge 9 css px from the inside's right.
 	 */
@@ -137,7 +137,7 @@ namespace PersonalUIMenu
 	bool IsPinned(const FString& Id);
 
 	/**
-	 * A section key (or the console without new): Page INDEX_NONE is the section's key page. Long check fixes (plan 46): it acts on the
+	 * A section key (or the console without new): Page INDEX_NONE is the section's key page. Long check fixes: it acts on the
 	 * keys' window only (KeysWindow); a page another window shows comes to the front and nothing else changes.
 	 */
 	void SectionKey(int32 Section, int32 Page, const TCHAR* Source);

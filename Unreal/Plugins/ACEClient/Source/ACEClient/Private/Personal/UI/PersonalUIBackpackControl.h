@@ -160,7 +160,7 @@ namespace PersonalUIBackpack
 	 */
 	void SyncClientSelection();
 	/**
-	 * Plan 57: a Global Inventory row of an item the character carries (in a pack or worn): that item alone selected, as a plain click
+	 * A Global Inventory row of an item the character carries (in a pack or worn): that item alone selected, as a plain click
 	 * on its slot, so its slot shows selected on the Backpack page and in the main pack's window. False: not carried (nothing changes).
 	 */
 	bool SelectCarried(int32 Guid, const TCHAR* Why);

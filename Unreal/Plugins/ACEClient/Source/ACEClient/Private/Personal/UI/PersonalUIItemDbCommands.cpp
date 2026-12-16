@@ -1,4 +1,4 @@
-// New interface, item database: the run-only console verbs (plan 42, "Interim": personal.UI.ItemDb list|char|import|where).
+// New interface, item database: the run-only console verbs ("Interim": personal.UI.ItemDb list|char|import|where).
 #include "Personal/UI/PersonalUIItemDb.h"
 #include "HAL/IConsoleManager.h"
 #include "ACEClientSubsystem.h"

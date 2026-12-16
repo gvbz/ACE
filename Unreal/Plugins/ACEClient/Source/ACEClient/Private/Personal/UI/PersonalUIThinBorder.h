@@ -6,7 +6,7 @@ class FSlateWindowElementList;
 struct FGeometry;
 
 /**
- * New interface, plan 48 (2026-12-11): the thin brown border of a window or bar, drawn in code: the 1 px thin line (thin-line,
+ * New interface (2026-12-11): the thin brown border of a window or bar, drawn in code: the 1 px thin line (thin-line,
  * PersonalUIPaint::ThinLine) and, where the piece has one, its 1 px dark edge (black at 85%) outside it. Every corner is rounded at a
  * 2 px radius by a fixed 2 x 2 pattern, the same at every step from 80 to 120% (the line and the edge are 1 px there). From the outer
  * corner, as the approved mock-up (Mockups_2026-12-11_frame_round_all.py):
@@ -24,7 +24,7 @@ namespace PersonalUIThinBorder
 	/** The dark edge: black at 85%. */
 	FLinearColor Edge();
 
-	/** The corner's mix from the outer corner (plan 48's table). */
+	/** The corner's mix from the outer corner (the Interface Scale build's table). */
 	inline constexpr float CornerOuter = .32f;
 	inline constexpr float CornerSide = .92f;
 	/** The inner pixel's line share: over the edge, and over the ground when there is no edge. */

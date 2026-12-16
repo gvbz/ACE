@@ -182,25 +182,25 @@ bool FPersonalUIAuditSettingsTest::RunTest(const FString& Parameters)
 	FAuditDesk Fixture(TEXT("AuditSettings"));
 	const TSharedRef<SPersonalUISettingsPage> GamePlay = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::GamePlay);
 	const TSharedRef<SPersonalUISettingsPage> Config = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
-	TestEqual(TEXT("Game Play has no group left"), GamePlay->GetHeadingTexts().Num(), 0);
 	TestEqual(TEXT("Game Play has its five buttons"), GamePlay->GetButtonLabels().Num(), 5);
-	// Audit fixes 2: the interface options are rows of User Interface Options, the Shortcut Menu's a category of their own below it.
-	TestTrue(TEXT("Config has User Interface Options"), Config->GetHeadingTexts().Contains(TEXT("User Interface Options")));
-	TestTrue(TEXT("Config has Shortcut Menu Options"), Config->GetHeadingTexts().Contains(TEXT("Shortcut Menu Options")));
+	// The interface options are rows of User Interface Options, the Shortcut Menu's a category of their own below it, both on Game Play.
+	TestTrue(TEXT("Game Play has User Interface Options"), GamePlay->GetHeadingTexts().Contains(TEXT("User Interface Options")));
+	TestTrue(TEXT("Game Play has Shortcut Menu Options"), GamePlay->GetHeadingTexts().Contains(TEXT("Shortcut Menu Options")));
+	TestFalse(TEXT("Config has no User Interface Options"), Config->GetHeadingTexts().Contains(TEXT("User Interface Options")));
 	for (const TCHAR* Label : {TEXT("Main Window Opacity"), TEXT("Pack Window Opacity"), TEXT("Shortcut Menu Opacity")})
 	{
-		TestTrue(FString::Printf(TEXT("Config has the slider %s"), Label), Config->GetSlider(Label).IsValid());
-		TestFalse(FString::Printf(TEXT("Game Play has no slider %s"), Label), GamePlay->GetSlider(Label).IsValid());
+		TestTrue(FString::Printf(TEXT("Game Play has the slider %s"), Label), GamePlay->GetSlider(Label).IsValid());
+		TestFalse(FString::Printf(TEXT("Config has no slider %s"), Label), Config->GetSlider(Label).IsValid());
 	}
-	// Plan 48: Interface Scale is a slider (80 to 120 by 1) in the drop-down's place.
-	TestTrue(TEXT("Config has the slider Interface Scale"), Config->GetSlider(TEXT("Interface Scale")).IsValid() && !Config->GetSelect(TEXT("Interface Scale")).IsValid());
+	// Interface Scale is a slider (80 to 120 by 1) in the drop-down's place.
+	TestTrue(TEXT("Game Play has the slider Interface Scale"), GamePlay->GetSlider(TEXT("Interface Scale")).IsValid() && !GamePlay->GetSelect(TEXT("Interface Scale")).IsValid());
 	for (const TCHAR* Label : {TEXT("Background Color"), TEXT("Shortcut Menu Rows")})
 	{
-		TestTrue(FString::Printf(TEXT("Config has the choice %s"), Label), Config->GetSelect(Label).IsValid());
+		TestTrue(FString::Printf(TEXT("Game Play has the choice %s"), Label), GamePlay->GetSelect(Label).IsValid());
 	}
 	for (const TCHAR* Label : {TEXT("Snap Windows"), TEXT("Health Bars Above Mobs"), TEXT("Show Auxiliary Shortcut Menu")})
 	{
-		TestTrue(FString::Printf(TEXT("Config has the toggle %s"), Label), Config->GetCheck(Label).IsValid());
+		TestTrue(FString::Printf(TEXT("Game Play has the toggle %s"), Label), GamePlay->GetCheck(Label).IsValid());
 	}
 	// After-merge build 2: Vertical Vitals Bars left the interface (the vitals' saved form, switched by their buttons).
 	TestFalse(TEXT("no Vertical Vitals Bars on Config"), Config->GetCheck(TEXT("Vertical Vitals Bars")).IsValid());
@@ -424,7 +424,7 @@ bool FPersonalUIAuditExamineTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("a pasted text is cut at 300"), SPersonalUITextInput::CutToLength(Long, InscriptionMaxLength).Len(), 300);
 	TestEqual(TEXT("the inscription box is four lines high (4 by 21 and 10 above and below)"), int32(InscriptionBoxCss), 104);
-	// Long check fixes (plan 46): the line (2) in place of the box's frame, then the area (the box's 104 and the 18 under it).
+	// Long check fixes: the line (2) in place of the box's frame, then the area (the box's 104 and the 18 under it).
 	TestEqual(TEXT("the block under the text, no signature"), int32(InscriptionBlockCss(Item)), 2 + 104 + 18);
 	FModel Signed = Item;
 	Signed.Inscription = TEXT("Mine");

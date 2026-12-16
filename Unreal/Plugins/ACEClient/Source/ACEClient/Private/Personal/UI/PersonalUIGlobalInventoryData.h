@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 
 /**
- * New interface, Global Inventory (plan 43): the Global Inventory plugin 1.6.2's tables, made by Personal/Tools/Make-GlobalInventoryData.py
+ * New interface, Global Inventory: the Global Inventory plugin 1.6.2's tables, made by Personal/Tools/Make-GlobalInventoryData.py
  * from its main.lua (SKILL, MASTERY, SLAYERSPECIES, SET_FULL, SET_SHORT, MATERIAL, SALVAGEDESCRIPTION, SALVAGETINKERSKILL, OC_NAME,
  * SD.RATING_SPELL, SD.LEVEL_SETS, SD.ITEM_BONUS_OF, SD.ITEM_BONUS, CANTRIPS). Spell names and icons come from the client's spell table.
  */

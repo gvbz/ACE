@@ -38,7 +38,7 @@ namespace
 		TArray<int32> KeyIds;
 		TOptional<bool> TestShift;
 		FString TestLabel;
-		/** Long check fixes (plan 46): the window the keys act on, and the window each gem opened (by section). */
+		/** Long check fixes: the window the keys act on, and the window each gem opened (by section). */
 		FString KeysWindow;
 		TMap<int32, FString> GemWindows;
 	};
@@ -201,7 +201,7 @@ TConstArrayView<FSection> Sections()
 		{TEXT("Backpack"), {}, nullptr},
 		{TEXT("Community"), {TEXT("Allegiance"), TEXT("Fellowship"), TEXT("Friends"), TEXT("Squelch")}, TEXT("Fellowship")},
 		{TEXT("Spells"), {TEXT("Spellbook"), TEXT("Components")}, TEXT("Spellbook")},
-		// Plan 43 (2026-12-09): Cantrips and Luminance after Information.
+		// Cantrips and Luminance after Information.
 		{TEXT("Character"), {TEXT("Attributes"), TEXT("Skills"), TEXT("Titles"), TEXT("Information"), TEXT("Cantrips"), TEXT("Luminance")}, TEXT("Skills")},
 		{TEXT("Quests"), {TEXT("Contracts"), TEXT("Journal"), TEXT("Books")}, TEXT("Contracts")},
 		{TEXT("World"), {TEXT("Map"), TEXT("Atlas"), TEXT("House")}, TEXT("Map")},
@@ -518,7 +518,7 @@ FString OpenNew(int32 Section, int32 InPage, const FString& From, const TCHAR* S
 		return FindShowing(Section, Page);
 	}
 	const FString Id = FirstFreeId();
-	// Plan 46: an id is used again after its window closed; the new window is neither the keys' nor a gem's until it is made so.
+	// An id is used again after its window closed; the new window is neither the keys' nor a gem's until it is made so.
 	for (auto It = State().GemWindows.CreateIterator(); It; ++It)
 	{
 		if (It.Value() == Id)
@@ -680,7 +680,7 @@ void SectionKey(int32 Section, int32 InPage, const TCHAR* Source)
 	}
 	// The key opens the section's key page (the console may name another page).
 	const int32 Page = NumPages(Section) == 0 ? INDEX_NONE : InPage >= 0 && InPage < NumPages(Section) ? InPage : KeyPage(Section);
-	// Long check fixes (plan 46): the keys act on one window, the one the keys opened; a gem's window is never changed by them.
+	// Long check fixes: the keys act on one window, the one the keys opened; a gem's window is never changed by them.
 	const FString Keys = KeysWindow();
 	// Shown in the keys' window: in front, the key closes it, as retail's keys close their page; behind, it comes to the front.
 	if (!Keys.IsEmpty() && SectionOf(Keys) == Section && PageOf(Keys) == Page)

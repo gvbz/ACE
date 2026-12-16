@@ -2118,6 +2118,29 @@ bool FPersonalUIHudTooltipTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// The world hover name while Thwargle's hidden-world mode (Alt+H) is on: none; the name again when the world shows. The hook still takes
+// it (retail's tooltip stays hidden), and nothing is kept from the hidden frames.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIHudHoverHiddenWorldTest, "ACE.Personal.UI.Hud.HoverHiddenWorld",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIHudHoverHiddenWorldTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIHudTests;
+	FHudFixture Fixture(TEXT("PersonalUIHudHoverHiddenWorld"));
+	SetHoverNameOnForTests(true);
+	ON_SCOPE_EXIT { SetHoverNameOnForTests({}); };
+	TakeHoverName(TEXT("Drudge"), FVector2D(10.0, 10.0));
+	TestEqual(TEXT("the world shown: the name"), HoverName(), FString(TEXT("Drudge")));
+	TestTrue(TEXT("the world hidden: still taken (retail's tooltip stays hidden)"), TakeHoverName(TEXT("Drudge"), FVector2D(10.0, 10.0), true));
+	TestEqual(TEXT("the world hidden: no name"), HoverName(), FString());
+	++GFrameCounter;
+	TakeHoverName(TEXT("Drudge"), FVector2D(10.0, 10.0), true);
+	TestEqual(TEXT("the next hidden frame: no name"), HoverName(), FString());
+	++GFrameCounter;
+	TakeHoverName(TEXT("Drudge"), FVector2D(12.0, 10.0), false);
+	TestEqual(TEXT("the world shown again: the name is back"), HoverName(), FString(TEXT("Drudge")));
+	return true;
+}
+
 // The retail pieces: registered as replaced while the new interface is on, back when it is off.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIHudReplacedTest, "ACE.Personal.UI.Hud.Replaced",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -2499,11 +2522,11 @@ bool FPersonalUIHudPicturesTest::RunTest(const FString& Parameters)
 			const FPicture Picture = Render(Root, Screen);
 			const FIntRect WindowRect = D.Rect(Shot.Window);
 			const FIntPoint Origin = WindowRect.Min - FIntPoint(M, M);
-			// Plan 48: the thin border's rounded corners, on the vitals' four forms at every step.
+			// The thin border's rounded corners, on the vitals' four forms at every step.
 			if (Name.StartsWith(TEXT("Vitals_")) && !Name.EndsWith(TEXT("_Buttons")))
 			{
 				TArray<FString> CornerLines;
-				// Plan 48 fixes: the dark edge is the window's outermost pixel, as every other window's.
+				// Interface Scale fixes: the dark edge is the window's outermost pixel, as every other window's.
 				const bool bCorners = PersonalUICornerCheck::AllCorners(Picture, WindowRect, CornerLines);
 				for (const FString& Line : CornerLines)
 				{
@@ -2522,7 +2545,7 @@ bool FPersonalUIHudPicturesTest::RunTest(const FString& Parameters)
 			}
 			if (bWhole)
 			{
-				// Plan 48 fixes: no palette rectangles at this step: the whole picture against its reference.
+				// Interface Scale fixes: no palette rectangles at this step: the whole picture against its reference.
 				const FPicture Whole = Crop(Picture, FIntRect(Origin, WindowRect.Max + FIntPoint(M, M)));
 				const FString WholeBase = Out / FString::Printf(TEXT("%d/%s"), Step, Shot.Name);
 				SavePng(WholeBase + TEXT(".png"), Whole);
@@ -2563,7 +2586,7 @@ bool FPersonalUIHudPicturesTest::RunTest(const FString& Parameters)
 					C.Min.X, C.Min.Y, C.Width(), C.Height(), X, Y, W, H);
 				TestTrue(Text, Largest <= 2.0);
 			};
-			// Long check fixes (plan 46): the Effects window is the examine window's width, 20 css px wider than the reference (348 to 368);
+			// Long check fixes: the Effects window is the examine window's width, 20 css px wider than the reference (348 to 368);
 			// its list, rows and description box grow with it, and its pixels differ from the reference (the picture is taken again).
 			const double Wider = Shot.Window == EffectsId ? double(PersonalUISizes::CssPx(PersonalUIHud::EffectsInsideWidthCss - 340.f, Step)) : 0.0;
 			Check(TEXT("window"), Local(WindowRect), Ref.WX, Ref.WY, Ref.WW + Wider, Ref.WH);
@@ -2634,7 +2657,7 @@ bool FPersonalUIHudPicturesTest::RunTest(const FString& Parameters)
 				const TArray<FRefPart> Box = Ref.Find(TEXT("ac-scrollbox"));
 				if (E && Box.Num())
 				{
-					// Long check fixes (plan 46, item 22): the line 16 css px higher (as far from the bottom frame as the examine window's), the
+					// Long check fixes (item 22): the line 16 css px higher (as far from the bottom frame as the examine window's), the
 					// list 16 shorter than the reference's.
 					Check(TEXT("list box"), Local(RectOf(E->GetScrollBox())), Box[0].X, Box[0].Y, Box[0].W + Wider, Box[0].H - PersonalUISizes::CssPx(16.f, Step));
 				}
@@ -2643,7 +2666,7 @@ bool FPersonalUIHudPicturesTest::RunTest(const FString& Parameters)
 				{
 					// The hint's line box (its text's box in the reference is the text's own width, centered).
 					const FIntRect H = Local(RectOf(E->GetHintBox()));
-					// Plan 46, item 22: the description's box starts 16 css px higher, so its middle is 8 higher than the reference's.
+					// Item 22: the description's box starts 16 css px higher, so its middle is 8 higher than the reference's.
 					TestTrue(At + TEXT(": Select a Spell centered on the reference's line, 8 css px higher"), FMath::Abs((H.Min.Y + H.Max.Y) / 2.0 - (Hint[0].Y + Hint[0].H / 2.0 - 8.0 * Step / 100.0)) <= 2.0);
 				}
 			}
@@ -2868,7 +2891,7 @@ bool FPersonalUIHudPicturesTest::RunTest(const FString& Parameters)
 			const bool bWhole = PersonalUIWholePicture::At(Step);
 			if (bWhole)
 			{
-				// Plan 48 fixes: no palette rectangles at this step: the whole picture against its reference.
+				// Interface Scale fixes: no palette rectangles at this step: the whole picture against its reference.
 				const FIntPoint Size = PersonalUIWholePicture::SizeFrom100(ThemeDir(), TEXT("Tooltip_World"), Step);
 				Reference.W = Size.X;
 				Reference.H = Size.Y;
@@ -4214,7 +4237,7 @@ bool FPersonalUIHudCombatPicturesTest::RunTest(const FString& Parameters)
 			SavePng(Base + TEXT(".png"), Client);
 			if (bWhole)
 			{
-				// Plan 48 fixes: no palette rectangles at this step: the whole picture against its reference.
+				// Interface Scale fixes: no palette rectangles at this step: the whole picture against its reference.
 				PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Name, Client, Base);
 				continue;
 			}
@@ -4643,7 +4666,7 @@ bool FPersonalUIHudEffectsStepATest::RunTest(const FString& Parameters)
 	auto Check = [this, &E, &Widths](const FString& What)
 	{
 		const FGeometry& CG = E->GetCanvas()->GetPaintSpaceGeometry();
-		// Long check fixes (plan 46): the window as wide as the examine window, the box 12 to 348.
+		// Long check fixes: the window as wide as the examine window, the box 12 to 348.
 		const float BoxL = CG.GetAbsolutePosition().X + 12.f, BoxR = CG.GetAbsolutePosition().X + PersonalUIHud::EffectsInsideWidthCss - 12.f;
 		int32 Widest = 0, Texts = 0;
 		bool bInside = true;

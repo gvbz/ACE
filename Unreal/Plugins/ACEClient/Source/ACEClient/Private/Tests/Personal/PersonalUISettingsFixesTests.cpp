@@ -383,30 +383,16 @@ bool FPersonalUISettingsSliderDragTest::RunTest(const FString& Parameters)
 	const TSharedRef<SPersonalUIWindow> MainLook = SNew(SPersonalUIWindow).bMainWindowOpacity(true);
 
 	{
-		// 2026-11-30 (gvbz, audit): the Interface group is on the Config page, at the end of its scroll box; no Target Bar Opacity.
-		const TSharedRef<SPersonalUISettingsPage> Page = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
+		// The interface options are on the Game Play page, in its scroll box; no Target Bar Opacity.
+		const TSharedRef<SPersonalUISettingsPage> Page = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::GamePlay);
 		FHitScene Scene(SNew(SPersonalUIScaler)[Page], Size);
 		Scene.Paint();
+		// The two opacity sliders are near the top of Game Play's box: at the top, both in view.
 		if (Page->GetScrollBox())
 		{
-			Page->GetScrollBox()->SetOffsetPx(Page->GetScrollBox()->MaxOffsetPx());
+			Page->GetScrollBox()->SetOffsetPx(0.f);
 			Scene.Paint();
-			// After-merge build 4a: Cooldown Timers made the Shortcut Menu Options one row longer, so at the end of the scroll box the first
-			// opacity slider is above the view: scrolled back until it shows.
-			const TSharedPtr<SPersonalUISlider> First = Page->GetSlider(TEXT("Main Window Opacity"));
-			// Map build 3: Rotate Compass with Character made the group another row longer, so the slider can be wholly above the view
-			// (not drawn, with no place to read): scrolled back a row at a time until it is drawn, then to the view's top.
-			for (int32 Try = 0; First && Try < 12 && RectOf(First).Width() <= 40 && Page->GetScrollBox()->GetOffsetPx() > 0.f; ++Try)
-			{
-				Page->GetScrollBox()->SetOffsetPx(FMath::Max(0.f, Page->GetScrollBox()->GetOffsetPx() - 32.f));
-				Scene.Paint();
-			}
-			const int32 Above = First ? RectOf(Page->GetScrollBox()).Min.Y - RectOf(First).Min.Y : 0;
-			if (Above > 0)
-			{
-				Page->GetScrollBox()->SetOffsetPx(Page->GetScrollBox()->GetOffsetPx() - float(Above));
-				Scene.Paint();
-			}
+			Scene.Paint();
 		}
 		const int32 Built = Page->GetBuildCount();
 		TestFalse(TEXT("no Target Bar Opacity slider"), Page->GetSlider(TEXT("Target Bar Opacity")).IsValid());
@@ -659,18 +645,24 @@ bool FPersonalUISettingsKeepScrollTest::RunTest(const FString& Parameters)
 		int32 Built = Page->GetBuildCount();
 		// A check box (or a toggle), clicked.
 		TSharedPtr<SPersonalUICheck> Check;
+		FString CheckKey;
+		// Not Use Mouse Turning or Sync with Refresh Rate: the test env sends them nowhere and keeps no value, so their boxes stay as they were.
+		const TSet<FString> Unkept = {PersonalUISettingsConfig::FindRow(TEXT("UseMouseTurning"))->Label, PersonalUISettingsConfig::FindRow(TEXT("VSync"))->Label};
 		for (const FString& Key : Page->GetCheckKeys())
 		{
-			if (InView(Page->GetCheck(Key)))
+			if (InView(Page->GetCheck(Key)) && !Unkept.Contains(Key))
 			{
 				Check = Page->GetCheck(Key);
+				CheckKey = Key;
 			}
 		}
 		if (Run.Page != EPersonalUISettingsPage::Keybinds && TestTrue(At + TEXT("a check box in view"), Check.IsValid()))
 		{
 			const bool bWas = Check->IsChecked();
 			Scene.Click(Middle(FIntRect(RectOf(Check).Min, RectOf(Check).Min + FIntPoint(20, RectOf(Check).Height()))));
-			TestTrue(At + TEXT("the check box changed"), Check->IsChecked() != bWas || !Check->IsEnabled());
+			// An AC2 row's click sets the import's status line, which lays the page out again (its check box is a new one).
+			const TSharedPtr<SPersonalUICheck> After = Page->GetCheck(CheckKey);
+			TestTrue(At + TEXT("the check box changed"), (After && After->IsChecked() != bWas) || Check->IsChecked() != bWas || !Check->IsEnabled());
 			Kept(TEXT("a check box"), Page->GetBuildCount() != Built);
 		}
 		// A slider: a click on its track.
@@ -817,7 +809,7 @@ bool FPersonalUISettingsMainWindowOpacityTest::RunTest(const FString& Parameters
 	TMap<FString, TPair<FIntPoint, TArray<uint8>>> Tiles;
 	auto TileAlpha = [&Tiles](const TCHAR* Name, int32 Step, int32 X, int32 Y) -> float
 	{
-		// Plan 48: the tile as drawn at the step (the matching made step's between them).
+		// The tile as drawn at the step (the matching made step's between them).
 		const FString Path = FPersonalUIStyle::DataDir() / FString::Printf(TEXT("Textures/%d/%s.png"), FPersonalUIStyle::Get().SetAt(Name, Step), Name);
 		TPair<FIntPoint, TArray<uint8>>* T = Tiles.Find(Path);
 		if (!T)
@@ -1567,19 +1559,19 @@ bool FPersonalUIFixesPicturesTest::RunTest(const FString& Parameters)
 		ACERuntimeOptions::Set(Key, 0.f);
 	}
 	PersonalUISettingsConfig::ResetForTests();
-	// Plan 47: Config scrolled to User Interface Options, the four terrain rows after Rotate Compass with Character (their state at first).
+	// Game Play scrolled to the four terrain rows after Rotate Compass with Character (their state at first).
 	PersonalUITerrain::ResetOptionsForTests();
 	{
-		const TSharedRef<SPersonalUISettingsPage> Page = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
+		const TSharedRef<SPersonalUISettingsPage> Page = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::GamePlay);
 		const FIntRect* Rotate = Page->GetPlaced().Find(TEXT("content:toggle Rotate Compass with Character"));
 		Rotate = Rotate ? Rotate : Page->GetPlaced().Find(TEXT("content:check Rotate Compass with Character"));
-		if (TestTrue(TEXT("Config: the Rotate Compass with Character row"), Rotate != nullptr && Page->GetScrollBox().IsValid()))
+		if (TestTrue(TEXT("Game Play: the Rotate Compass with Character row"), Rotate != nullptr && Page->GetScrollBox().IsValid()))
 		{
 			Page->GetScrollBox()->SetOffsetPx(float(Rotate->Min.Y - 120));
 		}
 		const TSharedRef<SWidget> Root = SNew(SOverlay) + SOverlay::Slot()[SNew(SBorder).BorderImage(&Ground).Padding(0.f)] + SOverlay::Slot()[SNew(SPersonalUIScaler)[Page]];
 		Render(Root, Size);
-		SavePng(TEXT("Fixes/100/Config_Terrain_Options"), Render(Root, Size));
+		SavePng(TEXT("Fixes/100/GamePlay_Terrain_Options"), Render(Root, Size));
 	}
 	return true;
 }

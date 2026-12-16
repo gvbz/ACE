@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 
 /**
- * New interface, own chat windows: a chat log's scrolling, with no Slate, as Thwargle's logs scroll (the analysis report's checklist):
+ * New interface, own chat windows: a chat log's scrolling, with no Slate, as Thwargle's logs scroll:
  * - at the bottom it stays at the bottom while lines arrive and while wrapped lines grow;
  * - off the bottom the reading position is kept: new lines do not move it, and when the oldest rows are dropped the offset goes up by
  *   their height;

@@ -68,7 +68,7 @@ void Collect(const FPersonalUIMapMarkOptions& Options, TConstArrayView<FACEWaypo
 			Out.Add({ACEWaypoint::Coordinates(Portal.Position), Portal.Name, EPersonalUIMapMark::Portal, bIndoor ? (Cell & 0xFFFF0000u) : 0u});
 		}
 	}
-	// Housing windows (plan 45): the house mark, named House (its label), outdoors only.
+	// Housing windows: the house mark, named House (its label), outdoors only.
 	if (Options.House.IsSet() && !Options.bDungeon)
 	{
 		Out.Add({Options.House.GetValue(), TEXT("House"), EPersonalUIMapMark::House, 0});

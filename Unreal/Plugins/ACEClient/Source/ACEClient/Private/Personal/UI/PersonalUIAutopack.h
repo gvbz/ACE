@@ -8,7 +8,7 @@ struct FACEWorldObject;
 struct FACEAppraisalInfo;
 
 /**
- * New interface, Autopack (plan 41, gvbz 2026-12-08): rules that put items into chosen packs. This file holds the rules and their
+ * New interface, Autopack (gvbz 2026-12-08): rules that put items into chosen packs. This file holds the rules and their
  * matching, the character's list, Add Selected Item's rule and the run's plan, with no Slate. The window is PersonalUIAutopackWindow.h,
  * the .utl reader PersonalUIAutopackImport.h.
  *

@@ -4,7 +4,7 @@
 #include "ACETypes.h"
 
 /**
- * New interface, plan 55 (gvbz, 2026-12-14): the Nearby tab of the Find Target window, after Oracle of Dereth's Nearby page. This file
+ * New interface (gvbz, 2026-12-14): the Nearby tab of the Find Target window, after Oracle of Dereth's Nearby page. This file
  * holds its rules and its state, with no Slate: the objects listed, their kinds, the groups, the four orders and the rows shown.
  *
  * - Listed: every named object the client knows on the landscape in the character's area (the Find Target set's rule: a selectable world

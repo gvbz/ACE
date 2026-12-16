@@ -462,7 +462,7 @@ bool UPersonalNewInterfaceSubsystem::Tick(float DeltaTime)
 	PersonalHealthBars::Tick();
 	// Scrolling Combat Text: the session's events read while the option is in effect.
 	PersonalCombatText::Tick();
-	// Plan 52: the console key of a game mode run (-PersonalConsoleKey, editor builds only).
+	// The console key of a game mode run (-PersonalConsoleKey, editor builds only).
 	PersonalGameRunConsole::Tick();
 	// Fixes 2: a log row for every change of the selection (while the new interface is on).
 	PersonalSelectionLog::Tick();

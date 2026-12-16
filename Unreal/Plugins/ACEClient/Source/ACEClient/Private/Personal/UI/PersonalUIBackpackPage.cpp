@@ -399,7 +399,7 @@ TConstArrayView<const TCHAR*> SPersonalUIBackpackPage::BlockGemNames()
 	using namespace PersonalUIBackpackPageData;
 	// Inventory sort (2026-12-05): one Sort gem in place of Sort by Item Type and Sort by Weight.
 	// Automation build 1 (2026-12-05): no Protect Pack gem; Sort sits where it was. Protect Pack stays on a pack's right click.
-	// Plan 57 (gvbz, 2026-12-15): no Pack Window gem (the side packs' windows are gone); Sort alone, the heading's tail after it.
+	// (gvbz, 2026-12-15) no Pack Window gem (the side packs' windows are gone); Sort alone, the heading's tail after it.
 	static const TCHAR* Names[] = {TEXT("Sort")};
 	return Names;
 }
@@ -407,7 +407,7 @@ TConstArrayView<const TCHAR*> SPersonalUIBackpackPage::BlockGemNames()
 TConstArrayView<const TCHAR*> SPersonalUIBackpackPage::RatingNames()
 {
 	using namespace PersonalUIBackpackPageData;
-	static const TCHAR* Names[] = {TEXT("Damage"), TEXT("Damage Resist"), TEXT("Critical Damage"), TEXT("Critical Damage Reduction")};
+	static const TCHAR* Names[] = {TEXT("Damage"), TEXT("Damage Resist"), TEXT("Critical Damage"), TEXT("Critical Damage Resist")};
 	return Names;
 }
 
@@ -533,7 +533,7 @@ void SPersonalUIBackpackPage::BuildFixed()
 		const TSharedPtr<SPersonalUIBackpackPage> Page = Weak.Pin();
 		return Page ? Page->ModelTipText() : FString();
 	});
-	// Plan 56: and with Hover Descriptions on, that item's card.
+	// And with Hover Descriptions on, that item's card.
 	Host->AddTipItemSource(ModelBox, [Weak]
 	{
 		const TSharedPtr<SPersonalUIBackpackPage> Page = Weak.Pin();
@@ -555,7 +555,7 @@ void SPersonalUIBackpackPage::BuildFixed()
 	}
 	Stats.Worn = 0;
 
-	// Ratings: the heading with its two gems, then five rows, every other one on a darker band, each with an en dash as its value.
+	// Ratings: the heading with its two gems, then four rows, every other one on a darker band, each with an en dash as its value.
 	SAssignNew(RatingsHeading, SPersonalUIHeading)
 		.Text(FText::FromString(TEXT("Ratings")))
 		.WidthCss(int32(RatingsW))
@@ -643,7 +643,7 @@ void SPersonalUIBackpackPage::BuildFixed()
 		using namespace PersonalUIBackpackPageData;
 		// Stage D3: Give Selected and Give All act when available (they wait while a series runs); Show Protected Items is a toggle,
 		// on at first. Autopack (2026-12-08): Sell Selected is gone; its pyreal gem is Global Inventory, drawn not available until its
-		// window (plan 43); the Autopack gem opens and closes the Autopack window and is lit while it is open.
+		// window; the Autopack gem opens and closes the Autopack window and is lit while it is open.
 		using namespace PersonalUIBackpack;
 		TSharedPtr<SPersonalUIGem> Gem;
 		if (I == 0)
@@ -655,7 +655,7 @@ void SPersonalUIBackpackPage::BuildFixed()
 		}
 		else if (I == 1)
 		{
-			// Plan 43: the pyreal gem opens and closes the Global Inventory window, lit while it is open.
+			// The pyreal gem opens and closes the Global Inventory window, lit while it is open.
 			SAssignNew(Gem, SPersonalUIGem).Symbol(FString(TEXT("sell_all"))).bToggle(true)
 				.bOn_Lambda([] { return PersonalUIGlobalInventoryWindow::IsOpen(); })
 				.IsEnabled_Lambda([] { return PersonalUIFeatures::IsGlobalInventoryAvailable(); })

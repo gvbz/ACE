@@ -9,7 +9,7 @@
 #include "Personal/UI/PersonalUIStyle.h"
 
 /**
- * Plan 48 tests: a piece's picture as it is drawn at a step, as a PNG file. At a made step (and for a nine-slice, tile or flat line
+ * Interface Scale tests: a piece's picture as it is drawn at a step, as a PNG file. At a made step (and for a nine-slice, tile or flat line
  * between them) it is the baked set's own file; for a resampled picture between the made steps it is the resample, written once per
  * run to Saved/Automation/PersonalUI/Resampled/<step>/<piece>.png (with its alpha). The tests that read a step's textures read them here.
  */

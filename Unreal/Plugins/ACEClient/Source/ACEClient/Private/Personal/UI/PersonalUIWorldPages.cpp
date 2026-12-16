@@ -62,7 +62,7 @@ TSharedRef<SWidget> MakePage(const FString& WindowId, EPersonalUIWorldPage Page)
 	}
 	case EPersonalUIWorldPage::House:
 	{
-		// Housing windows (plan 45): the House page (it asks the server when it opens, as retail's).
+		// Housing windows: the House page (it asks the server when it opens, as retail's).
 		TSharedRef<SPersonalUIHousePage> NewPage = SNew(SPersonalUIHousePage).WindowId(WindowId);
 		S.House = NewPage;
 		return NewPage;

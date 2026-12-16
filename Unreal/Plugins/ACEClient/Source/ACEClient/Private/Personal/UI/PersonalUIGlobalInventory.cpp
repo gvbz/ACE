@@ -32,11 +32,11 @@ namespace PersonalUIGlobalInventoryModelData
 		int64 Updated = 0;
 		bool bImported = false;
 		TArray<FRow> Rows;
-		/** Plan 57: the file as read, for a row's hover card. */
+		/** The file as read, for a row's hover card. */
 		PersonalUIItemDb::FCharacter Data;
 	};
 
-	/** Plan 57: a character's record of a row: its packs and worn items, or the storage of the row's name ("Storage" when unnamed). */
+	/** A character's record of a row: its packs and worn items, or the storage of the row's name ("Storage" when unnamed). */
 	const PersonalUIItemDb::FItem* FindRecord(const PersonalUIItemDb::FCharacter& C, const FString& Storage, int32 Guid)
 	{
 		if (Storage.IsEmpty())
@@ -272,7 +272,7 @@ namespace PersonalUIGlobalInventoryModelData
 			Done(St.PickerAnswer.GetValue());
 			return;
 		}
-		// Long check fixes (plan 46, after section 74): the picker ran on the game thread, so the client stood still while it was open and
+		// Long check fixes: the picker ran on the game thread, so the client stood still while it was open and
 		// the session ended after 75 s (the connection's receive timeout), as Autopack's Import did. Now it has its own thread; the file
 		// chosen is imported on the game thread when it closes. Import is not available meanwhile.
 		PersonalUIFilePicker::FOptions Options;
@@ -560,7 +560,7 @@ void ClickRow(int32 ShownIndex)
 	if (Row.Character == St.Me && Row.Storage.IsEmpty() && Row.Guid != 0)
 	{
 		St.TestSelected = Row.Guid;
-		// Plan 57: the Backpack's own selection too (standards 4.6), first, so the client's selected object agrees with it. Before, only
+		// The Backpack's own selection too (standards 4.6), first, so the client's selected object agrees with it. Before, only
 		// the client's selected object was set (the target window followed), and the slots draw the Backpack's selection, which nothing set.
 		PersonalUIBackpack::SelectCarried(Row.Guid, TEXT("a Global Inventory row"));
 		PersonalUIFindTarget::SelectInWorld(Row.Guid, TEXT("Global Inventory row"));

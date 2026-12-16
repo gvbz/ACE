@@ -47,13 +47,13 @@ namespace PersonalUICompass
 	/** Automation build 4: the gems on the ring, one gem pitch apart along it (standards 3.10: 30 and 8). */
 	inline constexpr double GemPitchCss = 38.0;
 	/**
-	 * Compass bezel (plan 44, 2026-12-09): the three gems centered between W and N: Remote Arrow at this screen bearing, Lock Interface
+	 * Compass bezel (2026-12-09): the three gems centered between W and N: Remote Arrow at this screen bearing, Lock Interface
 	 * one pitch toward W, Find Target one pitch toward N, on the band's middle at every ring size. They stay put when the view turns.
 	 */
 	inline constexpr double RemoteGemDeg = 315.0;
 
 	/**
-	 * Compass bezel (plan 44): the graduations cut into the gold face, every 5 degrees from N clockwise, none at N, E, S and W (the
+	 * Compass bezel: the graduations cut into the gold face, every 5 degrees from N clockwise, none at N, E, S and W (the
 	 * letters). Each from GraduationInsetCss inside the ring's outer radius toward the middle, dark and opaque; lengths and widths in
 	 * css px, so they follow the step as the band does. They turn with the letters.
 	 */
@@ -223,7 +223,7 @@ namespace PersonalUICompass
 	/** Tests: what a click did, in place of the client ("select <guid>", "examine <guid>"). */
 	void SetSelectForTests(TFunction<void(int32 Guid, bool bExamine)> Select);
 
-	// --- Copy the coordinates (long check fixes, plan 46) ----------------------------------------------------------------------------
+	// --- Copy the coordinates (long check fixes) ----------------------------------------------------------------------------
 	inline const TCHAR* const CopiedNotice = TEXT("Coordinates copied.");
 	/** A left click on the character's coordinates plate: its text as shown goes to the clipboard and the notice shows. Indoors
 	 * (`Dungeon`) or with no text nothing is copied. True when copied. */

@@ -1,4 +1,4 @@
-// New interface, plan 51: Auto Buff's planner (PersonalUIAutoBuffPlan.h).
+// New interface: Auto Buff's planner (PersonalUIAutoBuffPlan.h).
 #include "Personal/UI/PersonalUIAutoBuffPlan.h"
 #include "ACEClientSubsystem.h"
 #include "ACEDatSubsystem.h"

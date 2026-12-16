@@ -14,7 +14,7 @@
 
 /**
  * New interface, stage D4: the test commands of the unattended runs. They do on the main pack's window, the packs column and
- * the names what the mouse does there (console personal.UI.Pack; see its help). Plan 57: no side pack windows; show and rows.
+ * the names what the mouse does there (console personal.UI.Pack; see its help). The final testing fixes: no side pack windows; show and rows.
  */
 namespace PersonalUIPackWindowCommands
 {
@@ -93,7 +93,7 @@ namespace
 	{
 		const FString Verb = Args.Num() ? Args[0].ToLower() : FString();
 		FPersonalUIDesk& Desk = PersonalUIWindows::Desk();
-		// Plan 57: show <n>: a click on the nth pack of the column (2 is the first side pack) in the main pack's window's packs row.
+		// Show <n>: a click on the nth pack of the column (2 is the first side pack) in the main pack's window's packs row.
 		if (Verb == TEXT("show") && Args.Num() >= 2)
 		{
 			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::FindMain();
@@ -126,7 +126,7 @@ namespace
 			Log(FString::Printf(TEXT("main pack's window %s"), Pack && PersonalUIPackWindows::IsOpen(Pack) ? TEXT("shown") : TEXT("hidden")));
 			return;
 		}
-		// Plan 57: rows <r>: the main pack's window sized to r rows by a drag of its top edge with Quick-show held.
+		// Rows <r>: the main pack's window sized to r rows by a drag of its top edge with Quick-show held.
 		if (Verb == TEXT("rows") && Args.Num() >= 2)
 		{
 			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::FindMain();

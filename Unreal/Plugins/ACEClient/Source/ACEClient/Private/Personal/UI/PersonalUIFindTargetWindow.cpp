@@ -47,14 +47,14 @@ namespace PersonalUIFindTargetWindowData
 	inline constexpr float ListBottom = InsideHeightCss - 16.f;
 	inline constexpr float RowCss = 32.f;
 	/**
-	 * Long check fixes (plan 46, item 23; FindTarget_Narrow_*.png): the gap between pieces on one row, and between the Watch List's list
+	 * Long check fixes (item 23; FindTarget_Narrow_*.png): the gap between pieces on one row, and between the Watch List's list
 	 * and its buttons. The narrower pieces are worked out in pixels from the content's edges (16 css px in from the frame) and this gap
 	 * at every step: Name ends 12 before Exact Name, which ends at the right edge; the buttons are as wide as their text needs; the
 	 * sound buttons share the row.
 	 */
 	inline constexpr float Gap = 12.f;
 	/** Options: the rows' tops (the mock-up's middles less half their height). Mark Targets in the World has its own row under Watch for
-	 *  Targets; every row under it is 32 css px lower (plan 46, item 23). */
+	 *  Targets; every row under it is 32 css px lower (item 23). */
 	inline constexpr float DetectionHeadingY = 59.f;
 	inline constexpr float WatchRowY = 94.f;
 	inline constexpr float Lower = 32.f;
@@ -74,7 +74,7 @@ namespace PersonalUIFindTargetWindowData
 	/** The window's Close in the tab row, as the macro window's. */
 
 	/**
-	 * Plan 55, the Nearby page (Nearby_Tab_Sheet.png at 100%): Filter by Name as on Detected; the sort list under it (12 apart) with Expand
+	 * The Nearby page (Nearby_Tab_Sheet.png at 100%): Filter by Name as on Detected; the sort list under it (12 apart) with Expand
 	 * All at its right; the three kind boxes; the list to the page's bottom. The boxes' columns as the mock-up places them.
 	 */
 	inline constexpr float SortY = FirstY + 32.f + 10.f;
@@ -173,7 +173,7 @@ FReply SPersonalUIFindTargetRow::OnMouseButtonUp(const FGeometry& MyGeometry, co
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// A Nearby row (plan 55)
+// A Nearby row
 
 void SPersonalUINearbyRow::Construct(const FArguments& InArgs)
 {
@@ -396,11 +396,11 @@ void SPersonalUIFindTargetWindow::Build()
 	{
 		SAssignNew(CloseButton, SPersonalUIWindowButton).Kind(EPersonalUIWindowButton::Close)
 			.OnClicked(FSimpleDelegate::CreateLambda([] { PersonalUIFindTargetWindow::Close(TEXT("close")); }));
-		// Long check fixes (plan 46): the main menu window's place for Close.
+		// Long check fixes: the main menu window's place for Close.
 		Place(Body, TEXT("close"), CloseButton.ToSharedRef(), PersonalUIMenu::ClosePx(SizePx.X, Step));
 	}
 
-	// --- Nearby (plan 55): the filter, the sort list and Expand All, the kind boxes, the list box to the page's bottom ---
+	// --- Nearby: the filter, the sort list and Expand All, the kind boxes, the list box to the page's bottom ---
 	{
 		const TSharedPtr<SPersonalUIPxCanvas>& NearbyPage = Pages[int32(ETab::Nearby)];
 		SAssignNew(NearbyFilterInput, SPersonalUITextInput).WidthCss(int32(Right - Left)).Text(FText::FromString(NearbyFilter)).HintText(FText::FromString(TEXT("Filter by Name")))
@@ -457,7 +457,7 @@ void SPersonalUIFindTargetWindow::Build()
 	}
 
 	// --- Watch List: Name and Exact Name, the list box, the three buttons in a row under it ---
-	// Long check fixes (plan 46, item 23): in pixels from the content's edges and the gap, at every step.
+	// Long check fixes (item 23): in pixels from the content's edges and the gap, at every step.
 	const int32 ContentL = PersonalUISizes::CssPx(Left, Step), ContentR = SizePx.X - PersonalUISizes::CssPx(InsideWidthCss - Right, Step);
 	const int32 GapPx = PersonalUISizes::CssPx(Gap, Step);
 	const auto CheckNeedPx = [this](const TCHAR* Text)
@@ -546,7 +546,7 @@ void SPersonalUIFindTargetWindow::Build()
 	};
 	Heading(TEXT("Detection"), DetectionHeadingY);
 	Check(TEXT("Watch for Targets"), Left, WatchRowY, 280.f, [] { return Options().bWatch; }, [](bool bOn) { SetWatch(bOn, TEXT("check box")); });
-	// Plan 46, item 23: on its own row under Watch for Targets, its box under the other box.
+	// Item 23: on its own row under Watch for Targets, its box under the other box.
 	Check(TEXT("Mark Targets in the World"), Left, MarkRowY, 280.f, [] { return Options().bMarkWorld; }, [](bool bOn) { SetMarkWorld(bOn, TEXT("check box")); });
 	Label(TEXT("Detection Range"), Left, RangeLabelY, 280.f);
 	Slider(TEXT("Detection Range"), RangeTrackY, float(RangeMin), float(RangeMax), float(RangeStep), float(Options().RangeMeters),
@@ -561,7 +561,7 @@ void SPersonalUIFindTargetWindow::Build()
 		}
 		SAssignNew(ChatSelect, SPersonalUISelect).WidthCss(int32(SelectW)).Options(Chats).Selected(int32(Options().Chat)).MaxRows(NumChats)
 			.OnSelectionChanged(FOnPersonalUIIndex::CreateLambda([](int32 Index) { SetChatWindow(EChat(FMath::Clamp(Index, 0, NumChats - 1)), TEXT("list box")); }));
-		// Plan 46, item 23: its right end on the content's right edge.
+		// Item 23: its right end on the content's right edge.
 		const int32 SelectPx = PersonalUISizes::CssPx(SelectW, Step);
 		Place(OptionsPage, TEXT("select Chat Alert"), ChatSelect.ToSharedRef(), FIntRect(ContentR - SelectPx, PersonalUISizes::CssPx(ChatRowY, Step), ContentR, PersonalUISizes::CssPx(ChatRowY + 32.f, Step)));
 	}
@@ -572,7 +572,7 @@ void SPersonalUIFindTargetWindow::Build()
 		Place(OptionsPage, TEXT("sound name"), TextAt(TAttribute<FText>::CreateLambda([] { return FText::FromString(Options().SoundLabel()); }), BodySpec, ValueGreen(), R.Height(), Step, HAlign_Right), R);
 	}
 	{
-		// Plan 46, item 23: Choose Sound..., Use Default and Test on one row, the gap between them, sharing the content's width (the last
+		// Item 23: Choose Sound..., Use Default and Test on one row, the gap between them, sharing the content's width (the last
 		// takes a pixel left over).
 		const int32 Top = PersonalUISizes::CssPx(SoundButtonsY, Step);
 		const int32 Each = (ContentR - ContentL - 2 * GapPx) / 3;
@@ -637,7 +637,7 @@ void SPersonalUIFindTargetWindow::ShowTab(PersonalUIFindTargetWindow::ETab InTab
 	{
 		PersonalUIFindTarget::Log(FString::Printf(TEXT("window: the %s tab (%s)"), TabName(Tab), Source));
 	}
-	// Plan 55: Nearby in front builds at once when a build is due (none runs while another tab is in front).
+	// Nearby in front builds at once when a build is due (none runs while another tab is in front).
 	if (Tab == ETab::Nearby && NearbyCanvas && PersonalUINearby::Due())
 	{
 		BuildNearbyNow(Source);
@@ -667,7 +667,7 @@ void SPersonalUIFindTargetWindow::Tick(const FGeometry& AllottedGeometry, const 
 	{
 		BuildWatchRows();
 	}
-	// Plan 55: about once a second, only with Nearby in front (the window's content ticks only while it is open).
+	// About once a second, only with Nearby in front (the window's content ticks only while it is open).
 	if (Tab == PersonalUIFindTargetWindow::ETab::Nearby)
 	{
 		if (PersonalUINearby::Due())
@@ -681,7 +681,7 @@ void SPersonalUIFindTargetWindow::Tick(const FGeometry& AllottedGeometry, const 
 	}
 }
 
-// --- Nearby (plan 55) ----------------------------------------------------------------------------------------------------------------
+// --- Nearby ----------------------------------------------------------------------------------------------------------------
 
 void SPersonalUIFindTargetWindow::BuildNearbyNow(const TCHAR* Why)
 {
@@ -957,13 +957,13 @@ void SPersonalUIFindTargetWindow::ClickRow(int32 Index)
 	}
 	SelectedGuid = RowGuids[Index];
 	PersonalUIFindTarget::SelectInWorld(SelectedGuid, TEXT("Detected row"));
-	// Long check fixes (plan 46): the click also sets the destination, at the object's place then (it does not follow it).
+	// Long check fixes: the click also sets the destination, at the object's place then (it does not follow it).
 	PersonalUIFindTarget::SetAsDestination(SelectedGuid, TEXT("Find Target"));
 }
 
 void SPersonalUIFindTargetWindow::RightClickRow(int32 Index, FVector2D AbsoluteAt)
 {
-	// Long check fixes (plan 46): no right-click menu (a left click sets the destination).
+	// Long check fixes: no right-click menu (a left click sets the destination).
 	PersonalUIFindTarget::Log(FString::Printf(TEXT("window: a right click on row %d: no menu"), Index));
 }
 
@@ -1017,7 +1017,7 @@ void SPersonalUIFindTargetWindow::BuildWatchRows()
 	}
 	const TWeakPtr<SPersonalUIFindTargetWindow> Weak = SharedThis(this);
 	const int32 RowPx = PersonalUISizes::CssPx(RowCss, Step);
-	// Plan 46, item 23: the list box's width as placed (the content's width).
+	// Item 23: the list box's width as placed (the content's width).
 	const int32 ViewW = Placed.Contains(TEXT("watch list")) ? Placed[TEXT("watch list")].Width() : PersonalUISizes::CssPx(Right - Left, Step);
 	const int32 ViewH = WatchBox ? WatchBox->ViewPx() : PersonalUISizes::CssPx(ListBottom - ListY, Step);
 	const int32 ContentW = RowPx * Names.Num() > ViewH ? ViewW - SPersonalUIScrollbar::ThicknessPx() : ViewW;
@@ -1214,7 +1214,7 @@ TSharedPtr<SPersonalUIFindTargetWindow> Content()
 void Open(const TCHAR* Why)
 {
 	FWindowState& W = WindowState();
-	// Autopack (plan 41): with Enable Find Target off the gem and the key command open nothing.
+	// Autopack: with Enable Find Target off the gem and the key command open nothing.
 	if (!PersonalUIWindows::HasLayer() || !FPersonalNewInterface::IsActive() || !PersonalUIFeatures::IsOn(PersonalUIFeatures::EFeature::FindTarget))
 	{
 		return;
@@ -1224,7 +1224,7 @@ void Open(const TCHAR* Why)
 		PersonalUIWindows::Desk().Raise(PersonalUIFindTarget::WindowId);
 		return;
 	}
-	// Plan 55: it opens on Nearby every time.
+	// It opens on Nearby every time.
 	W.Tab = ETab::Nearby;
 	W.Content = SNew(SPersonalUIFindTargetWindow);
 	PersonalUIWindows::Open(Spec(), W.Content.ToSharedRef());
@@ -1240,7 +1240,7 @@ void Close(const TCHAR* Why)
 	}
 	const bool bHadKeyboard = W.Content->HasKeyboardInside();
 	W.Content.Reset();
-	// Plan 55: the Nearby objects and their first-seen times are kept only while the window is open.
+	// The Nearby objects and their first-seen times are kept only while the window is open.
 	PersonalUINearby::Forget();
 	{
 		TGuardValue<bool> Guard(W.bClosingOwn, true);

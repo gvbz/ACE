@@ -1,4 +1,4 @@
-// New interface, plan 54: a table head that stays in place over scrolled rows (PersonalUIHeadTable.h).
+// New interface: a table head that stays in place over scrolled rows (PersonalUIHeadTable.h).
 #include "Personal/UI/PersonalUIHeadTable.h"
 #include "Personal/UI/PersonalUILists.h"
 #include "Personal/UI/PersonalUIScale.h"

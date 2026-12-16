@@ -311,7 +311,7 @@ namespace PersonalCombatTextData
 	void Drop(const FString& Name, const FString& Text, ESource Source, const FString& Why)
 	{
 		++State().Counts.NoMonster;
-		Log(FString::Printf(TEXT("'%s' (%s) '%s': no entry (%s)"), *Text, SourceName(Source), *Name, *Why));
+		TestLog(FString::Printf(TEXT("'%s' (%s) '%s': no entry (%s)"), *Text, SourceName(Source), *Name, *Why));
 	}
 
 	/**
@@ -1150,7 +1150,7 @@ void OnChat(const FString& Text, const FString& Sender, int32 Type)
 		break;
 	case ELine::PlayerDamage:
 		Add(PlayerTarget, FString::FromInt(Line.Amount), EStyle::Player);
-		Log(FString::Printf(TEXT("'%d' on the player"), Line.Amount));
+		TestLog(FString::Printf(TEXT("'%d' on the player"), Line.Amount));
 		break;
 	default:
 		break;
@@ -1218,7 +1218,7 @@ void Flush(double Now)
 			Place(E.Guid, L.Name, L.Text, L.Style, L.Source, *FString::Printf(TEXT("killing blow, its 0xF7D2 of %d"), E.Amount));
 			continue;
 		}
-		Log(FString::Printf(TEXT("'%s' '%s': no 0xF7D2 within %.0f ms, the selected rule"), *L.Text, *L.Name, PairSeconds * 1000.0));
+		TestLog(FString::Printf(TEXT("'%s' '%s': no 0xF7D2 within %.0f ms, the selected rule"), *L.Text, *L.Name, PairSeconds * 1000.0));
 		BySelected(L.Name, L.Text, L.Style, L.Source);
 	}
 	// An event no line took in time: nothing (regeneration is a gain and never kept; this is anything the player did not do).

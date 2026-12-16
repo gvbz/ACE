@@ -106,7 +106,7 @@ namespace PersonalObjectClass
 	}
 
 	/**
-	 * The classes in the sort's own order (Inventory_Sort_Plan.md, "Class order"; gvbz, 2026-12-05): what a player uses most is
+	 * The classes in the sort's own order (gvbz, 2026-12-05): what a player uses most is
 	 * first. The same list is in UI_Standards.md.
 	 */
 	inline TConstArrayView<EPersonalObjectClass> Order()

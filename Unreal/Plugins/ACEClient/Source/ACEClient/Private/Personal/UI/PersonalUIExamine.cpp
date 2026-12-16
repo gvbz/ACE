@@ -44,7 +44,7 @@ namespace PersonalUIExamineData
 		return PersonalUISizes::CssPx(Value, Step);
 	}
 
-	/** Plan 46: the text's left and right edges in pixels of the inside, every kind. */
+	/** The text's left and right edges in pixels of the inside, every kind. */
 	int32 EdgeLeftPx(int32 Step)
 	{
 		return Css(PersonalUIExamine::MarginCss, Step);
@@ -484,7 +484,7 @@ float InscriptionBlockCss(const FModel& Model)
 	{
 		return 0.f;
 	}
-	// Long check fixes (plan 46): the line, then the area (the old box and its 18 under it), and with a signature its line (3 under the
+	// Long check fixes: the line, then the area (the old box and its 18 under it), and with a signature its line (3 under the
 	// area, 16 high) and 17 under it.
 	const bool bSigned = !Model.Inscription.IsEmpty() && !Model.Scribe.IsEmpty();
 	return InscriptionLineCss + InscriptionBoxCss + 18.f + (bSigned ? 18.f : 0.f);
@@ -1296,7 +1296,7 @@ void SPersonalUIExamine::LayOutHeight()
 	int32 ScrollH = ViewH;
 	if (InscriptionBox)
 	{
-		// Plan 46: the line from frame to frame, the inscription's area under it down to the bottom (with a signature, its line under the
+		// The line from frame to frame, the inscription's area under it down to the bottom (with a signature, its line under the
 		// area at the text's right edge); the main scrollbar reaches down to the line.
 		const bool bSigned = GetPiece(TEXT("signature")).IsValid();
 		const int32 Right = PersonalUIExamineData::EdgeRightPx(InsideW, Step);
@@ -1401,7 +1401,7 @@ int32 SPersonalUIExamine::ViewPx(int32 Step) const
 
 namespace PersonalUIExamineData
 {
-	/** A value row (28 css px): the label at the rectangle's left, the value at its right (plan 46: on the text's edges). */
+	/** A value row (28 css px): the label at the rectangle's left, the value at its right (the long check fixes: on the text's edges). */
 	void AddRow(SPersonalUIPxCanvas& Canvas, const PersonalUIExamine::FRow& Row, const FIntRect& R, int32 Step,
 		TMap<FString, TSharedPtr<SWidget>>& Pieces, TArray<FString>& Order)
 	{
@@ -1464,7 +1464,7 @@ int32 SPersonalUIExamine::BuildItem(SPersonalUIPxCanvas& Canvas, int32 Step)
 	// signature under the box at its right edge. No Inscription caption.
 	// Audit fixes 2: 360 wide as every kind; the inscription block is not part of the scrolling content: it stays at the window's bottom
 	// (LayOutHeight), and only the rows and the text above it scroll.
-	// Long check fixes (plan 46, Examine_Margins_Line_Planned): the labels, the text and the values 12 from the frame at the left and 12
+	// Long check fixes (Examine_Margins_Line_Planned): the labels, the text and the values 12 from the frame at the left and 12
 	// before the scrollbar at the right; no inscription box: the title's line from frame to frame, and the inscription under it.
 	const int32 InsideW = Css(PersonalUIExamine::InsideWidthCss, Step);
 	const int32 Left = EdgeLeftPx(Step), Right = EdgeRightPx(InsideW, Step);
@@ -1513,7 +1513,7 @@ int32 SPersonalUIExamine::BuildItem(SPersonalUIPxCanvas& Canvas, int32 Step)
 		PieceOrder.Add(TEXT("signature"));
 	}
 	const TWeakPtr<SPersonalUIExamine> Weak = SharedThis(this);
-	// Plan 46: no box; the area from frame to frame under the line, the text at the text's left edge (the 2 css px of the unpainted frame
+	// No box; the area from frame to frame under the line, the text at the text's left edge (the 2 css px of the unpainted frame
 	// and 10 of padding), its first line 16 css px under the line as the mock-up places it; retail's limit of 300 characters; its own scrollbar at the right, always
 	// shown (the handle fills it while nothing scrolls).
 	SAssignNew(InscriptionBox, SPersonalUITextInput).Kind(EPersonalUIInputKind::Area).WidthCss(int32(PersonalUIExamine::InsideWidthCss))
@@ -1585,7 +1585,7 @@ void SPersonalUIExamine::BuildSpell(SPersonalUIPxCanvas& Canvas, int32 Step)
 		AddRow(Canvas, Row, FIntRect(EdgeLeftPx(Step), Y, EdgeRightPx(InsideW, Step), Y + Css(28.f, Step)), Step, Pieces, PieceOrder);
 		Y += Css(28.f, Step);
 	}
-	// Plan 46: the item's margins (12 from the frame, 12 before the scrollbar's place).
+	// The item's margins (12 from the frame, 12 before the scrollbar's place).
 	const int32 TextX = EdgeLeftPx(Step), TextW = EdgeRightPx(InsideW, Step) - TextX;
 	int32 Counter = 0;
 	if (!Model.Description.IsEmpty())

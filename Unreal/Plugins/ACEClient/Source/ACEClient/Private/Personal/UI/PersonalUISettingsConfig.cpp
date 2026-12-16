@@ -1,13 +1,8 @@
 #include "Personal/UI/PersonalUISettingsConfig.h"
-#include "Personal/UI/PersonalCombatText.h"
-#include "Personal/UI/PersonalUIHoverCardLive.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIFilePicker.h"
-#include "Personal/UI/PersonalUIScale.h"
 #include "Personal/UI/PersonalUISettings.h"
 #include "Personal/UI/PersonalUISettingsSave.h"
-#include "Personal/UI/PersonalUITerrainOverlay.h"
-#include "Personal/UI/PersonalUIShortcutBars.h"
 #include "Personal/PersonalFarTerrain.h"
 #include "Personal/PersonalSkyHorizon.h"
 #include "Sky/ACELegionsSky.h"
@@ -213,6 +208,13 @@ namespace
 	}
 
 	const TCHAR* const ArtworkKeys[] = {TEXT("LegionsGround"), TEXT("LegionsGrass"), TEXT("LegionsGroundCover"), TEXT("LegionsBoulders"), TEXT("LegionsTrees")};
+	const TCHAR* const DayColorsKey = TEXT("LegionsAC1DayColors");
+
+	/** The imported sky is in use (his RefreshLegionsOptions: LegionsSky's box available and ticked). A test env counts as imported. */
+	bool IsImportedSkyOn()
+	{
+		return (CState().TestEnv || ACELegionsSky::HasCache()) && ACERuntimeOptions::Get(TEXT("LegionsSky")) > .5f;
+	}
 
 	void SetStatus(const FString& Text)
 	{
@@ -341,6 +343,12 @@ const TArray<FRow>& Rows()
 		}
 		L.Add(Option(EKind::Check, TEXT("ObjectGlow"), 1, TEXT("Custom object highlighting")));
 		L.Add(Option(EKind::Check, TEXT("UniformDungeonLighting"), 1, TEXT("Uniform dungeon lighting")));
+		{
+			// Thwargle's Lumen option (v184), after Uniform Dungeon Lighting as on his page; shown only where his page shows it (IsShown).
+			FRow Lumen = Option(EKind::Check, TEXT("DesktopLumenGI"), 1);
+			Lumen.Label = TEXT("Lumen Indirect Lighting (Experimental)");
+			L.Add(Lumen);
+		}
 		L.Add(Option(EKind::Check, TEXT("LegionsSky"), 1, TEXT("Use imported AC2 sky")));
 		{
 			FRow Legions;
@@ -356,6 +364,11 @@ const TArray<FRow>& Rows()
 			Status.Key = TEXT("LegionsStatus");
 			Status.Column = 1;
 			L.Add(Status);
+			// Thwargle's AC1 daytime sky colors (v184): first of his sky toggles after Use Imported AC2 Sky, as on his page; available
+			// while the imported sky is on.
+			FRow DayColors = Option(EKind::Check, DayColorsKey, 1);
+			DayColors.Label = TEXT("Use AC1 Daytime Sky Colors");
+			L.Add(DayColors);
 			for (const TCHAR* Key : ArtworkKeys)
 			{
 				L.Add(Option(EKind::Check, Key, 1));
@@ -438,6 +451,28 @@ const FRow* FindRow(const FString& Key)
 	return Rows().FindByPredicate([&Key](const FRow& R) { return R.Key == Key; });
 }
 
+bool OnGamePlay(const FRow& Row)
+{
+	static const TSet<FString> Keys = []
+	{
+		TSet<FString> Out;
+		bool bIn = false;
+		for (const FRow& R : Rows())
+		{
+			if (R.Kind == EKind::Heading)
+			{
+				bIn = R.Key == TEXT("User Interface Options");
+			}
+			if (bIn)
+			{
+				Out.Add(R.Key);
+			}
+		}
+		return Out;
+	}();
+	return Keys.Contains(Row.Key);
+}
+
 float Value(const FString& Key)
 {
 	if (IsEngineKey(Key))
@@ -453,6 +488,7 @@ float Value(const FString& Key)
 	if (Key == PersonalFarTerrain::OptionKey) return PersonalFarTerrain::IsOn() ? 1.f : 0.f;
 	if (Key == TEXT("LegionsSky")) return ACELegionsSky::HasCache() && ACERuntimeOptions::LegionsSky() ? 1.f : 0.f;
 	if (IsArtworkKey(Key)) return IsArtworkAvailable(Key) && ACERuntimeOptions::Get(*Key) > .5f ? 1.f : 0.f;
+	if (Key == DayColorsKey) return IsImportedSkyOn() && ACERuntimeOptions::Get(DayColorsKey) > .5f ? 1.f : 0.f;
 	if (Key == TEXT("DesktopUIScale")) return float(FMath::RoundToInt((ACERuntimeOptions::Get(TEXT("DesktopUIScale")) - 1.f) * 4.f));
 	if (Key == TEXT("PluginTextScale")) return float(FMath::RoundToInt((ACERuntimeOptions::Get(TEXT("PluginTextScale")) - .75f) * 4.f));
 	if (Key == TEXT("Anisotropy")) return float(FMath::Clamp(FMath::FloorLog2(FMath::Max(1, FMath::RoundToInt(ACERuntimeOptions::Get(TEXT("Anisotropy"))))), 0, 4));
@@ -495,7 +531,7 @@ bool IsSlow(const FRow& Row)
 void SetValue(const FString& Key, float V, bool bFinal)
 {
 	const FRow* R = FindRow(Key);
-	if (!FMath::IsFinite(V) || (R && (R->Key == TEXT("LegionsSky") || IsArtworkKey(R->Key)) && !IsEnabled(*R)))
+	if (!FMath::IsFinite(V) || (R && (R->Key == TEXT("LegionsSky") || IsArtworkKey(R->Key) || R->Key == DayColorsKey) && !IsEnabled(*R)))
 	{
 		return;
 	}
@@ -571,7 +607,7 @@ void SetValue(const FString& Key, float V, bool bFinal)
 	{
 		CEnv().ResetRetail();
 	}
-	if (IsArtworkKey(Key))
+	if (IsArtworkKey(Key) || Key == DayColorsKey)
 	{
 		// His ChangeLegionsEnvironment: the option set and applied (above), and his line.
 		SetStatus(TEXT("Outdoor artwork updated."));
@@ -689,6 +725,20 @@ bool IsEnabled(const FRow& Row)
 	{
 		return IsArtworkAvailable(Row.Key);
 	}
+	if (Row.Key == DayColorsKey)
+	{
+		return IsImportedSkyOn();
+	}
+	return true;
+}
+
+bool IsShown(const FRow& Row)
+{
+	if (Row.Key == TEXT("DesktopLumenGI"))
+	{
+		// His page has the row only where Lumen can run.
+		return CState().TestEnv ? CState().TestEnv->SupportsLumen && CState().TestEnv->SupportsLumen() : ACERuntimeOptions::SupportsDesktopLumenGI();
+	}
 	return true;
 }
 
@@ -756,25 +806,18 @@ void Defaults(const TCHAR* Source)
 		{TEXT("CameraAlignToSlope"), 1.f}, {TEXT("DynamicLightingQuality"), 2.f}, {TEXT("MouseTurnSpeed"), ACECameraSettings::DefaultMouseTurnSpeed},
 		{TEXT("InvertMouseX"), 0.f}, {TEXT("InvertMouseY"), 0.f}, {TEXT("ToggleMouseLook"), 0.f}, {TEXT("ClassicMovement"), 0.f},
 		{TEXT("StationaryMissileAttacks"), 0.f}, {TEXT("CursorScale"), 1.f}, {TEXT("ObjectGlow"), 1.f}, {TEXT("UniformDungeonLighting"), 0.f},
-		{TEXT("LegionsSky"), 0.f}, {TEXT("ConstrainUIWindows"), 1.f}, {TEXT("ShowFrameRate"), 0.f}, {TEXT("ChatFontFace"), 2.f},
-		{TEXT("ChatFontSize"), 1.f}, {TEXT("PluginTextScale"), 1.f}, {TEXT("UseMouseTurning"), 1.f}};
+		{TEXT("LegionsSky"), 0.f}, {TEXT("ConstrainUIWindows"), 1.f}, {TEXT("ShowFrameRate"), 0.f}, {TEXT("DesktopLumenGI"), 0.f},
+		{TEXT("UseMouseTurning"), 1.f}};
 	Values.Append(Others, UE_ARRAY_COUNT(Others));
 	int32 Set = 0;
-	// Plan 48: Interface Scale to the first-start value for the screen.
-	Set += PersonalUIScale::SetDefault() ? 1 : 0;
-	// Plan 47: the four terrain options as at first (Compass on, Map page off).
-	Set += PersonalUITerrain::Defaults(Source);
-	// Plan 50: Shortcut Range Indicator on.
-	Set += PersonalUIShortcutBars::SetRangeDefault() ? 1 : 0;
-	// Plan 52: Scrolling Combat Text off.
-	if (PersonalCombatText::IsOn())
+	// The options of User Interface Options and Shortcut Menu Options are on Game Play: not reset here.
+	// His DefaultsVideo: AC1 daytime sky colors to his default (on), also when not available now.
+	if ((ACERuntimeOptions::Get(DayColorsKey) > .5f) != ACERuntimeOptions::DefaultLegionsAC1DayColors)
 	{
-		PersonalCombatText::SetOn(false, Source);
+		ACERuntimeOptions::Set(DayColorsKey, ACERuntimeOptions::DefaultLegionsAC1DayColors ? 1.f : 0.f);
 		++Set;
 	}
-	// Plan 56: Hover Descriptions on.
-	Set += PersonalUIHoverCard::SetDefault() ? 1 : 0;
-	// Interface v179 fixes: the five AC2 artwork options off, as his DefaultsVideo (also one not available now).
+	// The five AC2 artwork options off, as his DefaultsVideo (also one not available now).
 	for (const TCHAR* Key : ArtworkKeys)
 	{
 		if (ACERuntimeOptions::Get(Key) > .5f)
@@ -825,8 +868,8 @@ namespace
 	bool GBrowsing = false;
 
 	/**
-	 * A file or folder picker (as the retail widget's Browse...); the path chosen goes to the box named Box. Long check fixes (plan 46,
-	 * after section 74): the picker ran on the game thread, so the client stood still while it was open; now it has its own thread (one
+	 * A file or folder picker (as the retail widget's Browse...); the path chosen goes to the box named Box. Long check fixes:
+	 * the picker ran on the game thread, so the client stood still while it was open; now it has its own thread (one
 	 * at a time) and the box is set on the game thread when it closes.
 	 */
 	void Browse(bool bFolder, const TCHAR* Title, const TCHAR* Box)

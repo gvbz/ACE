@@ -870,13 +870,15 @@ bool FPersonalUIBackpackPageTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the meter at 70%"), FMath::IsNearlyEqual(Page->GetBurdenFill(), 0.7f, 1e-3f));
 	// Ratings: four rows since 2026-11-27 (gvbz: Health removed), in this order.
 	{
-		const TArray<FString> Expected = {TEXT("Damage"), TEXT("Damage Resist"), TEXT("Critical Damage"), TEXT("Critical Damage Reduction")};
+		// The fourth row reads Critical Damage Resist (gvbz, 2026-12-15); its value is the same rating as before.
+		const TArray<FString> Expected = {TEXT("Damage"), TEXT("Damage Resist"), TEXT("Critical Damage"), TEXT("Critical Damage Resist")};
 		TestEqual(TEXT("Ratings: four rows"), SPersonalUIBackpackPage::RatingNames().Num(), Expected.Num());
 		for (int32 I = 0; I < Expected.Num() && I < SPersonalUIBackpackPage::RatingNames().Num(); ++I)
 		{
 			TestEqual(FString::Printf(TEXT("Ratings row %d"), I + 1), FString(SPersonalUIBackpackPage::RatingNames()[I]), Expected[I]);
 		}
 		TestFalse(TEXT("Ratings: no Health"), SPersonalUIBackpackPage::RatingNames().Contains(TEXT("Health")));
+		TestFalse(TEXT("Ratings: no Critical Damage Reduction"), SPersonalUIBackpackPage::RatingNames().Contains(TEXT("Critical Damage Reduction")));
 		TestTrue(TEXT("Ratings: a row for each"), Page->GetRatingRow(3).IsValid() && !Page->GetRatingRow(4).IsValid());
 	}
 	for (int32 I = 0; I < SPersonalUIBackpackPage::RatingNames().Num(); ++I)
@@ -912,7 +914,7 @@ bool FPersonalUIBackpackPageTest::RunTest(const FString& Parameters)
 	// toggles are available (Show Protected Items, Pack Window) and Sort; every other gem is drawn not available and does nothing.
 	{
 		const TArray<TSharedPtr<SPersonalUIGem>> Gems = Page->GetAllGems();
-		TestEqual(TEXT("gems: 2 on Ratings, Select Target, 5 large, 1 on the block (plan 57: Sort alone)"), Gems.Num(), 9);
+		TestEqual(TEXT("gems: 2 on Ratings, Select Target, 5 large, 1 on the block (Sort alone)"), Gems.Num(), 9);
 		TArray<FString> Names;
 		for (const TSharedPtr<SPersonalUIGem>& Gem : Gems)
 		{
@@ -955,7 +957,7 @@ bool FPersonalUIBackpackPageTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("two packs opened: the blocks in the column's order"), Ids(Page->GetBlocks()), Ids({Player, S.Packs[2].Guid, S.Packs[4].Guid}));
 	TestEqual(TEXT("a side pack's block: 24 slots"), Page->NumBlockSlots(S.Packs[2].Guid), 24);
 	TestEqual(TEXT("its heading: the pack's name"), Page->GetBlockName(S.Packs[2].Guid), FString(TEXT("Pack 2")));
-	TestEqual(TEXT("gems: one more per block (plan 57)"), Page->GetAllGems().Num(), 11);
+	TestEqual(TEXT("gems: one more per block"), Page->GetAllGems().Num(), 11);
 	ClickPack(0);
 	TestEqual(TEXT("the main backpack closed"), Ids(Page->GetBlocks()), Ids({S.Packs[2].Guid, S.Packs[4].Guid}));
 	{
@@ -1329,7 +1331,7 @@ bool FPersonalUIBackpackPicturesTest::RunTest(const FString& Parameters)
 		}
 		if (PersonalUIWholePicture::At(Step))
 		{
-			// Plan 48 fixes: no palette rectangles at this step.
+			// Interface Scale fixes: no palette rectangles at this step.
 		}
 		else if (!Rects || !LoadPng(ThemeDir() / FString::Printf(TEXT("Reference/%d/Backpack_Page.png"), Step), Reference)
 			|| !Rects->TryGetObjectField(FString::FromInt(Step), StepObject))
@@ -1421,7 +1423,7 @@ bool FPersonalUIBackpackPicturesTest::RunTest(const FString& Parameters)
 					Check(Name + TEXT(" first_slot"), Local(RectOf(Page->GetBlockSlot(Blocks[B], 0))), RefRects(RB, TEXT("first_slot"))[0], true);
 					Check(Name + TEXT(" grid"), Local(RectOf(Page->GetBlockGrid(Blocks[B]))), RefRects(RB, TEXT("grid"))[0], true);
 					const TArray<FRefRect> Gems = RefRects(RB, TEXT("gems"));
-					// Automation build 1 (2026-12-05): two gems where the reference has four. Plan 57: one (Sort), in its last place.
+					// Automation build 1 (2026-12-05): two gems where the reference has four. The final testing fixes: one (Sort), in its last place.
 					const TArray<TSharedPtr<SPersonalUIGem>>& Built = Page->GetBlockHeading(Blocks[B])->GetGems();
 					const int32 Gone = Gems.Num() - Built.Num();
 					TestEqual(At + TEXT(": three gems fewer than the reference on ") + Name, Gone, 3);
@@ -3185,7 +3187,7 @@ bool FPersonalUIBackpackGemsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the Autopack gem has its own sign"), Pack->GetSymbolName().ToString().Contains(TEXT("autopack")));
 	TestTrue(TEXT("Global Inventory keeps the pyreal sign"), Global->GetSymbolName().ToString().Contains(TEXT("sell_all")));
 	TestTrue(TEXT("the order from the left: Autopack, Global Inventory, Give Selected, Give All"), (A.Scene->Paint(), RectOf(Pack).Min.X < RectOf(Global).Min.X && RectOf(Global).Min.X < RectOf(GiveSel).Min.X && RectOf(GiveSel).Min.X < RectOf(GiveAllGem).Min.X));
-	TestTrue(TEXT("Global Inventory is available (plan 43)"), (A.Scene->Paint(), Global->IsEnabled()));
+	TestTrue(TEXT("Global Inventory is available"), (A.Scene->Paint(), Global->IsEnabled()));
 	TestTrue(TEXT("the Autopack gem is available"), (A.Scene->Paint(), Pack->IsEnabled()));
 	TestFalse(TEXT("no player selected: Select Target not available"), (A.Scene->Paint(), Select->IsEnabled()));
 	TestFalse(TEXT("no target: Give Selected not available"), (A.Scene->Paint(), GiveSel->IsEnabled()));
@@ -3240,7 +3242,7 @@ bool FPersonalUIBackpackGemsTest::RunTest(const FString& Parameters)
 	A.Server.Show();
 	A.Server.bVendor = true;
 	Selection().Set({A.ItemAt(Player, 0), A.ItemAt(Player, 3)});
-	TestTrue(TEXT("a vendor and a selection: the pyreal gem available (plan 43)"), (A.Scene->Paint(), Global->IsEnabled()));
+	TestTrue(TEXT("a vendor and a selection: the pyreal gem available"), (A.Scene->Paint(), Global->IsEnabled()));
 	A.Scene->Paint(); Global->Click();
 	A.Server.Run(4000);
 	TestFalse(TEXT("Sell Selected gone: a click on the pyreal gem starts nothing"), IsBusy());
@@ -4039,7 +4041,7 @@ bool FPersonalUIBackpackChangesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Point 6 (-RenderOffscreen): the one-line tooltip at every percent from 80 to 120 (plan 48 fixes), for texts ending in s, 3, y, W, f and starting with W and J:
+// Point 6 (-RenderOffscreen): the one-line tooltip at every percent from 80 to 120 (Interface Scale fixes), for texts ending in s, 3, y, W, f and starting with W and J:
 // no ink outside the plate's inside, the same room left and right within a pixel. The widths other pieces size from text.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUITooltipWidthTest, "ACE.Personal.UI.TooltipWidth",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -4150,7 +4152,7 @@ namespace PersonalUIBackpackTests
 	}
 
 	/**
-	 * The main pack's window of the made-up inventory, at a place, painted, showing a pack (plan 57: a side pack is shown in it by a
+	 * The main pack's window of the made-up inventory, at a place, painted, showing a pack (the final testing fixes: a side pack is shown in it by a
 	 * click on its place in the packs row; the side packs have no windows of their own).
 	 */
 	TSharedPtr<SPersonalUIPackWindow> OpenPackWindow(FActionScene& A, int32 Pack, FIntPoint At)
@@ -4240,10 +4242,101 @@ bool FPersonalUIPackWindowSalvageTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Plan 57 (gvbz, 2026-12-15): the side packs' windows are gone and the main pack's window shows a side pack. The Backpack page's
+// The main pack's window's title is the shown pack's name: the main pack's, a side pack's while it shows (through a click on the packs
+// row), the main pack's again on the second click; a rename of the shown pack is followed at once, and of the main pack while a side
+// pack shows only when the main pack shows again. Rename Pack on the window's name renames the shown pack.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowShownTitleTest, "ACE.Personal.UI.PackWindow.ShownTitle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIPackWindowShownTitleTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIBackpackTests;
+	using namespace PersonalUIBackpack;
+	FFixture Fixture(TEXT("ShownTitle.json"));
+	FActionScene A;
+	const int32 Sack = Current().Packs[1].Guid, Pack2 = Current().Packs[2].Guid;
+	const FString SackName = Current().FindPack(Sack)->Name, Pack2Name = Current().FindPack(Pack2)->Name;
+	A.Scene->Paint();
+	const TSharedPtr<SPersonalUIPackWindow> W = OpenPackWindow(A, Player, FIntPoint(1150, 100));
+	if (!TestTrue(TEXT("the main pack's window"), W.IsValid()))
+	{
+		return true;
+	}
+	TestEqual(TEXT("the main pack shown: its name"), W->GetName(), Current().FindPack(Player)->Name);
+	A.Scene->Click(A.CenterOf(W->GetRowPlace(0)));
+	A.Scene->Paint();
+	TestTrue(TEXT("a click on the first pack of the row shows it"), W->GetSidePack() == Sack);
+	TestEqual(TEXT("a side pack shown: its name"), W->GetName(), SackName);
+	A.Scene->Click(A.CenterOf(W->GetRowPlace(1)));
+	A.Scene->Paint();
+	TestEqual(TEXT("another side pack: its name"), W->GetName(), Pack2Name);
+	// A rename of the shown pack (from the Backpack page's heading): the title follows at once.
+	PersonalUIPackNames::BeginRename(Pack2, false);
+	PersonalUIPackNames::Commit(TEXT("Spell Pack"));
+	A.Scene->Paint();
+	TestEqual(TEXT("the shown pack renamed: the title follows"), W->GetName(), FString(TEXT("Spell Pack")));
+	// The main pack renamed while a side pack shows: the title stays the side pack's, and is the new name when the main pack shows.
+	PersonalUIPackNames::BeginRename(Player, false);
+	PersonalUIPackNames::Commit(TEXT("Spare"));
+	A.Scene->Paint();
+	TestEqual(TEXT("the main pack renamed while a side pack shows: the side pack's name"), W->GetName(), FString(TEXT("Spell Pack")));
+	A.Scene->Click(A.CenterOf(W->GetRowPlace(1)));
+	A.Scene->Paint();
+	TestTrue(TEXT("a second click: the main pack again"), W->GetSidePack() == 0);
+	TestEqual(TEXT("the main pack shown again: its new name"), W->GetName(), FString(TEXT("Spare")));
+	// Rename Pack on the window's name acts on the shown pack: a side pack's while it shows (its name in the field, the main pack's
+	// left), the main pack's while it shows.
+	FPersonalNewInterface::SetActive(true);
+	ON_SCOPE_EXIT { FPersonalNewInterface::SetActive(false); };
+	SetPackOpen(Sack, true);
+	A.Scene->Click(A.CenterOf(W->GetRowPlace(0)));
+	A.Scene->Paint();
+	const auto RenameInHead = [&](int32 Shown, const FString& OldName, const TCHAR* NewName)
+	{
+		A.Scene->Click(A.CenterOf(W->GetNameClick()), EKeys::RightMouseButton);
+		const TSharedPtr<SPersonalUIMenu> Menu = W->GetHost()->GetMenu();
+		if (!TestTrue(TEXT("a right click on the window's name: Rename Pack"), Menu.IsValid() && Menu->GetItems().Num() == 1
+			&& Menu->GetItems()[0].Text == TEXT("Rename Pack")))
+		{
+			return;
+		}
+		Menu->Pick(0);
+		A.Scene->Paint();
+		A.Scene->Paint();
+		TestTrue(FString::Printf(TEXT("renaming '%s' in the window's head"), *OldName), PersonalUIPackNames::IsRenamingIn(Shown, true) && W->IsFieldShown());
+		TestTrue(FString::Printf(TEXT("the field has '%s'"), *OldName), PersonalUIPackNames::GetEditable().IsValid()
+			&& PersonalUIPackNames::GetEditable()->GetText().ToString() == OldName);
+		PersonalUIPackNames::Commit(NewName);
+		A.Scene->Paint();
+		TestFalse(TEXT("Enter: the field goes"), W->IsFieldShown());
+		TestEqual(TEXT("the window's title"), W->GetName(), FString(NewName));
+	};
+	TestTrue(TEXT("the Sack shown again"), W->GetSidePack() == Sack);
+	RenameInHead(Sack, SackName, TEXT("Loot"));
+	TestEqual(TEXT("a side pack shown: the side pack renamed"), Current().FindPack(Sack)->Name, FString(TEXT("Loot")));
+	TestEqual(TEXT("and its heading on the Backpack page"), A.Page->GetBlockName(Sack), FString(TEXT("Loot")));
+	TestEqual(TEXT("the main pack's name left"), Current().FindPack(Player)->Name, FString(TEXT("Spare")));
+	A.Scene->Click(A.CenterOf(W->GetRowPlace(0)));
+	A.Scene->Paint();
+	TestTrue(TEXT("the main pack shown"), W->GetSidePack() == 0);
+	RenameInHead(Player, TEXT("Spare"), TEXT("Gear"));
+	TestEqual(TEXT("the main pack shown: the main pack renamed"), Current().FindPack(Player)->Name, FString(TEXT("Gear")));
+	TestEqual(TEXT("the side pack's name left"), Current().FindPack(Sack)->Name, FString(TEXT("Loot")));
+	// The names back to their defaults.
+	PersonalUIPackNames::BeginRename(Sack, false);
+	PersonalUIPackNames::Commit(FString());
+	PersonalUIPackNames::BeginRename(Pack2, false);
+	PersonalUIPackNames::Commit(FString());
+	PersonalUIPackNames::BeginRename(Player, false);
+	PersonalUIPackNames::Commit(FString());
+	A.Scene->Paint();
+	TestEqual(TEXT("the main pack's default name again"), W->GetName(), Current().FindPack(Player)->Name);
+	return true;
+}
+
+// (gvbz, 2026-12-15) the side packs' windows are gone and the main pack's window shows a side pack. The Backpack page's
 // headings have Sort alone; nothing opens a side pack's window (Open, a saved window); the four states through real clicks on the
 // packs row (the main pack, a side pack with the blue marker and its own places, the main pack again on the second click, another
-// pack on a click on it); a focus opens nothing; the title stays the main pack's; the slots act on the pack shown (a click, Shift
+// pack on a click on it); a focus opens nothing; the title is the shown pack's name; the slots act on the pack shown (a click, Shift
 // inside it, the menu, a double click, drags from and to it, a drop on a pack's icon, its ground); the main pack again when the
 // shown pack leaves.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowSidePackTest, "ACE.Personal.UI.PackWindow.SidePack",
@@ -4289,7 +4382,7 @@ bool FPersonalUIPackWindowSidePackTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("its items in its slots"), W->FindItemSlot(A.ItemAt(Sack, 0)) == W->GetSlot(0) && W->GetSlot(0).IsValid());
 	TestEqual(TEXT("the blue marker on its icon"), W->GetRowPlace(0)->GetOutlineName(), FName(TEXT("slot_selected")));
 	TestTrue(TEXT("no marker on the others"), W->GetRowPlace(1)->GetOutlineName().IsNone());
-	TestEqual(TEXT("the title stays the main pack's"), W->GetName(), FString(TEXT("Backpack")));
+	TestEqual(TEXT("the title is the shown pack's name"), W->GetName(), Current().FindPack(Sack)->Name);
 	TestEqual(TEXT("the window keeps its size and place"), PersonalUIWindows::Desk().Rect(W->GetWindowId()), Before);
 	TestTrue(TEXT("8 columns, no scrollbar (24 places fit)"), W->GetLayout() == FIntPoint(8, 13) && !W->IsScrolling() && !W->GetScrollBox()->IsNeeded());
 	TestFalse(TEXT("the side pack still has no window of its own"), PersonalUIPackWindows::IsOpen(Sack));
@@ -4383,7 +4476,7 @@ bool FPersonalUIPackWindowSidePackTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Plan 57: the main pack's window sized by its top edge only, in whole slot rows from 13 to 3: the bottom edge and the width never move,
+// The main pack's window sized by its top edge only, in whole slot rows from 13 to 3: the bottom edge and the width never move,
 // no other edge or corner sizes it; 13 rows is the window as before (350 by 641 css px inside at 100%); the rows kept with its place.
 // The scrollbar's two cases: the main pack at 6 rows (102 places in 48: 7 columns and the chain scrollbar in the eighth, flush with the
 // slots' right edge) and the Sack at 6 rows (24 places: 8 columns, no part of a scrollbar), at every step.
@@ -4502,7 +4595,7 @@ bool FPersonalUIPackWindowRenameTest::RunTest(const FString& Parameters)
 	FPersonalNewInterface::SetActive(true);
 	ON_SCOPE_EXIT { FPersonalNewInterface::SetActive(false); };
 	const int32 Sack = Current().Packs[1].Guid;
-	// Plan 57: the only pack window is the main pack's; its head renames the main pack.
+	// The only pack window is the main pack's; its head renames the main pack.
 	const TSharedPtr<SPersonalUIPackWindow> W = OpenPackWindow(A, Player, FIntPoint(1050, 450));
 	if (!TestTrue(TEXT("the main pack's window"), W.IsValid()))
 	{
@@ -4760,7 +4853,7 @@ bool FPersonalUIPackWindowPackDropTest::RunTest(const FString& Parameters)
 
 // Pictures (-RenderOffscreen): Heading_Rename with pack_rects.json at every step (strict at 100%); the main pack's window showing a
 // side pack with selected and protected items and the drop outline; the dragged item during a retail drag over it; the name's capitals
-// centered as stage B measures them. Plan 57: the side packs' window references (PackWindow_Default, _Wide, _Narrow) are gone.
+// centered as stage B measures them. The final testing fixes: the side packs' window references (PackWindow_Default, _Wide, _Narrow) are gone.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowPicturesTest, "ACE.Personal.UI.PackWindow.Pictures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
@@ -4812,7 +4905,7 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// Plan 57: the main pack's window, opened at a place and showing a side pack (none: the main pack), for the pieces below.
+	// The main pack's window, opened at a place and showing a side pack (none: the main pack), for the pieces below.
 	auto OpenMainShowing = [&D](int32 Pack, FIntPoint At)
 	{
 		const int32 Main = PersonalUIBackpack::Current().PlayerGuid;
@@ -4865,7 +4958,7 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 		}
 
 		// Stage D4 1b: Rename Pack's field in the main pack's window's head (as high as the head, up to Close, at most 162 css px), its text
-		// centered (plan 57: the main pack's window is the only pack window).
+		// centered (the final testing fixes: the main pack's window is the only pack window).
 		{
 			PersonalUIPackWindows::HideAll();
 			FPersonalUIBackpackSnapshot H = S;
@@ -4927,7 +5020,7 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 			}
 			if (PersonalUIWholePicture::At(Step))
 			{
-				// Plan 48 fixes: no palette rectangles at this step.
+				// Interface Scale fixes: no palette rectangles at this step.
 			}
 			else if (bRef && (*StepObject)->TryGetObjectField(TEXT("Heading_Rename"), RefObject)
 				&& LoadPng(ThemeDir() / FString::Printf(TEXT("Reference/%d/Heading_Rename.png"), Step), Reference))
@@ -4937,7 +5030,7 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 				TArray<TPair<FString, FIntRect>> Pieces = {{TEXT("heading"), HeadingRect}, {TEXT("name_field"), Field}};
 				for (int32 G = 0; G < Heading->GetGems().Num(); ++G)
 				{
-					// Plan 57: one gem (Sort) in the last of the reference's four places.
+					// One gem (Sort) in the last of the reference's four places.
 					Pieces.Add({FString::Printf(TEXT("gems %d"), G + 4), RectOf(Heading->GetGems()[G])});
 				}
 				double Worst = 0.0;
@@ -4964,7 +5057,7 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 				// Pixels, leaving out the field's text and the gems' symbols (the reference draws the four gems as examples).
 				TArray<FIntRect> Skip = {FIntRect(Field.Min + FIntPoint(Css(4.f, Step), Css(3.f, Step)), Field.Max - FIntPoint(Css(4.f, Step), Css(3.f, Step)))};
 				// Inventory sort (2026-12-05): the reference's first gem (Sort by Item Type's old place) is the line now.
-				// Automation build 1 (2026-12-05): its second gem's place too (two gems in the last two places). Plan 57: the third too (one gem,
+				// Automation build 1 (2026-12-05): its second gem's place too (two gems in the last two places). The final testing fixes: the third too (one gem,
 				// Sort, in the last place).
 				if (const TArray<FRefRect> Old = RefRects(Ref, TEXT("gems")); Old.Num() == 4)
 				{
@@ -5190,7 +5283,7 @@ bool FPersonalUITargetBarBarTest::RunTest(const FString& Parameters)
 
 // 2026-11-29 (gvbz): an 8-slot pack window, the target window and the Auxiliary Menu lined up. Snapped one under another (real drags, in
 // each order, at every step), their left and right edges and their thin lines are on the same pixel columns and nothing shows between
-// them (plan 57: the 8-slot pack window is the main pack's window; the 12-slot pack window under the Shortcut Menu is gone).
+// them (the final testing fixes: the 8-slot pack window is the main pack's window; the 12-slot pack window under the Shortcut Menu is gone).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUILineUpTest, "ACE.Personal.UI.ShortcutBars.LineUp",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUILineUpTest::RunTest(const FString& Parameters)
@@ -5209,7 +5302,7 @@ bool FPersonalUILineUpTest::RunTest(const FString& Parameters)
 	PersonalUIBackpack::SetArtForTests(&Art);
 	FPersonalUIBackpackSnapshot S = MakeInventory(2);
 	PersonalUIBackpack::SetSnapshotForTests(&S);
-	// Plan 57: the 8-slot pack window is the main pack's window (at 3 rows); a 12-slot pack window no longer exists.
+	// The 8-slot pack window is the main pack's window (at 3 rows); a 12-slot pack window no longer exists.
 	const int32 Pack8 = S.Packs[0].Guid;
 	const FString Id8 = PersonalUIPackWindows::IdFor(Pack8);
 	const FString HudPath = FPaths::ProjectSavedDir() / TEXT("Automation/PersonalUIBackpack/LineUp.hud.json");
@@ -5310,7 +5403,7 @@ bool FPersonalUILineUpTest::RunTest(const FString& Parameters)
 			int32 LineMisses = 0, SeamWorld = 0;
 			for (const FIntRect& R : {R0, R1, R2})
 			{
-				// Plan 48: the line's corner pixel is rounded (79% line over the dark edge), so the column is checked between its corners.
+				// The line's corner pixel is rounded (79% line over the dark edge), so the column is checked between its corners.
 				for (int32 Y = R.Min.Y + 2 * One; Y < R.Max.Y - 2 * One; ++Y)
 				{
 					for (const int32 X : {R.Min.X + One, R.Max.X - 1 - One})
@@ -5346,7 +5439,7 @@ bool FPersonalUILineUpTest::RunTest(const FString& Parameters)
 			TestEqual(FString::Printf(TEXT("%s: %s: the thin lines on the edges' columns"), *At, *Name), LineMisses, 0);
 			TestEqual(FString::Printf(TEXT("%s: %s: nothing of the world between them"), *At, *Name), SeamWorld, 0);
 		}
-		// Plan 57: the Shortcut Menu over a 12-slot pack window is gone with the side packs' windows (no pack window is 12 wide).
+		// The Shortcut Menu over a 12-slot pack window is gone with the side packs' windows (no pack window is 12 wide).
 		PersonalUIWindows::Close(SB::AuxId, TEXT("test"));
 		PersonalUIPackWindows::Close(Pack8, TEXT("hidden"));
 	}
@@ -5608,7 +5701,7 @@ bool FPersonalUITargetBarPicturesTest::RunTest(const FString& Parameters)
 			}
 			if (PersonalUIWholePicture::At(Step))
 			{
-				// Plan 48 fixes: no palette rectangles at this step.
+				// Interface Scale fixes: no palette rectangles at this step.
 				continue;
 			}
 			FPicture Reference;
@@ -5801,7 +5894,7 @@ bool FPersonalUISplitWindowPlaceTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("and a press there is the split window's"), Path.Num() && Path.ContainsByPredicate([Box](const FWidgetAndPointer& Each) { return &Each.Widget.Get() == Box; })
 			&& !Path.ContainsByPredicate([Under](const FWidgetAndPointer& Each) { return &Each.Widget.Get() == Under; }));
 		SW::Close(TEXT("test"));
-		// Near the bottom right of the screen: above the slot, shifted left. Plan 57: the main pack's window at 3 rows, so the shown pack's
+		// Near the bottom right of the screen: above the slot, shifted left. The final testing fixes: the main pack's window at 3 rows, so the shown pack's
 		// last slot is in its last row.
 		{
 			FPersonalUIDesk& Desk = PersonalUIWindows::Desk();
@@ -5922,7 +6015,7 @@ bool FPersonalUISplitWindowCloseTest::RunTest(const FString& Parameters)
 	A.Server.S.Packs[1].Items[0].MaxStack = 100;
 	A.Server.Show();
 	const TSharedPtr<SPersonalUIPackWindow> W = OpenPackWindow(A, PackGuid, FIntPoint(900, 300));
-	if (TestTrue(TEXT("the main pack's window showing the side pack (plan 57)"), W.IsValid()))
+	if (TestTrue(TEXT("the main pack's window showing the side pack"), W.IsValid()))
 	{
 		const FString Id = W->GetWindowId();
 		TestTrue(TEXT("open over the pack window"), OpenSplitFromMenu(A, CenterOfWindowSlot(A, W, 0), W->GetHost()));
@@ -6215,7 +6308,7 @@ bool FPersonalUIBackpackPackOrderTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("its block stays open"), OpenPacks().IsOpen(*Current().FindPack(Sack)) && A.Page->GetBlocks().Contains(Sack));
 	TestTrue(TEXT("its name stays"), Current().FindPack(Sack)->Name == TEXT("Loot"));
 	TestTrue(TEXT("its protection stays"), IsPackProtected(Sack));
-	TestTrue(TEXT("the main pack's window still shows it (plan 57)"), W.IsValid() && W->GetShownPack() == Sack);
+	TestTrue(TEXT("the main pack's window still shows it"), W.IsValid() && W->GetShownPack() == Sack);
 	TestEqual(TEXT("the page's blocks in the column's new order"), A.Page->GetBlocks(), TArray<int32>({Player, Sack}));
 	// Onto an empty place: last.
 	A.Server.Sent.Reset();
@@ -6395,7 +6488,7 @@ bool FPersonalUITargetBarDragTest::RunTest(const FString& Parameters)
 }
 
 // Pictures (-RenderOffscreen), stage D5 1b: the split window under an item of the main pack's window showing a side pack (its name and
-// number centered), at every step. Plan 57: the side packs' window shapes (2 by 8, 17 by 2, pinned with a part-filled row) are gone.
+// number centered), at every step. The final testing fixes: the side packs' window shapes (2 by 8, 17 by 2, pinned with a part-filled row) are gone.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowShapesTest, "ACE.Personal.UI.PackWindow.Shapes",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIPackWindowShapesTest::RunTest(const FString& Parameters)
@@ -6439,7 +6532,7 @@ bool FPersonalUIPackWindowShapesTest::RunTest(const FString& Parameters)
 			+ SOverlay::Slot()[SNew(SPersonalUIScaler)[PersonalUIWindows::DeskWidget()]]
 			+ SOverlay::Slot()[SW::Host()];
 		PersonalUIBackpack::SetSnapshotForTests(&S);
-		// Plan 57: the main pack's window showing the side pack (the side packs have no windows of their own).
+		// The main pack's window showing the side pack (the side packs have no windows of their own).
 		auto OpenAt = [&]()
 		{
 			PersonalUIPackWindows::HideAll();
@@ -7233,7 +7326,7 @@ bool FPersonalUIToolbarLogicTest::RunTest(const FString& Parameters)
 		PersonalUIMenu::RegisterKeys();
 		FPersonalNewInterface::SetActive(true);
 		ON_SCOPE_EXIT { FPersonalNewInterface::SetActive(false); PersonalUIMenu::UnregisterKeys(); PersonalUIMenu::CloseAll(TEXT("test")); PersonalUITargetToolbar::SetEnvForTests(&World.Env); };
-		// Long check fixes (plan 46): a gem opens its own window and leaves the others as they are, so none is left open from before.
+		// Long check fixes: a gem opens its own window and leaves the others as they are, so none is left open from before.
 		PersonalUIMenu::CloseAll(TEXT("test"));
 		// After-merge build 3: the first three gems open their section; the fourth is the Shortcut Menu's (below).
 		for (int32 G = 0; G < 3; ++G)
@@ -7246,7 +7339,7 @@ bool FPersonalUIToolbarLogicTest::RunTest(const FString& Parameters)
 			Click(GemPart(G));
 			TestTrue(Name + TEXT(": a second click closes it"), !IsSectionOpen(G));
 		}
-		// Long check fixes (plan 46): a gem opens its section on the page it last showed (Spellbook here).
+		// Long check fixes: a gem opens its section on the page it last showed (Spellbook here).
 		PersonalUIMenu::SetLastShownPageForTests(PersonalUIMenu::FindSection(TEXT("Spells")), PersonalUIMenu::FindPage(PersonalUIMenu::FindSection(TEXT("Spells")), TEXT("Spellbook")));
 		TestEqual(TEXT("Spells opens on the page it last showed, Spellbook"), (Click(EPart::Gem1), PersonalUIMenu::PageOf(PersonalUIMenu::FrontWindow())), PersonalUIMenu::FindPage(PersonalUIMenu::FindSection(TEXT("Spells")), TEXT("Spellbook")));
 		Click(EPart::Gem1);
@@ -7266,7 +7359,7 @@ bool FPersonalUIToolbarLogicTest::RunTest(const FString& Parameters)
 		}
 		// Map build 2: the World gem works like the other gems (its takeover of retail's World panel), opening the Map page; a second
 		// click closes it.
-		// Long check fixes (plan 46): a gem opens its section on the page it last showed; these two as the test expects them.
+		// Long check fixes: a gem opens its section on the page it last showed; these two as the test expects them.
 		PersonalUIMenu::SetLastShownPageForTests(PersonalUIMenu::FindSection(TEXT("World")), PersonalUIMenu::FindPage(PersonalUIMenu::FindSection(TEXT("World")), TEXT("Map")));
 		PersonalUIMenu::SetLastShownPageForTests(PersonalUIMenu::FindSection(TEXT("Settings")), 0);
 		TestTrue(TEXT("World: available (its takeover)"), IsGemEnabled(4));
@@ -7424,7 +7517,7 @@ bool FPersonalUIToolbarPicturesTest::RunTest(const FString& Parameters)
 			}
 			if (PersonalUIWholePicture::At(Step))
 			{
-				// Plan 48 fixes: no palette rectangles at this step.
+				// Interface Scale fixes: no palette rectangles at this step.
 				continue;
 			}
 			FPicture Reference;
@@ -7858,7 +7951,7 @@ bool FPersonalUIPackWindowStepChangeTest::RunTest(const FString& Parameters)
 	auto ScreenAt = [](int32 Step) { return FIntPoint(Css(1600.f, Step), Css(1000.f, Step)); };
 	PersonalUIScale::SetTestStep(100);
 	D.SetScreen(ScreenAt(100), 100);
-	// Plan 57: the main pack's window at 3 rows, showing the side pack.
+	// The main pack's window at 3 rows, showing the side pack.
 	FPersonalUIWindowSaved Saved;
 	Saved.bHasSize = true;
 	Saved.Steps = FIntPoint(8, 3);
@@ -7964,7 +8057,7 @@ bool FPersonalUIPackWindowStoneGroundTest::RunTest(const FString& Parameters)
 		PersonalUIPackWindows::HideAll();
 		D.Options = FPersonalUIDeskOptions();
 		D.SetScreen(Screen, Step);
-		// Plan 57: the main pack's window at 3 rows, showing the side pack (the side packs have no windows of their own).
+		// The main pack's window at 3 rows, showing the side pack (the side packs have no windows of their own).
 		const int32 Pack = S.Packs[1].Guid;
 		const FString Id = PersonalUIPackWindows::IdFor(S.PlayerGuid);
 		FPersonalUIWindowSaved Saved;
@@ -8015,7 +8108,7 @@ bool FPersonalUIPackWindowStoneGroundTest::RunTest(const FString& Parameters)
 					{
 						TestFalse(Where + TEXT(": pinned, the head hidden"), PersonalUIWindows::Desk().IsChromeShown(Id) || W->GetCloseButton()->GetVisibility().IsVisible());
 					}
-					// Plan 57: the packs row's band, the window's whole width from the row's top to the line's dark edge (the row's places and
+					// The packs row's band, the window's whole width from the row's top to the line's dark edge (the row's places and
 					// the solid line; not the ground).
 					{
 						const FIntRect L = W->GetLinePx();
@@ -8146,7 +8239,7 @@ bool FPersonalUIToolbarMainPackWindowTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("closed by its Close button"), PersonalUIPackWindows::IsOpen(Player));
 		TestFalse(TEXT("the picture follows: closed"), IsOpenPicture());
 	}
-	// Opened and closed another way (the console's main 1 and main 0; plan 57: there is no Pack Window gem): the picture follows.
+	// Opened and closed another way (the console's main 1 and main 0; the final testing fixes: there is no Pack Window gem): the picture follows.
 	PersonalUIPackWindows::Open(Player);
 	TestTrue(TEXT("opened another way: the open picture"), PersonalUIPackWindows::IsOpen(Player) && IsOpenPicture());
 	PersonalUIPackWindows::Close(Player, TEXT("command"));
@@ -8337,7 +8430,7 @@ namespace PersonalUIBackpackTests
 	}
 }
 
-// The main pack's window through the widgets and the input path (gvbz, 2026-11-30; plan 57, 2026-12-15): 8 by 13 at most and at first
+// The main pack's window through the widgets and the input path (gvbz, 2026-11-30; the final testing fixes, 2026-12-15): 8 by 13 at most and at first
 // at every step (350 by 641 css px inside at 100%), a saved size giving its rows (5: 7 columns and the scrollbar), no resize zone but the
 // top edge's (locked, unlocked, Quick-show) and no resize by a drag of another edge or corner, no scrollbar at 13 rows with 0, 50 and
 // 102 items; the packs row: the same packs as the Backpack page's column below the main pack, in its order, with the column's tooltips
@@ -8355,7 +8448,7 @@ bool FPersonalUIPackWindowMainPackTest::RunTest(const FString& Parameters)
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
 	const FString MainId = PersonalUIPackWindows::IdFor(Player);
 
-	// 1. The size at every step: a saved size gives its rows (plan 57), 13 rows at most; sized by the top edge only; no scrollbar at 13 rows.
+	// 1. The size at every step: a saved size gives its rows, 13 rows at most; sized by the top edge only; no scrollbar at 13 rows.
 	{
 		FPersonalUIBackpackSnapshot S = MakeInventory(7);
 		PersonalUIBackpack::SetSnapshotForTests(&S);
@@ -8367,7 +8460,7 @@ bool FPersonalUIPackWindowMainPackTest::RunTest(const FString& Parameters)
 			D.Options = FPersonalUIDeskOptions();
 			D.SetScreen(FIntPoint(Css(1600.f, Step), Css(1200.f, Step)), Step);
 			PersonalUIPackWindows::HideAll();
-			// Plan 57: a size saved for it gives its rows (5 here); the width is its own, 8 slots.
+			// A size saved for it gives its rows (5 here); the width is its own, 8 slots.
 			FPersonalUIWindowSaved Saved;
 			Saved.bHasSize = true;
 			Saved.Steps = FIntPoint(4, 5);
@@ -8532,7 +8625,7 @@ bool FPersonalUIPackWindowMainPackTest::RunTest(const FString& Parameters)
 	const int32 Pack1 = W->GetRowPack(0), Pack2 = W->GetRowPack(1), Pack3 = W->GetRowPack(2);
 	auto Marked = [&W](int32 R) { return MarkerOf(W->GetRowPlace(R)) == TEXT("slot_selected"); };
 	auto ClickRow = [&](int32 R) { A.Scene->Click(A.CenterOf(W->GetRowPlace(R))); A.Scene->Paint(); };
-	// Plan 57: a click shows that pack in the window with the marker; a second click shows the main pack again; another pack's click shows
+	// A click shows that pack in the window with the marker; a second click shows the main pack again; another pack's click shows
 	// that one; one at a time; no window of its own.
 	TestFalse(TEXT("at first no marker"), Marked(0) || Marked(1) || Marked(2));
 	ClickRow(2);
@@ -8654,7 +8747,7 @@ bool FPersonalUIPackWindowMainPackTest::RunTest(const FString& Parameters)
 }
 
 // Pictures (-RenderOffscreen) of the main pack's window against mainpack_rects.json and its references at every step, strict at 100%:
-// PackWindow_Main and _NoneSelected (the main pack, 13 rows); plan 57's new ones compared whole at every step: _SidePack (the third side
+// PackWindow_Main and _NoneSelected (the main pack, 13 rows); the final testing fixes's new ones compared whole at every step: _SidePack (the third side
 // pack shown, its marker), _Short_Scroll (the main pack at 6 rows: 7 columns and the chain scrollbar), _Short (a side pack at 6 rows:
 // 8 columns, no scrollbar); and at every step the line under the row walked pixel by pixel from the window's thin line at its left
 // border to the one at its right: every pixel the thin line's color (no gap), the dark edge under it.
@@ -8719,7 +8812,7 @@ bool FPersonalUIPackWindowMainPackPicturesTest::RunTest(const FString& Parameter
 	{
 		S.Packs[2].Items.Add(Item(0x80002200 + I, TEXT("Gem")));
 	}
-	// Plan 57: the pack shown (0: the main pack), the rows, and whether the picture is new (no palette rectangles: compared whole at
+	// The pack shown (0: the main pack), the rows, and whether the picture is new (no palette rectangles: compared whole at
 	// every step, 100 too). PackWindow_Side24 and _Side18 are gone with the side packs' windows; PackWindow_Main has no marker now (the
 	// third pack's own window was open in it).
 	struct FShot
@@ -8857,7 +8950,7 @@ bool FPersonalUIPackWindowMainPackPicturesTest::RunTest(const FString& Parameter
 			}
 			if (PersonalUIWholePicture::At(Step) || Shot.bNew)
 			{
-				// Plan 48 fixes: no palette rectangles at this step. Plan 57: none for the new pictures.
+				// Interface Scale fixes: no palette rectangles at this step. The final testing fixes: none for the new pictures.
 				continue;
 			}
 			FPicture Reference;
@@ -8991,7 +9084,7 @@ bool FPersonalUIPackWindowMainPackPicturesTest::RunTest(const FString& Parameter
 }
 
 // The ground does not move while a window is pinned (gvbz, 2026-11-30): the main window (the Backpack page's) and the main pack's window
-// (plan 57: the side packs' windows are gone), rendered pinned and pinned with Quick-show held, at every step: every pixel of the ground behind the body is the same
+// (the final testing fixes: the side packs' windows are gone), rendered pinned and pinned with Quick-show held, at every step: every pixel of the ground behind the body is the same
 // in both (the head, its buttons and the window's chrome around the body left out). The Shortcut Menu: ShortcutBars.PinnedStill.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowPinnedStillTest, "ACE.Personal.UI.PackWindow.PinnedStill",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -9062,7 +9155,7 @@ bool FPersonalUIPackWindowPinnedStillTest::RunTest(const FString& Parameters)
 				},
 				[] { return TArray<FIntRect>(); }, true});
 		}
-		// Plan 57: no side pack's window (they are gone).
+		// No side pack's window (they are gone).
 		// The main pack's window.
 		{
 			PersonalUIPackWindows::Open(Player, EPersonalUIPressLook::Ready);
@@ -9122,7 +9215,7 @@ bool FPersonalUIPackWindowPinnedStillTest::RunTest(const FString& Parameters)
 						{
 							for (int32 DX = -1; DX <= 1 && !bPiece; ++DX)
 							{
-								// Plan 48 fixes: or a piece's faint colored glow (the selected pack's blue one): the ground is grey.
+								// Interface Scale fixes: or a piece's faint colored glow (the selected pack's blue one): the ground is grey.
 								const FColor N = Pinned.At(X + DX, Y + DY);
 								bPiece = Pinned.Luma(X + DX, Y + DY) > 40.f || FMath::Max3(N.R, N.G, N.B) - FMath::Min3(N.R, N.G, N.B) > 12;
 							}
@@ -9933,7 +10026,7 @@ bool FPersonalUIBackpackSortGemTest::RunTest(const FString& Parameters)
 	auto Heading = [&](int32 Pack) { A.Scene->Paint(); return A.Page->GetBlockHeading(Pack); };
 	auto SortGem = [&](int32 Pack) { return Heading(Pack)->GetGems()[0]; };
 
-	// One gem: Sort (plan 57: no Pack Window). Sort is the built small gem with the Sort by Item Type symbol, a one-action gem.
+	// One gem: Sort (the final testing fixes: no Pack Window). Sort is the built small gem with the Sort by Item Type symbol, a one-action gem.
 	{
 		const TSharedPtr<SPersonalUIHeading> H = Heading(Player);
 		if (!TestTrue(TEXT("one gem on a pack heading"), H.IsValid() && H->GetGems().Num() == 1))
@@ -10054,7 +10147,7 @@ bool FPersonalUIBackpackSortGemTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// Plan 57: no Pack Window gem: Sort is a pack heading's only gem.
+	// No Pack Window gem: Sort is a pack heading's only gem.
 	{
 		const int32 PackGuid = Current().Packs[1].Guid;
 		SetPackOpen(PackGuid, true);
@@ -10303,7 +10396,7 @@ bool FPersonalUIBackpackSortPicturesTest::RunTest(const FString& Parameters)
 			return FIntRect(H.Min - FIntPoint(M, M), FIntPoint(H.Max.X + M, H.Max.Y + Below));
 		};
 
-		// The heading with its one gem (plan 57), at every step.
+		// The heading with its one gem, at every step.
 		const TSharedPtr<SPersonalUIHeading> Heading = Page->GetBlockHeading(Player);
 		if (!TestTrue(At + TEXT(": the main pack's heading with one gem"), Heading.IsValid() && Heading->GetGems().Num() == 1))
 		{
@@ -10809,7 +10902,7 @@ bool FPersonalUIBackpackAuto1PicturesTest::RunTest(const FString& Parameters)
 			SavePng(Out / FString::Printf(TEXT("%d/%s.png"), Step, *Name), Cut);
 			return Cut;
 		};
-		// The heading with its one gem, at every step: Sort in the last of the old places, the tail after it (plan 57: no Pack Window).
+		// The heading with its one gem, at every step: Sort in the last of the old places, the tail after it (the final testing fixes: no Pack Window).
 		const TSharedPtr<SPersonalUIHeading> Heading = Page->GetBlockHeading(Player);
 		if (!TestTrue(At + TEXT(": the main pack's heading with one gem"), Heading.IsValid() && Heading->GetGems().Num() == 1))
 		{
@@ -10839,14 +10932,14 @@ bool FPersonalUIBackpackAuto1PicturesTest::RunTest(const FString& Parameters)
 		PersonalUIBackpack::Selection().Clear();
 		const FPicture Off = Shot(TEXT("Auto1_LargeGems"), RowArea);
 		SavePng(Out / FString::Printf(TEXT("%d/Auto1_LargeGems_x3.png"), Step), Enlarge(Off, 3));
-		TestTrue(At + TEXT(": Give Selected and Give All drawn not available (Global Inventory available, plan 43)"), Page->GetLargeGem(1)->IsEnabled() && !Page->GetLargeGem(2)->IsEnabled() && !Page->GetLargeGem(3)->IsEnabled());
+		TestTrue(At + TEXT(": Give Selected and Give All drawn not available (Global Inventory available)"), Page->GetLargeGem(1)->IsEnabled() && !Page->GetLargeGem(2)->IsEnabled() && !Page->GetLargeGem(3)->IsEnabled());
 		Server.WorldPlayer = OtherPlayer;
 		PersonalUIBackpack::SelectTarget();
 		Server.bVendor = true;
 		PersonalUIBackpack::ItemClicked(Server.S.Packs[0].Items[0].Guid, false, false);
 		const FPicture On = Shot(TEXT("Auto1_LargeGems_Available"), RowArea);
 		SavePng(Out / FString::Printf(TEXT("%d/Auto1_LargeGems_Available_x3.png"), Step), Enlarge(On, 3));
-		TestTrue(At + TEXT(": all available (plan 43)"), Page->GetLargeGem(0)->IsEnabled() && Page->GetLargeGem(1)->IsEnabled() && Page->GetLargeGem(2)->IsEnabled() && Page->GetLargeGem(3)->IsEnabled() && Page->GetLargeGem(4)->IsEnabled());
+		TestTrue(At + TEXT(": all available"), Page->GetLargeGem(0)->IsEnabled() && Page->GetLargeGem(1)->IsEnabled() && Page->GetLargeGem(2)->IsEnabled() && Page->GetLargeGem(3)->IsEnabled() && Page->GetLargeGem(4)->IsEnabled());
 		TArray<FString> Names;
 		for (int32 I = 0; I < 5; ++I)
 		{
@@ -11052,9 +11145,9 @@ bool FPersonalUIPackWindowPackGroundTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the pack's name as the column shows it"), SackName, FString(TEXT("Loot")));
 	const int32 InSack = Current().FindPack(Sack)->Items.Num();
 	TestTrue(TEXT("the pack holds items"), InSack > 0);
-	// Plan 57: the main pack's window (13 rows) kept clear of the ground point.
+	// The main pack's window (13 rows) kept clear of the ground point.
 	const TSharedPtr<SPersonalUIPackWindow> SackWindow = OpenPackWindow(A, Sack, FIntPoint(1150, 20));
-	TestTrue(TEXT("the main pack's window shows it (plan 57)"), SackWindow.IsValid() && SackWindow->GetShownPack() == Sack);
+	TestTrue(TEXT("the main pack's window shows it"), SackWindow.IsValid() && SackWindow->GetShownPack() == Sack);
 	// With items: the question; nothing sent before the answer; No leaves it where it was.
 	BeginPackDrag(Sack, FVector2D(A.CenterOf(A.Page->GetColumnPlace(1))));
 	DragTo(FVector2D(GroundAt));

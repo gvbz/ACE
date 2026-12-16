@@ -28,7 +28,7 @@ class STextBlock;
  * window that blocks nothing (PersonalUIShortcutBars::OpenMacroWindow).
  */
 /**
- * Automation build B (gvbz, 2026-12-06; Automation_Set_Plan "The functions" and "Build B"; mock-up Mockups\MacroFunctions_Window.png):
+ * Automation build B (gvbz, 2026-12-06; mock-up Mockups\MacroFunctions_Window.png):
  * the window rebuilt around a function selector.
  * - A heading Assign Custom Macro to Slot above the macro part (as before: name, hotkey, icon, search, grid, pages, commands, delay).
  * - Under Assign Function to Slot one row of the icon list's cells in place of the red buttons: the ten functions of EFunction, each
@@ -42,7 +42,7 @@ class STextBlock;
  *   opens with that function chosen and its options filled in.
  */
 /**
- * Automation build B tabs (gvbz, 2026-12-07; Automation_Set_Plan "The macro window's tabs"; mock-up Mockups\MacroTabs_Window.png): folder
+ * Automation build B tabs (gvbz, 2026-12-07; mock-up Mockups\MacroTabs_Window.png): folder
  * tabs in the title line, the main menu window's section tab piece in a row of its own (as the vendor window's), Macro then Function, and
  * Close at the right. No title text, no headings over the two parts.
  * - Macro: the macro part as before. Function: the heading Function Type, the selector's cells, the chosen function's name, then Function
@@ -84,7 +84,7 @@ namespace PersonalUIShortcutMacro
 		HealthRecovery,
 		StaminaRecovery,
 		ManaRecovery,
-		/** Plan 51: Summon (PersonalUISummon.h), the row's 14th and last cell. */
+		/** Summon (PersonalUISummon.h), the row's 14th and last cell. */
 		Summon,
 		Count,
 	};
@@ -207,7 +207,7 @@ public:
 	TSharedPtr<SPersonalUIItemList> GetCastingList() const { return CastingList; }
 	/** The Casting Items as they will be saved (the slot's when the window opened, then the list's changes). */
 	const TArray<PersonalUIShortcuts::FListItem>& GetCastingItems() const { return CastingDraft; }
-	// --- Plan 51 -------------------------------------------------------------------------------------------------------------------------
+	// --- The Auto Buff and Summon build -------------------------------------------------------------------------------------------------------------------------
 	/** Auto Buff's Additional Spells and Items (null while another function, or none, is chosen), and the list as it will be saved. */
 	TSharedPtr<SPersonalUIItemList> GetAddedList() const { return AddedList; }
 	const TArray<PersonalUIShortcuts::FListItem>& GetAddedItems() const { return AddedDraft; }
@@ -267,7 +267,7 @@ private:
 	TSharedPtr<SPersonalUIItemList> CastingList;
 	TArray<PersonalUIShortcuts::FListItem> CastingDraft;
 	TSharedPtr<SPersonalUIRecoveryOptions> RecoveryOptions;
-	/** Plan 51: Auto Buff's Additional Spells and Items; Summon's essences and fill settings (kept while the window is open). */
+	/** Auto Buff's Additional Spells and Items; Summon's essences and fill settings (kept while the window is open). */
 	TSharedPtr<SPersonalUIItemList> AddedList;
 	TArray<PersonalUIShortcuts::FListItem> AddedDraft;
 	TSharedPtr<SPersonalUIItemList> EssenceList;

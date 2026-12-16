@@ -239,7 +239,7 @@ TArray<FChosen> Choose(TArrayView<const FCandidate> Candidates, double Now, bool
 
 FIntPoint ImageSizePx(int32 Step)
 {
-	// Plan 48: the size the picture has at the step (its own box and its pad), also between the made steps.
+	// The size the picture has at the step (its own box and its pad), also between the made steps.
 	const FIntPoint Size = FPersonalUIStyle::Get().ManifestSizeAt(TEXT("worldbar_health_empty"), Step);
 	return Size.X > 0 ? Size : FIntPoint(PersonalUISizes::CssPx(66.f, Step), PersonalUISizes::CssPx(10.f, Step));
 }

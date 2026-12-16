@@ -8,7 +8,7 @@ class APlayerController;
 class SWidget;
 
 /**
- * New interface, Hide UI (gvbz, 2026-12-08; plan Hide_UI_Plan.md): the key command Hide UI (Keybinds group UI, after Find Target; Alt+X
+ * New interface, Hide UI (gvbz, 2026-12-08): the key command Hide UI (Keybinds group UI, after Find Target; Alt+X
  * in the new set, none in the retail set) hides everything drawn over the world for clean screenshots; a press of the same command shows
  * it again. It is the new interface's one hide command: his Show / Hide Interface is a removed command there (PersonalUIKeybinds).
  *

@@ -35,7 +35,7 @@
 #include "Personal/UI/PersonalUIShortcutElements.h"
 
 /**
- * Scrolling Combat Text (plan 52): the line forms, the placement (exact by 0xF7D2, and the selected monster only), the mode and the
+ * Scrolling Combat Text: the line forms, the placement (exact by 0xF7D2, and the selected monster only), the mode and the
  * subscription, the single-target spells of the DAT, the player's entries, the option, the motion and limits, and the pictures at the
  * five test steps.
  */

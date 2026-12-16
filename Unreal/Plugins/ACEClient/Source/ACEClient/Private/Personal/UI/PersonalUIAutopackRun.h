@@ -4,7 +4,7 @@
 #include "Personal/UI/PersonalUIAutopack.h"
 
 /**
- * New interface, Autopack (plan 41): the run of the window's Autopack button. The items of the main pack and the side packs (not worn
+ * New interface, Autopack: the run of the window's Autopack button. The items of the main pack and the side packs (not worn
  * items, not the side packs, not foci) go, as one series of the Backpack's queue (PersonalUIBackpackActions.h, as Sort: one step per
  * server answer, Moving Items: 4 of 23, Escape stops it), each to the pack of the first rule that is on and matches, when that is
  * another pack. Protected items and items in a protected pack stay; a pack that does not exist or is full leaves the item. No question.

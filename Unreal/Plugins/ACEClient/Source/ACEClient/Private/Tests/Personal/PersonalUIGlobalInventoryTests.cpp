@@ -1,5 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
-// New interface, Global Inventory (plan 43, 2026-12-09): the plugin's rules on made-up items of the store's format, the filter, the sort,
+// New interface, Global Inventory (2026-12-09): the plugin's rules on made-up items of the store's format, the filter, the sort,
 // the export, the store's new fields, the two options and the storage pace, with no client. The expected texts were worked out by reading
 // the Global Inventory plugin 1.6.2's main.lua for the same items (line numbers in the comments).
 #include "Misc/AutomationTest.h"
@@ -357,7 +357,7 @@ bool FPersonalUIGlobalInventoryStorePaceTest::RunTest(const FString& Parameters)
 		if (Back.Items.Num() == 1)
 		{
 			const FItem& B = Back.Items[0];
-			TestTrue(TEXT("the plan 43 fields kept"), B.MaxStack == 100 && B.ValidSlots == 0x8000000 && B.Coverage == 0x68 && B.Effects == 4 && B.ItemType == 0x40000000
+			TestTrue(TEXT("the Global Inventory fields kept"), B.MaxStack == 100 && B.ValidSlots == 0x8000000 && B.Coverage == 0x68 && B.Effects == 4 && B.ItemType == 0x40000000
 				&& B.Structure == 75 && B.MaxStructure == 100 && B.Workmanship == 8.5);
 		}
 	}

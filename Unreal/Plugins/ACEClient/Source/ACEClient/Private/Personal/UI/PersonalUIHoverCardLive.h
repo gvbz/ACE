@@ -10,7 +10,7 @@ class SWidget;
 struct FACEAppraisalInfo;
 
 /**
- * New interface, Hover Descriptions (plan 56): the option and the card in the game.
+ * New interface, Hover Descriptions: the option and the card in the game.
  * - The option: Settings, Config, User Interface Options, directly after Scrolling Combat Text; on at first, at once, saved per
  *   computer in GameUserSettings.ini [Personal.UI] HoverDescriptions. In effect only with the new interface on. Off, every
  *   tooltip is as before and the Spellbook's and the effects window's rows show none.
@@ -23,7 +23,7 @@ struct FACEAppraisalInfo;
  *   waiting, none for an item the client does not know.
  * - Nothing here runs per frame: a card changes only on an appraisal's reply (the session's event). While a card is held, its
  *   slot and item are checked five times a second (CheckHeld).
- * - Holding Shift (prompt 2, 2026-12-14), for an item's card only (a spell's card has nothing to open): while Shift is down the open
+ * - Holding Shift (2026-12-14), for an item's card only (a spell's card has nothing to open): while Shift is down the open
  *   card is held. It stays when the pointer leaves its slot (the slot's tooltip path asks KeepOnLeave), the pointer can move onto it,
  *   and a spell row or the Enchantments line under the pointer gets its light band and a second window beside it: the spell's card,
  *   or the Enchantments window (every enchantment's name with its short effect line). At the card's right, at its left where there
@@ -31,7 +31,7 @@ struct FACEAppraisalInfo;
  *   card opens holds it once it opens. Releasing Shift closes the second window, and the card too unless the pointer rests on the
  *   card's own slot. A press closes the card as before; Shift and a click on a slot select a range as before. Shift is read from key
  *   events (PersonalUIControls::SetKeyListener).
- * - Prompt 3: a held card closes, with its second window, when the game loses focus (Shift then counts as up, as its release is
+ * - A held card closes, with its second window, when the game loses focus (Shift then counts as up, as its release is
  *   not seen while another program is in front), and when its slot goes away (the item moved or used up, its window closed: the
  *   slot's widget is gone) or the client no longer has its item.
  * - The short effect lines (EffectLine) come from the bundled file Data/Personal/UI/SpellEffects.txt, made by
@@ -88,7 +88,7 @@ namespace PersonalUIHoverCard
 	bool OpenItem(const TSharedPtr<SPersonalUIPopupAnchor>& Anchor, int32 Guid, FVector2D Pointer, const TSharedPtr<const SWidget>& Slot = nullptr);
 	bool OpenSpell(const TSharedPtr<SPersonalUIPopupAnchor>& Anchor, int32 SpellId, FVector2D Pointer);
 	/**
-	 * Plan 57: the card of a Global Inventory row, from the item database's record (FromRecord). bLive: the item is the logged-in
+	 * The card of a Global Inventory row, from the item database's record (FromRecord). bLive: the item is the logged-in
 	 * character's and outside a storage; when the client knows it, the card is the one its slot shows (and may ask its quiet
 	 * appraisal). Otherwise the record's card, and nothing is appraised: an item of another character never is. Alive: true while the
 	 * row is still shown; a held card closes when it goes (CheckHeld). Shift holds it as a slot's card.

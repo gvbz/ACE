@@ -8,7 +8,7 @@
 class UACEDatSubsystem;
 
 /**
- * New interface, automation build 3 (gvbz, 2026-12-05; Automation_Set_Plan, item 7): Buff Sequence, a function of the Shortcut Menu.
+ * New interface, automation build 3 (gvbz, 2026-12-05): Buff Sequence, a function of the Shortcut Menu.
  * - The slot (EKind::Buffs), put there by the macro window's button Buff Sequence: the game's Creature Enchantment skill icon, the
  *   tooltip Buff Sequence; not available outside magic mode, as a spell slot.
  * - A use (a click or the slot's key): the run is the slots after it on its own page, left to right, then the next row up from its
@@ -71,7 +71,7 @@ namespace PersonalUIBuffSequence
 	using PersonalUIShortcuts::FSlot;
 
 	/**
-	 * Plan 51 (gvbz, 2026-12-13; Auto_Buff_Summon_Plan): Auto Buff in place of Buff Sequence. The slots are no longer read: a run's list is
+	 * (gvbz, 2026-12-13) Auto Buff in place of Buff Sequence. The slots are no longer read: a run's list is
 	 * what the planner casts by itself (PersonalUIAutoBuffPlan.h), then the slot's Additional Spells and Items (FSlot::Added). A spell entry
 	 * stands for its family and takes its level at its turn (SpellNow); an item entry is used, not cast (no casting item, no fizzle), when
 	 * it is carried and its cooldown is not running. Auto Buff fixes (gvbz, 2026-12-13): a press (a click or the key) casts the whole run,
@@ -129,7 +129,7 @@ namespace PersonalUIBuffSequence
 	/** Beneficial and cast on oneself. */
 	bool IsSelfBuff(int32 SpellId);
 
-	// --- Plan 51: the run's list ---------------------------------------------------------------------------------------------------------
+	// --- The run's list ---------------------------------------------------------------------------------------------------------
 	/** A run's entry: an item of Additional Spells and Items (its id: item ids are 0x80000000 and up, below 0 as int32), else a spell. */
 	inline bool IsItemEntry(int32 Entry) { return Entry < 0; }
 	/** The planner's character from the world: the known spells, the skills (the client's), the item held now. */
@@ -284,7 +284,7 @@ namespace PersonalUIBuffSequence
 	/** Due as IsDue, from that time: never cast or ended, or less than the limit left (half its duration when that is less). */
 	bool IsItemDue(const FSpell& Spell, double Left, double Limit);
 	/**
-	 * Plan 51: a run's entry is due. A spell: its level now (IsDue; a bane or Impenetrability by its own record, IsItemDue). An item: carried,
+	 * A run's entry is due. A spell: its level now (IsDue; a bane or Impenetrability by its own record, IsItemDue). An item: carried,
 	 * its cooldown not running, and its spell (SpellDID) due as a spell's.
 	 */
 	bool IsEntryDue(const FBook& Book, int32 Entry, const PersonalUIShortcutBars::FWorld& World, const TArray<FEnchantment>& Enchantments, double Limit, double Now);

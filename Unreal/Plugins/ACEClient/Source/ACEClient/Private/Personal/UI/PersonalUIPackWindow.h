@@ -19,7 +19,7 @@ class SPersonalUIRightClickBox;
 
 /**
  * New interface, stage D4: the main pack's window (decided by gvbz, 2026-11-26 and 2026-11-30; the palette's PackWindow card, the
- * texture README's sections "Stage D4" and "The main pack's pack window", mainpack_rects.json). Plan 57 (gvbz, 2026-12-15): the side
+ * texture README's sections "Stage D4" and "The main pack's pack window", mainpack_rects.json). The final testing fixes (gvbz, 2026-12-15): the side
  * packs' own windows are gone (with the Backpack heading's Pack Window gem and every other way to open one); this window shows a side
  * pack in its place instead.
  * - Drawn from colors: the stone ground (PersonalUIStoneGround.h) at Pack Window Opacity, a 1 css px thin-line around it and 1 css px
@@ -28,11 +28,11 @@ class SPersonalUIRightClickBox;
  *   slot grid: the side packs as the Backpack page's packs column has them, in its order, through the slot host's MakePackPlace; a
  *   place with no pack shows the empty-pack symbol), 6 css px, the line (1 css px of the thin line's color with 1 css px of black at 85%
  *   under it, the window's whole inside wide), 6 css px, then the slots (40 css px, 2 apart). No Pin; Escape never closes it.
- * - Plan 57: a click on a side pack in the row shows that pack's slots in place of the main pack's, with the blue marker of the packs
+ * - The final testing fixes: a click on a side pack in the row shows that pack's slots in place of the main pack's, with the blue marker of the packs
  *   column on its icon; a second click shows the main pack again; a click on another pack shows that one. One at a time; the title
  *   stays the main pack's. A focus opens nothing. The slots act on the pack shown as on the main pack. Where the pack shown has no
  *   places the window's ground shows, with no slot boxes.
- * - Plan 57: sized by its top edge only, in whole slot rows from 13 down to 3 (MainMinDown); the bottom edge and the width never move.
+ * - The final testing fixes: sized by its top edge only, in whole slot rows from 13 down to 3 (MainMinDown); the bottom edge and the width never move.
  *   The rows are kept with the window's place. When the pack shown has more places than the rows show at 8 columns, the eighth column
  *   gives way to the chain scrollbar, flush with the slots' right edge, and the slots flow into 7 columns; otherwise 8 columns and no
  *   part of a scrollbar. The wheel scrolls by rows.
@@ -59,11 +59,11 @@ public:
 	void Show(const FPersonalUIBackpackSnapshot& Snapshot);
 	/** The main pack (the window's own). */
 	int32 GetPack() const { return Pack; }
-	/** Plan 57: the pack whose slots show: a side pack picked in the row, else the main pack. */
+	/** The pack whose slots show: a side pack picked in the row, else the main pack. */
 	int32 GetShownPack() const { return ShownPack.Guid != 0 ? ShownPack.Guid : Pack; }
-	/** Plan 57: the side pack shown (0: the main pack). */
+	/** The side pack shown (0: the main pack). */
 	int32 GetSidePack() const { return SidePack; }
-	/** Plan 57: a click on a pack of the row: that pack shown, or the main pack again on its second click; a focus does nothing. */
+	/** A click on a pack of the row: that pack shown, or the main pack again on its second click; a focus does nothing. */
 	void ClickRowPack(int32 Guid);
 	const FString& GetWindowId() const { return WindowId; }
 	TSharedPtr<FPersonalUIBackpackSlotHost> GetHost() const { return Host; }
@@ -76,7 +76,8 @@ public:
 	/** The piece that takes the right click on the name (null while the field shows). */
 	TSharedPtr<SPersonalUIRightClickBox> GetNameClick() const { return NameClick; }
 	bool IsFieldShown() const { return bFieldShown; }
-	FString GetName() const { return MainName; }
+	/** The title: the shown pack's name (the main pack's, or the side pack's while it shows). */
+	FString GetName() const { return TitleName; }
 	TSharedPtr<SPersonalUIWindowButton> GetCloseButton() const { return CloseButton; }
 	/** The whole grid (also the part scrolled out of view). */
 	TSharedPtr<SPersonalUIPxCanvas> GetGrid() const { return Grid; }
@@ -85,7 +86,7 @@ public:
 	TSharedPtr<SPersonalUIItemSlot> GetSlot(int32 Slot) const { return Slots.IsValidIndex(Slot) ? Slots[Slot] : nullptr; }
 	/** Stage D5 1b: the slot an item is drawn in, or null. */
 	TSharedPtr<SPersonalUIItemSlot> FindItemSlot(int32 Guid) const;
-	/** The slot area (plan 57: the 8 columns' run, the scrollbar in the eighth when it shows, and the rows' height; pixels in the window). */
+	/** The slot area (the final testing fixes: the 8 columns' run, the scrollbar in the eighth when it shows, and the rows' height; pixels in the window). */
 	FIntRect GetSlotAreaPx() const { return SlotAreaPx; }
 	/** Stage D5 1c: the unpinned window's outer edge (the thin-line's outer edge; pixels in the window). */
 	FIntRect GetLineOuterPx() const;
@@ -132,9 +133,10 @@ private:
 	void BuildRow(const FPersonalUIBackpackSnapshot& Snapshot);
 
 	int32 Pack = 0;
-	/** Plan 57: the side pack shown in place of the main pack's slots (0: none), and the main pack's name (the title). */
+	/** The side pack shown in place of the main pack's slots (0: none) and the title (the shown pack's name, what Rename Pack here
+	 *  renames). */
 	int32 SidePack = 0;
-	FString MainName;
+	FString TitleName;
 	TSharedPtr<SPersonalUIPxCanvas> RowCanvas;
 	TSharedPtr<SWidget> RowHolder;
 	TArray<TSharedPtr<SPersonalUIItemSlot>> RowPlaces;
@@ -152,7 +154,7 @@ private:
 	FPersonalUIBackpackPack ShownPack;
 	FIntPoint Layout = FIntPoint::ZeroValue;
 	bool bScroll = false;
-	/** Plan 57: another pack was shown: its slots from the top at the next layout. */
+	/** Another pack was shown: its slots from the top at the next layout. */
 	bool bTopAgain = false;
 	bool bFieldShown = false;
 	FIntRect NameRect;
@@ -189,7 +191,7 @@ namespace PersonalUIPackWindows
 
 	/** The main backpack's id (the player's), or a pack the snapshot has as the main backpack. */
 	bool IsMainPack(int32 Pack);
-	/** Its places in the packs row, and its size by slots: 8 across, 13 rows at most and at first, 3 at least (plan 57). */
+	/** Its places in the packs row, and its size by slots: 8 across, 13 rows at most and at first, 3 at least. */
 	inline constexpr int32 RowPlaceCount = 8;
 	inline constexpr int32 MainAcross = 8;
 	inline constexpr int32 MainDown = 13;
@@ -198,9 +200,9 @@ namespace PersonalUIPackWindows
 	int32 RowBandPx(int32 Step);
 	/** The main pack's window's inside at a step with this many rows (350 by 641 css px at 100% with 13). */
 	FIntPoint MainInsidePx(int32 Step, int32 Rows = MainDown);
-	/** Plan 57: the rows for a wanted inside height (pixels): whole rows from 3 to 13, never more than MaxInsideY holds. */
+	/** The rows for a wanted inside height (pixels): whole rows from 3 to 13, never more than MaxInsideY holds. */
 	int32 MainRowsFor(int32 Step, int32 WantedInsideY, int32 MaxInsideY);
-	/** Plan 57: the slots across for a pack of Slots places at Rows: 8, or 7 beside the scrollbar when they do not all show at 8. */
+	/** The slots across for a pack of Slots places at Rows: 8, or 7 beside the scrollbar when they do not all show at 8. */
 	int32 MainColumnsFor(int32 Slots, int32 Rows);
 	/** The desk's spec for the main pack's window. */
 	FPersonalUIWindowSpec MakeSpec(int32 Pack);
@@ -210,7 +212,7 @@ namespace PersonalUIPackWindows
 	bool IsOpen(int32 Pack);
 	/**
 	 * Opens the main pack's window in front (with its saved place and rows) and keeps it open per character. False when the pack is not
-	 * the main pack or is not there (plan 57: a side pack has no window).
+	 * the main pack or is not there (the final testing fixes: a side pack has no window).
 	 */
 	bool Open(int32 Pack, TOptional<EPersonalUIPressLook> ForceButtonLook = TOptional<EPersonalUIPressLook>());
 	/** Closes it. Source: close, escape, command, target bar (the player closed it: it is not opened again at the next login), or hidden. */
@@ -233,7 +235,7 @@ namespace PersonalUIPackWindows
 }
 
 /**
- * New interface, stage D4: Rename Pack. A right click on a pack in the Backpack page's packs column opens its menu (Rename Pack);
+ * New interface, stage D4: Rename Pack. A right click on a pack heading's name on the Backpack page (or on the main pack's window's name) opens its menu (Rename Pack);
  * the pack's heading on the page becomes a text field with the name selected (its block opens first). Enter keeps the new name,
  * Escape or a click elsewhere keeps the old one, an empty name goes back to the default; at most 24 characters. Kept with the
  * open packs per server and character; the server knows nothing of it.

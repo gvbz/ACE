@@ -55,7 +55,7 @@ namespace
 		// The style's brush first: it loads the step's pictures and has the piece's size and margins.
 		FPersonalUIStyle& Style = FPersonalUIStyle::Get();
 		const FSlateBrush* Whole = Style.GetBrush(Piece);
-		// Plan 48: the baked set the piece is drawn from at the active step (the tabs are nine-slices: the matching made step).
+		// The baked set the piece is drawn from at the active step (the tabs are nine-slices: the matching made step).
 		const int32 Step = Style.SetAt(Piece, PersonalUIScale::Step());
 		const FString Path = FPersonalUIStyle::DataDir() / FString::Printf(TEXT("Textures/%d/%s.png"), Step, *Piece.ToString());
 		TUniquePtr<FParts>& Slot = Cache().FindOrAdd(Path);

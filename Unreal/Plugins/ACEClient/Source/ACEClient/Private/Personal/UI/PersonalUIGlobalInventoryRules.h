@@ -4,8 +4,8 @@
 #include "Personal/UI/PersonalUIItemDbStore.h"
 
 /**
- * New interface, Global Inventory (plan 43): the Global Inventory plugin 1.6.2's rules (main.lua, Oracle of Dereth 2.5.0's), with no Slate
- * and no client. An item of plan 42's store is read with Decal's keys, as the plugin reads the client's records (FView); the plugin's
+ * New interface, Global Inventory: the Global Inventory plugin 1.6.2's rules (main.lua, Oracle of Dereth 2.5.0's), with no Slate
+ * and no client. An item of the item database build's store is read with Decal's keys, as the plugin reads the client's records (FView); the plugin's
  * functions keep their names in the comments (main.lua line numbers).
  * - The row of an item: its category (W A C J K S E V O), the four text columns (col1 to col4: Type, Effect, Info, Details), the
  *   description (for chat and the export), the sub-filter tags, Doubles, the numbers Info sorts by; an item without details is a stub.

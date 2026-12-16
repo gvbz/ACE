@@ -18,7 +18,7 @@ namespace
 	using FBody = FACELegionsSkyFrame::FBody;
 
 	/**
-	 * The large moon and the sun as the measurement found them (report 2026-11-22_LightJump_P1, the same in all 20 day
+	 * The large moon and the sun as the measurement found them (the measurement, the same in all 20 day
 	 * groups): the client's sun and moon code (ResolveCelestialState, the slots) is protected, so they are built here.
 	 * Moon: slot 0.00 to 0.23 (opacity 1 inside), angle -20° to 190°, turning about the horizontal north axis at 75.4°
 	 * from it: rises at bearing 75.4°, highest 75.4° up in the north at 0.1205, sets at 284.6°.

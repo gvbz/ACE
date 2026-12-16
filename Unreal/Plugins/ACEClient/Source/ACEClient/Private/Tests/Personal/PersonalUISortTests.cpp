@@ -134,7 +134,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUISortRanksTest, "ACE.Personal.UI.Sort
 bool FPersonalUISortRanksTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUISortTests;
-	// Inventory_Sort_Plan.md, "Class order": rank 1 to 35, by Decal number.
+	// rank 1 to 35, by Decal number.
 	const int32 Plan[] = {1, 9, 31, 2, 3, 4, 11, 16, 29, 6, 12, 42, 13, 30, 7, 15, 39, 40, 18, 19, 20, 21, 22, 23, 17, 32, 33, 34, 35, 38, 10, 41, 36, 8, 0};
 	TestEqual(TEXT("35 classes have a rank"), PersonalObjectClass::Order().Num(), 35);
 	for (int32 I = 0; I < UE_ARRAY_COUNT(Plan); ++I)

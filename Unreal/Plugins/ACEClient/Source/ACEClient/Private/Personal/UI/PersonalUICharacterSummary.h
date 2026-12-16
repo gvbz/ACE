@@ -8,7 +8,7 @@ class SPersonalUIPxCanvas;
 class SPersonalUIScrollBox;
 
 /**
- * New interface, Global Inventory (plan 43, 2026-12-09; mock-ups Mockups\Character_Cantrips_Page.png, Character_Luminance_Page.png): two
+ * New interface, Global Inventory (2026-12-09; mock-ups Mockups\Character_Cantrips_Page.png, Character_Luminance_Page.png): two
  * pages of the Character section after Information, each with its own key command in the Keybinds group Main Menu (no key).
  * - Cantrips: the Global Inventory plugin's Character Summary (main.lua M.build_sum, CANTRIPS, WARD, the sets and the item bonuses):
  *   headings Attributes, Armor and Wards, Specialized Skills, Trained Skills, Essence and Vitality, Sets, Other Bonuses; each row the
@@ -114,7 +114,7 @@ public:
 	/** The texts of the lines shown, "Heading: X" or "Name | Level | From" (tests, the run). */
 	TArray<FString> LineTexts() const;
 	int32 Builds() const { return BuildCount; }
-	/** Plan 46: above each heading after the first, css px from the last row's bottom to the heading's top. */
+	/** Above each heading after the first, css px from the last row's bottom to the heading's top. */
 	const TArray<float>& GetHeadingGaps() const { return HeadingGaps; }
 	TSharedPtr<SPersonalUIScrollBox> GetBox() const { return Box; }
 	/** The page's placed pieces in pixels from the page's top left (the alignment scan). */

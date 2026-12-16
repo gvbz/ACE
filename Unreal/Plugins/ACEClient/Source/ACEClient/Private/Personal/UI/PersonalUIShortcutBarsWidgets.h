@@ -46,7 +46,7 @@ namespace PersonalUIShortcutBarsWidgets
 		FIntRect Head;
 		/** The head's empty part, left of - (no name since 2026-11-29): it moves the window. */
 		FIntRect HeadSpace;
-		/** Plan 57: Clear Page, left of - (the head's empty part ends 4 css px left of it). */
+		/** Clear Page, left of - (the head's empty part ends 4 css px left of it). */
 		FIntRect ClearPage;
 		FIntRect Smaller;
 		FIntRect Larger;
@@ -81,7 +81,7 @@ namespace PersonalUIShortcutBarsWidgets
 	};
 	FIcons IconsFor(const PersonalUIShortcuts::FSlot& Slot);
 	/**
-	 * Plan 56 (Hover Descriptions): what a slot shows a card of: an item slot its carried item (Carried: the item a use of the slot
+	 * What a slot shows a card of: an item slot its carried item (Carried: the item a use of the slot
 	 * takes, 0 when none is carried), a spell slot its spell. A macro's, a function's and an empty slot: nothing (they keep their tooltips).
 	 */
 	struct FCardOf
@@ -220,7 +220,7 @@ public:
 		Pin,
 		/** After-merge build 3: winbtn_close; hides the menu (PersonalUIShortcutBars::SetMenuShown). No tooltip. */
 		Close,
-		/** Plan 57: winbtn_clear (the bin); asks, then clears every slot of the page shown. Tooltip Clear Page; not available on an empty page. */
+		/** Winbtn_clear (the bin); asks, then clears every slot of the page shown. Tooltip Clear Page; not available on an empty page. */
 		ClearPage,
 	};
 
@@ -334,7 +334,7 @@ public:
 	 * 45% in its place for 0.2 seconds after its key stopped the macro.
 	 * After-merge build 4a (gvbz, 2026-12-02): a press on the running macro's slot stops the macro at the press, drag or not; the slot is red
 	 * while that button is held (not while it is dragged), and the release never starts the macro again.
-	 * Plan 50 (gvbz, 2026-12-12): the same red, steady, on an attack slot out of range of the selected enemy
+	 * (gvbz, 2026-12-12) the same red, steady, on an attack slot out of range of the selected enemy
 	 * (PersonalUIShortcutBars::IsRangeOutAt), under the key label and the height's letter.
 	 */
 	bool MacroShade(FLinearColor& Out) const;

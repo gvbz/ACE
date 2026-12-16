@@ -43,7 +43,7 @@ namespace PersonalUIItemListData
 	/** An entry's icon as the item art draws it (null without the art). */
 	const FSlateBrush* IconOf(const PersonalUIShortcuts::FListItem& I)
 	{
-		// Plan 51: a spell row: the spell's icon as the Spellbook draws it.
+		// A spell row: the spell's icon as the Spellbook draws it.
 		if (I.IsSpell())
 		{
 			return PersonalUISpells::SpellIcon(I.Spell);
@@ -259,7 +259,7 @@ void SPersonalUIItemList::Construct(const FArguments& InArgs)
 	// Add Selected Item, Set as Default, Remove: three equal columns, 6 apart, 8 under the box; not available when they cannot act.
 	// Automation build C: with the buttons at the right, Add Selected Item and Remove one under the other, 8 apart, at the box's top.
 	const float ColW = (float(WidthCss) - 12.f) / 3.f;
-	// Plan 51: with spells taken, the middle button is Add Selected Spell.
+	// With spells taken, the middle button is Add Selected Spell.
 	const TCHAR* Labels[3] = {AddButton, SpellRule ? TEXT("Add Selected Spell") : DefaultButton, RemoveButton};
 	for (int32 I = 0; I < 3; ++I)
 	{
@@ -350,7 +350,7 @@ bool SPersonalUIItemList::IsCarried(int32 Guid) const
 
 bool SPersonalUIItemList::IsEntryCarried(const PersonalUIShortcuts::FListItem& Entry) const
 {
-	// Plan 51: a spell row is never "not carried".
+	// A spell row is never "not carried".
 	if (Entry.IsSpell())
 	{
 		return true;

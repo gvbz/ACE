@@ -5,7 +5,7 @@
 struct FACEAppraisalInfo;
 
 /**
- * New interface, item database (plan 42, 2026-12-08): the store, with no Slate and no client.
+ * New interface, item database (2026-12-08): the store, with no Slate and no client.
  * One file per character and server: Saved/Personal/Inventory/<server>/<character>.json, a version number at the top. A name is
  * written as it is, except the characters a file name cannot hold (and %), which are written as %XX, so the name reads back.
  *
@@ -19,7 +19,7 @@ struct FACEAppraisalInfo;
 namespace PersonalUIItemDb
 {
 	/**
-	 * 2 since plan 56 (2026-12-14, Hover Descriptions): an item's details also hold the nether protection, the three bit words that say
+	 * 2 since the Hover Descriptions build (2026-12-14): an item's details also hold the nether protection, the three bit words that say
 	 * which values an enchantment changed, and which of its spells are enchantments cast on it. A file of version 1 is still read (another
 	 * character's file is not refused); its details are appraised once more (FDetails::Format).
 	 */
@@ -51,7 +51,7 @@ namespace PersonalUIItemDb
 		double WeaponMaxVelocity = 0.0;
 		FString Inscription;
 		/**
-		 * Plan 56. Format: DetailsFormat when the three things below were kept (0: details from before, or from the Virindi import).
+		 * The Hover Descriptions build. Format: DetailsFormat when the three things below were kept (0: details from before, or from the Virindi import).
 		 * Nether: the armor's nether protection (below 0: none sent). Raised: the appraisal's armor, weapon and resistance enchantment
 		 * words (low word: the value was changed; high word: for the better; the bits in ACEAppraisalFormatting::ItemTextColors).
 		 * EnchantSpells: the ids among Spells that are enchantments cast on the item (the spell book's high bit).
@@ -93,7 +93,7 @@ namespace PersonalUIItemDb
 		int32 Material = 0;
 		int32 Stack = 1;
 		/**
-		 * Plan 43: what the client has of the item without an appraisal and the Global Inventory plugin's rules read (Decal's keys
+		 * What the client has of the item without an appraisal and the Global Inventory plugin's rules read (Decal's keys
 		 * 218103822, 218103821, 218103824, 218103834, the properties 91 and 92, and the float 167772169): the equip slots it can go
 		 * in, its coverage, its icon effects, its item type, its structure (uses) and the most, salvage's workmanship (-1: none),
 		 * and the largest stack (218103815: stackable ammunition is not listed).

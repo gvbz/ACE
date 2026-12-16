@@ -160,7 +160,7 @@ int32 SPersonalUIKeyCell::TextRoomPx(int32 CellWidthPx, int32 Step)
 	{
 		return Room;
 	}
-	// Plan 48 fixes: Slate draws text at whole pixel sizes, so between the made steps the names can be drawn up to half a pixel larger than
+	// Interface Scale fixes: Slate draws text at whole pixel sizes, so between the made steps the names can be drawn up to half a pixel larger than
 	// the step's size (14 css px at 90% is 12.6, drawn at 13) while the cell is not: Middle Mouse was a pixel too long at 90% and shown as
 	// M Mouse. The room grows by the same share, into the 4 css px at the sides, so a name that fits at 100% fits at every step.
 	const float Grown = PersonalUITextCenter::FontPx(PersonalUIFonts::Font(KbCellText()), Step) / (KbCellText().Css * Step / 100.f);
