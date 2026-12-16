@@ -2,6 +2,7 @@
 // auxiliary bar on the server's shortcuts, the drops, the windows and the console). The widgets are in PersonalUIShortcutBarsWidgets.cpp,
 // the macro window in PersonalUIShortcutMacro.cpp.
 #include "Personal/UI/PersonalUIShortcutBars.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Personal/UI/PersonalUIHide.h"
 #include "Personal/UI/PersonalUIBackpackControl.h"
 #include "Personal/UI/PersonalUIBackpackActions.h"
@@ -172,6 +173,12 @@ namespace PersonalUIShortcutBarsData
 		{
 			O = FOptions();
 			O.Ini = GGameUserSettingsIni;
+			// gvbz's default (2026-12-16): opacity 75 and the target's effect timers shown.
+			if (PersonalUIDefaultLayout::IsEnabled())
+			{
+				O.Opacity = 75;
+				O.bTimers = true;
+			}
 			GConfig->GetInt(OptionSection, TEXT("ShortcutBarRows"), O.Rows, GGameUserSettingsIni);
 			GConfig->GetInt(OptionSection, TEXT("ShortcutBarsOpacity"), O.Opacity, GGameUserSettingsIni);
 			GConfig->GetBool(OptionSection, TEXT("ShowAuxiliaryBar"), O.bAux, GGameUserSettingsIni);
@@ -910,7 +917,7 @@ void SetShowAuxBar(bool bShow)
 bool IsMenuShown()
 {
 	// Kept with the window's place (the desk's saved state for the character, UIHud.json); shown when none was set.
-	const FPersonalUIWindowSaved* S = PersonalUIWindows::Desk().FindSaved(MainId);
+	const FPersonalUIWindowSaved* S = PersonalUIWindows::Desk().FindState(MainId);
 	return !S || !S->bHidden;
 }
 
@@ -922,7 +929,7 @@ void SetMenuShown(bool bShown, const TCHAR* Source)
 		return;
 	}
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
-	FPersonalUIWindowSaved S = D.FindSaved(MainId) ? *D.FindSaved(MainId) : FPersonalUIWindowSaved();
+	FPersonalUIWindowSaved S = D.FindState(MainId) ? *D.FindState(MainId) : FPersonalUIWindowSaved();
 	S.bHidden = !bShown;
 	D.SetSaved(MainId, &S);
 	if (!bShown)
@@ -946,7 +953,7 @@ FKey ToggleCommand()
 int32 MenuScale()
 {
 	// Kept with the window's place (the desk's saved state for the character, UIHud.json); 100 when none was set.
-	const FPersonalUIWindowSaved* S = PersonalUIWindows::Desk().FindSaved(MainId);
+	const FPersonalUIWindowSaved* S = PersonalUIWindows::Desk().FindState(MainId);
 	const int32 V = S && S->Scale > 0 ? S->Scale : DefaultScale;
 	return FMath::Clamp(V, MinScale, MaxScale);
 }
@@ -973,7 +980,7 @@ bool SetMenuScale(int32 Percent, const TCHAR* Source)
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
 	const bool bOpen = D.IsOpen(MainId);
 	const FIntRect Old = bOpen ? D.Rect(MainId) : FIntRect();
-	FPersonalUIWindowSaved S = D.FindSaved(MainId) ? *D.FindSaved(MainId) : FPersonalUIWindowSaved();
+	FPersonalUIWindowSaved S = D.FindState(MainId) ? *D.FindState(MainId) : FPersonalUIWindowSaved();
 	S.Scale = V;
 	D.SetSaved(MainId, &S);
 	if (bOpen)
@@ -3352,7 +3359,7 @@ void SyncWindowsForTests()
 		Log(FString::Printf(TEXT("auxiliary menu %s"), bAux ? TEXT("shown") : TEXT("hidden (Show Auxiliary Shortcut Menu off)")));
 	}
 	// The Auxiliary Menu has no pinned state (2026-11-29): one saved from the bar before is dropped.
-	if (const FPersonalUIWindowSaved* Saved = PersonalUIWindows::Desk().FindSaved(AuxId); Saved && Saved->bPinned)
+	if (const FPersonalUIWindowSaved* Saved = PersonalUIWindows::Desk().FindState(AuxId); Saved && Saved->bPinned)
 	{
 		FPersonalUIWindowSaved Unpinned = *Saved;
 		Unpinned.bPinned = false;

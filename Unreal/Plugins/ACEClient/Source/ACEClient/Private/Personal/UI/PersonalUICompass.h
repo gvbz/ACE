@@ -28,6 +28,8 @@ namespace PersonalUICompass
 
 	// --- Sizes (css px at 100%) ---------------------------------------------------------------------------------------------------
 	inline constexpr double DefaultRingCss = 340.0;
+	/** gvbz's default (2026-12-16). */
+	inline constexpr double GvbzRingCss = 396.0;
 	inline constexpr double MinRingCss = 248.0;
 	inline constexpr double MaxRingCss = 500.0;
 	/** The ring's band, from its inner edge to its outer one; the round map ends under its inner edge. */
@@ -92,6 +94,8 @@ namespace PersonalUICompass
 	inline constexpr double MinMeters = 100.0;
 	inline constexpr double MaxMeters = 1000.0;
 	inline constexpr double DefaultMeters = 300.0;
+	/** gvbz's default (2026-12-16): 100 m out three steps of 1.25. */
+	inline constexpr double GvbzMeters = 195.3125;
 	inline constexpr double WheelFactor = 1.25;
 	/** Arrival: this near the destination, in meters. */
 	inline constexpr double ArriveMeters = 3.0;

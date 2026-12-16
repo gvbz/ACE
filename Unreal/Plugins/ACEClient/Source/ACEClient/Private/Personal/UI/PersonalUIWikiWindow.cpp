@@ -522,7 +522,7 @@ namespace PersonalUIWikiData
 	void KeepMinimized(bool bMinimized)
 	{
 		FPersonalUIDesk& Desk = PersonalUIWindows::Desk();
-		const FPersonalUIWindowSaved* Kept = Desk.FindSaved(PersonalUIWiki::WindowId);
+		const FPersonalUIWindowSaved* Kept = Desk.FindState(PersonalUIWiki::WindowId);
 		if ((Kept && Kept->bMinimized) == bMinimized)
 		{
 			return;
@@ -812,7 +812,7 @@ bool IsWindowOpen()
 
 bool IsMinimized()
 {
-	const FPersonalUIWindowSaved* Kept = PersonalUIWindows::Desk().FindSaved(WindowId);
+	const FPersonalUIWindowSaved* Kept = PersonalUIWindows::Desk().FindState(WindowId);
 	return Kept && Kept->bMinimized;
 }
 

@@ -73,6 +73,29 @@ enum class EPersonalUIAttach : uint8
 	AlignEnd,
 };
 
+/** What is saved per window (step and screen independent). */
+struct FPersonalUIWindowSaved
+{
+	bool bHasSize = false;
+	/** A free window's inside, css px. */
+	FVector2D InsideCss = FVector2D::ZeroVector;
+	/** A slot window's slots across and down. */
+	FIntPoint Steps = FIntPoint::ZeroValue;
+	bool bHasPlace = false;
+	/** The window's top left as a share of the room left on the screen: 0 at the left or top edge, 1 at the right or bottom. */
+	FVector2D Place = FVector2D::ZeroVector;
+	bool bPinned = false;
+	/** 2026-11-29: the window's own scale in percent (the Shortcut Menu's - and + buttons); 0 for none. */
+	int32 Scale = 0;
+	/** After-merge build 3: closed by the player (the Shortcut Menu's Close), kept as "shown": false; a file from before: shown. */
+	bool bHidden = false;
+	/** The wiki window's fixes (2026-12-05): minimized by the player, kept as "minimized": true with the window's place; its owner acts on it. */
+	bool bMinimized = false;
+	/** The snapped place, per axis (0 across, 1 down): the window it was snapped to and how. */
+	FString AttachTo[2];
+	EPersonalUIAttach Attach[2] = {EPersonalUIAttach::None, EPersonalUIAttach::None};
+};
+
 struct FPersonalUIWindowSpec
 {
 	/** The window id its state is saved under. */
@@ -97,6 +120,23 @@ struct FPersonalUIWindowSpec
 	FIntPoint MaxSteps = FIntPoint(0, 0);
 	/** Where it opens the first time, as a share of the room left on the screen (0 left or top, 1 right or bottom). */
 	FVector2D DefaultPlace = FVector2D(0.5, 0.5);
+	/**
+	 * The default layout (gvbz, 2026-12-16; PersonalUIDefaultLayout.h): while nothing is saved for the window, its place on each axis is
+	 * DefaultOffsetCss (css px at the step) from the edge DefaultPlace names (0 left or top, 1 right or bottom) or from the centered
+	 * place (0.5), so the layout keeps its shape on every screen and at every step. Off: DefaultPlace is a share of the room left.
+	 */
+	bool bDefaultFromEdges = false;
+	FVector2D DefaultOffsetCss = FVector2D::ZeroVector;
+	/** The default layout: the size, pin, snapped place and own scale it has while nothing is saved for it (its place is not used). */
+	bool bHasDefaultState = false;
+	FPersonalUIWindowSaved DefaultState;
+	/**
+	 * The default layout on a narrower screen: while it has no saved place it stays across in the room between these open windows
+	 * (left of it, right of it) and is pushed into it; bDefaultShrinkToRoom: while it has no saved size it is no wider than the room.
+	 */
+	TArray<FString> DefaultRoomLeft;
+	TArray<FString> DefaultRoomRight;
+	bool bDefaultShrinkToRoom = false;
 	/** Snaps to other snapping windows and the screen edges. Only thin-frame windows snap. */
 	bool bSnaps = false;
 
@@ -208,29 +248,6 @@ struct FPersonalUIWindowSpec
 	bool ResizesBottom() const { return ResizesY() && Resize != EPersonalUIResize::Top; }
 };
 
-/** What is saved per window (step and screen independent). */
-struct FPersonalUIWindowSaved
-{
-	bool bHasSize = false;
-	/** A free window's inside, css px. */
-	FVector2D InsideCss = FVector2D::ZeroVector;
-	/** A slot window's slots across and down. */
-	FIntPoint Steps = FIntPoint::ZeroValue;
-	bool bHasPlace = false;
-	/** The window's top left as a share of the room left on the screen: 0 at the left or top edge, 1 at the right or bottom. */
-	FVector2D Place = FVector2D::ZeroVector;
-	bool bPinned = false;
-	/** 2026-11-29: the window's own scale in percent (the Shortcut Menu's - and + buttons); 0 for none. */
-	int32 Scale = 0;
-	/** After-merge build 3: closed by the player (the Shortcut Menu's Close), kept as "shown": false; a file from before: shown. */
-	bool bHidden = false;
-	/** The wiki window's fixes (2026-12-05): minimized by the player, kept as "minimized": true with the window's place; its owner acts on it. */
-	bool bMinimized = false;
-	/** The snapped place, per axis (0 across, 1 down): the window it was snapped to and how. */
-	FString AttachTo[2];
-	EPersonalUIAttach Attach[2] = {EPersonalUIAttach::None, EPersonalUIAttach::None};
-};
-
 struct FPersonalUIDeskOptions
 {
 	/** Keep UI windows on screen (Options, Config). */
@@ -338,6 +355,12 @@ public:
 
 	// --- Saving -------------------------------------------------------------------------------------------------------------
 	const FPersonalUIWindowSaved* FindSaved(const FString& Id) const { return Saved.Find(Id); }
+	/** The default layout: what is saved for a window, or else its default state (FPersonalUIWindowSpec::DefaultState), or null. */
+	const FPersonalUIWindowSaved* FindState(const FString& Id) const;
+	/** The default layout: where a window with no saved place starts (its top left, not kept on screen), for its size in pixels. */
+	FIntPoint DefaultAt(const FPersonalUIWindowSpec& Spec, FIntPoint Size) const;
+	/** The default layout: the room across between the window's room neighbors (FPersonalUIWindowSpec::DefaultRoomLeft and Right). */
+	bool DefaultRoom(const FPersonalUIWindowSpec& Spec, int32& OutLeft, int32& OutRight) const;
 	/** Every window's saved state: {"<id>": {"w","h" (css px) or "cols","rows"; "x","y" (share of the room left); "pinned"; "attach_x", "attach_y"}}. */
 	TSharedRef<FJsonObject> ToJson() const;
 	void FromJson(const TSharedPtr<FJsonObject>& Json);
@@ -379,6 +402,8 @@ private:
 	void DetectAttach(const FString& Id, const FIntRect& R);
 	void FreezeDependents(const FString& Id);
 	int32 Css(float Value) const;
+	/** The default layout: the saved state to change, made from the window's default state the first time. */
+	FPersonalUIWindowSaved& SavedOf(const FString& Id);
 
 	TMap<FString, FWindow> Windows;
 	TMap<FString, FPersonalUIWindowSaved> Saved;

@@ -1,5 +1,6 @@
 // New interface, Global Inventory: what the window shows (PersonalUIGlobalInventory.h).
 #include "Personal/UI/PersonalUIGlobalInventory.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "ACEClientSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Framework/Application/SlateApplication.h"
@@ -18,6 +19,11 @@
 
 namespace PersonalUIGlobalInventoryModelData
 {
+	/** By character, A to Z: gvbz's default (2026-12-16); before it the current character first. */
+	const TCHAR* StartSort()
+	{
+		return PersonalUIDefaultLayout::IsEnabled() ? TEXT("c+") : TEXT("cur");
+	}
 	using namespace PersonalUIGlobalInventory;
 	using namespace PersonalUIGlobalInventoryRules;
 	const TCHAR* const IniSection = TEXT("Personal.UI");
@@ -114,7 +120,7 @@ namespace PersonalUIGlobalInventoryModelData
 			St.bSearchContainers = true;
 			St.Tab = ETab::Inventory;
 			St.Filter = FFilter();
-			St.Sort = TEXT("cur");
+			St.Sort = StartSort();
 			if (GConfig && !St.bMemoryOnly)
 			{
 				GConfig->GetBool(IniSection, TEXT("GlobalInventoryAppraise"), St.bAppraise, GGameUserSettingsIni);
@@ -136,7 +142,7 @@ namespace PersonalUIGlobalInventoryModelData
 				GConfig->GetString(IniSection, TEXT("GlobalInventorySort"), St.Sort, GGameUserSettingsIni);
 				if (St.Sort.IsEmpty())
 				{
-					St.Sort = TEXT("cur");
+					St.Sort = StartSort();
 				}
 			}
 		}
@@ -307,6 +313,7 @@ namespace PersonalUIGlobalInventoryModelData
 
 namespace PersonalUIGlobalInventory
 {
+
 using namespace PersonalUIGlobalInventoryModelData;
 
 void Log(const FString& Line)
@@ -411,7 +418,7 @@ void Reset(const TCHAR* Why)
 {
 	FState& St = S();
 	St.Filter = FFilter();
-	St.Sort = TEXT("cur");
+	St.Sort = StartSort();
 	Save();
 	Search();
 	Log(FString::Printf(TEXT("Reset (%s)"), Why));

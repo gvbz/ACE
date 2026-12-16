@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUIWorld.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Personal/UI/PersonalUIHousePage.h"
 #include "ACEClientSubsystem.h"
 #include "ACEPlayerController.h"
@@ -33,8 +34,8 @@ namespace PersonalUIWorldData
 		bool bShow[NumShow] = {};
 		FString Filter;
 		int32 SettingsSerial = 0;
-		double Zoom = PersonalUIWorld::DefaultZoomMeters;
-		double DungeonZoom = PersonalUIWorld::DefaultDungeonZoomMeters;
+		double Zoom = PersonalUIDefaultLayout::IsEnabled() ? PersonalUIWorld::GvbzZoomMeters : PersonalUIWorld::DefaultZoomMeters;
+		double DungeonZoom = PersonalUIDefaultLayout::IsEnabled() ? PersonalUIWorld::GvbzDungeonZoomMeters : PersonalUIWorld::DefaultDungeonZoomMeters;
 		bool bFollow = true;
 		FVector2D Center = FVector2D::ZeroVector;
 		int32 ViewSerial = 0;
@@ -157,7 +158,8 @@ const TCHAR* ShowLabel(EShow Which)
 
 bool ShowDefault(EShow Which)
 {
-	return Which != EShow::PointsOfInterest && Which != EShow::FillWalkableAreas;
+	// Every one on, Points of Interest and Fill Walkable Areas too: gvbz's default (2026-12-16).
+	return PersonalUIDefaultLayout::IsEnabled() || (Which != EShow::PointsOfInterest && Which != EShow::FillWalkableAreas);
 }
 
 bool Show(EShow Which)

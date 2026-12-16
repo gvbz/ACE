@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUIScale.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Personal/UI/PersonalUIStyle.h"
 #include "ACERuntimeOptions.h"
 #include "HAL/IConsoleManager.h"
@@ -116,7 +117,8 @@ void Save(int32 InStep)
 
 int32 DefaultStep()
 {
-	return LastScreenHeight > 0 ? StepForScreenHeight(LastScreenHeight) : 100;
+	// gvbz's default (2026-12-16): 100 %.
+	return LastScreenHeight > 0 && !PersonalUIDefaultLayout::IsEnabled() ? StepForScreenHeight(LastScreenHeight) : 100;
 }
 
 bool SetDefault()
@@ -176,7 +178,8 @@ void Update(int32 ScreenHeight)
 		{
 			return; // Not known yet: no step to report.
 		}
-		Save(StepForScreenHeight(ScreenHeight));
+		// gvbz's default (2026-12-16): 100 %, whatever the screen's height; without his defaults (automation tests), by the height.
+		Save(PersonalUIDefaultLayout::IsEnabled() ? 100 : StepForScreenHeight(ScreenHeight));
 		FirstStartNote = FString::Printf(TEXT("first start, screen height %d"), ScreenHeight);
 	}
 	const int32 Console = CVarInterfaceScale.GetValueOnGameThread();

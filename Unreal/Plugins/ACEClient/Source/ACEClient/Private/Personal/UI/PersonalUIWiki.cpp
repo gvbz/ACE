@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUIWiki.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Personal/UI/PersonalUIInterfaceLook.h"
 #include "Personal/UI/PersonalUIShortcutBars.h"
@@ -31,7 +32,8 @@ namespace
 		{
 			O.bLoaded = true;
 			O.LoadedFrom = GGameUserSettingsIni;
-			O.bOn = false;
+			// On: gvbz's default (2026-12-16).
+			O.bOn = PersonalUIDefaultLayout::IsEnabled();
 			O.Address.Reset();
 			O.PageSize = PageSizeDefault;
 			if (GConfig && !O.bMemoryOnly)

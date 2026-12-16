@@ -824,7 +824,7 @@ void Upgrade(FKeySet& Set, TArray<FString>* Report, int32 FromVersion)
 	// yet, as versions 5 and 6. A key the player changed stays; Begin chat keeps what the set has.
 	if (FromVersion < 7)
 	{
-		const FKeySet Defaults = DefaultSet();
+		const FKeySet Defaults = UpgradeDefaultSet();
 		for (const FKey Command : V179Commands())
 		{
 			TArray<FSlot>& Slots = SlotsOf(Set, Command);

@@ -63,12 +63,16 @@ namespace PersonalUIWorld
 	/** The zoom's ends in meters across the map area's width; the page clamps the wide end to the whole world in its area. */
 	inline constexpr double MinZoomMeters = 100.0;
 	inline constexpr double DefaultZoomMeters = 2000.0;
+	/** gvbz's default (2026-12-16): 2000 m zoomed in ten steps of 1.25. */
+	inline constexpr double GvbzZoomMeters = 214.7483648;
 	/** The whole world across (204 map units of 240 m). */
 	inline constexpr double WorldMeters = 204.0 * 240.0;
 	/** Indoors with Dungeon Layout the page has a zoom of its own (a dungeon is a few hundred meters). */
 	inline constexpr double MinDungeonZoomMeters = 30.0;
 	inline constexpr double MaxDungeonZoomMeters = 2000.0;
 	inline constexpr double DefaultDungeonZoomMeters = 300.0;
+	/** gvbz's default (2026-12-16): 300 m zoomed in two steps of 1.25. */
+	inline constexpr double GvbzDungeonZoomMeters = 192.0;
 	/** One step of the zoom gems, and one notch of the wheel (Waypoint's 1.25). */
 	inline constexpr double GemZoomFactor = 1.5;
 	inline constexpr double WheelZoomFactor = 1.25;

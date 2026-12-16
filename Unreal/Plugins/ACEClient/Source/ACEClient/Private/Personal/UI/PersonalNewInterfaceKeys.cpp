@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalNewInterfaceKeys.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIExamine.h"
 #include "Personal/UI/PersonalUIKeybinds.h"
@@ -389,8 +390,42 @@ bool Load(ESet Which, FKeySet& Set)
 	return true;
 }
 
+namespace
+{
+	/** The default layout (2026-12-16): the player's keys are retail's defaults, nothing of their own (no key changed, none blocked). */
+	bool IsRetailDefault(const FKeySet& Player)
+	{
+		if (!Player.Blocked.IsEmpty())
+		{
+			return false;
+		}
+		for (const ACEInputBindings::FAction& Action : ACEInputBindings::Actions())
+		{
+			const TArray<FKeySet::FSlot>* Slots = Player.Bindings.Find(Action.Key);
+			for (int32 S = 0; S < ACEInputBindings::BindingSlots; ++S)
+			{
+				const FInputChord Want = S < Action.DefaultBindings.Num() ? Action.DefaultBindings[S] : FInputChord();
+				const bool bHas = Slots && Slots->IsValidIndex(S);
+				const FInputChord Have = bHas ? (*Slots)[S].Chord : FInputChord();
+				if (!(Have == Want) || (bHas && !(*Slots)[S].ControllerModifiers.IsEmpty()))
+				{
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+}
+
 FKeySet MakeFirstNewSet(const FKeySet& Player)
 {
+	// The default layout (gvbz, 2026-12-16): a player with no keys of their own starts with the new interface's default set (gvbz's).
+	if (PersonalUIDefaultLayout::IsEnabled() && IsRetailDefault(Player))
+	{
+		FKeySet Defaults = PersonalUIKeybinds::DefaultSet();
+		Defaults.KeymapFileName = Player.KeymapFileName;
+		return Defaults;
+	}
 	FKeySet Set = Player;
 	TMap<FKey, int32> Contexts;
 	for (const ACEInputBindings::FAction& Action : ACEInputBindings::Actions())

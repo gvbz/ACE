@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "ACETypes.h"
 #include "Dom/JsonObject.h"
 
@@ -99,8 +100,9 @@ namespace PersonalUIFindTarget
 		/** The Nearby tab: the order (0 Default, 1 Distance, 2 Name, 3 Relevance), Expand All, and the kind boxes (ticked: shown). */
 		int32 NearbySort = 3;
 		bool bNearbyExpand = false;
-		bool bNearbyPlayers = true;
-		bool bNearbyMonsters = true;
+		/** Off: gvbz's default (2026-12-16). */
+		bool bNearbyPlayers = !PersonalUIDefaultLayout::IsEnabled();
+		bool bNearbyMonsters = !PersonalUIDefaultLayout::IsEnabled();
 		bool bNearbyOther = true;
 
 		bool IsDefaultSound() const { return SoundFile.IsEmpty(); }

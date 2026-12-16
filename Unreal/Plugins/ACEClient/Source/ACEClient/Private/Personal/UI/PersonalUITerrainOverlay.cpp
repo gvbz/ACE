@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUITerrainOverlay.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Personal/UI/PersonalUIInterfaceLook.h"
 #include "Personal/UI/PersonalUIMapPerf.h"
 #include "Personal/UI/PersonalUIMapSource.h"
@@ -96,7 +97,8 @@ const TCHAR* OptionKey(EOption Option)
 
 bool DefaultOn(EOption Option)
 {
-	return Option == EOption::CompassRed || Option == EOption::CompassLines;
+	// Map Contour Lines on too: gvbz's default (2026-12-16).
+	return Option == EOption::CompassRed || Option == EOption::CompassLines || (Option == EOption::MapLines && PersonalUIDefaultLayout::IsEnabled());
 }
 
 bool IsOn(EOption Option)

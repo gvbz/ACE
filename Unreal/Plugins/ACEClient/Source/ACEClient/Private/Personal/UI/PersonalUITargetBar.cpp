@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUITargetBar.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Personal/UI/PersonalUIBackpack.h"
 #include "Personal/UI/PersonalUIBackpackActions.h"
 #include "Personal/UI/PersonalUIBackpackControl.h"
@@ -503,7 +504,12 @@ namespace
 			using namespace PersonalUITargetBarData;
 			return FIntPoint(FMath::RoundToInt(Saved->Place.X * (Screen.X - V.X)), FMath::RoundToInt(Saved->Place.Y * (Screen.Y - V.Y)));
 		}
-		// The first time: the top center, 12 css px under the top edge.
+		// The first time: the default layout's place (gvbz, 2026-12-16), from the right and bottom edges; without it (automation
+		// tests) the top center, 12 css px under the top edge.
+		if (PersonalUIDefaultLayout::IsEnabled())
+		{
+			return PersonalUIDefaultLayout::TargetBarAt(Screen, V, D.GetStep());
+		}
 		return FIntPoint((Screen.X - V.X) / 2, TbCss(12.f, D.GetStep()));
 	}
 }

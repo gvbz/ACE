@@ -40,6 +40,7 @@
 #include "Personal/UI/PersonalUIMenus.h"
 #include "Personal/UI/PersonalUIScale.h"
 #include "Personal/UI/PersonalUISettings.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Personal/UI/PersonalUISettingsPage.h"
 #include "Personal/UI/PersonalUISizes.h"
 #include "Personal/UI/PersonalUITargetBar.h"
@@ -483,7 +484,7 @@ void SetVitalsForm(EVitalsForm Form, const TCHAR* Source)
 		S.Characters.FindOrAdd(S.Current).Form = Form;
 	}
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
-	FPersonalUIWindowSaved Saved = D.FindSaved(VitalsId) ? *D.FindSaved(VitalsId) : FPersonalUIWindowSaved();
+	FPersonalUIWindowSaved Saved = D.FindState(VitalsId) ? *D.FindState(VitalsId) : FPersonalUIWindowSaved();
 	Saved.InsideCss = VitalsInsideCss(Length, Vial, Form);
 	Saved.bHasSize = true;
 	D.SetSaved(VitalsId, &Saved);
@@ -521,7 +522,7 @@ float VitalsLengthCss()
 		const FIntPoint Inside = D.InsidePx(VitalsId);
 		return ClampLength(float(bVertical ? Inside.Y : Inside.X) * 100.f / float(D.GetStep()));
 	}
-	if (const FPersonalUIWindowSaved* S = D.FindSaved(VitalsId); S && S->bHasSize)
+	if (const FPersonalUIWindowSaved* S = D.FindState(VitalsId); S && S->bHasSize)
 	{
 		return ClampLength(float(bVertical ? S->InsideCss.Y : S->InsideCss.X));
 	}
@@ -539,7 +540,7 @@ int32 VitalsVialCss()
 		const FIntPoint Inside = D.InsidePx(VitalsId);
 		return VialForThickPx(bVertical ? Inside.X : Inside.Y, D.GetStep(), IsStackedForm(Form));
 	}
-	if (const FPersonalUIWindowSaved* S = D.FindSaved(VitalsId); S && S->bHasSize)
+	if (const FPersonalUIWindowSaved* S = D.FindState(VitalsId); S && S->bHasSize)
 	{
 		return VialForThickCss(float(bVertical ? S->InsideCss.X : S->InsideCss.Y), IsStackedForm(Form));
 	}
@@ -549,7 +550,7 @@ int32 VitalsVialCss()
 void SetVitalsSize(float LengthCss, int32 VialCss)
 {
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
-	FPersonalUIWindowSaved S = D.FindSaved(VitalsId) ? *D.FindSaved(VitalsId) : FPersonalUIWindowSaved();
+	FPersonalUIWindowSaved S = D.FindState(VitalsId) ? *D.FindState(VitalsId) : FPersonalUIWindowSaved();
 	S.InsideCss = VitalsInsideCss(LengthCss, VialCss, VitalsForm());
 	S.bHasSize = true;
 	D.SetSaved(VitalsId, &S);
@@ -1418,6 +1419,8 @@ void SetLayer(const TSharedPtr<SConstraintCanvas>& Windows, const TSharedPtr<SCo
 		Modal->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(1999)[S.HoverWidget.ToSharedRef()];
 		S.ModalLayer = Modal;
 	}
+	// The default layout (2026-12-16): gvbz's chat where nothing of the player's is saved.
+	PersonalUISettings::ApplyChatDefaultsOnce();
 	OpenPieces();
 }
 
@@ -1464,8 +1467,10 @@ void Tick(float DeltaTime)
 					S.FirstPlacePending.Remove(Id);
 					continue;
 				}
-				// The Shortcut Bars start at their own place (no retail window is theirs).
-				if (Id == PersonalUIShortcutBars::MainId || Id == PersonalUIShortcutBars::AuxId)
+				// The Shortcut Bars start at their own place (no retail window is theirs). The default layout (2026-12-16): so does every
+				// piece with a place in it.
+				const FPersonalUIWindowSpec* PieceSpec = PersonalUIWindows::Desk().FindSpec(Id);
+				if (Id == PersonalUIShortcutBars::MainId || Id == PersonalUIShortcutBars::AuxId || (PieceSpec && PieceSpec->bDefaultFromEdges))
 				{
 					Log(FString::Printf(TEXT("'%s' starts at its default place: %s"), *Id, *PersonalUIWindows::Describe(Id)));
 					S.FirstPlacePending.Remove(Id);
@@ -1833,7 +1838,8 @@ namespace PersonalUIHudData
 	{
 		bool bOn = false;
 		const bool bVertical = GConfig && GConfig->GetBool(TEXT("Personal.UI"), PersonalUIHud::VerticalKey, bOn, GGameUserSettingsIni) && bOn;
-		return PersonalUIHud::FormOf(bVertical, true);
+		// The default layout (gvbz, 2026-12-16): horizontal in one row; vertical stacked still when the old option was on.
+		return bVertical || !PersonalUIDefaultLayout::IsEnabled() ? PersonalUIHud::FormOf(bVertical, true) : PersonalUIHud::EVitalsForm::HorizontalRow;
 	}
 
 	void SyncCharacter()

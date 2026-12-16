@@ -96,11 +96,15 @@ namespace PersonalUIKeybinds
 
 	// --- Sets ------------------------------------------------------------------------------------------------------------------
 	/**
-	 * The new interface's default set: the one own table in code (PersonalUIKeybindsDefaults.cpp, the place gvbz will edit). Until he
-	 * defines it: retail's defaults, less the removed commands, plus the tab commands' keys (Backpack B and F12, Community F3, Spells
-	 * F5, Character F8, World F10), each taking its key from another command of its context as ACEInputBindings::Set does.
+	 * The new interface's default set: the one own table in code (PersonalUIKeybindsDefaults.cpp). gvbz's set (2026-12-16): every key
+	 * of his key file; every other command has none; Alt+Z blocked.
 	 */
 	FKeySet DefaultSet();
+	/**
+	 * The default set as it was before 2026-12-16 (retail's defaults, less the removed commands, plus the tab commands' and the slot
+	 * rows' keys): the keys the upgrades of older stored sets take, so a player's own set never takes keys from the new defaults.
+	 */
+	FKeySet UpgradeDefaultSet();
 	/** The tab commands' default keys: the section's label and the chords, in slot order. */
 	struct FTabDefault
 	{

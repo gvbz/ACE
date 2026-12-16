@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUISettings.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIInterfaceLook.h"
 #include "Personal/UI/PersonalUIMenu.h"
@@ -683,21 +684,68 @@ void SetChatOpacity(bool bActive, float Value)
 	}
 }
 
-void DefaultsChat(const TCHAR* Source)
+namespace
 {
-	TArray<uint64> Masks = {ACERetailChat::MainWindowDefault};
+	/** gvbz's chat (2026-12-16): the main window's and the four chat windows' masks, and the opacity (inactive, active). */
+	TArray<uint64> GvbzChatMasks()
+	{
+		return {0x2000083F2E3E3ull, 0xC0C18ull, 0ull, 0ull, 0x6200C0ull};
+	}
+	const FVector2D GvbzChatOpacity(.5f, .5f);
+	const TCHAR* const ChatDefaultsKey = TEXT("ChatDefaults");
+}
+
+void ApplyChatDefaultsOnce()
+{
+	bool bDone = false;
+	if (!GConfig || !PersonalUIDefaultLayout::IsEnabled() || (GConfig->GetBool(TEXT("Personal.UI"), ChatDefaultsKey, bDone, GGameUserSettingsIni) && bDone) || !Binder())
+	{
+		return;
+	}
+	// Only where the player has nothing of their own: retail's masks and opacity as they start.
+	TArray<uint64> Retail = {ACERetailChat::MainWindowDefault};
 	for (const uint64 M : ACERetailChat::FloatyDefaults)
 	{
-		Masks.Add(M);
+		Retail.Add(M);
+	}
+	if (LiveChat() == Retail && LiveOpacity().Equals(FVector2D(.5f, 1.f), 1e-4f))
+	{
+		PersonalUISettingsSave::FHold Hold(TEXT("Chat first start"));
+		if (Env().SetChatFilters)
+		{
+			Env().SetChatFilters(GvbzChatMasks());
+		}
+		if (Env().SetChatOpacity)
+		{
+			Env().SetChatOpacity(GvbzChatOpacity.X, GvbzChatOpacity.Y);
+		}
+		Log(TEXT("chat: the default layout's masks and opacity (nothing of the player's)"));
+	}
+	GConfig->SetBool(TEXT("Personal.UI"), ChatDefaultsKey, true, GGameUserSettingsIni);
+}
+
+void DefaultsChat(const TCHAR* Source)
+{
+	// gvbz's chat (2026-12-16) in place of retail's defaults.
+	TArray<uint64> Masks = GvbzChatMasks();
+	FVector2D Opacity = GvbzChatOpacity;
+	if (!PersonalUIDefaultLayout::IsEnabled())
+	{
+		Masks = {ACERetailChat::MainWindowDefault};
+		for (const uint64 M : ACERetailChat::FloatyDefaults)
+		{
+			Masks.Add(M);
+		}
+		Opacity = FVector2D(.5f, 1.f);
 	}
 	PersonalUISettingsSave::FHold Hold(TEXT("Chat Defaults"));
 	if (Masks != LiveChat() && Env().SetChatFilters)
 	{
 		Env().SetChatFilters(Masks);
 	}
-	if (!LiveOpacity().Equals(FVector2D(.5f, 1.f), 1e-4f) && Env().SetChatOpacity)
+	if (!LiveOpacity().Equals(Opacity, 1e-4f) && Env().SetChatOpacity)
 	{
-		Env().SetChatOpacity(.5f, 1.f);
+		Env().SetChatOpacity(Opacity.X, Opacity.Y);
 	}
 	// Every chat filter box ticked again.
 	PersonalUIChatFilters::Defaults(Source);

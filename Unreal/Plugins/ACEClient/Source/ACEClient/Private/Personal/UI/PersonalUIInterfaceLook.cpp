@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUIInterfaceLook.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Misc/ConfigCacheIni.h"
 
 namespace PersonalUIInterfaceLook
@@ -42,7 +43,8 @@ int32 GetBackground()
 			return Found;
 		}
 	}
-	return 0;
+	// Oxblood: gvbz's default (2026-12-16); before it Umber.
+	return PersonalUIDefaultLayout::IsEnabled() ? 3 : 0;
 }
 
 void SetBackground(int32 Index)
@@ -72,7 +74,8 @@ const TCHAR* OpacityKey(EOpacity Which)
 
 int32 DefaultOpacity(EOpacity Which)
 {
-	return Which == EOpacity::PackWindow ? 60 : 100;
+	// The pack windows 75: gvbz's default (2026-12-16).
+	return Which == EOpacity::PackWindow ? (PersonalUIDefaultLayout::IsEnabled() ? 75 : 60) : 100;
 }
 
 namespace

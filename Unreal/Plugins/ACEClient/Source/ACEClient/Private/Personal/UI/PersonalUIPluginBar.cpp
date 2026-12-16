@@ -361,7 +361,7 @@ namespace
 		PersonalUIWindows::Open(Spec(), Content);
 		// A new size (minimized, an entry more or less, the orientation) keeps the top left corner where it was, as his bar does; a place
 		// snapped to another window is left to the snap.
-		const FPersonalUIWindowSaved* Saved = Desk.FindSaved(WindowId);
+		const FPersonalUIWindowSaved* Saved = Desk.FindState(WindowId);
 		const bool bAttached = Saved && (Saved->Attach[0] != EPersonalUIAttach::None || Saved->Attach[1] != EPersonalUIAttach::None);
 		if (bWasOpen && !bAttached && Desk.Rect(WindowId).Size() != Old.Size() && Desk.Rect(WindowId).Min != Old.Min)
 		{
@@ -430,7 +430,12 @@ bool PlaceFromHisOnce()
 	{
 		return false;
 	}
-	const FPersonalUIWindowSaved* Saved = Desk.FindSaved(WindowId);
+	// The default layout (2026-12-16): a window of gvbz's layout starts at its default place, not at his window's.
+	if (const FPersonalUIWindowSpec* LayoutSpec = Desk.FindSpec(WindowId); LayoutSpec && LayoutSpec->bDefaultFromEdges)
+	{
+		return true;
+	}
+	const FPersonalUIWindowSaved* Saved = Desk.FindState(WindowId);
 	if (Saved && Saved->bHasPlace)
 	{
 		return false;

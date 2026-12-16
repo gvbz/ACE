@@ -85,8 +85,10 @@ namespace PersonalUISettings
 	void SetChatGroup(int32 Window, int32 Group, bool bOn, const TCHAR* Source);
 	/** Linked as retail's: inactive stays at or below active (the one moved wins); in effect at once. */
 	void SetChatOpacity(bool bActive, float Value);
-	/** Retail's defaults: the main window all but Society and Errors; the four windows as ACERetailChat; .5 and 1. */
+	/** gvbz's chat (2026-12-16): his masks for the main window and the four windows, and his opacity (.5 and .5). */
 	void DefaultsChat(const TCHAR* Source);
+	/** At world entry, once per computer: gvbz's chat masks and opacity where the player still has retail's (nothing of their own). */
+	void ApplyChatDefaultsOnce();
 
 	// --- Defaults (UI fixes) ---------------------------------------------------------------------------------------------------
 	inline constexpr const TCHAR* DefaultsQuestion = TEXT("Set every option on this page to its default?");

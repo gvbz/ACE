@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalUICompass.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "ACEClientSubsystem.h"
 #include "ACESession.h"
 #include "HAL/IConsoleManager.h"
@@ -290,7 +291,7 @@ double RingCss()
 		return S.LiveRing.GetValue();
 	}
 	const double Ring = Kept().KeptRing;
-	return Ring > 0.0 ? ClampRing(Ring) : DefaultRingCss;
+	return Ring > 0.0 ? ClampRing(Ring) : (PersonalUIDefaultLayout::IsEnabled() ? GvbzRingCss : DefaultRingCss);
 }
 
 void SetRingLive(TOptional<double> InRingCss)
@@ -318,7 +319,7 @@ void SetRingCss(double InRingCss, const TCHAR* Why)
 double ZoomMeters()
 {
 	const double Zoom = Kept().KeptZoom;
-	return Zoom > 0.0 ? ClampMeters(Zoom) : DefaultMeters;
+	return Zoom > 0.0 ? ClampMeters(Zoom) : (PersonalUIDefaultLayout::IsEnabled() ? GvbzMeters : DefaultMeters);
 }
 
 void SetZoomMeters(double Meters, const TCHAR* Why)
@@ -729,7 +730,7 @@ FPersonalUIWindowSpec Spec()
 	// Its size is the ring's, which the piece itself changes (a drag on the ring's band).
 	S.Resize = EPersonalUIResize::None;
 	S.InsidePxAt = [](int32 Step) { return SizePx(RingCss(), Step); };
-	const FIntPoint Default = SizePx(DefaultRingCss, 100);
+	const FIntPoint Default = SizePx(PersonalUIDefaultLayout::IsEnabled() ? GvbzRingCss : DefaultRingCss, 100);
 	S.DefaultInsideCss = FVector2D(Default);
 	// Retail's radar: at the top right.
 	S.DefaultPlace = FVector2D(1.0, 0.0);

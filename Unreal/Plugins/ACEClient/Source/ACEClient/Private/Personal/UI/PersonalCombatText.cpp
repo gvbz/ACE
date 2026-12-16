@@ -1,4 +1,5 @@
 #include "Personal/UI/PersonalCombatText.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Personal/UI/PersonalCreatureWatch.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIInterfaceLook.h"
@@ -581,7 +582,8 @@ void SetTestLog(bool bOn)
 
 bool IsOn()
 {
-	bool bOn = false;
+	// On: gvbz's default (2026-12-16).
+	bool bOn = PersonalUIDefaultLayout::IsEnabled();
 	if (GConfig)
 	{
 		GConfig->GetBool(SettingsSection, SettingsKey, bOn, GGameUserSettingsIni);

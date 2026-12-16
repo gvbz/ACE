@@ -1,5 +1,6 @@
 // New interface: chat filters on Settings, Chat (PersonalUIChatFilters.h).
 #include "Personal/UI/PersonalUIChatFilters.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUISettingsSave.h"
@@ -9,6 +10,8 @@ namespace PersonalUIChatFiltersData
 	using namespace PersonalUIChatFilters;
 	const TCHAR* const SettingsSection = TEXT("Personal.UI");
 	const TCHAR* const SettingsKey = TEXT("ChatFilters");
+	/** gvbz's default (2026-12-16): the boxes he left ticked, in the saved text's form (a filter's hidden windows as a mask). */
+	const TCHAR* const DefaultText = TEXT("spell_dmg_you:15,melee_dmg_you:15,you_evaded:15,you_resist:15,fails_you:15,periodic_dmg:15,dmg_target:14,resisted:15,evaded_you:15,deaths:15,all_casts:15,spell_words:31,comps:15,aetheria:15,cloak:15,dirty:15,salvage:30,expired:15,you_cast:30,you_fail:30,fizzle:30,self_buffs:30,heal_self:30,you_dmg_spell:30,drain_you:15,regen:30,stam_regen:30,heal_kit:30,periodic_heal:30,consumable:30,npc_tells:29,vendor_tells:29");
 
 	/** A rule as the plugin writes it (filter_rules): a type (or any), a sender kind ("server" unless given; empty: any), the text. */
 	FACEPluginChatFilter Rule(int32 ChatType, const TCHAR* Contains, const TCHAR* Prefix = nullptr, bool bCaseSensitive = false)
@@ -150,8 +153,11 @@ namespace PersonalUIChatFiltersData
 			S.bLoaded = true;
 			S.LoadedFrom = GGameUserSettingsIni;
 			S.Hidden.Init(0, Filters().Num());
-			FString Text;
-			if (GConfig && GConfig->GetString(SettingsSection, SettingsKey, Text, GGameUserSettingsIni))
+			FString Text = PersonalUIDefaultLayout::IsEnabled() ? DefaultText : TEXT("");
+			if (GConfig)
+			{
+				GConfig->GetString(SettingsSection, SettingsKey, Text, GGameUserSettingsIni);
+			}
 			{
 				TArray<FString> Parts;
 				Text.ParseIntoArray(Parts, TEXT(","));
@@ -251,13 +257,26 @@ void SetShown(int32 Window, int32 Filter, bool bShown, const TCHAR* Source)
 void Defaults(const TCHAR* Source)
 {
 	FState& S = State();
-	if (S.Active.Num() == 0)
-	{
-		return;
-	}
+	// gvbz's default (2026-12-16) in place of every box ticked.
+	const TArray<uint8> Before = S.Hidden;
 	for (uint8& H : S.Hidden)
 	{
 		H = 0;
+	}
+	TArray<FString> Parts;
+	FString(PersonalUIDefaultLayout::IsEnabled() ? DefaultText : TEXT("")).ParseIntoArray(Parts, TEXT(","));
+	for (const FString& Part : Parts)
+	{
+		FString Key, Mask;
+		const int32 I = Part.Split(TEXT(":"), &Key, &Mask) ? FindFilter(Key.TrimStartAndEnd()) : INDEX_NONE;
+		if (I != INDEX_NONE)
+		{
+			S.Hidden[I] = uint8(FCString::Atoi(*Mask) & 0x1f);
+		}
+	}
+	if (S.Hidden == Before)
+	{
+		return;
 	}
 	Index(S);
 	{

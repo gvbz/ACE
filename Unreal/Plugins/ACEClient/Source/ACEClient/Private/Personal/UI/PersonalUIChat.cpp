@@ -1,5 +1,6 @@
 // New interface, own chat windows: the five windows' state (PersonalUIChat.h).
 #include "Personal/UI/PersonalUIChat.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Personal/UI/PersonalUIChatScroll.h"
 #include "Personal/UI/PersonalUIWorld.h"
 #include "Mods/ACEWaypoint.h"
@@ -460,7 +461,7 @@ namespace PersonalUIChatData
 		FPersonalUIDesk& Desk = PersonalUIWindows::Desk();
 		const int32 Step = FMath::Max(1, Desk.GetStep());
 		const int32 F2 = 2 * PersonalUIChatWidgets::FramePx(Step);
-		const FPersonalUIWindowSaved* Before = Desk.FindSaved(Id);
+		const FPersonalUIWindowSaved* Before = Desk.FindState(Id);
 		FPersonalUIWindowSaved S = Before ? *Before : FPersonalUIWindowSaved();
 		S.bHasSize = true;
 		S.InsideCss = FVector2D((R.Width() - F2) * 100.0 / Step, (R.Height() - F2) * 100.0 / Step);
@@ -530,7 +531,7 @@ namespace PersonalUIChatData
 		if (!W.bPlaced)
 		{
 			// The first place: his window's rectangle, as soon as it is known; never again once the window has a place.
-			const FPersonalUIWindowSaved* Saved = PersonalUIWindows::Desk().FindSaved(Id);
+			const FPersonalUIWindowSaved* Saved = PersonalUIWindows::Desk().FindState(Id);
 			W.bPlaced = (Saved && Saved->bHasPlace) || PersonalUIChat::PlaceFromHisOnce(Window);
 		}
 	}
@@ -936,7 +937,8 @@ bool HideInputs()
 	if (!H.bHideLoaded)
 	{
 		H.bHideLoaded = true;
-		H.bHideInputs = false;
+		// On: gvbz's default (2026-12-16).
+		H.bHideInputs = PersonalUIDefaultLayout::IsEnabled();
 		if (GConfig)
 		{
 			GConfig->GetBool(SettingsSection, HideInputsKey, H.bHideInputs, GGameUserSettingsIni);
@@ -1120,7 +1122,12 @@ bool PlaceFromHisOnce(int32 Window)
 	{
 		return false;
 	}
-	const FPersonalUIWindowSaved* Saved = Desk.FindSaved(Id);
+	// The default layout (2026-12-16): a window of gvbz's layout starts at its default place, not at his window's.
+	if (const FPersonalUIWindowSpec* LayoutSpec = Desk.FindSpec(Id); LayoutSpec && LayoutSpec->bDefaultFromEdges)
+	{
+		return true;
+	}
+	const FPersonalUIWindowSaved* Saved = Desk.FindState(Id);
 	if (Saved && Saved->bHasPlace)
 	{
 		return false;

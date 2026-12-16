@@ -293,7 +293,7 @@ float WidthCss()
 	{
 		return ClampWidth(float(D.InsidePx(CombatId).X) * 100.f / float(D.GetStep()) + 2.f * FrameCss);
 	}
-	if (const FPersonalUIWindowSaved* S = D.FindSaved(CombatId); S && S->bHasSize)
+	if (const FPersonalUIWindowSaved* S = D.FindState(CombatId); S && S->bHasSize)
 	{
 		return ClampWidth(float(S->InsideCss.X) + 2.f * FrameCss);
 	}
@@ -303,7 +303,7 @@ float WidthCss()
 void SetWidthCss(float InWidthCss)
 {
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
-	FPersonalUIWindowSaved S = D.FindSaved(CombatId) ? *D.FindSaved(CombatId) : FPersonalUIWindowSaved();
+	FPersonalUIWindowSaved S = D.FindState(CombatId) ? *D.FindState(CombatId) : FPersonalUIWindowSaved();
 	S.InsideCss = FVector2D(ClampWidth(InWidthCss) - 2.f * FrameCss, HeightCss - 2.f * FrameCss);
 	S.bHasSize = true;
 	D.SetSaved(CombatId, &S);
@@ -318,7 +318,7 @@ float JumpWidthNowCss()
 	{
 		return ClampJumpWidth(float(D.InsidePx(JumpId).X) * 100.f / float(D.GetStep()) + 2.f * FrameCss);
 	}
-	if (const FPersonalUIWindowSaved* S = D.FindSaved(JumpId); S && S->bHasSize)
+	if (const FPersonalUIWindowSaved* S = D.FindState(JumpId); S && S->bHasSize)
 	{
 		return ClampJumpWidth(float(S->InsideCss.X) + 2.f * FrameCss);
 	}
@@ -328,7 +328,7 @@ float JumpWidthNowCss()
 void SetJumpWidthCss(float InWidthCss)
 {
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
-	FPersonalUIWindowSaved S = D.FindSaved(JumpId) ? *D.FindSaved(JumpId) : FPersonalUIWindowSaved();
+	FPersonalUIWindowSaved S = D.FindState(JumpId) ? *D.FindState(JumpId) : FPersonalUIWindowSaved();
 	S.InsideCss = FVector2D(ClampJumpWidth(InWidthCss) - 2.f * FrameCss, JumpHeightCss - 2.f * FrameCss);
 	S.bHasSize = true;
 	D.SetSaved(JumpId, &S);

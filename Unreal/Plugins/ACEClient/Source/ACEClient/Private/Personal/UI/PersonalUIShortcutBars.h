@@ -76,6 +76,7 @@ namespace PersonalUIShortcutBars
 	// --- Options (Settings, Game Play, the group Shortcut Bars; GameUserSettings.ini [Personal.UI]) ----------------------------------
 	inline constexpr int32 MinOpacity = 20;
 	inline constexpr int32 MaxOpacity = 100;
+	/** Before 2026-12-16; gvbz's default is 75 (Options in PersonalUIShortcutBars.cpp). */
 	inline constexpr int32 DefaultOpacity = 60;
 	int32 Rows();
 	void SetRows(int32 Rows);

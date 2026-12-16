@@ -1,6 +1,7 @@
 #include "Personal/UI/PersonalUIWindowFrame.h"
 #include "Personal/UI/PersonalUISizes.h"
 #include "Personal/UI/PersonalUIInterfaceLook.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Dom/JsonObject.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
@@ -68,6 +69,8 @@ void FPersonalUIDesk::Open(const FPersonalUIWindowSpec& Spec)
 {
 	FWindow& Window = Windows.FindOrAdd(Spec.Id);
 	Window.Spec = Spec;
+	// The default layout (2026-12-16): gvbz's place and states for the windows of his layout, while nothing is saved for them.
+	PersonalUIDefaultLayout::Apply(Window.Spec);
 	Window.bOpen = true;
 	ZOrder.Remove(Spec.Id);
 	if (Spec.bHud)
@@ -149,6 +152,79 @@ bool FPersonalUIDesk::SetScreen(FIntPoint SizePx, int32 InStep)
 int32 FPersonalUIDesk::Css(float Value) const
 {
 	return PersonalUISizes::CssPx(Value, Step);
+}
+
+const FPersonalUIWindowSaved* FPersonalUIDesk::FindState(const FString& Id) const
+{
+	if (const FPersonalUIWindowSaved* S = Saved.Find(Id))
+	{
+		return S;
+	}
+	const FPersonalUIWindowSpec* Spec = FindSpec(Id);
+	return Spec && Spec->bHasDefaultState ? &Spec->DefaultState : nullptr;
+}
+
+FPersonalUIWindowSaved& FPersonalUIDesk::SavedOf(const FString& Id)
+{
+	if (FPersonalUIWindowSaved* S = Saved.Find(Id))
+	{
+		return *S;
+	}
+	const FPersonalUIWindowSpec* Spec = FindSpec(Id);
+	FPersonalUIWindowSaved& S = Saved.Add(Id, Spec && Spec->bHasDefaultState ? Spec->DefaultState : FPersonalUIWindowSaved());
+	S.bHasPlace = false;
+	return S;
+}
+
+bool FPersonalUIDesk::DefaultRoom(const FPersonalUIWindowSpec& Spec, int32& OutLeft, int32& OutRight) const
+{
+	if (Spec.DefaultRoomLeft.IsEmpty() && Spec.DefaultRoomRight.IsEmpty())
+	{
+		return false;
+	}
+	OutLeft = 0;
+	OutRight = Screen.X;
+	for (const FString& Id : Spec.DefaultRoomLeft)
+	{
+		if (IsOpen(Id) && Id != Spec.Id)
+		{
+			OutLeft = FMath::Max(OutLeft, Rect(Id).Max.X);
+		}
+	}
+	for (const FString& Id : Spec.DefaultRoomRight)
+	{
+		if (IsOpen(Id) && Id != Spec.Id)
+		{
+			OutRight = FMath::Min(OutRight, Rect(Id).Min.X);
+		}
+	}
+	return true;
+}
+
+FIntPoint FPersonalUIDesk::DefaultAt(const FPersonalUIWindowSpec& Spec, FIntPoint Size) const
+{
+	FIntPoint At;
+	for (int32 A = 0; A < 2; ++A)
+	{
+		const double Share = A == 0 ? Spec.DefaultPlace.X : Spec.DefaultPlace.Y;
+		const int32 Room = Axis(Screen, A) - Axis(Size, A);
+		if (!Spec.bDefaultFromEdges)
+		{
+			Axis(At, A) = FMath::RoundToInt(Share * Room);
+			continue;
+		}
+		// From the nearest edge, or from the centered place: the offset in css px at the step (positive into the screen from an edge,
+		// right or down from the center).
+		const int32 Offset = Css(float(A == 0 ? Spec.DefaultOffsetCss.X : Spec.DefaultOffsetCss.Y));
+		Axis(At, A) = Share < 0.25 ? Offset : Share > 0.75 ? Room - Offset : Room / 2 + Offset;
+	}
+	// A narrower screen: pushed across into the room between its neighbors; where the room is too narrow, in its middle.
+	int32 Left = 0, Right = 0;
+	if (DefaultRoom(Spec, Left, Right))
+	{
+		At.X = Right - Left < Size.X ? Left + (Right - Left - Size.X) / 2 : FMath::Clamp(At.X, Left, Right - Size.X);
+	}
+	return At;
 }
 
 int32 FPersonalUIDesk::SnapPx() const
@@ -271,7 +347,7 @@ FIntPoint FPersonalUIDesk::InsidePx(const FString& Id) const
 	{
 		return DragRect.Size() - ChromePx(*Spec);
 	}
-	const FPersonalUIWindowSaved* S = Saved.Find(Id);
+	const FPersonalUIWindowSaved* S = FindState(Id);
 	FIntPoint Wanted;
 	if (Spec->HasOwnSteps())
 	{
@@ -291,6 +367,13 @@ FIntPoint FPersonalUIDesk::InsidePx(const FString& Id) const
 			Spec->HeldSize(Inside);
 		}
 		Wanted = FIntPoint(Css(float(Inside.X)), Css(float(Inside.Y)));
+	}
+	// The default layout on a narrower screen: no wider than the room between its neighbors while its size is not its own.
+	const FPersonalUIWindowSaved* Own = Saved.Find(Id);
+	int32 Left = 0, Right = 0;
+	if (Spec->bDefaultShrinkToRoom && !(Own && Own->bHasSize) && DefaultRoom(*Spec, Left, Right))
+	{
+		Wanted.X = FMath::Min(Wanted.X, FMath::Max(1, Right - Left - ChromePx(*Spec).X));
 	}
 	return FitInside(*Spec, Wanted, Options.bKeepOnScreen);
 }
@@ -329,9 +412,9 @@ FIntRect FPersonalUIDesk::Resolve(const FString& Id, TSet<FString>& Visiting) co
 		return DragRect;
 	}
 	const FIntPoint Size = SizeFor(*Spec, InsidePx(Id));
-	const FPersonalUIWindowSaved* S = Saved.Find(Id);
-	const FVector2D Place = S && S->bHasPlace ? S->Place : Spec->DefaultPlace;
-	FIntPoint At(FMath::RoundToInt(Place.X * (Screen.X - Size.X)), FMath::RoundToInt(Place.Y * (Screen.Y - Size.Y)));
+	const FPersonalUIWindowSaved* S = FindState(Id);
+	FIntPoint At = S && S->bHasPlace ? FIntPoint(FMath::RoundToInt(S->Place.X * (Screen.X - Size.X)), FMath::RoundToInt(S->Place.Y * (Screen.Y - Size.Y)))
+		: DefaultAt(*Spec, Size);
 	Visiting.Add(Id);
 	for (int32 A = 0; S && A < 2; ++A)
 	{
@@ -380,7 +463,7 @@ FIntRect FPersonalUIDesk::BodyRect(const FString& Id) const
 bool FPersonalUIDesk::IsPinned(const FString& Id) const
 {
 	const FPersonalUIWindowSpec* Spec = FindSpec(Id);
-	const FPersonalUIWindowSaved* S = Saved.Find(Id);
+	const FPersonalUIWindowSaved* S = FindState(Id);
 	return Spec && Spec->bPin && S && S->bPinned;
 }
 
@@ -395,7 +478,7 @@ bool FPersonalUIDesk::SetPinned(const FString& Id, bool bPinned)
 	{
 		EndDrag();
 	}
-	FPersonalUIWindowSaved& S = Saved.FindOrAdd(Id);
+	FPersonalUIWindowSaved& S = SavedOf(Id);
 	// The body stays where it is: the place is the one drawn now.
 	if (IsOpen(Id) && !S.bHasPlace)
 	{
@@ -566,7 +649,7 @@ bool FPersonalUIDesk::MoveTo(const FString& Id, FIntPoint At)
 		EndDrag();
 	}
 	FreezeDependents(Id);
-	FPersonalUIWindowSaved& S = Saved.FindOrAdd(Id);
+	FPersonalUIWindowSaved& S = SavedOf(Id);
 	for (int32 A = 0; A < 2; ++A)
 	{
 		S.Attach[A] = EPersonalUIAttach::None;
@@ -683,27 +766,32 @@ FIntRect FPersonalUIDesk::SnapMove(const FString& Id, const FIntRect& Moving, bo
 
 void FPersonalUIDesk::FreezeDependents(const FString& Id)
 {
-	for (TPair<FString, FPersonalUIWindowSaved>& Pair : Saved)
+	// The default layout: a window snapped by its default state counts too (its state is made its saved one here).
+	TArray<FString> Ids;
+	Windows.GetKeys(Ids);
+	for (const FString& Other : Ids)
 	{
-		if (Pair.Key == Id || !IsOpen(Pair.Key))
+		if (Other == Id || !IsOpen(Other))
 		{
 			continue;
 		}
-		const bool bAttached = (Pair.Value.Attach[0] != EPersonalUIAttach::None && Pair.Value.AttachTo[0] == Id)
-			|| (Pair.Value.Attach[1] != EPersonalUIAttach::None && Pair.Value.AttachTo[1] == Id);
+		const FPersonalUIWindowSaved* State = FindState(Other);
+		const bool bAttached = State && ((State->Attach[0] != EPersonalUIAttach::None && State->AttachTo[0] == Id)
+			|| (State->Attach[1] != EPersonalUIAttach::None && State->AttachTo[1] == Id));
 		if (!bAttached)
 		{
 			continue;
 		}
 		// Snapped windows do not move together (not decided): it keeps the place it has now.
-		const FIntRect Now = Rect(Pair.Key);
-		Store(Pair.Key, Now, false);
+		const FIntRect Now = Rect(Other);
+		Store(Other, Now, false);
+		FPersonalUIWindowSaved& S = SavedOf(Other);
 		for (int32 A = 0; A < 2; ++A)
 		{
-			if (Pair.Value.AttachTo[A] == Id)
+			if (S.AttachTo[A] == Id)
 			{
-				Pair.Value.Attach[A] = EPersonalUIAttach::None;
-				Pair.Value.AttachTo[A].Reset();
+				S.Attach[A] = EPersonalUIAttach::None;
+				S.AttachTo[A].Reset();
 			}
 		}
 	}
@@ -885,13 +973,13 @@ void FPersonalUIDesk::Store(const FString& Id, const FIntRect& R, bool bSize)
 	bool bHeld = false;
 	if (bSize && !Spec->HasOwnSteps() && !Spec->IsStepped())
 	{
-		const FPersonalUIWindowSaved* Prev = Saved.Find(Id);
+		const FPersonalUIWindowSaved* Prev = FindState(Id);
 		// css px, so the window keeps its size in the palette's units at every step.
 		const FVector2D Before = Prev && Prev->bHasSize ? Prev->InsideCss : Spec->DefaultInsideCss;
 		Now = FVector2D(Spec->ResizesX() ? Inside.X * 100.0 / Step : Before.X, Spec->ResizesY() ? Inside.Y * 100.0 / Step : Before.Y);
 		bHeld = Spec->HoldSize && Spec->HoldSize(Now);
 	}
-	FPersonalUIWindowSaved& S = Saved.FindOrAdd(Id);
+	FPersonalUIWindowSaved& S = SavedOf(Id);
 	if (bSize)
 	{
 		bool bKeep = true;
@@ -923,7 +1011,7 @@ void FPersonalUIDesk::Store(const FString& Id, const FIntRect& R, bool bSize)
 
 void FPersonalUIDesk::DetectAttach(const FString& Id, const FIntRect& R)
 {
-	FPersonalUIWindowSaved& S = Saved.FindOrAdd(Id);
+	FPersonalUIWindowSaved& S = SavedOf(Id);
 	for (int32 A = 0; A < 2; ++A)
 	{
 		S.Attach[A] = EPersonalUIAttach::None;
