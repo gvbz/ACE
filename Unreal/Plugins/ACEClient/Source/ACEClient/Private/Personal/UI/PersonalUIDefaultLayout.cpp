@@ -1,7 +1,9 @@
 #include "Personal/UI/PersonalUIDefaultLayout.h"
+#include "Personal/UI/PersonalUICompass.h"
 #include "Personal/UI/PersonalUISizes.h"
 #include "Personal/UI/PersonalUIWindowLayer.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/ConfigCacheIni.h"
 
 namespace PersonalUIDefaultLayout
 {
@@ -41,10 +43,11 @@ namespace
 		return E;
 	}
 
-	TArray<FEntry> MakeEntries()
+	const FVector2D TopLeft(0.0, 0.0), Top(0.5, 0.0), TopRight(1.0, 0.0), Left(0.0, 0.5), Middle(0.5, 0.5), Right(1.0, 0.5),
+		BottomLeft(0.0, 1.0), Bottom(0.5, 1.0), BottomRight(1.0, 1.0);
+
+	TArray<FEntry> Make3440x1440()
 	{
-		const FVector2D TopLeft(0.0, 0.0), Top(0.5, 0.0), TopRight(1.0, 0.0), Left(0.0, 0.5), Middle(0.5, 0.5), Right(1.0, 0.5),
-			BottomLeft(0.0, 1.0), Bottom(0.5, 1.0), BottomRight(1.0, 1.0);
 		using A = EPersonalUIAttach;
 		TArray<FEntry> L;
 		// Read from gvbz's saved places on Conquest (UIHud.json, UIWindows.json, UIBackpack.json; 2026-12-16), 3440 by 1440 at 100%.
@@ -85,12 +88,184 @@ namespace
 		L.Add(Snapped(Make(TEXT("Wiki"), Bottom, {26.0, 327.0}, {1096.0, 768.0}, {1088.0, 760.0}), nullptr, A::None, TEXT("ShortcutBars"), A::Before));
 		return L;
 	}
+
+	/** A layout made from the 3440x1440 one: the windows he arranged on its screen replace that layout's. */
+	struct FFrom3440
+	{
+		TArray<FEntry> L = Make3440x1440();
+		/** His saved file's pixels at the layout's own Interface Scale, in css px. */
+		int32 Step = 100;
+		FVector2D Css(double X, double Y) const { return FVector2D(X, Y) * 100.0 / Step; }
+		void Set(const FEntry& E)
+		{
+			const int32 At = L.IndexOfByPredicate([&E](const FEntry& Each) { return FCString::Strcmp(Each.Id, E.Id) == 0; });
+			check(At != INDEX_NONE);
+			L[At] = E;
+		}
+	};
+
+	TArray<FEntry> Make1920x1080()
+	{
+		using A = EPersonalUIAttach;
+		// gvbz's arrangement (Personal/Layouts/1920x1080, 'local test/gvbz', 2026-12-16), 1920 by 1080 at 80%: the place each saved file
+		// gives, in pixels from the edge or the centered place (snapped axes: where it would be without the window it follows). The
+		// others as on 3440 by 1440. The vitals hang under the status bar; chat windows 3 and 4 at the right of the vitals.
+		FFrom3440 F;
+		F.Step = 80;
+		F.Set(Make(TEXT("HudCompass"), TopLeft, F.Css(9, 4), F.Css(252, 320)));
+		F.Set(Between(Make(TEXT("HudStatus"), Bottom, F.Css(-1, 28), F.Css(194, 30))));
+		F.Set(Between(Snapped(Make(TEXT("HudVitals"), Bottom, F.Css(5, 0), F.Css(628, 26), {780.0, 28.235294117647058}), nullptr, A::None, TEXT("HudStatus"), A::After), true));
+		F.Set(Between(Pinned(Make(TEXT("ShortcutBars"), Bottom, F.Css(-11, 58), F.Css(569, 179)), 130)));
+		F.Set(Make(TEXT("Chat"), BottomLeft, F.Css(0, 0), F.Css(518, 220), {642.35294117647061, 270.58823529411762}));
+		F.Set(Pinned(Snapped(Make(TEXT("PluginBar"), BottomLeft, F.Css(518, 120), {60.0, 167.0}), TEXT("Chat"), A::After, TEXT("Chat"), A::AlignStart)));
+		F.Set(Snapped(Make(TEXT("Chat1"), BottomLeft, F.Css(0, 220), F.Css(518, 148), {642.5, 180.0}), TEXT("Chat"), A::AlignStart, TEXT("Chat"), A::Before));
+		F.Set(Snapped(Make(TEXT("Chat2"), BottomLeft, F.Css(0, 368), F.Css(518, 148), {642.5, 180.0}), TEXT("Chat1"), A::AlignStart, TEXT("Chat1"), A::Before));
+		F.Set(Snapped(Make(TEXT("Chat4"), BottomRight, F.Css(283, 0), F.Css(358, 221), {442.5, 271.25}), TEXT("HudVitals"), A::After, nullptr, A::None));
+		F.Set(Snapped(Make(TEXT("Chat3"), BottomRight, F.Css(283, 221), F.Css(358, 148), {442.5, 180.0}), TEXT("Chat4"), A::AlignStart, TEXT("Chat4"), A::Before));
+		F.Set(Make(TEXT("Menu1"), Middle, F.Css(4, -87), F.Css(704, 560)));
+		F.Set(Make(TEXT("Menu2"), Right, F.Css(107, -47), F.Css(704, 560)));
+		F.Set(Make(TEXT("AutopackWindow"), Right, F.Css(369, -85), {882.0, 700.0}));
+		return F.L;
+	}
+
+	TArray<FEntry> Make2560x1440()
+	{
+		using A = EPersonalUIAttach;
+		// gvbz's arrangement (Personal/Layouts/2560x1440, 'local test/gvbz', 2026-12-16), 2560 by 1440 at 90%, as for 1920 by 1080.
+		// The Shortcut Menu as on 3440 by 1440 (140%); chat windows 3 and 4 at the right of it.
+		FFrom3440 F;
+		F.Step = 90;
+		F.Set(Make(TEXT("HudCompass"), TopLeft, F.Css(14, 4), F.Css(324, 404)));
+		F.Set(Between(Make(TEXT("HudStatus"), Bottom, F.Css(13, 29), F.Css(218, 35))));
+		F.Set(Between(Snapped(Make(TEXT("HudVitals"), Bottom, F.Css(15, 0), F.Css(1006, 29), {1113.3333333333333, 27.777777777777779}), nullptr, A::None, TEXT("HudStatus"), A::After), true));
+		F.Set(Make(TEXT("Chat"), BottomLeft, F.Css(0, 0), F.Css(712, 248), {786.66666666666663, 271.11111111111109}));
+		F.Set(Pinned(Snapped(Make(TEXT("PluginBar"), BottomLeft, F.Css(712, 134), {60.0, 167.0}), TEXT("Chat"), A::After, TEXT("Chat"), A::AlignStart)));
+		F.Set(Snapped(Make(TEXT("Chat1"), BottomLeft, F.Css(0, 248), F.Css(712, 166), {786.66666666666663, 180.0}), TEXT("Chat"), A::AlignStart, TEXT("Chat"), A::Before));
+		F.Set(Snapped(Make(TEXT("Chat2"), BottomLeft, F.Css(0, 414), F.Css(712, 166), {786.66666666666663, 180.0}), TEXT("Chat1"), A::AlignStart, TEXT("Chat1"), A::Before));
+		F.Set(Snapped(Make(TEXT("Chat4"), BottomRight, F.Css(319, 0), F.Css(622, 248), {686.66666666666663, 271.11111111111109}), TEXT("ShortcutBars"), A::After, nullptr, A::None));
+		F.Set(Snapped(Make(TEXT("Chat3"), BottomRight, F.Css(319, 248), F.Css(622, 166), {686.66666666666663, 180.0}), TEXT("ShortcutBars"), A::After, TEXT("Chat4"), A::Before));
+		return F.L;
+	}
+
+	TArray<FEntry> Make3840x2160()
+	{
+		using A = EPersonalUIAttach;
+		// gvbz's arrangement (Personal/Layouts/3840x2160, 'local test/gvbz', 2026-12-16), 3840 by 2160 at 120%, as for 1920 by 1080.
+		// The vitals, the Compass and chat windows 3 and 4 as on 3440 by 1440; the status bar on the vitals by its place.
+		FFrom3440 F;
+		F.Step = 120;
+		F.Set(Between(Make(TEXT("HudStatus"), Bottom, F.Css(16, 38), F.Css(290, 46))));
+		F.Set(Between(Pinned(Make(TEXT("ShortcutBars"), Bottom, F.Css(-1, 111), F.Css(1050, 332)), 160)));
+		F.Set(Make(TEXT("Chat"), BottomLeft, F.Css(0, 0), F.Css(915, 442), {759.16666666666663, 365.0}));
+		F.Set(Pinned(Snapped(Make(TEXT("PluginBar"), BottomLeft, F.Css(915, 292), {60.0, 167.0}), TEXT("Chat"), A::After, TEXT("Chat"), A::AlignStart)));
+		F.Set(Snapped(Make(TEXT("Chat1"), BottomLeft, F.Css(0, 442), F.Css(915, 220), {759.16666666666663, 180.0}), TEXT("Chat"), A::AlignStart, TEXT("Chat"), A::Before));
+		F.Set(Snapped(Make(TEXT("Chat2"), BottomLeft, F.Css(0, 662), F.Css(915, 220), {759.16666666666663, 180.0}), TEXT("Chat1"), A::AlignStart, TEXT("Chat1"), A::Before));
+		return F.L;
+	}
+
+	struct FLayoutInfo
+	{
+		ELayout Layout;
+		FIntPoint Screen;
+		/** Interface Scale and Compass ring (gvbz's, 2026-12-16; the Shortcut Menu's scale is its entry's). */
+		int32 InterfaceScale;
+		double CompassRingCss;
+	};
+	const FLayoutInfo Infos[] = {
+		{ELayout::S1920x1080, FIntPoint(1920, 1080), 80, 290.0},
+		{ELayout::S2560x1440, FIntPoint(2560, 1440), 90, 335.55555555555554},
+		{ELayout::S3440x1440, FIntPoint(3440, 1440), 100, PersonalUICompass::GvbzRingCss},
+		{ELayout::S3840x2160, FIntPoint(3840, 2160), 120, PersonalUICompass::GvbzRingCss},
+	};
+
+	const FLayoutInfo& InfoOf(ELayout Layout)
+	{
+		return Infos[FMath::Clamp(int32(Layout), 0, int32(UE_ARRAY_COUNT(Infos)) - 1)];
+	}
+
+	const TCHAR* const SettingsSection = TEXT("Personal.UI");
+	const TCHAR* const LayoutKey = TEXT("DefaultLayout");
+
+	struct FChoiceState
+	{
+		bool bRead = false;
+		TOptional<ELayout> Saved;
+		TOptional<ELayout> TestLayout;
+		bool bSavedInTests = false;
+	};
+
+	FChoiceState& ChoiceState()
+	{
+		static FChoiceState S;
+		return S;
+	}
+}
+
+TConstArrayView<ELayout> Layouts()
+{
+	static const ELayout All[] = {ELayout::S1920x1080, ELayout::S2560x1440, ELayout::S3440x1440, ELayout::S3840x2160};
+	return All;
+}
+
+FIntPoint ScreenOf(ELayout Layout)
+{
+	return InfoOf(Layout).Screen;
+}
+
+FString NameOf(ELayout Layout)
+{
+	const FIntPoint S = ScreenOf(Layout);
+	return FString::Printf(TEXT("%dx%d"), S.X, S.Y);
+}
+
+bool FromName(const FString& Name, ELayout& Out)
+{
+	for (const ELayout L : Layouts())
+	{
+		if (Name.TrimStartAndEnd() == NameOf(L))
+		{
+			Out = L;
+			return true;
+		}
+	}
+	return false;
+}
+
+ELayout ForScreen(FIntPoint Screen)
+{
+	for (const ELayout L : Layouts())
+	{
+		if (ScreenOf(L) == Screen)
+		{
+			return L;
+		}
+	}
+	if (Screen.Y > 0 && double(Screen.X) / double(Screen.Y) >= 2.1)
+	{
+		return ELayout::S3440x1440;
+	}
+	return Screen.Y <= 1200 ? ELayout::S1920x1080 : Screen.Y <= 1600 ? ELayout::S2560x1440 : ELayout::S3840x2160;
+}
+
+int32 InterfaceScaleOf(ELayout Layout)
+{
+	return InfoOf(Layout).InterfaceScale;
+}
+
+double CompassRingCssOf(ELayout Layout)
+{
+	return InfoOf(Layout).CompassRingCss;
+}
+
+TConstArrayView<FEntry> Entries(ELayout Layout)
+{
+	static const TArray<FEntry> Lists[] = {Make1920x1080(), Make2560x1440(), Make3440x1440(), Make3840x2160()};
+	return Lists[FMath::Clamp(int32(Layout), 0, int32(UE_ARRAY_COUNT(Lists)) - 1)];
 }
 
 TConstArrayView<FEntry> Entries()
 {
-	static const TArray<FEntry> List = MakeEntries();
-	return List;
+	return Entries(Current());
 }
 
 const FEntry* Find(const FString& Id)
@@ -104,6 +279,108 @@ const FEntry* Find(const FString& Id)
 		}
 	}
 	return nullptr;
+}
+
+TOptional<ELayout> Saved()
+{
+	FChoiceState& S = ChoiceState();
+	if (!S.bRead)
+	{
+		S.bRead = true;
+		S.Saved.Reset();
+		FString Name;
+		ELayout L;
+		if (GConfig && GConfig->GetString(SettingsSection, LayoutKey, Name, GGameUserSettingsIni) && FromName(Name, L))
+		{
+			S.Saved = L;
+		}
+	}
+	return S.Saved;
+}
+
+ELayout Current()
+{
+	const FChoiceState& S = ChoiceState();
+	if (S.TestLayout.IsSet())
+	{
+		return S.TestLayout.GetValue();
+	}
+	if (GIsAutomationTesting && !S.bSavedInTests)
+	{
+		return ELayout::S3440x1440;
+	}
+	const TOptional<ELayout> Chosen = Saved();
+	return Chosen.IsSet() ? Chosen.GetValue() : ELayout::S3440x1440;
+}
+
+int32 InterfaceScale()
+{
+	return InterfaceScaleOf(Current());
+}
+
+double CompassRingCss()
+{
+	return CompassRingCssOf(Current());
+}
+
+bool IsChosen()
+{
+	return Saved().IsSet();
+}
+
+void Choose(FIntPoint Screen, const TCHAR* Why)
+{
+	const ELayout L = ForScreen(Screen);
+	const TOptional<ELayout> Before = Saved();
+	FChoiceState& S = ChoiceState();
+	S.Saved = L;
+	S.bRead = true;
+	if (GConfig)
+	{
+		GConfig->SetString(SettingsSection, LayoutKey, *NameOf(L), GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	UE_LOG(LogTemp, Display, TEXT("PersonalUI: default layout %s (%s, screen %dx%d)"), *NameOf(L), Why, Screen.X, Screen.Y);
+	// The open windows take the layout's defaults; what is saved for them stays.
+	if (!GIsAutomationTesting && (!Before.IsSet() || Before.GetValue() != L))
+	{
+		PersonalUIWindows::Desk().ApplyDefaultsAgain();
+		PersonalUIWindows::Repaint();
+	}
+}
+
+void ChooseAtFirstStart(FIntPoint Screen)
+{
+	if (!IsEnabled() || IsChosen() || Screen.X <= 0 || Screen.Y <= 0)
+	{
+		return;
+	}
+	Choose(Screen, TEXT("first start"));
+}
+
+void ChooseAgain(const TCHAR* Why)
+{
+	if (!IsEnabled())
+	{
+		return;
+	}
+	const FIntPoint Screen = PersonalUIWindows::Desk().GetScreen();
+	if (Screen.X > 0 && Screen.Y > 0)
+	{
+		Choose(Screen, Why);
+	}
+}
+
+void SetLayoutForTests(TOptional<ELayout> Layout)
+{
+	ChoiceState().TestLayout = Layout;
+}
+
+void ForgetSavedForTests(bool bUseSaved)
+{
+	ChoiceState().bRead = false;
+	ChoiceState().Saved.Reset();
+	ChoiceState().bSavedInTests = bUseSaved;
 }
 
 namespace
@@ -152,6 +429,9 @@ void Apply(FPersonalUIWindowSpec& Spec)
 		S.Attach[A] = E->Attach[A];
 	}
 	Spec.bHasDefaultState = true;
+	Spec.DefaultRoomLeft.Reset();
+	Spec.DefaultRoomRight.Reset();
+	Spec.bDefaultShrinkToRoom = false;
 	if (E->bBetween)
 	{
 		Spec.DefaultRoomLeft = {TEXT("Chat"), TEXT("PluginBar")};
@@ -168,11 +448,12 @@ FIntPoint TargetBarAt(FIntPoint Screen, FIntPoint SizePx, int32 Step)
 namespace
 {
 	FAutoConsoleCommand GWindowsCommand(TEXT("personal.UI.Windows"),
-		TEXT("New interface, the default layout: every open window's place and size in the log, with the screen and the Interface Scale step."),
+		TEXT("New interface, the default layout: every open window's place and size in the log, with the screen, the Interface Scale step and the default layout."),
 		FConsoleCommandDelegate::CreateLambda([]()
 		{
 			const FPersonalUIDesk& D = PersonalUIWindows::Desk();
-			UE_LOG(LogTemp, Display, TEXT("PersonalUI: windows on a %dx%d screen at %d%%:"), D.GetScreen().X, D.GetScreen().Y, D.GetStep());
+			UE_LOG(LogTemp, Display, TEXT("PersonalUI: windows on a %dx%d screen at %d%% (default layout %s%s):"), D.GetScreen().X, D.GetScreen().Y, D.GetStep(),
+				*NameOf(Current()), IsChosen() ? TEXT("") : TEXT(", none chosen yet"));
 			for (const FString& Id : D.Order())
 			{
 				UE_LOG(LogTemp, Display, TEXT("PersonalUI: window %s%s"), *PersonalUIWindows::Describe(Id), D.FindSaved(Id) ? TEXT(", saved") : TEXT(""));

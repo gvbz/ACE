@@ -27,6 +27,11 @@ namespace PersonalNewInterfacePlugin
 	void MigrateSaved(UACEPluginSubsystem& Plugins);
 	/** The entry's switch; false when there is no entry (tests, or before the plugin subsystem). */
 	bool IsEntryEnabled(bool& bOutEnabled);
+	/**
+	 * The old New Interface option where it is saved; with nothing saved, on (gvbz, 2026-12-16: the new interface on for a new player;
+	 * off in automation tests unless a test turns gvbz's defaults on, PersonalUIDefaultLayout::IsEnabled). A player who saved it off keeps it off.
+	 */
+	bool SavedOptionOrDefault();
 	/** Tests: the entry is added while automation tests run too. */
 	void SetRegisterInTestsForTests(bool bRegister);
 	FString Describe();

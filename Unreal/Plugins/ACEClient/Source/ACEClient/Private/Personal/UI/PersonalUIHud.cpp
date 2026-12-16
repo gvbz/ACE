@@ -2291,6 +2291,8 @@ namespace PersonalUIHudConsole
 				{
 					PersonalUIWindows::Desk().SetSaved(Id, nullptr);
 				}
+				// A reset: the default layout chosen again for the screen of this moment (layouts per screen size, 2026-12-16).
+				PersonalUIDefaultLayout::ChooseAgain(TEXT("HUD reset"));
 				SaveFile();
 				SyncCharacter();
 				Log(FString::Printf(TEXT("places of '%s' forgotten"), *Key));

@@ -5,9 +5,15 @@
 
 /**
  * The default layout (gvbz, 2026-12-16): his places, sizes and states (pinned, snapped, own scale) are where a window starts while
- * nothing is saved for it, and where it goes back to when it is reset. Made on a 3440 by 1440 screen at 100%; every place is kept as
- * the window's distance in css px to its nearest screen edges, or to the centered place where it sits near the center line, so the
- * layout keeps its shape on other screens and at every Interface Scale step. A saved place always wins.
+ * nothing is saved for it, and where it goes back to when it is reset. Every place is kept as the window's distance in css px to its
+ * nearest screen edges, or to the centered place where it sits near the center line, so the layout keeps its shape on other screens
+ * and at every Interface Scale step. A saved place always wins.
+ *
+ * Layouts per screen size (gvbz, 2026-12-16): four layouts, each arranged by him on a screen of its size at its own Interface Scale
+ * (1920x1080 at 80%, 2560x1440 at 90%, 3440x1440 at 100%, 3840x2160 at 120%), each with its own Shortcut Menu scale and Compass ring.
+ * A profile gets the layout of its screen's size the first time (ForScreen), kept in [Personal.UI] DefaultLayout so a later change of
+ * screen does not move what it has; a window reset chooses again for the screen of that moment. Options that are not part of the
+ * layout (keys, chat filters, toggles, opacity) are one set for all four.
  */
 namespace PersonalUIDefaultLayout
 {
@@ -18,9 +24,9 @@ namespace PersonalUIDefaultLayout
 		const TCHAR* Id;
 		/** Per axis: 0 the left or top edge, 0.5 the centered place, 1 the right or bottom edge. */
 		FVector2D Anchor;
-		/** From that edge into the screen, or from the centered place right and down (css px at 100%). */
+		/** From that edge into the screen, or from the centered place right and down (css px). */
 		FVector2D OffsetCss;
-		/** The whole window at 100% on gvbz's screen (css px): for the tests and the log only. */
+		/** The whole window at the layout's own Interface Scale on gvbz's screen (css px): for the tests and the log only. */
 		FVector2D SizeCss;
 		/** The inside to start with (css px), 0 for the window's own default. */
 		FVector2D InsideCss = FVector2D::ZeroVector;
@@ -36,9 +42,58 @@ namespace PersonalUIDefaultLayout
 		bool bShrink = false;
 	};
 
-	/** Every window of the layout. */
+	/** The four layouts, each named by the screen it was arranged on. */
+	enum class ELayout : uint8
+	{
+		S1920x1080,
+		S2560x1440,
+		S3440x1440,
+		S3840x2160,
+	};
+	TConstArrayView<ELayout> Layouts();
+	FIntPoint ScreenOf(ELayout Layout);
+	/** "1920x1080". */
+	FString NameOf(ELayout Layout);
+	bool FromName(const FString& Name, ELayout& Out);
+	/**
+	 * Which layout a screen gets (gvbz, 2026-12-16): the exact size when it is one of the four; else an aspect ratio of 2.1 or more the
+	 * 3440x1440 layout, else by height: up to 1200 the 1920x1080 one, up to 1600 the 2560x1440 one, above that the 3840x2160 one.
+	 */
+	ELayout ForScreen(FIntPoint Screen);
+	/** The layout's Interface Scale (percent), given to a profile at its first start. */
+	int32 InterfaceScaleOf(ELayout Layout);
+	/** The layout's Compass ring (css px), while the character has none of its own. */
+	double CompassRingCssOf(ELayout Layout);
+
+	/** Every window of a layout. */
+	TConstArrayView<FEntry> Entries(ELayout Layout);
+	/** Of the profile's layout (Current). */
 	TConstArrayView<FEntry> Entries();
 	const FEntry* Find(const FString& Id);
+
+	/**
+	 * The profile's layout: the one chosen for it and saved; before a choice, and in automation tests unless a test sets one, the
+	 * 3440x1440 layout (the one from before the layouts per screen size).
+	 */
+	ELayout Current();
+	int32 InterfaceScale();
+	double CompassRingCss();
+	/** A layout is saved for the profile. */
+	bool IsChosen();
+	/** The saved choice, if any (read once from [Personal.UI] DefaultLayout). */
+	TOptional<ELayout> Saved();
+	/** Chooses the layout for a screen and saves it; the open windows take its defaults (their saved places stay). */
+	void Choose(FIntPoint Screen, const TCHAR* Why);
+	/** The first start (no layout saved yet): chooses for the client's picture. Nothing while the defaults are off or the size unknown. */
+	void ChooseAtFirstStart(FIntPoint Screen);
+	/** A window reset: chooses again, for the screen of that moment. */
+	void ChooseAgain(const TCHAR* Why);
+	/**
+	 * Tests: the layout Current gives (unset: as without a test). ForgetSavedForTests: the saved choice is read again from the settings
+	 * file; bUseSaved: Current follows it in automation tests too (a test with a settings file of its own).
+	 */
+	void SetLayoutForTests(TOptional<ELayout> Layout);
+	void ForgetSavedForTests(bool bUseSaved);
 
 	/** Gives a window its default place and state when it is in the layout (FPersonalUIDesk::Open calls it). */
 	void Apply(FPersonalUIWindowSpec& Spec);

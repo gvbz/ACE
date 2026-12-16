@@ -6,6 +6,8 @@
 #include "Personal/UI/PersonalHealthBars.h"
 #include "Personal/UI/PersonalCombatText.h"
 #include "Personal/UI/PersonalNewInterfaceKeys.h"
+#include "Personal/UI/PersonalNewInterfacePlugin.h"
+#include "ACERuntimeOptions.h"
 #include "Personal/UI/PersonalUIBackpackModel.h"
 #include "Personal/UI/PersonalUIChatFilters.h"
 #include "Personal/UI/PersonalUICompass.h"
@@ -463,6 +465,427 @@ bool FPersonalUIDefaultOptionsTest::RunTest(const FString& Parameters)
 		{
 			TestEqual(FString::Printf(TEXT("chat filter %s window %d"), *Key, W), PersonalUIChatFilters::IsShown(W, Filter), (Bits & (1 << W)) == 0);
 		}
+	}
+	return true;
+}
+
+// Layouts per screen size (gvbz, 2026-12-16): 1920x1080, 2560x1440, 3440x1440 and 3840x2160, each arranged by him on its screen.
+namespace PersonalUIDefaultLayoutTests
+{
+	using ELayout = PersonalUIDefaultLayout::ELayout;
+
+	/** Opens every window of a layout (its places and states), each of the size the entries of Sizes give it (unset: the layout's own). */
+	void OpenLayout(FPersonalUIDesk& D, ELayout Layout, FIntPoint Screen, int32 Step, TOptional<ELayout> Sizes = TOptional<ELayout>())
+	{
+		PersonalUIDefaultLayout::SetEnabledForTests(true);
+		PersonalUIDefaultLayout::SetLayoutForTests(Layout);
+		ON_SCOPE_EXIT
+		{
+			PersonalUIDefaultLayout::SetEnabledForTests(TOptional<bool>());
+			PersonalUIDefaultLayout::SetLayoutForTests(TOptional<ELayout>());
+		};
+		D.SetScreen(Screen, Step);
+		D.Options = FPersonalUIDeskOptions();
+		for (const FEntry& E : PersonalUIDefaultLayout::Entries(Sizes.Get(Layout)))
+		{
+			D.Open(SpecOf(E));
+		}
+	}
+
+	/** One window as his saved file has it (shares of the room left, inside in css px, pinned, own scale, snapped places). */
+	struct FHisSaved
+	{
+		const TCHAR* Id;
+		double X;
+		double Y;
+		double W = 0.0;
+		double H = 0.0;
+		bool bPinned = false;
+		int32 Scale = 0;
+		const TCHAR* AcrossTo = nullptr;
+		EPersonalUIAttach Across = EPersonalUIAttach::None;
+		const TCHAR* DownTo = nullptr;
+		EPersonalUIAttach Down = EPersonalUIAttach::None;
+	};
+
+	FPersonalUIWindowSaved SavedOf(const FHisSaved& H)
+	{
+		FPersonalUIWindowSaved S;
+		S.bHasPlace = true;
+		S.Place = FVector2D(H.X, H.Y);
+		S.bHasSize = H.W > 0.0;
+		S.InsideCss = FVector2D(H.W, H.H);
+		S.bPinned = H.bPinned;
+		S.Scale = H.Scale;
+		S.AttachTo[0] = H.AcrossTo ? H.AcrossTo : TEXT("");
+		S.Attach[0] = H.AcrossTo ? H.Across : EPersonalUIAttach::None;
+		S.AttachTo[1] = H.DownTo ? H.DownTo : TEXT("");
+		S.Attach[1] = H.DownTo ? H.Down : EPersonalUIAttach::None;
+		return S;
+	}
+
+	using A = EPersonalUIAttach;
+	// His three folders (Personal/Layouts/<size>, 'local test/gvbz': UIHud.json, UIWindows.json; 2026-12-16), the windows he saved.
+	const FHisSaved His1920[] = {
+		{TEXT("HudCompass"), 0.0054413542926239422, 0.0054200542005420054},
+		{TEXT("ShortcutBars"), 0.49148778682457439, 0.93562708102108771, 0.0, 0.0, true, 130},
+		{TEXT("HudVitals"), 0.50359138068635279, 1.0, 780.0, 28.235294117647058, false, 0, nullptr, A::None, TEXT("HudStatus"), A::After},
+		{TEXT("HudStatus"), 0.49941656942823803, 0.97325692454632284},
+		{TEXT("PluginBar"), 0.27670940170940173, 0.87755102040816324, 0.0, 0.0, true, 0, TEXT("Chat"), A::After, TEXT("Chat"), A::AlignStart},
+		{TEXT("Chat"), 0.0, 1.0, 642.35294117647061, 270.58823529411762},
+		{TEXT("Menu2"), 0.91219096334185845, 0.40946502057613171},
+		{TEXT("Menu1"), 0.50328947368421051, 0.33269230769230768},
+		{TEXT("AutopackWindow"), 0.6962962962962963, 0.33653846153846156},
+		{TEXT("Chat2"), 0.0, 0.60515021459227469, 642.5, 180.0, false, 0, TEXT("Chat1"), A::AlignStart, TEXT("Chat1"), A::Before},
+		{TEXT("Chat1"), 0.0, 0.76394849785407726, 642.5, 180.0, false, 0, TEXT("Chat"), A::AlignStart, TEXT("Chat"), A::Before},
+		{TEXT("Chat3"), 0.81882202304737517, 0.76287553648068673, 442.5, 180.0, false, 0, TEXT("Chat4"), A::AlignStart, TEXT("Chat4"), A::Before},
+		{TEXT("Chat4"), 0.81882202304737517, 1.0, 442.5, 271.25, false, 0, TEXT("HudVitals"), A::After},
+	};
+	const FHisSaved His2560[] = {
+		{TEXT("HudCompass"), 0.0062611806797853312, 0.0038610038610038611},
+		{TEXT("HudVitals"), 0.50965250965250963, 1.0, 1113.3333333333333, 27.777777777777779, false, 0, nullptr, A::None, TEXT("HudStatus"), A::After},
+		{TEXT("HudStatus"), 0.50555081127241674, 0.97935943060498221},
+		{TEXT("PluginBar"), 0.28434504792332266, 0.89894419306184015, 0.0, 0.0, true, 0, TEXT("Chat"), A::After, TEXT("Chat"), A::AlignStart},
+		{TEXT("Chat"), 0.0, 1.0, 786.66666666666663, 271.11111111111109},
+		{TEXT("Chat3"), 0.83539731682146545, 0.80533751962323386, 686.66666666666663, 180.0, false, 0, TEXT("ShortcutBars"), A::After, TEXT("Chat4"), A::Before},
+		{TEXT("Chat4"), 0.83539731682146545, 1.0, 686.66666666666663, 271.11111111111109, false, 0, TEXT("ShortcutBars"), A::After},
+		{TEXT("Chat2"), 0.0, 0.67503924646781788, 786.66666666666663, 180.0, false, 0, TEXT("Chat1"), A::AlignStart, TEXT("Chat1"), A::Before},
+		{TEXT("Chat1"), 0.0, 0.80533751962323386, 786.66666666666663, 180.0, false, 0, TEXT("Chat"), A::AlignStart, TEXT("Chat"), A::Before},
+	};
+	const FHisSaved His3840[] = {
+		{TEXT("ShortcutBars"), 0.49964157706093187, 0.93927789934354489, 0.0, 0.0, true, 160},
+		{TEXT("HudStatus"), 0.50450704225352117, 0.98202459791863761},
+		{TEXT("PluginBar"), 0.2428343949044586, 0.854726368159204, 0.0, 0.0, true, 0, TEXT("Chat"), A::After, TEXT("Chat"), A::AlignStart},
+		{TEXT("Chat"), 0.0, 1.0, 759.16666666666663, 365.0},
+		{TEXT("Chat2"), 0.0, 0.65876288659793814, 759.16666666666663, 180.0, false, 0, TEXT("Chat1"), A::AlignStart, TEXT("Chat1"), A::Before},
+		{TEXT("Chat1"), 0.0, 0.77216494845360828, 759.16666666666663, 180.0, false, 0, TEXT("Chat"), A::AlignStart, TEXT("Chat"), A::Before},
+	};
+
+	struct FArranged
+	{
+		ELayout Layout;
+		TConstArrayView<FHisSaved> Saved;
+		/** His Interface Scale, Shortcut Menu scale and Compass ring there (unsaved: the 3440x1440 layout's). */
+		int32 Scale;
+		int32 MenuScale;
+		double Ring;
+	};
+
+	TArray<FArranged> Arranged()
+	{
+		return {
+			{ELayout::S1920x1080, His1920, 80, 130, 290.0},
+			{ELayout::S2560x1440, His2560, 90, 140, 335.55555555555554},
+			{ELayout::S3840x2160, His3840, 120, 160, PersonalUICompass::GvbzRingCss},
+		};
+	}
+
+	/** The windows he could see while arranging: the standing ones and the four chat windows. */
+	bool IsShown(const FString& Id)
+	{
+		return IsStanding(Id) || Id == TEXT("Chat1") || Id == TEXT("Chat2") || Id == TEXT("Chat3") || Id == TEXT("Chat4");
+	}
+
+	/** The pairs of the given windows that overlap: " a/b WxH;" each. */
+	FString OverlapsOf(const FPersonalUIDesk& D, const TArray<FString>& Ids)
+	{
+		FString Out;
+		for (int32 I = 0; I < Ids.Num(); ++I)
+		{
+			for (int32 J = I + 1; J < Ids.Num(); ++J)
+			{
+				const FIntRect P = D.Rect(Ids[I]), Q = D.Rect(Ids[J]);
+				const int32 W = FMath::Min(P.Max.X, Q.Max.X) - FMath::Max(P.Min.X, Q.Min.X), H = FMath::Min(P.Max.Y, Q.Max.Y) - FMath::Max(P.Min.Y, Q.Min.Y);
+				if (W > 0 && H > 0)
+				{
+					Out += FString::Printf(TEXT(" %s/%s %dx%d;"), *Ids[I], *Ids[J], W, H);
+				}
+			}
+		}
+		return Out.IsEmpty() ? FString(TEXT(" none")) : Out;
+	}
+
+	bool Inside(const FIntRect& R, FIntPoint Screen)
+	{
+		return R.Min.X >= 0 && R.Min.Y >= 0 && R.Max.X <= Screen.X && R.Max.Y <= Screen.Y;
+	}
+
+	/**
+	 * A layout at a screen and step: every window kept on screen (checked); the standing ones whole at their default places and the target
+	 * window whole (checked when bWhole, else logged); the overlaps of the standing ones and the windows moved to stay on screen logged.
+	 */
+	void CheckOnScreen(FAutomationTestBase& T, ELayout Layout, FIntPoint Screen, int32 Step, bool bWhole)
+	{
+		const FString At = FString::Printf(TEXT("layout %s on %dx%d at %d%%"), *PersonalUIDefaultLayout::NameOf(Layout), Screen.X, Screen.Y, Step);
+		FPersonalUIDesk D;
+		OpenLayout(D, Layout, Screen, Step);
+		TArray<FString> Standing, Moved;
+		for (const FEntry& E : PersonalUIDefaultLayout::Entries(Layout))
+		{
+			const FString Id = IdOf(E);
+			T.TestTrue(FString::Printf(TEXT("%s: %s on screen"), *At, *Id), Inside(D.Rect(Id), Screen));
+			const bool bAtPlace = Inside(Unclamped(D, Id), Screen);
+			if (IsStanding(Id))
+			{
+				Standing.Add(Id);
+				if (bWhole)
+				{
+					T.TestTrue(FString::Printf(TEXT("%s: %s whole at its default place"), *At, *Id), bAtPlace);
+				}
+			}
+			if (!bAtPlace)
+			{
+				Moved.Add(Id);
+			}
+		}
+		const FIntPoint Bar(PersonalUISizes::CssPx(354.f, Step), PersonalUISizes::CssPx(73.f, Step));
+		const FIntPoint BarAt = PersonalUIDefaultLayout::TargetBarAt(Screen, Bar, Step);
+		const bool bBar = Inside(FIntRect(BarAt, BarAt + Bar), Screen);
+		if (bWhole)
+		{
+			T.TestTrue(FString::Printf(TEXT("%s: the target window whole at its default place"), *At), bBar);
+		}
+		T.AddInfo(FString::Printf(TEXT("%s: overlaps:%s kept on screen by moving:%s%s"), *At, *OverlapsOf(D, Standing),
+			Moved.IsEmpty() ? TEXT(" none") : *(TEXT(" ") + FString::Join(Moved, TEXT(", "))), bBar ? TEXT("") : TEXT("; the target window moved")));
+	}
+
+	/** A settings file of the test's own, with nothing in it (as the Options test). */
+	struct FEmptySettings
+	{
+		FString Previous = GGameUserSettingsIni;
+		FConfigFile File;
+		explicit FEmptySettings(const TCHAR* Name)
+		{
+			File.NoSave = true;
+			GGameUserSettingsIni = FPaths::ProjectSavedDir() / TEXT("Automation") / Name;
+			GConfig->SetFile(GGameUserSettingsIni, &File);
+		}
+		~FEmptySettings()
+		{
+			GConfig->Remove(GGameUserSettingsIni);
+			GGameUserSettingsIni = Previous;
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIDefaultLayoutsArrangedTest, "ACE.Personal.DefaultLayout.Sizes.Arranged",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIDefaultLayoutsArrangedTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIDefaultLayoutTests;
+	// Each layout at its own size and its own Interface Scale, nothing saved, against his arrangement: the 3440x1440 layout (what he saw
+	// for the windows he left) with his saved windows, every window of the same size. Every window at his place to the pixel; the same
+	// overlaps as his; the windows he saw whole on screen. (The 3440x1440 layout against his Conquest file: ACE.Personal.DefaultLayout.Places.)
+	for (const FArranged& L : Arranged())
+	{
+		const FIntPoint Screen = PersonalUIDefaultLayout::ScreenOf(L.Layout);
+		const FString Name = PersonalUIDefaultLayout::NameOf(L.Layout);
+		TestEqual(FString::Printf(TEXT("%s: Interface Scale his %d%%"), *Name, L.Scale), PersonalUIDefaultLayout::InterfaceScaleOf(L.Layout), L.Scale);
+		TestEqual(FString::Printf(TEXT("%s: Compass ring his"), *Name), PersonalUIDefaultLayout::CompassRingCssOf(L.Layout), L.Ring);
+		FPersonalUIDesk New, His;
+		OpenLayout(New, L.Layout, Screen, L.Scale);
+		OpenLayout(His, ELayout::S3440x1440, Screen, L.Scale, L.Layout);
+		for (const FHisSaved& H : L.Saved)
+		{
+			const FPersonalUIWindowSaved S = SavedOf(H);
+			His.SetSaved(H.Id, &S);
+		}
+		TestEqual(FString::Printf(TEXT("%s: Shortcut Menu at his %d%%"), *Name, L.MenuScale), New.FindState(TEXT("ShortcutBars"))->Scale, L.MenuScale);
+		TestTrue(FString::Printf(TEXT("%s: Shortcut Menu pinned"), *Name), New.IsPinned(TEXT("ShortcutBars")));
+		TArray<FString> Shown;
+		int32 Same = 0;
+		for (const FEntry& E : PersonalUIDefaultLayout::Entries(L.Layout))
+		{
+			const FString Id = IdOf(E);
+			const FIntRect N = New.Rect(Id), R = His.Rect(Id);
+			if (TestTrue(FString::Printf(TEXT("%s: %s at his place %d,%d %dx%d (default %d,%d %dx%d)"), *Name, *Id, R.Min.X, R.Min.Y, R.Width(), R.Height(),
+				N.Min.X, N.Min.Y, N.Width(), N.Height()), N == R))
+			{
+				++Same;
+			}
+			const FPersonalUIWindowSaved* NS = New.FindState(Id);
+			const FPersonalUIWindowSaved* RS = His.FindState(Id);
+			TestTrue(FString::Printf(TEXT("%s: %s pinned as his"), *Name, *Id), New.IsPinned(Id) == His.IsPinned(Id));
+			TestTrue(FString::Printf(TEXT("%s: %s snapped as his"), *Name, *Id), NS && RS && NS->AttachTo[0] == RS->AttachTo[0] && NS->Attach[0] == RS->Attach[0]
+				&& NS->AttachTo[1] == RS->AttachTo[1] && NS->Attach[1] == RS->Attach[1]);
+			TestNull(FString::Printf(TEXT("%s: %s nothing saved"), *Name, *Id), New.FindSaved(Id));
+			if (IsShown(Id))
+			{
+				Shown.Add(Id);
+				TestTrue(FString::Printf(TEXT("%s: %s whole on screen"), *Name, *Id), Inside(N, Screen) && Inside(Unclamped(New, Id), Screen));
+			}
+		}
+		const FString Overlaps = OverlapsOf(New, Shown);
+		TestEqual(FString::Printf(TEXT("%s: the overlaps are his"), *Name), Overlaps, OverlapsOf(His, Shown));
+		AddInfo(FString::Printf(TEXT("%s at %d%%: %d of %d windows at his place; overlaps:%s"), *Name, L.Scale, Same, PersonalUIDefaultLayout::Entries(L.Layout).Num(), *Overlaps));
+	}
+	// Every layout lists the same windows, in the same order.
+	const TConstArrayView<FEntry> Base = PersonalUIDefaultLayout::Entries(ELayout::S3440x1440);
+	for (const ELayout L : PersonalUIDefaultLayout::Layouts())
+	{
+		const TConstArrayView<FEntry> Each = PersonalUIDefaultLayout::Entries(L);
+		bool bSame = Each.Num() == Base.Num();
+		for (int32 I = 0; bSame && I < Each.Num(); ++I)
+		{
+			bSame = FCString::Strcmp(Each[I].Id, Base[I].Id) == 0;
+		}
+		TestTrue(FString::Printf(TEXT("%s: the same windows as 3440x1440"), *PersonalUIDefaultLayout::NameOf(L)), bSame);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIDefaultLayoutsStepsTest, "ACE.Personal.DefaultLayout.Sizes.Steps",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIDefaultLayoutsStepsTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIDefaultLayoutTests;
+	// Each layout at its size and every Interface Scale step: every window on screen, the standing ones whole; overlaps logged.
+	for (const ELayout L : PersonalUIDefaultLayout::Layouts())
+	{
+		for (const int32 Step : PersonalUITestSteps::AllSteps)
+		{
+			CheckOnScreen(*this, L, PersonalUIDefaultLayout::ScreenOf(L), Step, true);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIDefaultLayoutsChoiceTest, "ACE.Personal.DefaultLayout.Sizes.Choice",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIDefaultLayoutsChoiceTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIDefaultLayoutTests;
+	// The exact size, else 2.1 wide or more: 3440x1440; else by height: to 1200, 1920x1080; to 1600, 2560x1440; above, 3840x2160.
+	const TPair<FIntPoint, ELayout> Sizes[] = {
+		{FIntPoint(1920, 1080), ELayout::S1920x1080}, {FIntPoint(2560, 1440), ELayout::S2560x1440}, {FIntPoint(3440, 1440), ELayout::S3440x1440},
+		{FIntPoint(3840, 2160), ELayout::S3840x2160}, {FIntPoint(1366, 768), ELayout::S1920x1080}, {FIntPoint(1600, 900), ELayout::S1920x1080},
+		{FIntPoint(1920, 1200), ELayout::S1920x1080}, {FIntPoint(2560, 1080), ELayout::S3440x1440}, {FIntPoint(3840, 1600), ELayout::S3440x1440},
+		{FIntPoint(5120, 1440), ELayout::S3440x1440},
+	};
+	for (const TPair<FIntPoint, ELayout>& S : Sizes)
+	{
+		const ELayout Got = PersonalUIDefaultLayout::ForScreen(S.Key);
+		TestEqual(FString::Printf(TEXT("%dx%d gets %s"), S.Key.X, S.Key.Y, *PersonalUIDefaultLayout::NameOf(S.Value)), PersonalUIDefaultLayout::NameOf(Got), PersonalUIDefaultLayout::NameOf(S.Value));
+		// At the layout's own Interface Scale (a first start): on screen checked; the rest is information.
+		CheckOnScreen(*this, Got, S.Key, PersonalUIDefaultLayout::InterfaceScaleOf(Got), false);
+	}
+	// The borders of the rule.
+	const TPair<FIntPoint, ELayout> Borders[] = {
+		{FIntPoint(2100, 1000), ELayout::S3440x1440}, {FIntPoint(2099, 1000), ELayout::S1920x1080}, {FIntPoint(1600, 1200), ELayout::S1920x1080},
+		{FIntPoint(1600, 1201), ELayout::S2560x1440}, {FIntPoint(2560, 1600), ELayout::S2560x1440}, {FIntPoint(2560, 1601), ELayout::S3840x2160},
+		{FIntPoint(3440, 1441), ELayout::S3440x1440}, {FIntPoint(2400, 1441), ELayout::S2560x1440}, {FIntPoint(1920, 1081), ELayout::S1920x1080},
+	};
+	for (const TPair<FIntPoint, ELayout>& S : Borders)
+	{
+		TestEqual(FString::Printf(TEXT("border %dx%d"), S.Key.X, S.Key.Y), PersonalUIDefaultLayout::NameOf(PersonalUIDefaultLayout::ForScreen(S.Key)), PersonalUIDefaultLayout::NameOf(S.Value));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIDefaultLayoutsProfilesTest, "ACE.Personal.DefaultLayout.Sizes.Profiles",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIDefaultLayoutsProfilesTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIDefaultLayoutTests;
+	const FIntPoint Screens[] = {FIntPoint(1920, 1080), FIntPoint(2560, 1440), FIntPoint(3440, 1440), FIntPoint(3840, 2160), FIntPoint(1366, 768),
+		FIntPoint(1600, 900), FIntPoint(1920, 1200), FIntPoint(2560, 1080), FIntPoint(3840, 1600), FIntPoint(5120, 1440)};
+
+	// A profile with saved places keeps them at every size: a saved window by its own share, its pin and scale; the others by the layout
+	// the profile has (here 1920x1080), which a change of screen does not replace.
+	{
+		FPersonalUIDesk D;
+		OpenLayout(D, ELayout::S1920x1080, FIntPoint(1920, 1080), 80);
+		FPersonalUIWindowSaved Bars;
+		Bars.bHasPlace = true;
+		Bars.Place = FVector2D(0.25, 0.4);
+		Bars.Scale = 100;
+		D.SetSaved(TEXT("ShortcutBars"), &Bars);
+		FPersonalUIWindowSaved Chat;
+		Chat.bHasPlace = true;
+		Chat.Place = FVector2D(0.6, 0.2);
+		Chat.bHasSize = true;
+		Chat.InsideCss = FVector2D(500.0, 200.0);
+		D.SetSaved(TEXT("Chat"), &Chat);
+		const FVector2D StatusOffset = D.FindSpec(TEXT("HudStatus"))->DefaultOffsetCss;
+		for (const FIntPoint& Screen : Screens)
+		{
+			for (const int32 Step : {80, 100, 120})
+			{
+				D.SetScreen(Screen, Step);
+				const FString At = FString::Printf(TEXT("%dx%d at %d%%"), Screen.X, Screen.Y, Step);
+				for (const TCHAR* Id : {TEXT("ShortcutBars"), TEXT("Chat")})
+				{
+					const FPersonalUIWindowSaved* S = D.FindSaved(Id);
+					const FIntRect R = D.Rect(Id);
+					const FIntPoint Want(FMath::RoundToInt(S->Place.X * (Screen.X - R.Width())), FMath::RoundToInt(S->Place.Y * (Screen.Y - R.Height())));
+					TestEqual(FString::Printf(TEXT("%s: %s at its saved place"), *At, Id), R.Min, Want);
+				}
+				TestFalse(FString::Printf(TEXT("%s: the saved Shortcut Menu not pinned (its own)"), *At), D.IsPinned(TEXT("ShortcutBars")));
+				TestEqual(FString::Printf(TEXT("%s: the saved Shortcut Menu at its own 100%%"), *At), D.FindState(TEXT("ShortcutBars"))->Scale, 100);
+				TestTrue(FString::Printf(TEXT("%s: the chat's own size"), *At), D.FindState(TEXT("Chat"))->InsideCss.Equals(FVector2D(500.0, 200.0)));
+				TestTrue(FString::Printf(TEXT("%s: the status bar still from the profile's layout"), *At), D.FindSpec(TEXT("HudStatus"))->DefaultOffsetCss.Equals(StatusOffset));
+			}
+		}
+	}
+
+	// The choice: saved at the first start for the client's picture, with its Interface Scale; kept when the screen changes; made again
+	// by a reset. With no layout saved yet, the first-start Interface Scale waits for it.
+	{
+		// After the settings file is gone: the Interface Scale read from the real one again (as the Theme.Scale test).
+		ON_SCOPE_EXIT
+		{
+			PersonalUIScale::SetTestStep(0);
+			PersonalUIScale::ResetForTests();
+		};
+		FEmptySettings Settings(TEXT("DefaultLayoutSizes.ini"));
+		PersonalUIDefaultLayout::SetEnabledForTests(true);
+		PersonalUIDefaultLayout::ForgetSavedForTests(true);
+		PersonalUIScale::ResetForTests();
+		ON_SCOPE_EXIT
+		{
+			PersonalUIDefaultLayout::SetEnabledForTests(TOptional<bool>());
+			PersonalUIDefaultLayout::ForgetSavedForTests(false);
+		};
+		TestFalse(TEXT("nothing saved: no layout chosen"), PersonalUIDefaultLayout::IsChosen());
+		PersonalUIScale::Update(1440);
+		TestFalse(TEXT("the first-start Interface Scale waits for the layout"), PersonalUIScale::HasSavedValue());
+		PersonalUIDefaultLayout::ChooseAtFirstStart(FIntPoint(0, 0));
+		TestFalse(TEXT("no size known: nothing chosen"), PersonalUIDefaultLayout::IsChosen());
+		PersonalUIDefaultLayout::ChooseAtFirstStart(FIntPoint(1920, 1080));
+		TestTrue(TEXT("first start on 1920x1080: its layout"), PersonalUIDefaultLayout::Current() == ELayout::S1920x1080);
+		FString Text;
+		GConfig->GetString(TEXT("Personal.UI"), TEXT("DefaultLayout"), Text, GGameUserSettingsIni);
+		TestEqual(TEXT("saved as [Personal.UI] DefaultLayout"), Text, FString(TEXT("1920x1080")));
+		PersonalUIScale::Update(1440);
+		TestEqual(TEXT("first start: the layout's Interface Scale, 80%"), PersonalUIScale::SavedStep(), 80);
+		TestEqual(TEXT("first start: the layout's Compass ring"), PersonalUIDefaultLayout::CompassRingCss(), 290.0);
+		TestEqual(TEXT("Defaults' Interface Scale: the layout's"), PersonalUIScale::DefaultStep(), 80);
+		PersonalUIDefaultLayout::ChooseAtFirstStart(FIntPoint(3840, 2160));
+		TestTrue(TEXT("a later screen: the layout kept"), PersonalUIDefaultLayout::Current() == ELayout::S1920x1080);
+		PersonalUIDefaultLayout::ForgetSavedForTests(true);
+		TestTrue(TEXT("read again from the file: kept"), PersonalUIDefaultLayout::Current() == ELayout::S1920x1080);
+		PersonalUIDefaultLayout::Choose(FIntPoint(3840, 2160), TEXT("test reset"));
+		TestTrue(TEXT("a reset on 3840x2160: its layout"), PersonalUIDefaultLayout::Current() == ELayout::S3840x2160);
+		TestEqual(TEXT("a reset keeps the player's Interface Scale"), PersonalUIScale::SavedStep(), 80);
+		GConfig->SetString(TEXT("Personal.UI"), TEXT("DefaultLayout"), TEXT("1234x567"), GGameUserSettingsIni);
+		PersonalUIDefaultLayout::ForgetSavedForTests(true);
+		TestFalse(TEXT("a value that is no layout: none chosen"), PersonalUIDefaultLayout::IsChosen());
+		TestTrue(TEXT("none chosen: the 3440x1440 layout"), PersonalUIDefaultLayout::Current() == ELayout::S3440x1440);
+	}
+
+	// New Interface: on for a profile with nothing saved for it; a saved choice kept; off in tests without gvbz's defaults.
+	{
+		FEmptySettings Settings(TEXT("DefaultLayoutNewInterface.ini"));
+		PersonalUIDefaultLayout::SetEnabledForTests(true);
+		ON_SCOPE_EXIT { PersonalUIDefaultLayout::SetEnabledForTests(TOptional<bool>()); };
+		TestTrue(TEXT("nothing saved: New Interface on"), PersonalNewInterfacePlugin::SavedOptionOrDefault());
+		ACERuntimeOptions::Set(TEXT("PersonalNewInterface"), 0.f);
+		TestFalse(TEXT("saved off: kept off"), PersonalNewInterfacePlugin::SavedOptionOrDefault());
+		ACERuntimeOptions::Set(TEXT("PersonalNewInterface"), 1.f);
+		TestTrue(TEXT("saved on: on"), PersonalNewInterfacePlugin::SavedOptionOrDefault());
+		GConfig->RemoveKey(TEXT("ACE.Presentation"), TEXT("PersonalNewInterface"), GGameUserSettingsIni);
+		PersonalUIDefaultLayout::SetEnabledForTests(false);
+		TestFalse(TEXT("without gvbz's defaults (tests): off, as before"), PersonalNewInterfacePlugin::SavedOptionOrDefault());
 	}
 	return true;
 }

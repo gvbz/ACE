@@ -87,6 +87,14 @@ void FPersonalUIDesk::Open(const FPersonalUIWindowSpec& Spec)
 	ZOrder.Add(Spec.Id);
 }
 
+void FPersonalUIDesk::ApplyDefaultsAgain()
+{
+	for (TPair<FString, FWindow>& Each : Windows)
+	{
+		PersonalUIDefaultLayout::Apply(Each.Value.Spec);
+	}
+}
+
 void FPersonalUIDesk::Close(const FString& Id)
 {
 	FWindow* Window = Windows.Find(Id);

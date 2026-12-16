@@ -656,6 +656,8 @@ void ResetPlace()
 	using namespace PersonalUITargetBarData;
 	State().LivePlace.Reset();
 	Desk().SetSaved(SaveId, nullptr);
+	// A reset: the default layout chosen again for the screen of this moment (layouts per screen size, 2026-12-16).
+	PersonalUIDefaultLayout::ChooseAgain(TEXT("target window reset"));
 	PersonalUIWindows::Save();
 	++State().Saves;
 }

@@ -270,6 +270,8 @@ public:
 	void Open(const FPersonalUIWindowSpec& Spec);
 	/** Hides it; its saved state stays. Windows snapped to it keep their place. */
 	void Close(const FString& Id);
+	/** The default layout chosen again (layouts per screen size, 2026-12-16): every window known takes its defaults; saved states stay. */
+	void ApplyDefaultsAgain();
 	bool IsOpen(const FString& Id) const;
 	const FPersonalUIWindowSpec* FindSpec(const FString& Id) const;
 	/** The open windows, back to front. */

@@ -291,7 +291,7 @@ double RingCss()
 		return S.LiveRing.GetValue();
 	}
 	const double Ring = Kept().KeptRing;
-	return Ring > 0.0 ? ClampRing(Ring) : (PersonalUIDefaultLayout::IsEnabled() ? GvbzRingCss : DefaultRingCss);
+	return Ring > 0.0 ? ClampRing(Ring) : (PersonalUIDefaultLayout::IsEnabled() ? PersonalUIDefaultLayout::CompassRingCss() : DefaultRingCss);
 }
 
 void SetRingLive(TOptional<double> InRingCss)
@@ -730,7 +730,7 @@ FPersonalUIWindowSpec Spec()
 	// Its size is the ring's, which the piece itself changes (a drag on the ring's band).
 	S.Resize = EPersonalUIResize::None;
 	S.InsidePxAt = [](int32 Step) { return SizePx(RingCss(), Step); };
-	const FIntPoint Default = SizePx(PersonalUIDefaultLayout::IsEnabled() ? GvbzRingCss : DefaultRingCss, 100);
+	const FIntPoint Default = SizePx(PersonalUIDefaultLayout::IsEnabled() ? PersonalUIDefaultLayout::CompassRingCss() : DefaultRingCss, 100);
 	S.DefaultInsideCss = FVector2D(Default);
 	// Retail's radar: at the top right.
 	S.DefaultPlace = FVector2D(1.0, 0.0);

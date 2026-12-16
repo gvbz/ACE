@@ -2,6 +2,7 @@
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIPressMove.h"
 #include "Personal/UI/PersonalUIScale.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "Personal/UI/PersonalUIWidgets.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Dom/JsonObject.h"
@@ -659,6 +660,8 @@ void SetPinned(const FString& Id, bool bPinned)
 void Forget(const FString& Id)
 {
 	Desk().Forget(Id);
+	// A window reset: the default layout chosen again for the screen of this moment (layouts per screen size, 2026-12-16).
+	PersonalUIDefaultLayout::ChooseAgain(TEXT("window reset"));
 	Save();
 }
 

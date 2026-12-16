@@ -1,7 +1,9 @@
 // New interface, the plugin entry (PersonalNewInterfacePlugin.h).
 #include "Personal/UI/PersonalNewInterfacePlugin.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "ACERuntimeOptions.h"
 #include "Dom/JsonObject.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Interfaces/IPluginManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -94,7 +96,7 @@ void Register(UACEPluginSubsystem& Plugins)
 	}
 	else
 	{
-		P->Enabled = ACERuntimeOptions::Get(TEXT("PersonalNewInterface")) > 0.5f;
+		P->Enabled = SavedOptionOrDefault();
 		S.PendingSave = P->Enabled;
 	}
 	Plugins.Plugins.Add(P);
@@ -130,6 +132,17 @@ bool IsEntryEnabled(bool& bOutEnabled)
 	}
 	bOutEnabled = P->Enabled;
 	return true;
+}
+
+bool SavedOptionOrDefault()
+{
+	float Value = 0.f;
+	if (GConfig && GConfig->GetFloat(TEXT("ACE.Presentation"), TEXT("PersonalNewInterface"), Value, GGameUserSettingsIni))
+	{
+		return ACERuntimeOptions::Get(TEXT("PersonalNewInterface")) > 0.5f;
+	}
+	// gvbz (2026-12-16): New Interface on for a profile with nothing saved for it.
+	return PersonalUIDefaultLayout::IsEnabled();
 }
 
 void SetRegisterInTestsForTests(bool bRegister)

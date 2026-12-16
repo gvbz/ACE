@@ -851,7 +851,7 @@ The Linux profile code in `ACELoginSettings.cpp` and `ACELoginLobby.cpp`, and th
 | | |
 |---|---|
 | Merged | 2026-12-12, client v179, in the commit that added this section |
-| Setting | The `New Interface` entry in Manage Plugins (off by default). `Interface Scale` on the Settings, Game Play page (80 to 120 %) |
+| Setting | The `New Interface` entry in Manage Plugins (on for a new player). `Interface Scale` on the Settings, Game Play page (80 to 120 %) |
 | Needs | Nothing else. Turning it off brings back the retail windows and the plugins it turned off |
 
 ### What it does
@@ -864,9 +864,9 @@ A new look and new windows for the whole game screen, drawn by the fork's own co
 - Backpack and the main pack's window: the Backpack page with the character model, the equipment slots and the packs; the main pack's window shows the main pack, or a side pack picked in its row of packs in the main pack's place (side packs have no windows of their own). Inventory sort, pack names, item counts and a split window for stacks.
 - Shortcut Menu and Auxiliary Menu: the Shortcut Menu is a bar of 12 slots in 1 to 4 rows and 8 pages, for items, spells, attacks, target self and macros, kept per server and character. The Auxiliary Menu shows the server's shortcuts 1 to 16. A macro window edits macros with the Action Deck's command syntax and assigns functions to slots: Auto Buff (casts the character's own buffs by itself, with a list of added spells and items), Health, Stamina and Mana Recovery, Summon (a list of summoning essences with Autocast and Autofill Spirit), Auto Combine of partial stacks, ammunition for missile weapons, and Find Target, which watches for named objects as Third Eye does.
 - Chat: a main chat window and chat windows 1 to 4, with a right-click list, a copy menu, Minimize and an option to hide the inputs. They show the client's stored chat lines and send through the client's own chat.
-- On-screen pieces: the vitals in four forms, the target bar in the retail toolbar's layout, the combat bar and jump meter, health bars above monsters the character attacked (option, off by default), the plugin bar in the new look (it lists the client's plugins and calls the client's plugin actions), and the key command Hide UI for screenshots.
+- On-screen pieces: the vitals in four forms, the target bar in the retail toolbar's layout, the combat bar and jump meter, health bars above monsters the character attacked (option, on by default), the plugin bar in the new look (it lists the client's plugins and calls the client's plugin actions), and the key command Hide UI for screenshots.
 - Map, Atlas and Compass: the Map page shows the world map with Waypoint's marks, routes and destinations, zoomed with the wheel and panned by dragging; the Atlas page lists the bundled places (a copy of the GoArrow place list, with its license) and places the player imports. The Compass replaces the retail radar: a round map in a gold ring that follows the character, with the live objects, the coordinates, an arrow and the distance to the destination. Impassable terrain in red and contour lines are options for the Compass and the Map.
-- Wiki window: an optional window that shows a self-hosted wiki in the engine's browser (option on the Game Play page, off by default; only private network addresses are taken).
+- Wiki window: an optional window that shows a self-hosted wiki in the engine's browser (option on the Game Play page, on by default; only private network addresses are taken).
 - Autopack: rules that put items into chosen packs (up to 256 rules of up to 8 conditions each), with a window to edit them and an import of `.utl` rule files.
 - Item database and Global Inventory: every character's items are saved with their appraised details and kept current; the Global Inventory window searches and filters them across characters. A Virindi item database can be imported.
 - Housing windows: the House window for the covenant crystal (Buy and Maintenance) in the vendor window's look; every press is the client's own housing step.
@@ -965,6 +965,7 @@ Added 2026-12-15, from the last testing of the interface.
 - The world hover name is hidden while the client's hidden-world view (Alt+H) is on.
 - A slot key made of a held letter and a key (V held, then 1) is kept across a restart.
 - The default layout and key set (2026-12-16) are the fork owner's: the windows' places, sizes, pinned and snapped states, kept as distances to the nearest screen edges or the center so the layout keeps its shape on other screens and scale steps (on a narrower screen the vitals, status bar and Shortcut Menu stay between the chat and the Auxiliary Menu), his key set, and his interface options. Saved settings are kept; the defaults apply where nothing is saved and to `Defaults`.
+- A default layout for each usual screen size (2026-12-16), each arranged by the fork owner on a screen of that size: 1920x1080 at `Interface Scale` 80 %, 2560x1440 at 90 %, 3440x1440 at 100 % and 3840x2160 at 120 %, each with its own window places and sizes, Shortcut Menu scale and Compass size. A profile gets the layout of its screen's size at the first start (the exact size, else 2.1 times as wide as high or more the 3440x1440 one, else by height: up to 1200 the 1920x1080 one, up to 1600 the 2560x1440 one, above that the 3840x2160 one) and keeps it when the screen changes; a window reset chooses again. Saved places are never replaced. `New Interface` is on for a new player; a player who turned it off keeps it off.
 - Pop-ups (drop-down lists, right-click menus, the chat button's list of chat windows, tooltips and the hover card) take clicks wherever the game window is: in a borderless window on a larger monitor and on a monitor left of the main one, a click on a list or menu row closed it without acting, because a press (desktop space) was compared with places kept while painting (the window's space).
 
 Tests: `PersonalUIBackpackTests.cpp`, `PersonalUIDefaultLayoutTests.cpp`, `PersonalUIDesktopSpaceTests.cpp`, `PersonalUIHudTests.cpp`, `PersonalUIScaleTests.cpp`, `PersonalUISettingsTests.cpp`, `PersonalUISettingsPicturesTests.cpp`.
@@ -976,7 +977,7 @@ Tests: `PersonalUIBackpackTests.cpp`, `PersonalUIDefaultLayoutTests.cpp`, `Perso
 
 ### Tests
 
-`ACE.Personal` (616 tests with `-nullrhi`), and `ACE.Personal.UI` (573 tests with `-RenderOffscreen`) at 80, 90, 100, 110 and 120 %. The picture tests compare the windows with reference pictures that are not in the repository; without them they skip. Thwargle's groups as before: `ACE.Plugins` 114 of 119 (the five failures are his known ones), the weather and sky tests with his known `ACE.RetailParity.Weather` failure, and the launcher and login tests.
+`ACE.Personal` (620 tests with `-nullrhi`), and `ACE.Personal.UI` (573 tests with `-RenderOffscreen`) at 80, 90, 100, 110 and 120 %. The picture tests compare the windows with reference pictures that are not in the repository; without them they skip. Thwargle's groups as before: `ACE.Plugins` 114 of 119 (the five failures are his known ones), the weather and sky tests with his known `ACE.RetailParity.Weather` failure, and the launcher and login tests.
 
 ### Checked
 

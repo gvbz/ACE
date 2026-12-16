@@ -39,6 +39,7 @@
 #include "Personal/UI/PersonalNewInterfacePlugin.h"
 #include "Personal/UI/PersonalSelectionLog.h"
 #include "Personal/UI/PersonalUIWorldGate.h"
+#include "Personal/UI/PersonalUIDefaultLayout.h"
 #include "ACEDesktopDisplay.h"
 #include "Personal/UI/PersonalUIHide.h"
 #include "ACEClientSubsystem.h"
@@ -426,7 +427,7 @@ bool UPersonalNewInterfaceSubsystem::IsWanted()
 	{
 		return bEnabled;
 	}
-	return ACERuntimeOptions::Get(TEXT("PersonalNewInterface")) > 0.5f;
+	return PersonalNewInterfacePlugin::SavedOptionOrDefault();
 }
 
 AACEPlayerController* UPersonalNewInterfaceSubsystem::PlayerController() const
@@ -444,6 +445,18 @@ bool UPersonalNewInterfaceSubsystem::Tick(float DeltaTime)
 		&& PC && !PC->IsVRActive() && !PC->IsMobileActive() && Binder;
 	// One tick after the binder exists, the retail interface has set its default visibility.
 	ReadyTicks = bInWorld ? FMath::Min(ReadyTicks + 1, 2) : 0;
+	// The default layout for the screen's size (2026-12-16): chosen once, at the first start, from the client's picture, before the
+	// Interface Scale it brings.
+	if (PC && PersonalUIDefaultLayout::IsEnabled() && !PersonalUIDefaultLayout::IsChosen())
+	{
+		UGameViewportClient* Viewport = PC->GetWorld() ? PC->GetWorld()->GetGameViewport() : nullptr;
+		FVector2D Size = FVector2D::ZeroVector;
+		if (Viewport)
+		{
+			Viewport->GetViewportSize(Size);
+		}
+		PersonalUIDefaultLayout::ChooseAtFirstStart(FIntPoint(FMath::RoundToInt(Size.X), FMath::RoundToInt(Size.Y)));
+	}
 	// Interface Scale: the first start needs the monitor's height; a change is logged and applied to the open pieces.
 	PersonalUIScale::Update(!PersonalUIScale::HasSavedValue() && PC ? FACEDesktopDisplay::GetMonitorResolution(PC).Y : 0);
 	Switch->Update(IsWanted(), ReadyTicks >= 2, bInWorld ? FPersonalNewInterface::BlockingWindow(Binder) : FString());

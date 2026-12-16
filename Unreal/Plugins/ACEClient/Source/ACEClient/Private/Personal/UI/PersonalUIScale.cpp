@@ -117,8 +117,12 @@ void Save(int32 InStep)
 
 int32 DefaultStep()
 {
-	// gvbz's default (2026-12-16): 100 %.
-	return LastScreenHeight > 0 && !PersonalUIDefaultLayout::IsEnabled() ? StepForScreenHeight(LastScreenHeight) : 100;
+	// gvbz's default (2026-12-16): the Interface Scale of the profile's default layout (layouts per screen size).
+	if (PersonalUIDefaultLayout::IsEnabled())
+	{
+		return PersonalUIDefaultLayout::InterfaceScale();
+	}
+	return LastScreenHeight > 0 ? StepForScreenHeight(LastScreenHeight) : 100;
 }
 
 bool SetDefault()
@@ -178,9 +182,16 @@ void Update(int32 ScreenHeight)
 		{
 			return; // Not known yet: no step to report.
 		}
-		// gvbz's default (2026-12-16): 100 %, whatever the screen's height; without his defaults (automation tests), by the height.
-		Save(PersonalUIDefaultLayout::IsEnabled() ? 100 : StepForScreenHeight(ScreenHeight));
-		FirstStartNote = FString::Printf(TEXT("first start, screen height %d"), ScreenHeight);
+		// gvbz's default (2026-12-16): the Interface Scale of the default layout chosen for the screen's size (it is chosen first, from
+		// the client's picture); without his defaults (automation tests), by the height.
+		const bool bLayout = PersonalUIDefaultLayout::IsEnabled();
+		if (bLayout && !PersonalUIDefaultLayout::IsChosen())
+		{
+			return;
+		}
+		Save(bLayout ? PersonalUIDefaultLayout::InterfaceScale() : StepForScreenHeight(ScreenHeight));
+		FirstStartNote = bLayout ? FString::Printf(TEXT("first start, default layout %s"), *PersonalUIDefaultLayout::NameOf(PersonalUIDefaultLayout::Current()))
+			: FString::Printf(TEXT("first start, screen height %d"), ScreenHeight);
 	}
 	const int32 Console = CVarInterfaceScale.GetValueOnGameThread();
 	if (Console != 0 && !IsStep(Console) && Console != WarnedConsoleValue)
