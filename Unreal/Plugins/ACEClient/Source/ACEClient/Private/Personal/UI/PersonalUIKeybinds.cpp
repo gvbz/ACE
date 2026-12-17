@@ -1564,8 +1564,8 @@ bool LoadFile(const FString& Path, FString& Error)
 	{
 		const bool bRetail = Name.EndsWith(TEXT(".keymap"), ESearchCase::IgnoreCase) || (First < Lines.Num() && Lines[First].Contains(TEXT("{")));
 		Error = bRetail
-			? FString::Printf(TEXT("Not loaded: %s is a retail key file. Load it in retail's keyboard window (New Interface off); this page loads only the new interface's own key files."), *Name)
-			: FString::Printf(TEXT("Not loaded: %s is not a new interface key file (its first line is not %s)."), *Name, KeyFileHeader);
+			? FString::Printf(TEXT("Not loaded: %s is a retail key file. Load it in retail's keyboard window (AC++ off); this page loads only AC++'s own key files."), *Name)
+			: FString::Printf(TEXT("Not loaded: %s is not an AC++ key file (its first line is not %s)."), *Name, KeyFileHeader);
 		Log(Error);
 		return false;
 	}
@@ -1656,7 +1656,7 @@ void AskLoad()
 	{
 		Names.Add(FPaths::GetCleanFilename(F));
 	}
-	Ask(TEXT("KeybindsLoad"), TEXT("Load a key file of the new interface:"), {TEXT("Load"), TEXT("Cancel")}, TEXT("Cancel"), [Files](const FString& Button)
+	Ask(TEXT("KeybindsLoad"), TEXT("Load an AC++ key file:"), {TEXT("Load"), TEXT("Cancel")}, TEXT("Cancel"), [Files](const FString& Button)
 	{
 		if (Button != TEXT("Load"))
 		{

@@ -5,7 +5,7 @@
 class UACEPluginSubsystem;
 
 /**
- * New interface, the plugin entry (2026-11-29): New Interface is an entry
+ * New interface, the plugin entry (2026-11-29): an entry (shown as AC++ since 2026-12-17; its id and saved values keep the old name)
  * of the plugin registry, made in own code. UACEPluginSubsystem::Discover adds it before its enabled-limit pass (two marked lines: the
  * include and the call), so it exists after every Refresh, Install and Remove and counts toward the limit.
  * - id newinterface, api 1, no permissions, presentation {"controls":"none","settings":false,"status":false}: the row shows Enabled and
@@ -18,8 +18,8 @@ class UACEPluginSubsystem;
 namespace PersonalNewInterfacePlugin
 {
 	inline constexpr const TCHAR* Id = TEXT("newinterface");
-	inline constexpr const TCHAR* Name = TEXT("New Interface");
-	inline constexpr const TCHAR* Description = TEXT("A new look for the windows, by gvbz. While it is on, Waypoint and the Action Deck are off.");
+	inline constexpr const TCHAR* Name = TEXT("AC++");
+	inline constexpr const TCHAR* Description = TEXT("A completely revamped user interface for the AC:Unreal client with modern quality of life features. AC++ uses an independent set of keyboard binds and will disable the Waypoint, Action Deck, Third Eye and Global Inventory plugins to prevent conflicts with matching features.");
 
 	/** From Discover, before the enabled-limit pass. */
 	void Register(UACEPluginSubsystem& Plugins);
@@ -32,6 +32,8 @@ namespace PersonalNewInterfacePlugin
 	 * off in automation tests unless a test turns gvbz's defaults on, PersonalUIDefaultLayout::IsEnabled). A player who saved it off keeps it off.
 	 */
 	bool SavedOptionOrDefault();
+	/** The entry's saved switch in the plugins' settings file of that folder, under the id; false when none is saved. */
+	bool SavedSwitchIn(const FString& Directory, bool& bOutOn);
 	/** Tests: the entry is added while automation tests run too. */
 	void SetRegisterInTestsForTests(bool bRegister);
 	FString Describe();

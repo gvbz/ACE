@@ -41,6 +41,8 @@
 #include "Personal/UI/PersonalNewInterfaceKeys.h"
 #include "Personal/UI/PersonalNewInterfaceSubsystem.h"
 #include "Personal/UI/PersonalNewInterfaceSwitch.h"
+#include "Personal/UI/PersonalNewInterfacePlugin.h"
+#include "Misc/Guid.h"
 
 namespace PersonalNewInterfaceTests
 {
@@ -650,6 +652,47 @@ bool FPersonalNewInterfaceEscapeTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Escape order"), OpenNames(), FString(Step));
 	}
 	TestFalse(TEXT("None open: the key goes to retail (deselect, then Settings)"), FPersonalNewInterface::HandleEscape(false));
+	return true;
+}
+// AC++ name (2026-12-17): only the shown name changed. A profile saved before it (the plugin entry's saved switch under the id
+// newinterface, [Personal.NewInterface] ActiveKeySet=NewInterface, the keys in [Personal.InputBindings.NewInterface]) loads with its
+// switch, key set and keys unchanged; the entry shows as AC++.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalNewInterfaceSavedProfileTest, "ACE.Personal.NewInterface.SavedProfile",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalNewInterfaceSavedProfileTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalNewInterfaceKeys;
+	using namespace PersonalNewInterfaceTests;
+	FSettingsFixture Settings(TEXT("NewInterfaceSavedProfile.ini"));
+	TestEqual(TEXT("the entry's id"), FString(PersonalNewInterfacePlugin::Id), FString(TEXT("newinterface")));
+	TestEqual(TEXT("the key set's saved name"), FString(SetName(ESet::NewInterface)), FString(TEXT("NewInterface")));
+	TestEqual(TEXT("the key files' first line"), FString(PersonalUIKeybinds::KeyFileHeader), FString(TEXT("[ACUnreal.NewInterfaceKeys]")));
+
+	// The key set and keys, as written before the change.
+	const FKey Backpack = ActionKey(TEXT("Backpack"));
+	GConfig->SetString(TEXT("Personal.NewInterface"), TEXT("ActiveKeySet"), TEXT("NewInterface"), GGameUserSettingsIni);
+	GConfig->SetString(TEXT("Personal.InputBindings.NewInterface"), TEXT("KeymapFileName"), TEXT("player.keymap"), GGameUserSettingsIni);
+	GConfig->SetString(TEXT("Personal.InputBindings.NewInterface"), *(Backpack.ToString() + TEXT(".0")), TEXT("F9|0|1|0|0"), GGameUserSettingsIni);
+	TestEqual(TEXT("the saved key set is active"), ActiveSet(), ESet::NewInterface);
+	FKeySet Stored;
+	if (TestTrue(TEXT("the saved key set loads"), Load(ESet::NewInterface, Stored)))
+	{
+		TestEqual(TEXT("its keymap file name"), Stored.KeymapFileName, FString(TEXT("player.keymap")));
+		const TArray<FKeySet::FSlot>* Slots = Stored.Bindings.Find(Backpack);
+		TestTrue(TEXT("its Backpack key (Ctrl+F9)"), Slots && Slots->Num() > 0 && (*Slots)[0].Chord == FInputChord(EKeys::F9, false, true, false, false));
+	}
+
+	// The switch, saved in the plugins' settings file under the id, on and then off, read as the entry reads it.
+	const FString Folder = FPaths::ProjectSavedDir() / TEXT("Automation/PersonalNewInterfaceSaved") / FGuid::NewGuid().ToString();
+	ON_SCOPE_EXIT { IFileManager::Get().DeleteDirectory(*Folder, false, true); };
+	for (const TCHAR* Saved : {TEXT("enabled:"), TEXT("disabled")})
+	{
+		FFileHelper::SaveStringToFile(FString::Printf(TEXT("{\"newinterface\":\"%s\"}"), Saved), *(Folder / TEXT("settings.json")));
+		bool bOn = false;
+		TestTrue(FString::Printf(TEXT("the saved switch %s is read"), Saved), PersonalNewInterfacePlugin::SavedSwitchIn(Folder, bOn));
+		TestEqual(FString::Printf(TEXT("the saved switch %s kept"), Saved), bOn, FCString::Strcmp(Saved, TEXT("enabled:")) == 0);
+	}
+	TestEqual(TEXT("the entry's shown name"), FString(PersonalNewInterfacePlugin::Name), FString(TEXT("AC++")));
 	return true;
 }
 #endif

@@ -10,13 +10,13 @@ with a few added options. The original README is in the repository root.
 
 ## Changes in v179
 
-- New interface: a new look and new windows for the whole game screen,
+- AC++: a new look and new windows for the whole game screen,
   in place of the retail windows: one main menu window with Backpack,
   Community, Spells, Character, Quests, World and Settings, pack
   windows, the Shortcut Menu and Auxiliary Menu with macros and
   automation functions, chat windows, a Compass and a Map, and a size
   of its own (Interface Scale, 80 to 120 %). Turn it on with the
-  `New Interface` entry in Manage Plugins (off by default); turning it
+  `AC++` entry in Manage Plugins (off by default); turning it
   off brings back the retail windows.
 
 ## Changes in v163

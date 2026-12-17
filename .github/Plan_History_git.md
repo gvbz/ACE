@@ -1,4 +1,4 @@
-# Plan history (gvbz with the Development Dashboard, Fog Colors by Weather, Smooth light direction and the new interface, plus the macOS build, client v184, 2026.12.15.184)
+# Plan history (gvbz with the Development Dashboard, Fog Colors by Weather, Smooth light direction and AC++, plus the macOS build, client v184, 2026.12.15.184)
 
 How each change in this fork was built: files, settings, how it works, tests, measurements, what it depends on in Thwargle's client, and what is still open. One section per change, oldest first, then an idea that was tried and dropped. Screenshots of each change, on and off, are in [Comparisons.md](Comparisons.md).
 
@@ -846,17 +846,17 @@ No in-game check: every behavior change is inside a Linux or macOS `#if`, and th
 
 The Linux profile code in `ACELoginSettings.cpp` and `ACELoginLobby.cpp`, and the Android and Linux DAT folder in `UACEDatSubsystem::Initialize`.
 
-## 12. New interface
+## 12. AC++
 
 | | |
 |---|---|
 | Merged | 2026-12-12, client v179, in the commit that added this section |
-| Setting | The `New Interface` entry in Manage Plugins (on for a new player). `Interface Scale` on the Settings, Game Play page (80 to 120 %) |
+| Setting | The `AC++` entry in Manage Plugins (on for a new player). `Interface Scale` on the Settings, Game Play page (80 to 120 %) |
 | Needs | Nothing else. Turning it off brings back the retail windows and the plugins it turned off |
 
 ### What it does
 
-A new look and new windows for the whole game screen, drawn by the fork's own code in place of the client's retail windows. It is a built-in entry of the client's plugin list, `New Interface`: while it is on, its own key set is active, the retail windows it replaces are hidden, and Thwargle's Waypoint, Action Deck and Third Eye plugins (and a Global Inventory plugin, if one is installed) are off, because the new windows take over their functions. Turning it off is the reverse, and each plugin returns to the state it had before. The switch waits while a vendor, trade, loot or salvage window is open. The chat system, the game's rules and the server messages stay the client's; the new windows read the client's state and call its own actions.
+A new look and new windows for the whole game screen, drawn by the fork's own code in place of the client's retail windows. It is a built-in entry of the client's plugin list, `AC++`: while it is on, its own key set is active, the retail windows it replaces are hidden, and Thwargle's Waypoint, Action Deck and Third Eye plugins (and a Global Inventory plugin, if one is installed) are off, because the new windows take over their functions. Turning it off is the reverse, and each plugin returns to the state it had before. The switch waits while a vendor, trade, loot or salvage window is open. The chat system, the game's rules and the server messages stay the client's; the new windows read the client's state and call its own actions.
 
 ### Main parts
 
@@ -931,7 +931,7 @@ Tests: `PersonalUINearbyTests.cpp`, `PersonalUIFindTargetTests.cpp`.
 
 Added 2026-12-15.
 
-- `Hover Descriptions` (Settings, Game Play, on by default) replaces the small tooltip on items and spells of the new interface with one card: what the item is for, protections, ratings, properties, tags, spells with the mana bar, needs (green when met, red when not), enchantments, value and burden.
+- `Hover Descriptions` (Settings, Game Play, on by default) replaces the small tooltip on items and spells of AC++ with one card: what the item is for, protections, ratings, properties, tags, spells with the mana bar, needs (green when met, red when not), enchantments, value and burden.
 - The card is 351 px wide at 100 %, with the thin brown border and rows at the size of regular text. A value raised by an enchantment is green. Ratings sit in cells a quarter of the row wide (`Dmg`, `Dmg Res`, `Crit Dmg`, `CDR`). Ratings and properties a server puts only in an item's text are shown in their sections.
 - Holding Shift keeps the card: a spell row opens that spell's card beside it, and the `Enchantments` line opens the list with each enchantment's effect. Near the right edge of the screen it opens at the left.
 - The item database keeps nether protection, which values an enchantment raised and which spells are enchantments.
@@ -965,9 +965,10 @@ Added 2026-12-15, from the last testing of the interface.
 - The world hover name is hidden while the client's hidden-world view (Alt+H) is on.
 - A slot key made of a held letter and a key (V held, then 1) is kept across a restart.
 - The default layout and key set (2026-12-16) are the fork owner's: the windows' places, sizes, pinned and snapped states, kept as distances to the nearest screen edges or the center so the layout keeps its shape on other screens and scale steps (on a narrower screen the vitals, status bar and Shortcut Menu stay between the chat and the Auxiliary Menu), his key set, and his interface options. Saved settings are kept; the defaults apply where nothing is saved and to `Defaults`.
-- A default layout for each usual screen size (2026-12-16), each arranged by the fork owner on a screen of that size: 1920x1080 at `Interface Scale` 80 %, 2560x1440 at 90 %, 3440x1440 at 100 % and 3840x2160 at 120 %, each with its own window places and sizes, Shortcut Menu scale and Compass size. A profile gets the layout of its screen's size at the first start (the exact size, else 2.1 times as wide as high or more the 3440x1440 one, else by height: up to 1200 the 1920x1080 one, up to 1600 the 2560x1440 one, above that the 3840x2160 one) and keeps it when the screen changes; a window reset chooses again. Saved places are never replaced. `New Interface` is on for a new player; a player who turned it off keeps it off.
+- A default layout for each usual screen size (2026-12-16), each arranged by the fork owner on a screen of that size: 1920x1080 at `Interface Scale` 80 %, 2560x1440 at 90 %, 3440x1440 at 100 % and 3840x2160 at 120 %, each with its own window places and sizes, Shortcut Menu scale and Compass size. A profile gets the layout of its screen's size at the first start (the exact size, else 2.1 times as wide as high or more the 3440x1440 one, else by height: up to 1200 the 1920x1080 one, up to 1600 the 2560x1440 one, above that the 3840x2160 one) and keeps it when the screen changes; a window reset chooses again. Saved places are never replaced. `AC++` is on for a new player; a player who turned it off keeps it off.
 - The chat font is part of each layout (2026-12-16): Arial at every size, and `Chat Font Size` Medium at 1920x1080, Large at 2560x1440 and 3440x1440, Extra Large at 3840x2160. A profile with nothing saved for them gets them, also when a window reset chooses another layout; a saved font or size is kept. The Chat page's `Defaults` gives Arial and the size of the layout in use.
 - Pop-ups (drop-down lists, right-click menus, the chat button's list of chat windows, tooltips and the hover card) take clicks wherever the game window is: in a borderless window on a larger monitor and on a monitor left of the main one, a click on a list or menu row closed it without acting, because a press (desktop space) was compared with places kept while painting (the window's space).
+- The interface is named `AC++` (2026-12-17): the plugin entry in the Plugin Manager with a new description, the Action Deck switch's tooltip and the Keybinds page's key file texts. Saved settings, key sets and key files keep their stored names and load as before.
 
 Tests: `PersonalUIBackpackTests.cpp`, `PersonalUIDefaultLayoutTests.cpp`, `PersonalUIDesktopSpaceTests.cpp`, `PersonalUIHudTests.cpp`, `PersonalUIScaleTests.cpp`, `PersonalUISettingsTests.cpp`, `PersonalUISettingsPicturesTests.cpp`.
 

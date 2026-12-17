@@ -28,11 +28,11 @@ namespace PersonalNewInterfacePluginData
 	}
 
 	/** The saved choice in the plugins' settings file ("enabled:", "disabled"), read from the file (the subsystem's copy is private). */
-	bool ReadSaved(const UACEPluginSubsystem& Plugins, FString& Out)
+	bool ReadSavedIn(const FString& Directory, FString& Out)
 	{
 		FString Text;
 		TSharedPtr<FJsonObject> Json;
-		if (!FFileHelper::LoadFileToString(Text, *(Plugins.UserDirectory() / TEXT("settings.json")), FFileHelper::EHashOptions::None, FILEREAD_Silent)
+		if (!FFileHelper::LoadFileToString(Text, *(Directory / TEXT("settings.json")), FFileHelper::EHashOptions::None, FILEREAD_Silent)
 			|| !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Json) || !Json)
 		{
 			return false;
@@ -88,10 +88,10 @@ void Register(UACEPluginSubsystem& Plugins)
 	P->Profile = MakeShared<FJsonObject>();
 	P->Status = TEXT("No game actions");
 	// Its saved choice, as Discover reads every entry's ("enabled:" with no permissions); with none yet, the old New Interface option.
-	FString Saved;
-	if (ReadSaved(Plugins, Saved))
+	bool bSavedOn = false;
+	if (SavedSwitchIn(Plugins.UserDirectory(), bSavedOn))
 	{
-		P->Enabled = Saved == TEXT("enabled:");
+		P->Enabled = bSavedOn;
 		S.PendingSave.Reset();
 	}
 	else
@@ -143,6 +143,18 @@ bool SavedOptionOrDefault()
 	}
 	// gvbz (2026-12-16): New Interface on for a profile with nothing saved for it.
 	return PersonalUIDefaultLayout::IsEnabled();
+}
+
+bool SavedSwitchIn(const FString& Directory, bool& bOutOn)
+{
+	FString Saved;
+	if (!PersonalNewInterfacePluginData::ReadSavedIn(Directory, Saved))
+	{
+		return false;
+	}
+	// As Register reads it.
+	bOutOn = Saved == TEXT("enabled:");
+	return true;
 }
 
 void SetRegisterInTestsForTests(bool bRegister)

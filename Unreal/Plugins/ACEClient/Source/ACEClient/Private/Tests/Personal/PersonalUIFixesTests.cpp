@@ -472,7 +472,7 @@ bool FPersonalUIFixesDeckWindowTest::RunTest(const FString& Parameters)
 		Switch.Update(false, true, FString());
 		TestTrue(TEXT("no deck: the switch works"), !Switch.IsApplied());
 	}
-	TestEqual(TEXT("the switch's tooltip"), FString(PersonalUIActionDeckHold::Tooltip), FString(TEXT("The New Interface replaces the Action Deck.")));
+	TestEqual(TEXT("the switch's tooltip"), FString(PersonalUIActionDeckHold::Tooltip), FString(TEXT("AC++ replaces the Action Deck.")));
 	return true;
 }
 

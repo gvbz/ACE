@@ -1838,8 +1838,8 @@ bool FPersonalUIShortcutBarsPluginEntryTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("its name"), P->Name, FString(TEXT("New Interface")));
-	TestEqual(TEXT("its description"), P->Description, FString(TEXT("A new look for the windows, by gvbz. While it is on, Waypoint and the Action Deck are off.")));
+	TestEqual(TEXT("its name"), P->Name, FString(TEXT("AC++")));
+	TestEqual(TEXT("its description"), P->Description, FString(TEXT("A completely revamped user interface for the AC:Unreal client with modern quality of life features. AC++ uses an independent set of keyboard binds and will disable the Waypoint, Action Deck, Third Eye and Global Inventory plugins to prevent conflicts with matching features.")));
 	TestTrue(TEXT("no permissions, api 1, no controls"), P->Permissions.IsEmpty() && P->Api == 1 && P->DisplayControls() == TEXT("none") && !P->ShowSettings());
 	TestFalse(TEXT("not an installed or catalog folder (no Uninstall)"), P->Directory.Contains(TEXT("ClientPlugins")));
 	PersonalNewInterfacePlugin::Register(*Plugins);
