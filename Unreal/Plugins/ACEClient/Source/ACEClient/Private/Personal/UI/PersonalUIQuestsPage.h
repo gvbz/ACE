@@ -11,6 +11,7 @@ class SPersonalUIButton;
 class SPersonalUICharacterRow;
 class SPersonalUIGem;
 class SPersonalUIHeading;
+class SPersonalUIPopupAnchor;
 class SPersonalUIPxCanvas;
 class SPersonalUIScrollBox;
 class SPersonalUISelect;
@@ -133,6 +134,13 @@ public:
 	TSharedPtr<SWidget> GetAuthorRow() const { return AuthorRow; }
 	TSharedPtr<SWidget> GetAuthorLabel() const { return AuthorLabel; }
 	TSharedPtr<SWidget> GetAuthorValue() const { return AuthorValue; }
+	/** The name as drawn: the whole name, or, when it is wider than the room right of the label, cut with an ellipsis. */
+	FString GetAuthorShown() const;
+	/** The whole name when it is cut (its tooltip's text); empty when it fits. */
+	FString GetAuthorTip() const;
+	/** Opens the name's tooltip (desktop pixels) when the name is cut; false when it fits. */
+	bool ShowAuthorTip(FVector2D AbsoluteAt);
+	TSharedPtr<SPersonalUIPopupAnchor> GetAuthorTipAnchor() const { return AuthorTipAnchor; }
 	/** The reading form's scroll box and its text (null in the writing form). */
 	TSharedPtr<SPersonalUIScrollBox> GetReadBox() const { return ReadBox; }
 	TSharedPtr<SWidget> GetReadText() const { return ReadText; }
@@ -246,6 +254,12 @@ private:
 	TSharedPtr<SWidget> AuthorRow;
 	TSharedPtr<SWidget> AuthorLabel;
 	TSharedPtr<SWidget> AuthorValue;
+	TSharedPtr<SPersonalUIPopupAnchor> AuthorTipAnchor;
+	/** The room for the name, right of the label and its gap (pixels at the built step). */
+	int32 AuthorRoomPx = 0;
+	mutable FString AuthorCacheWhole;
+	mutable FString AuthorCacheShown;
+	mutable int32 AuthorCacheRoom = -1;
 	TArray<TSharedPtr<SWidget>> BookRowPieces;
 	TArray<TSharedPtr<SWidget>> BookBodyPieces;
 	TSharedPtr<SPersonalUIScrollBox> ReadBox;

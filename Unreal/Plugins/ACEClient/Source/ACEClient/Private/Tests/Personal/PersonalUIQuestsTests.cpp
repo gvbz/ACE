@@ -1463,6 +1463,40 @@ bool FPersonalUIQuestsBooksTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The open book is selected in the dropdown"), P->GetBookSelect()->GetSelectedText(), FString(TEXT("A Fetid Muck-covered Note")));
 	TestFalse(TEXT("A short page: no bar"), P->GetReadBox() && P->GetReadBox()->IsNeeded());
 
+	// The Author line: the label and the name side by side inside the 200 css px row (8 in, 8 apart), never over each other; a name
+	// too long for the room is cut with an ellipsis and shows whole in its tooltip.
+	{
+		const int32 TStep = PersonalUIScale::Step();
+		PersonalUIFonts::FSpec Bold = PersonalUIFonts::Body();
+		Bold.bBold = true;
+		const int32 Pad = PersonalUISizes::CssPx(8.f, TStep);
+		const int32 LabelW = PersonalUIText::DrawnWidthPx(TEXT("Author"), PersonalUIFonts::Font(PersonalUIFonts::Body()), TStep);
+		auto Fits = [&](const FString& Name)
+		{
+			return 3 * Pad + LabelW + PersonalUIText::DrawnWidthPx(Name, PersonalUIFonts::Font(Bold), TStep) <= PersonalUISizes::CssPx(200.f, TStep);
+		};
+		TestTrue(TEXT("Author line, no author: Unknown whole beside the label, no tooltip"), P->GetAuthorShown() == TEXT("Unknown") && Fits(P->GetAuthorShown())
+			&& P->GetAuthorTip().IsEmpty() && !P->ShowAuthorTip(FVector2D::ZeroVector));
+		F.OpenBook(MakeBook(1001, 1, 1000, {{TEXT("A page."), OtherGuid}}));
+		TestTrue(TEXT("Author line, a normal author: the name whole, no tooltip"), P->GetAuthorShown() == TEXT("Someone Else") && Fits(P->GetAuthorShown())
+			&& P->GetAuthorTip().IsEmpty() && !P->ShowAuthorTip(FVector2D::ZeroVector));
+		const FString Long = TEXT("Unknown; this cannot be translated by any scholar in Dereth");
+		FACEBookInfo Unreadable = MakeBook(1001, 1, 1000, {{FString(), OtherGuid}});
+		Unreadable.PageAuthors[0].Name = Long;
+		Unreadable.PageTextIncluded[0] = false;
+		F.OpenBook(Unreadable);
+		const FString Cut = P->GetAuthorShown();
+		TestTrue(TEXT("Author line, a long author on a page that cannot be read: cut with an ellipsis inside the row"), Cut.EndsWith(TEXT("\x2026")) && Cut.Len() > 1
+			&& Long.StartsWith(Cut.LeftChop(1)) && Fits(Cut));
+		TestEqual(TEXT("Author line, a long author: the tooltip is the whole name"), P->GetAuthorTip(), Long);
+		TestTrue(TEXT("Author line, a long author: the tooltip opens"), P->ShowAuthorTip(FVector2D(100.0, 100.0)) && P->GetAuthorTipAnchor() && P->GetAuthorTipAnchor()->IsOpen());
+		if (P->GetAuthorTipAnchor())
+		{
+			P->GetAuthorTipAnchor()->Close();
+		}
+		F.OpenBook(MakeBook(1001, 1, 1000, {{TEXT("(The words on the pages are indecipherable.)"), 0}}));
+	}
+
 	// A book to write in: two pages (the player's, another's), room for a third, 40 characters a page.
 	const int32 Sent0 = FPersonalNewInterface::BookWritesSentForTests();
 	F.OpenBook(MakeBook(1002, 3, 40, {{TEXT("My page"), PlayerGuid}, {TEXT("Their page"), OtherGuid}}));

@@ -13,6 +13,7 @@
 #include "Personal/UI/PersonalUISizes.h"
 #include "Personal/UI/PersonalUIStyle.h"
 #include "Personal/UI/PersonalUITextCenter.h"
+#include "Personal/UI/PersonalUITipPlace.h"
 #include "Personal/UI/PersonalUIWidgets.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/SlateBrush.h"
@@ -223,6 +224,68 @@ namespace PersonalUIQuestsPageData
 		PaintBrush(Out, Layer + 1, G, Icons.Under, B, B, Size.X - 2 * B, Size.Y - 2 * B);
 		PaintBrush(Out, Layer + 1, G, Icons.Icon, B, B, Size.X - 2 * B, Size.Y - 2 * B);
 	}
+
+	/** Books: the Author name, bold (the label is the regular text). */
+	PersonalUIFonts::FSpec AuthorSpec()
+	{
+		PersonalUIFonts::FSpec S = Body();
+		S.bBold = true;
+		return S;
+	}
+
+	/** A text as drawn in RoomPx: whole when it fits, else cut with an ellipsis. */
+	FString FitWithEllipsis(const FString& Text, const FSlateFontInfo& Font, int32 RoomPx, int32 Step)
+	{
+		if (PersonalUIText::DrawnWidthPx(Text, Font, Step) <= RoomPx)
+		{
+			return Text;
+		}
+		const FString Ellipsis(TEXT("\x2026"));
+		FString Cut = Text;
+		while (Cut.Len() > 1 && PersonalUIText::DrawnWidthPx(Cut + Ellipsis, Font, Step) > RoomPx)
+		{
+			Cut.LeftChopInline(1);
+		}
+		Cut.TrimEndInline();
+		return Cut + Ellipsis;
+	}
+
+	/** Books: the Author row; while the pointer is on it, the name's tooltip when the name is cut. */
+	class SAuthorRow : public SCompoundWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SAuthorRow) {}
+			SLATE_DEFAULT_SLOT(FArguments, Content)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& InArgs, TFunction<bool(FVector2D)> InShow, TSharedPtr<SPersonalUIPopupAnchor>& OutAnchor)
+		{
+			Show = MoveTemp(InShow);
+			SetVisibility(EVisibility::Visible);
+			ChildSlot[SAssignNew(OutAnchor, SPersonalUIPopupAnchor)[InArgs._Content.Widget]];
+			Anchor = OutAnchor;
+		}
+		virtual void OnMouseEnter(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
+		{
+			SCompoundWidget::OnMouseEnter(MyGeometry, MouseEvent);
+			if (Show)
+			{
+				Show(FVector2D(MouseEvent.GetScreenSpacePosition()) + PersonalUITipPlace::OffsetPx(PersonalUIScale::Step()));
+			}
+		}
+		virtual void OnMouseLeave(const FPointerEvent& MouseEvent) override
+		{
+			SCompoundWidget::OnMouseLeave(MouseEvent);
+			if (const TSharedPtr<SPersonalUIPopupAnchor> A = Anchor.Pin(); A && A->IsOpen())
+			{
+				A->Close();
+			}
+		}
+
+	private:
+		TFunction<bool(FVector2D)> Show;
+		TWeakPtr<SPersonalUIPopupAnchor> Anchor;
+	};
 
 	FLinearColor ToneColor(EPersonalUIContractTone Tone)
 	{
@@ -981,25 +1044,63 @@ void SPersonalUIQuestsPage::BuildBooks()
 	// Author (.ac-stat, 200 by 26 css px, 8 in): the label at the left, the page's author bold (ink) at the right; both on their
 	// capitals in the row.
 	// 2026-11-27: the labels are 21 css px, so the row is 1 lower; Author's row (28) ends with the dropdowns.
+	// 2026-12-17: the name takes only the room right of the label (8 css px apart); a longer name is cut with an ellipsis and shows
+	// whole in a tooltip (it ran over the label and was cut off at the row's end).
 	const FIntRect AuthorRect = RectCss(Area.Right() - 200.f, BookRowTop() + 32.f - float(PersonalUISizes::ValueRowCss), 200.f, float(PersonalUISizes::ValueRowCss));
-	PersonalUIFonts::FSpec Bold = Body();
-	Bold.bBold = true;
 	const int32 Pad = Css(8.f, Step);
+	AuthorRoomPx = FMath::Max(0, AuthorRect.Width() - 3 * Pad - PersonalUIText::DrawnWidthPx(LabelText(TEXT("Author")), PersonalUIFonts::Font(Body()), Step));
 	AuthorLabel = CenteredLine(Label(TEXT("Author")), PersonalUIFonts::Font(Body()), FSlateColor(PersonalUIText::Ink()), AuthorRect.Height(), Step);
 	AuthorValue = CenteredLine(TAttribute<FText>::CreateLambda([Weak]
 		{
 			const TSharedPtr<SPersonalUIQuestsPage> P = Weak.Pin();
-			return Txt(P && P->Shown.Book.bOpen ? PersonalUIQuestsModel::AuthorText(P->Shown.Book.Author) : FString());
-		}), PersonalUIFonts::Font(Bold), FSlateColor(PersonalUIText::Ink()), AuthorRect.Height(), Step, HAlign_Right);
-	AuthorRow = SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
-		+ SOverlay::Slot().HAlign(HAlign_Left).Padding(UnitsOf(Pad), 0.f, 0.f, 0.f)[AuthorLabel.ToSharedRef()]
-		+ SOverlay::Slot().HAlign(HAlign_Right).Padding(0.f, 0.f, UnitsOf(Pad), 0.f)[AuthorValue.ToSharedRef()];
+			return Txt(P ? P->GetAuthorShown() : FString());
+		}), PersonalUIFonts::Font(AuthorSpec()), FSlateColor(PersonalUIText::Ink()), AuthorRect.Height(), Step, HAlign_Right);
+	AuthorRow = SNew(SAuthorRow, [Weak](FVector2D At) { const TSharedPtr<SPersonalUIQuestsPage> P = Weak.Pin(); return P && P->ShowAuthorTip(At); }, AuthorTipAnchor)
+		[
+			SNew(SHorizontalBox).Visibility(EVisibility::HitTestInvisible)
+			+ SHorizontalBox::Slot().AutoWidth().Padding(UnitsOf(Pad), 0.f, 0.f, 0.f)[AuthorLabel.ToSharedRef()]
+			+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).Padding(UnitsOf(Pad), 0.f, UnitsOf(Pad), 0.f)[AuthorValue.ToSharedRef()]
+		];
 	Canvas->Add(AuthorRow.ToSharedRef(), AuthorRect);
 	BuiltBookRow.Reset();
 	BuiltBookBody.Reset();
 	BuildBookRow();
 	BuildBookBody();
 	SyncBookArea(true);
+}
+
+FString SPersonalUIQuestsPage::GetAuthorShown() const
+{
+	using namespace PersonalUIQuestsPageData;
+	if (!Shown.Book.bOpen)
+	{
+		return FString();
+	}
+	const FString Whole = PersonalUIQuestsModel::AuthorText(Shown.Book.Author);
+	if (Whole != AuthorCacheWhole || AuthorRoomPx != AuthorCacheRoom)
+	{
+		AuthorCacheWhole = Whole;
+		AuthorCacheRoom = AuthorRoomPx;
+		AuthorCacheShown = FitWithEllipsis(Whole, PersonalUIFonts::Font(AuthorSpec()), AuthorRoomPx, Step);
+	}
+	return AuthorCacheShown;
+}
+
+FString SPersonalUIQuestsPage::GetAuthorTip() const
+{
+	const FString Drawn = GetAuthorShown();
+	return Drawn.IsEmpty() || Drawn == AuthorCacheWhole ? FString() : AuthorCacheWhole;
+}
+
+bool SPersonalUIQuestsPage::ShowAuthorTip(FVector2D AbsoluteAt)
+{
+	const FString Tip = GetAuthorTip();
+	if (!AuthorTipAnchor || Tip.IsEmpty())
+	{
+		return false;
+	}
+	AuthorTipAnchor->Open(SNew(SPersonalUITooltip).bOneLine(true).Title(FText::FromString(Tip)), AbsoluteAt, false);
+	return true;
 }
 
 TArray<FString> SPersonalUIQuestsPage::BookRowShape() const
