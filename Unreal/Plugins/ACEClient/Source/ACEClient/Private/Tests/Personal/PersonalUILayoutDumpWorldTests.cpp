@@ -90,6 +90,7 @@ bool FPersonalLayoutDumpWorldTest::RunTest(const FString& Parameters)
 		PersonalUIWorld::ResetForTests();
 		Compass::ResetForTests();
 		PersonalUIHud::SetCharacterForTests(FString());
+		Chat::SetActiveForTests(TOptional<bool>());
 		FPersonalUIMapSource::Get().Shutdown();
 	};
 	Chat::SetActiveForTests(true);
