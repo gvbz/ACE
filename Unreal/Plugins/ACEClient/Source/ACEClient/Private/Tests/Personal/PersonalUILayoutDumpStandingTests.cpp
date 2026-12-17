@@ -7,6 +7,7 @@
 #include "Personal/UI/PersonalUIHud.h"
 #include "Personal/UI/PersonalUIHudCombat.h"
 #include "Personal/UI/PersonalUIHudWidgets.h"
+#include "Personal/UI/PersonalUILists.h"
 #include "Personal/UI/PersonalUIScale.h"
 #include "Personal/UI/PersonalUITargetBar.h"
 #include "Personal/UI/PersonalUITargetToolbar.h"
@@ -57,6 +58,44 @@ namespace PersonalUILayoutDumpStanding
 			}
 			Name = Spells[I].Name;
 			Description = TEXT("Increases the caster's Strength by 35 points.");
+			return true;
+		});
+		SetShowTimesForTests(true);
+	}
+
+	/** More spells than the list shows (its bar), from an hour to under a minute left, one without end, a name too long for its row. */
+	void SetManySpells(double Now, bool bHarmful)
+	{
+		struct FSpell
+		{
+			const TCHAR* Name;
+			float Seconds;
+		};
+		static const FSpell Good[] = {{TEXT("Strength Self VII"), 3480.f}, {TEXT("Endurance Self VII"), 3420.f}, {TEXT("Coordination Self VII"), 2710.f},
+			{TEXT("Quickness Self VII"), 1835.f}, {TEXT("Focus Self VII"), 1200.f}, {TEXT("Willpower Self VII"), 905.f}, {TEXT("Armor Self VII"), 640.f},
+			{TEXT("Regeneration Self VII"), 300.f}, {TEXT("Major Melee Defense"), -1.f}, {TEXT("Impenetrability VII"), 95.f}, {TEXT("Rejuvenation Self VII"), 40.f},
+			{TEXT("Mana Renewal Self VII"), 2400.f}, {TEXT("Acid Protection Self VII"), 2100.f}, {TEXT("Blade Protection Self VII"), 2050.f},
+			{TEXT("Fire Protection Self VII"), 1990.f}, {TEXT("Incantation of Melee Defense Mastery Self of the Long Test Name"), 3300.f},
+			{TEXT("Heart Seeker Self VII"), 1500.f}, {TEXT("Defender Self VII"), 1450.f}};
+		static const FSpell Bad[] = {{TEXT("Vulnerability Other VII"), 120.f}, {TEXT("Imperil Other VII"), 75.f}, {TEXT("Weakness Other VII"), 30.f},
+			{TEXT("Slowness Other VII"), 210.f}, {TEXT("Corrosion VII"), 15.f}, {TEXT("Clumsiness Other VII"), 180.f}};
+		const FSpell* List = bHarmful ? Bad : Good;
+		const int32 Num = bHarmful ? UE_ARRAY_COUNT(Bad) : UE_ARRAY_COUNT(Good);
+		TArray<FACEActiveEnchantment> All;
+		for (int32 I = 0; I < Num; ++I)
+		{
+			All.Add(Ench(3000 + I, 700 + I, !bHarmful, List[I].Seconds > 0.f ? List[I].Seconds + 0.5f : -1.f, Now));
+		}
+		SetEnchantmentsForTests(All);
+		SetSpellTextForTests([List, Num](int32 Id, FString& Name, FString& Description)
+		{
+			const int32 I = Id - 3000;
+			if (I < 0 || I >= Num)
+			{
+				return false;
+			}
+			Name = List[I].Name;
+			Description = TEXT("Changes the target's attributes for a while.");
 			return true;
 		});
 		SetShowTimesForTests(true);
@@ -224,6 +263,23 @@ bool FPersonalLayoutDumpStandingTest::RunTest(const FString& Parameters)
 			}
 			D.MoveTo(EffectsId, At);
 			DumpDesk(*this, TEXT("effects"), bSelected ? TEXT("selected") : TEXT("list"), Scale, EffectsId, Screen);
+		}
+
+		// The effects window filled: more spells than fit, one about to run out, one without end, a long name cut; a spell selected and
+		// another hovered. Then the harmful list.
+		for (const bool bHarmful : {false, true})
+		{
+			Clear();
+			SetManySpells(Now, bHarmful);
+			SelectSpell(0, TEXT("test"));
+			const EEffects List = bHarmful ? EEffects::Harmful : EEffects::Beneficial;
+			ToggleEffects(List, TEXT("test"));
+			TSharedPtr<SPersonalUIEffects> Effects;
+			PersonalUIWindows::Open(*D.FindSpec(EffectsId), SAssignNew(Effects, SPersonalUIEffects).List(List).Now(Now));
+			SelectSpell(bHarmful ? 3002 : 3003, TEXT("test"));
+			D.MoveTo(EffectsId, At);
+			Paint(DeskScene(), Screen);
+			DumpDesk(*this, TEXT("effects"), bHarmful ? TEXT("harmful") : TEXT("list_filled"), Scale, EffectsId, Screen, [Effects]() { Hover(Effects->GetRow(1)); });
 		}
 
 		// Link Status.

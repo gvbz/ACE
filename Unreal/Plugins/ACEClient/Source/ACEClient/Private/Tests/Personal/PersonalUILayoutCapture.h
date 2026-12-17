@@ -6,6 +6,7 @@
 #include "Dom/JsonValue.h"
 #include "Fonts/CompositeFont.h"
 #include "Fonts/FontCache.h"
+#include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Layout/Clipping.h"
 #include "Rendering/DrawElements.h"
@@ -1230,7 +1231,16 @@ namespace PersonalUILayoutCapture
 				return;
 			}
 			TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
-			const FSlateRect Run = RectOf(T);
+			FSlateRect Run = RectOf(T);
+			// Text painted at a point (a box of a pixel or two: a table's cells, the map's labels): Slate draws the line down from the
+			// point, so the line's own box is the text's width and the font's line height from there.
+			if (Run.GetSize().Y < 2.5f && FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
+			{
+				const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+				const FVector2f Size = FVector2f(Measure->Measure(FString(T.GetText()), T.GetFontInfo(), T.GetScale()));
+				const float Height = float(Measure->GetMaxCharacterHeight(T.GetFontInfo(), T.GetScale()));
+				Run = FSlateRect(Run.Left, Run.Top, Run.Left + FMath::Max(Run.GetSize().X, Size.X), Run.Top + FMath::Max(Run.GetSize().Y, Height));
+			}
 			TextCommon(*O, FString(T.GetText()), &T.GetFontInfo(), T.GetScale(), T.GetTint(), A, Run, nullptr, nullptr, Elements, T);
 			Elements_Add(O);
 		}

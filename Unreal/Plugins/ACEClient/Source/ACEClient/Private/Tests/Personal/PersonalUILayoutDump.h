@@ -25,7 +25,10 @@ namespace PersonalUILayoutDump
 	bool Dump(FAutomationTestBase& Test, const FString& Window, const FString& State, int32 Scale, const TSharedRef<SWidget>& Content,
 		TFunction<const SWidget*()> FindWindow, FIntPoint Screen, TFunction<void()> Before = nullptr);
 	/** A desk window: the desk at the screen's size (set by the caller with Desk().SetScreen), the window found by its id. */
-	bool DumpDesk(FAutomationTestBase& Test, const FString& Window, const FString& State, int32 Scale, const FString& Id, FIntPoint Screen);
+	bool DumpDesk(FAutomationTestBase& Test, const FString& Window, const FString& State, int32 Scale, const FString& Id, FIntPoint Screen,
+		TFunction<void()> Before = nullptr);
+	/** The mouse over a widget, as Slate sends it (enter, then move, at its middle): its hover look. Call after a paint (from Dump's Before). */
+	void Hover(const TSharedPtr<SWidget>& Widget);
 	/** A small texture of one color standing in for game art (an item or spell icon): written as game art, what it stands for. */
 	const FSlateBrush* ArtBrush(FColor Color, const TCHAR* What);
 	/** Pop-ups of the next window dumped that paint after it (a drop-down's open list), found after its first paint. */

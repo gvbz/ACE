@@ -401,14 +401,27 @@ namespace PersonalUILayoutDump
 	}
 
 	/** A desk window: the desk drawn at the screen's size, the window found by its id. */
-	bool DumpDesk(FAutomationTestBase& Test, const FString& Window, const FString& State, int32 Scale, const FString& Id, FIntPoint Screen)
+	bool DumpDesk(FAutomationTestBase& Test, const FString& Window, const FString& State, int32 Scale, const FString& Id, FIntPoint Screen, TFunction<void()> Before)
 	{
 		const TSharedRef<SWidget> Content = DeskScene();
 		return Dump(Test, Window, State, Scale, Content, [Id]() -> const SWidget*
 		{
 			const TSharedPtr<SPersonalUIFrameWindow> Frame = PersonalUIWindows::Find(Id);
 			return Frame.Get();
-		}, Screen);
+		}, Screen, MoveTemp(Before));
+	}
+
+	void Hover(const TSharedPtr<SWidget>& Widget)
+	{
+		if (!Widget)
+		{
+			return;
+		}
+		const FGeometry G = Widget->GetPaintSpaceGeometry();
+		const FVector2D At = FVector2D(G.GetAbsolutePositionAtCoordinates(FVector2D(0.5, 0.5)));
+		const FPointerEvent Event(0, At, At, TSet<FKey>(), EKeys::Invalid, 0.f, FModifierKeysState());
+		Widget->OnMouseEnter(G, Event);
+		Widget->OnMouseMove(G, Event);
 	}
 
 	bool CanDraw(FAutomationTestBase& Test)

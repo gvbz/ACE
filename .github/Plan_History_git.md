@@ -1023,13 +1023,25 @@ The group is not part of the groups run before a merge (`ACE.Personal`, `ACE.Per
 | `Private/Tests/Personal/PersonalUILayoutCapture.h` | The capture: the draw list to JSON elements |
 | `Private/Tests/Personal/PersonalUILayoutDump.h/.cpp` | Rendering, the clear-ground PNG, the files, the shared fixture (gvbz's defaults on) |
 | `Private/Tests/Personal/PersonalUILayoutDump*Tests.cpp` | The scenes: Standing, Menu, Shortcut, World (chat, Compass), Server, Tools, Dat (barber, wiki), Defaults |
+| `Private/Tests/Personal/PersonalUILayoutDumpFilled*Tests.cpp` | The filled scenes: FilledMenu (Community, Spells, Character, Quests, World), FilledTools (Global Inventory, Find Target, Autopack), FilledChat |
 
 Output: `-PersonalLayoutDump=<folder>`, else `Saved/Automation/LayoutDump`; `-PersonalLayoutDumpScales=<list>` for other scales.
 
+### Filled windows
+
+Added in the commit "Tests: the layout dump with filled windows". Every window whose list, table, grid or text area was empty in a scene now has a second state with made-up data (`<state>_filled`, or a plain name such as `harmful`, `numbers`, `no_rules`, `house_paid`); the empty states stay as they were. Each filled state shows every kind of row the window draws: a plain row, a row selected and another hovered, a row not available where the window has one, a long text cut, enough rows for the scrollbar, every column, the group headings, and each mark or color (online and offline, specialized and trained, a spell about to run out, a timer, a row not carried).
+
+- The data goes in through the windows' own test hooks (`SetSnapshotForTests`, `SetSourceForTests`, `SetEnvForTests`, `SetObjectsForTests`, `SetWorldForTests` and the like), or through the client's own model where it decides the rows (the Spellbook and Components through `PersonalUISpellsModel::Read`, the Character pages through `PersonalUICharacterModel::Read`). Made-up names only; item and spell icons stay one-color stand-ins, now also in the loot, vendor, salvage, trade and macro windows (a pack's state with stand-in art).
+- Hover: `PersonalUILayoutDump::Hover` sends a row the mouse's enter and move, as Slate does, after a first paint (the new `Before` step of `DumpDesk`); the Global Inventory's tables get a mouse move at a cell's middle.
+- Scrolling Combat Text: a scene of its own, `combat_text/numbers`, with every kind of number the feature has (a hit, a critical hit, `EVADE`, `RESIST`, damage taken) placed by the feature's own layout 0.7 s into a fight, over two creatures (one with its health bar) and the character, which stand in as plain boxes (`game_art` `creature` and `character`).
+- Chat: the main window with a line of every channel color the filters name (errors shown too) and chat windows 1 to 4 with their own channels, in a chat world of its own so the other chat scenes keep their lines.
+- The capture: text a widget paints at a point (a box of a pixel or two: the Global Inventory's cells, the map's labels) is now written with its line's own box, its width and the font's line height from that point. This corrected the Compass and the empty Global Inventory states as well.
+
 ### Open
 
-- Scrolling Combat Text's numbers have no scene (only the health bars). Find Target, Global Inventory and Autopack show no nearby objects or saved characters.
 - A turned piece drawn in part (the vertical vitals) is written with `source` (its part of the picture) in place of `clip`.
+- Some rows have no hover look or no selection in the client, so their filled states show none: the Character pages' stat rows (no hover look), the Information, House and Components rows (not interactive), the salvage and trade slots (their selection is the game's selected object), the macro window's icon grid (no hover). The fellowship holds at most nine, which fit without a scrollbar.
+- Data the client holds as its own strings (skill names, spell components, statuses) is written as a fixed label (`sample` false), as the source's literals decide.
 
 ## Abandoned
 

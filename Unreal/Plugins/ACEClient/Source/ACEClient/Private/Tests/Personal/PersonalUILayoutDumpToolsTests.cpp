@@ -5,7 +5,13 @@
 #include "Widgets/Layout/SBox.h"
 #include "ACETypes.h"
 #include "Personal/PersonalObjectClass.h"
+#include "Personal/UI/PersonalCombatText.h"
+#include "Personal/UI/PersonalCombatTextWidget.h"
+#include "Personal/UI/PersonalCreatureWatch.h"
 #include "Personal/UI/PersonalHealthBars.h"
+#include "Widgets/SCanvas.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Images/SImage.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIAutopack.h"
 #include "Personal/UI/PersonalUIAutopackWindow.h"
@@ -353,6 +359,81 @@ bool FPersonalLayoutDumpToolsTest::RunTest(const FString& Parameters)
 			}
 			Bars->SetBarsForTests(Shown);
 			DumpWidget(*this, TEXT("combat_text"), TEXT("health_bars"), Scale, SNew(SBox).WidthOverride(PersonalUIScale::Units(320)).HeightOverride(PersonalUIScale::Units(80))[Bars], 0);
+		}
+
+		// Scrolling Combat Text: every kind of number it shows, at a moment 0.7 s into a fight. Over a creature with its health bar: hits,
+		// a critical hit, an evade; over a creature without a bar: a resist and a hit; over the character: damage taken. The creatures and the
+		// character stand in as plain boxes under their anchors (the top of each one's selection sphere). Drawn at the feature's own step.
+		{
+			using namespace PersonalCombatText;
+			double Clock = 100.0;
+			PersonalCreatureWatch::SetClockForTests([&Clock] { return Clock; });
+			Reset();
+			const double T0 = Clock;
+			Add(1, TEXT("98"), EStyle::Damage);
+			Clock = T0 + .2;
+			Add(1, TEXT("412"), EStyle::Critical);
+			Clock = T0 + .4;
+			Add(1, TEXT("Evade"), EStyle::Word);
+			Add(2, TEXT("Resist"), EStyle::Word);
+			Clock = T0 + .5;
+			Add(PlayerTarget, TEXT("36"), EStyle::Player);
+			Clock = T0 + .55;
+			Add(2, TEXT("56"), EStyle::Damage);
+			Clock = T0 + .6;
+			Add(1, TEXT("127"), EStyle::Damage);
+			Clock = T0 + .65;
+			Add(PlayerTarget, TEXT("112"), EStyle::Player);
+			const double Now = T0 + .7;
+			const int32 Draw = PersonalCombatTextView::DrawStep;
+			const int32 Bracket = 12;
+			const FVector2D Anchor1(110.0, 300.0), Anchor2(250.0, 300.0), AnchorMe(380.0, 320.0);
+			SPersonalHealthBars::FShown Bar;
+			Bar.Guid = 1;
+			Bar.Share = .62f;
+			Bar.Anchor = Anchor1;
+			Bar.TopLeft = PersonalHealthBars::ImageTopLeftPx(Anchor1, PersonalHealthBars::DrawStep, Bracket);
+			TArray<SPersonalCombatText::FShown> Items;
+			auto Put = [&](int32 Target, FVector2D Anchor, bool bPlayer, TOptional<int32> BarTop)
+			{
+				const float Start = PersonalCombatTextView::StartBottomPx(float(Anchor.Y), bPlayer, BarTop, float(Bracket), Draw);
+				for (const FPlaced& P : Layout(Target, Now, Draw))
+				{
+					const FEntry& E = Entries()[P.Index];
+					SPersonalCombatText::FShown& Item = Items.AddDefaulted_GetRef();
+					Item.Text = E.Text;
+					Item.Style = E.Style;
+					Item.X = float(Anchor.X);
+					Item.Bottom = Start - P.OffsetPx;
+					Item.Alpha = P.Alpha;
+					Item.Target = Target;
+				}
+			};
+			Put(1, Anchor1, false, TOptional<int32>(Bar.TopLeft.Y));
+			Put(2, Anchor2, false, TOptional<int32>());
+			Put(PlayerTarget, AnchorMe, true, TOptional<int32>());
+			Reset();
+			PersonalCreatureWatch::SetClockForTests(nullptr);
+			const FSlateBrush* CreatureArt = ArtBrush(FColor(0x5a, 0x6a, 0x4a), TEXT("creature"));
+			const FSlateBrush* CharacterArt = ArtBrush(FColor(0x4a, 0x5a, 0x7a), TEXT("character"));
+			const TSharedRef<SPersonalHealthBars> NumberBars = SNew(SPersonalHealthBars);
+			NumberBars->SetBarsForTests(TArray<SPersonalHealthBars::FShown>{Bar});
+			const TSharedRef<SPersonalCombatText> Text = SNew(SPersonalCombatText);
+			Text->SetShownForTests(Items);
+			const TSharedRef<SWidget> Scene = SNew(SBox).WidthOverride(440.f).HeightOverride(430.f)
+			[
+				SNew(SOverlay)
+				+ SOverlay::Slot()
+				[
+					SNew(SCanvas)
+					+ SCanvas::Slot().Position(FVector2D(Anchor1.X - 25.0, Anchor1.Y)).Size(FVector2D(50.0, 100.0))[SNew(SImage).Image(CreatureArt)]
+					+ SCanvas::Slot().Position(FVector2D(Anchor2.X - 25.0, Anchor2.Y)).Size(FVector2D(50.0, 100.0))[SNew(SImage).Image(CreatureArt)]
+					+ SCanvas::Slot().Position(FVector2D(AnchorMe.X - 25.0, AnchorMe.Y)).Size(FVector2D(50.0, 100.0))[SNew(SImage).Image(CharacterArt)]
+				]
+				+ SOverlay::Slot()[NumberBars]
+				+ SOverlay::Slot()[Text]
+			];
+			DumpWidget(*this, TEXT("combat_text"), TEXT("numbers"), Scale, Scene, 0, false);
 		}
 	}
 	return true;

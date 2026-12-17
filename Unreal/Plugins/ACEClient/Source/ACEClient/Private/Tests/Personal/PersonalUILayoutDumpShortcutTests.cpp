@@ -5,7 +5,14 @@
 #include "Brushes/SlateColorBrush.h"
 #include "HAL/FileManager.h"
 #include "Misc/Paths.h"
+#include "Personal/UI/PersonalUIBackpack.h"
+#include "Personal/UI/PersonalUIBackpackPage.h"
+#include "Personal/UI/PersonalUIItemList.h"
+#include "Personal/UI/PersonalUILists.h"
+#include "Personal/UI/PersonalUIRecoveryOptions.h"
+#include "Personal/UI/PersonalUIRecoveryWidgets.h"
 #include "Personal/UI/PersonalUIShortcutBars.h"
+#include "Personal/UI/PersonalUISpells.h"
 #include "Personal/UI/PersonalUIShortcutBarsWidgets.h"
 #include "Personal/UI/PersonalUIShortcutMacro.h"
 #include "Personal/UI/PersonalUIShortcutModel.h"
@@ -77,6 +84,78 @@ namespace PersonalUILayoutDumpShortcut
 			PersonalUIShortcutMacro::SetIconSourceForTests(nullptr);
 			SB::SetUseEnvForTests(nullptr);
 			SB::SetAuxEnvForTests(nullptr);
+		}
+	};
+
+	PersonalUIShortcuts::FListItem ListItem(int32 Guid, const TCHAR* Name, int32 Role = 0, int32 Vital = 0)
+	{
+		PersonalUIShortcuts::FListItem L;
+		L.Guid = Guid;
+		L.Name = Name;
+		L.Icon = 0x06001000 + (Guid & 0xFF);
+		L.ItemType = 0x80;
+		L.Role = Role;
+		L.Vital = Vital;
+		return L;
+	}
+
+	PersonalUIShortcuts::FListItem ListSpell(int32 Spell, const TCHAR* Name)
+	{
+		PersonalUIShortcuts::FListItem L;
+		L.Spell = Spell;
+		L.Name = Name;
+		return L;
+	}
+
+	/**
+	 * The macro window with its lists filled: the art the lists and the icon grid draw (item icons need a pack's state), a world where
+	 * some items are carried and the others not (drawn as not available), and the picker's icons. All put back at the end.
+	 */
+	struct FFilledMacro
+	{
+		FPersonalUIBackpackSnapshot Pack;
+		FPersonalUIBackpackArt Art;
+		PersonalUISpells::FEnv SpellsEnv;
+		explicit FFilledMacro()
+		{
+			const FSlateBrush* Spell = PersonalUILayoutDump::ArtBrush(SpellColor, TEXT("spell icon"));
+			const FSlateBrush* ItemIcon = PersonalUILayoutDump::ArtBrush(ItemColor, TEXT("item icon"));
+			Pack.bValid = true;
+			Pack.PlayerGuid = Player;
+			Art.Item = [ItemIcon](const FPersonalUIBackpackItem&) { FPersonalUIBackpackIcons I; I.Icon = ItemIcon; return I; };
+			PersonalUIBackpack::SetSnapshotForTests(&Pack);
+			PersonalUIBackpack::SetArtForTests(&Art);
+			SpellsEnv.Icon = [Spell](int32 Id) -> const FSlateBrush* { return Id > 0 ? Spell : nullptr; };
+			PersonalUISpells::SetEnvForTests(&SpellsEnv);
+			PersonalUIShortcutMacro::SetIconSourceForTests([](bool bAll)
+			{
+				TArray<PersonalUIShortcutMacro::FIcon> Out;
+				for (int32 I = 0; I < (bAll ? 293 : 12); ++I)
+				{
+					Out.Add({uint32(0x06001000 + I), I % 5 == 0 ? FString::Printf(TEXT("Mana Stone %d"), I) : FString(), 0});
+				}
+				return Out;
+			});
+			SB::FWorld W;
+			W.bInWorld = true;
+			W.Player = Player;
+			for (const int32 Guid : {0x80000601, 0x80000602, 0x80000611, 0x80000612, 0x80000621, 0x80000623, 0x80000631, 0x80000632, 0x80000633})
+			{
+				FACEWorldObject O;
+				O.Guid = Guid;
+				O.Name = TEXT("Carried");
+				W.Inventory.Add(O);
+			}
+			W.KnownSpells = {2001, 2002, 2003, 2004};
+			SB::SetWorldForTests(W);
+		}
+		~FFilledMacro()
+		{
+			SB::SetWorldForTests({});
+			PersonalUIShortcutMacro::SetIconSourceForTests(nullptr);
+			PersonalUISpells::SetEnvForTests(nullptr);
+			PersonalUIBackpack::SetArtForTests(nullptr);
+			PersonalUIBackpack::SetSnapshotForTests(nullptr);
 		}
 	};
 
@@ -189,6 +268,87 @@ bool FPersonalLayoutDumpShortcutTest::RunTest(const FString& Parameters)
 			DumpDesk(*this, TEXT("macro_window"), C.State, Scale, SB::MacroWindowId, Screen);
 		}
 		SB::CloseMacroWindow(TEXT("test"));
+
+		// The macro window filled: the Macro tab's icons with one picked; Auto Buff's Casting Items and Additional Spells and Items, Summon's
+		// Essences, Health Recovery's items: each list scrolls, has a row not carried, a long name, a row selected and another hovered.
+		{
+			FFilledMacro Filled;
+			using PersonalUIShortcutMacro::EFunction;
+			using ERole = PersonalUIRecovery::ERole;
+			struct FFilledCase
+			{
+				const TCHAR* State;
+				bool bFunction;
+				EFunction Function;
+				FSlot Slot;
+			};
+			FSlot Buffs = FSlot::MakeBuffs();
+			Buffs.CastingItems = {ListItem(0x80000601, TEXT("Test Orb")), ListItem(0x80000602, TEXT("Test Wand")), ListItem(0x80000603, TEXT("Test Staff Not Carried")),
+				ListItem(0x80000604, TEXT("Test Scepter of the Long Name That Runs Past the Row's End"))};
+			Buffs.Added = {ListSpell(2001, TEXT("Strength Self VII")), ListItem(0x80000611, TEXT("Test Mana Stone")), ListSpell(2002, TEXT("Incantation of Melee Defense Mastery Self of the Long Name")),
+				ListItem(0x80000613, TEXT("Test Gem Not Carried")), ListSpell(2003, TEXT("Quickness Self VII"))};
+			FSlot Summon = FSlot::MakeSummon();
+			Summon.Essences = {ListItem(0x80000621, TEXT("Test Essence")), ListItem(0x80000622, TEXT("Test Essence Not Carried")), ListItem(0x80000623, TEXT("Test Essence of the Long Name That Runs Past the Row's End")),
+				ListItem(0x80000624, TEXT("Another Essence Not Carried"))};
+			FSlot Health = FSlot::MakeRecovery(PersonalUIRecovery::EVital::Health);
+			Health.RecoveryItems = {ListItem(0x80000631, TEXT("Test Healing Kit"), int32(ERole::Kit), 1), ListItem(0x80000632, TEXT("Test Health Potion"), int32(ERole::Food), 1),
+				ListItem(0x80000633, TEXT("Test Life Wand"), int32(ERole::Caster)), ListItem(0x80000634, TEXT("Test Food Not Carried"), int32(ERole::Food), 1)};
+			const FFilledCase FilledCases[] = {{TEXT("macro_filled"), false, EFunction::BuffSequence, FSlot()}, {TEXT("auto_buff_filled"), true, EFunction::BuffSequence, Buffs},
+				{TEXT("summon_filled"), true, EFunction::Summon, Summon}, {TEXT("health_recovery_filled"), true, EFunction::HealthRecovery, Health}};
+			for (const FFilledCase& C : FilledCases)
+			{
+				PersonalUIWindows::CloseAll();
+				SB::CloseMacroWindow(TEXT("test"));
+				PersonalUIWindows::Forget(SB::MacroWindowId);
+				SB::SetPage(0, TEXT("test"));
+				const int32 Place = PersonalUIShortcuts::PlaceOf(2, 5);
+				SB::Clear(Place, TEXT("test"));
+				if (!C.Slot.IsEmpty())
+				{
+					SB::Bind(Place, C.Slot, TEXT("test"));
+				}
+				SB::OpenMacroWindow(Place, TEXT("test"));
+				const TSharedPtr<SPersonalUIShortcutMacroWindow> W = StaticCastSharedPtr<SPersonalUIShortcutMacroWindow>(SB::MacroWindow());
+				if (!W)
+				{
+					AddError(TEXT("the macro window did not open"));
+					continue;
+				}
+				TArray<TSharedPtr<SPersonalUIItemList>> Lists;
+				if (C.bFunction)
+				{
+					W->ShowTab(PersonalUIShortcutMacro::ETab::Function, TEXT("test"));
+					W->ChooseFunction(C.Function);
+					Lists = {W->GetCastingList(), W->GetAddedList(), W->GetEssenceList(), W->GetRecoveryOptions() ? W->GetRecoveryOptions()->GetItemList() : nullptr};
+				}
+				else
+				{
+					W->GetCommandsInput()->SetText(FText::FromString(TEXT("/hom\n/wait 30000\n/f I'm home.")));
+					W->PickIcon(0x06001003);
+				}
+				for (const TSharedPtr<SPersonalUIItemList>& L : Lists)
+				{
+					if (L && L->GetRows().Num() > 1)
+					{
+						L->Select(1);
+					}
+				}
+				D.MoveTo(SB::MacroWindowId, At);
+				Paint(DeskScene(), Screen);
+				DumpDesk(*this, TEXT("macro_window"), C.State, Scale, SB::MacroWindowId, Screen, [Lists]()
+				{
+					for (const TSharedPtr<SPersonalUIItemList>& L : Lists)
+					{
+						if (L && L->GetRows().Num() > 2)
+						{
+							Hover(L->GetRows()[2]);
+						}
+					}
+				});
+			}
+			SB::CloseMacroWindow(TEXT("test"));
+			SB::Clear(PersonalUIShortcuts::PlaceOf(2, 5), TEXT("test"));
+		}
 	}
 	PersonalUIWindows::CloseAll();
 	return true;

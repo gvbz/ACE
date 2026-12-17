@@ -9,6 +9,8 @@
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIBackpack.h"
 #include "Personal/UI/PersonalUIBackpackControl.h"
+#include "Personal/UI/PersonalUIBackpackPage.h"
+#include "Personal/UI/PersonalUIServerRow.h"
 #include "Personal/UI/PersonalUIChess.h"
 #include "Personal/UI/PersonalUIDatArt.h"
 #include "Personal/UI/PersonalUIExamine.h"
@@ -148,6 +150,35 @@ namespace PersonalUILayoutDumpServer
 			return S;
 		}
 	};
+
+	/** The first widget of a type under a window's frame (the window's own widget inside it). */
+	const SWidget* FindOfType(const SWidget* W, const FName& Type)
+	{
+		if (!W)
+		{
+			return nullptr;
+		}
+		if (W->GetType() == Type)
+		{
+			return W;
+		}
+		FChildren* Children = const_cast<SWidget*>(W)->GetChildren();
+		for (int32 I = 0; Children && I < Children->Num(); ++I)
+		{
+			if (const SWidget* Found = FindOfType(&Children->GetChildAt(I).Get(), Type))
+			{
+				return Found;
+			}
+		}
+		return nullptr;
+	}
+
+	template <typename T>
+	T* WindowWidget(const FString& Id, const TCHAR* Type)
+	{
+		const TSharedPtr<SPersonalUIFrameWindow> Frame = PersonalUIWindows::Find(Id);
+		return const_cast<T*>(static_cast<const T*>(FindOfType(Frame.Get(), FName(Type))));
+	}
 
 	struct FObjects
 	{
@@ -368,6 +399,123 @@ bool FPersonalLayoutDumpServerTest::RunTest(const FString& Parameters)
 			Shot.Setup();
 			D.MoveTo(Shot.Id, At);
 			DumpDesk(*this, Shot.Window, Shot.State, Scale, Shot.Id, Screen);
+		}
+
+		// Filled: the loot window with a chest of more items than fit (stacks, one selected, one hovered) and empty pack places; the vendor's
+		// stock, buying and selling lists longer than the row; the salvage queue and both sides of a trade longer than their rows. Item icons
+		// are plain colors (the art needs a pack's state).
+		{
+			const FColor IconColor(0x8a, 0x5a, 0x2a);
+			ArtTints().Add(IconColor, TEXT("item icon"));
+			const FSlateBrush* IconBrush = ArtBrush(IconColor, TEXT("item icon"));
+			FPersonalUIBackpackArt Art;
+			Art.Item = [IconBrush](const FPersonalUIBackpackItem&) { FPersonalUIBackpackIcons I; I.Icon = IconBrush; return I; };
+			FLootWorld Full;
+			Full.Objects[Full.Container].ItemsCapacity = 60;
+			const TCHAR* Names[] = {TEXT("Wand"), TEXT("Armor"), TEXT("Gem"), TEXT("Scroll"), TEXT("Potion"), TEXT("Ring"), TEXT("Necklace"), TEXT("Bracelet")};
+			TArray<int32>& InChest = Full.Items[Full.Container];
+			InChest.Reset();
+			for (int32 I = 0; I < 26; ++I)
+			{
+				const int32 Guid = 0x7B000100 + I;
+				FACEWorldObject O;
+				O.Guid = Guid;
+				O.Name = Names[I % UE_ARRAY_COUNT(Names)];
+				O.StackSize = I % 4 == 2 ? 5 + I : 1;
+				Full.Objects.Add(Guid, O);
+				InChest.Add(Guid);
+			}
+			const PersonalUILoot::FSource FullSource = Full.Source();
+			PersonalUILoot::SetSourceForTests(&FullSource);
+			PersonalUIBackpack::SetSnapshotForTests(&Full.Snapshot);
+			PersonalUIBackpack::SetArtForTests(&Art);
+			PersonalUIWindows::CloseAll();
+			PersonalUILoot::Reset();
+			PersonalUIWindows::Forget(PersonalUILoot::WindowId);
+			PersonalUILoot::Tick(0.f);
+			D.MoveTo(PersonalUILoot::WindowId, At);
+			PersonalUILoot::Selection().Clear();
+			PersonalUILoot::ItemClicked(0x7B000102, false, false);
+			PersonalUILoot::Tick(0.f);
+			Paint(DeskScene(), Screen);
+			DumpDesk(*this, TEXT("loot"), TEXT("chest_filled"), Scale, PersonalUILoot::WindowId, Screen, []()
+			{
+				if (const SPersonalUILoot* L = WindowWidget<SPersonalUILoot>(PersonalUILoot::WindowId, TEXT("SPersonalUILoot")))
+				{
+					Hover(L->FindItemSlot(0x7B000104));
+				}
+			});
+			PersonalUILoot::SetSourceForTests(nullptr);
+			PersonalUILoot::Reset();
+			PersonalUIWindows::CloseAll();
+
+			// Twenty-six things for the vendor, the salvage and the trade: some stacks.
+			const TCHAR* Goods[] = {TEXT("Book"), TEXT("Prismatic Taper"), TEXT("Parchment"), TEXT("Ink"), TEXT("Quill"), TEXT("Scarab"), TEXT("Lantern"), TEXT("Rope")};
+			TArray<int32> Many;
+			for (int32 I = 0; I < 26; ++I)
+			{
+				const int32 Guid = 0x7D000100 + I;
+				Objects.Add(Guid, Goods[I % UE_ARRAY_COUNT(Goods)], I % 3 == 1 ? 10 * (I + 1) : 1, 50 + 37 * I, I % 2 ? 0x1000 : 0x2000);
+				Many.Add(Guid);
+			}
+			struct FFilledShot
+			{
+				const TCHAR* Window;
+				const TCHAR* State;
+				FString Id;
+				TFunction<void()> Setup;
+				TFunction<void()> HoverIt;
+			};
+			const FRetailVendor KeptVendor = V;
+			const FPersonalNewInterface::FRetailSalvage KeptSalvage = Salvage;
+			const FPersonalNewInterface::FRetailTrade KeptTrade = Trade;
+			auto HoverRowSlot = [](const FString& Id, const TCHAR* Type, int32 Index, bool bSelfRow)
+			{
+				const SWidget* W = FindOfType(PersonalUIWindows::Find(Id).Get(), FName(Type));
+				const SPersonalUIServerRow* Row = static_cast<const SPersonalUIServerRow*>(FindOfType(W, FName(TEXT("SPersonalUIServerRow"))));
+				if (bSelfRow && W)
+				{
+					Row = static_cast<const SPersonalUIServerRow*>(static_cast<const SPersonalUITrade*>(W)->GetRow(true).Get());
+				}
+				if (Row)
+				{
+					Hover(Row->GetSlot(Index));
+				}
+			};
+			const FFilledShot Filled[] = {
+				{TEXT("vendor"), TEXT("items_filled"), PersonalUIVendor::WindowId, [&] { V.Page = 0; V.Stock = Many; V.Selected = Many[1]; V.Amount = 0; V.AmountMax = 1; PersonalUIVendor::Reset(); PersonalUIVendor::Tick(0.f); },
+					[&] { HoverRowSlot(PersonalUIVendor::WindowId, TEXT("SPersonalUIVendor"), 3, false); }},
+				{TEXT("vendor"), TEXT("buying_filled"), PersonalUIVendor::WindowId, [&] { V.Page = 1; V.Stock = Many; V.Buy.Reset(); for (int32 I = 0; I < 24; ++I) V.Buy.Add({1 + I % 3, Many[I]}); V.Selected = Many[2]; PersonalUIVendor::Reset(); PersonalUIVendor::Tick(0.f); },
+					[&] { HoverRowSlot(PersonalUIVendor::WindowId, TEXT("SPersonalUIVendor"), 4, false); }},
+				{TEXT("vendor"), TEXT("selling_filled"), PersonalUIVendor::WindowId, [&] { V.Page = 2; V.Sell.Reset(); for (int32 I = 0; I < 23; ++I) V.Sell.Add({1, Many[I]}); V.SellSelected = Many[0]; V.Pyreals = 125000; PersonalUIVendor::Reset(); PersonalUIVendor::Tick(0.f); },
+					[&] { HoverRowSlot(PersonalUIVendor::WindowId, TEXT("SPersonalUIVendor"), 2, false); }},
+				{TEXT("salvage"), TEXT("items_filled"), PersonalUISalvage::WindowId, [&] { Salvage.Queue = Many; Salvage.Queue.SetNum(21); PersonalUISalvage::Reset(); PersonalUISalvage::Tick(0.f); },
+					[&] { HoverRowSlot(PersonalUISalvage::WindowId, TEXT("SPersonalUISalvage"), 2, false); }},
+				{TEXT("trade"), TEXT("items_filled"), PersonalUITrade::WindowId, [&] { Trade.Other = Many; Trade.Other.SetNum(14); Trade.Self = Many; Trade.Self.RemoveAt(0, 12); Trade.Self.SetNum(12);
+					Trade.bSelfAccepted = false; Trade.bOtherAccepted = true; PersonalUITrade::Reset(); PersonalUITrade::Tick(0.f); },
+					[&] { HoverRowSlot(PersonalUITrade::WindowId, TEXT("SPersonalUITrade"), 3, true); }},
+			};
+			for (const FFilledShot& Shot : Filled)
+			{
+				PersonalUIVendor::Reset();
+				PersonalUISalvage::Reset();
+				PersonalUITrade::Reset();
+				PersonalUIWindows::CloseAll();
+				PersonalUIWindows::Forget(Shot.Id);
+				Shot.Setup();
+				D.MoveTo(Shot.Id, At);
+				Paint(DeskScene(), Screen);
+				DumpDesk(*this, Shot.Window, Shot.State, Scale, Shot.Id, Screen, Shot.HoverIt);
+			}
+			V = KeptVendor;
+			Salvage = KeptSalvage;
+			Trade = KeptTrade;
+			PersonalUIVendor::Reset();
+			PersonalUISalvage::Reset();
+			PersonalUITrade::Reset();
+			PersonalUIWindows::CloseAll();
+			PersonalUIBackpack::SetArtForTests(nullptr);
+			PersonalUIBackpack::SetSnapshotForTests(nullptr);
 		}
 	}
 	PersonalUIWindows::CloseAll();
