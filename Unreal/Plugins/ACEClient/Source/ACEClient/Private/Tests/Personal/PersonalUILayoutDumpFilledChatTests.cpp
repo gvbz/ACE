@@ -93,6 +93,8 @@ bool FPersonalLayoutDumpFilledChatTest::RunTest(const FString& Parameters)
 	{
 		FPersonalNewInterface::SetRetailChatFilters(W.Binder, Masks);
 		PersonalUIWindows::CloseAll();
+		D.SetSaved(Chat::WindowId, nullptr);
+		Chat::SetActiveForTests(TOptional<bool>());
 		PersonalUIHud::SetCharacterForTests(FString());
 	};
 	Chat::SetActiveForTests(true);
