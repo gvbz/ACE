@@ -994,6 +994,43 @@ Not measured as a separate row. The Map and the Compass build their terrain laye
 
 The plugin registry (`UACEPluginSubsystem`), the retail UI binder (`UACEUIGameplayBinder`) and its window names, the session's objects and selection (`FACESession`), the client's chat lines and channels, Waypoint's places, routes and map functions (`ACEWaypoint`), the Action Deck's macro syntax, the item use and use-with calls, and the retail housing, vendor, trade and salvage steps.
 
+## 13. Layout dump
+
+| | |
+|---|---|
+| Merged | 2026-12-17, client v184, in the commit that added this section |
+| Setting | None: test code only, nothing in the client changes |
+| Needs | An offscreen run of the editor (`-RenderOffscreen`); the DAT files for the chat, Compass, chess and barber scenes |
+
+### What it does
+
+A group of automation tests, `PersonalDump.UILayouts`, that writes every AC++ window as data: for each window and state, at Interface Scale 80, 100 and 120 with the default layout, key set and options on, a JSON file with every element the client draws for it (pieces, text, fills, lines, game art, shapes), in drawing order, and a PNG of the window alone on a clear ground. It also writes the four default layouts (each window's place, anchor, snapping and the options each layout sets). The data is published in the ACUI repository, `layouts/`.
+
+The group is not part of the groups run before a merge (`ACE.Personal`, `ACE.Personal.UI`): its names do not start with `ACE`.
+
+### How it works
+
+- The elements come from Slate's own draw list while the window paints, read through Slate's debugging events (`FSlateDebugging::BeginWidgetPaint`, `EndWidgetPaint`, `ElementTypeAdded`): every element a widget inside the window adds is kept with the widget that added it, and read after the window's paint ends, sorted by layer and then by the order added. Pop-ups that paint after the window (a drop-down's list) are read as extra roots.
+- A piece is found by its texture: every piece's brush at every set (80 to 160), the tab parts (`PersonalUIFadePieces`), the drop-down faces made for a height (`DrawnWhole`) and the slot lines (`SlotLineBrush`) are mapped to their names before the paint.
+- Text is read back from the shaped glyphs through a table of each font's glyph indices (made by shaping the characters the scene shows); the font and size come from the text block that drew it. The chat's game font (drawn glyph by glyph from the DAT font) is written as one text element per line widget. A text is a fixed label when it, or its text block's whole text, is a string literal of the client's source.
+- The PNG is made from two renders of the scene, over black and over white: each pixel's cover and color follow from the two.
+- Game art in the scenes is a small one-color texture per kind (item icon, spell icon), written as `game_art`.
+
+### Files
+
+| File | Role |
+|---|---|
+| `Private/Tests/Personal/PersonalUILayoutCapture.h` | The capture: the draw list to JSON elements |
+| `Private/Tests/Personal/PersonalUILayoutDump.h/.cpp` | Rendering, the clear-ground PNG, the files, the shared fixture (gvbz's defaults on) |
+| `Private/Tests/Personal/PersonalUILayoutDump*Tests.cpp` | The scenes: Standing, Menu, Shortcut, World (chat, Compass), Server, Tools, Dat (barber, wiki), Defaults |
+
+Output: `-PersonalLayoutDump=<folder>`, else `Saved/Automation/LayoutDump`; `-PersonalLayoutDumpScales=<list>` for other scales.
+
+### Open
+
+- Scrolling Combat Text's numbers have no scene (only the health bars). Find Target, Global Inventory and Autopack show no nearby objects or saved characters.
+- A turned piece drawn in part (the vertical vitals) is written with `source` (its part of the picture) in place of `clip`.
+
 ## Abandoned
 
 Kept so the same idea is not tried again without new information.
