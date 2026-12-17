@@ -2,6 +2,7 @@
 #include "Personal/UI/PersonalUICompass.h"
 #include "Personal/UI/PersonalUISizes.h"
 #include "Personal/UI/PersonalUIWindowLayer.h"
+#include "ACERuntimeOptions.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
 
@@ -57,14 +58,17 @@ namespace
 		// On a narrower screen the vitals, the status bar and the Shortcut Menu stay between the chat group and the Auxiliary Menu, and
 		// the vitals are no longer than that room.
 		L.Add(Between(Make(TEXT("HudVitals"), Bottom, {13.0, 0.0}, {1204.0, 32.0}, {1200.0, 28.0}), true));
-		L.Add(Between(Snapped(Make(TEXT("HudStatus"), Bottom, {13.0, 32.0}, {242.0, 38.0}), nullptr, A::None, TEXT("HudVitals"), A::Before)));
+		// The status bar free on the vitals by its place, as his 3440x1440 folder saved it (2026-12-16 evening; the same place).
+		L.Add(Between(Make(TEXT("HudStatus"), Bottom, {13.0, 32.0}, {242.0, 38.0})));
 		L.Add(Between(Pinned(Make(TEXT("ShortcutBars"), Bottom, {-5.0, 88.0}, {764.0, 239.0}), 140)));
 		L.Add(Make(TEXT("AuxiliaryBar"), BottomRight, {0.0, 0.0}, {354.0, 102.0}));
-		L.Add(Snapped(Make(TEXT("HudCombat"), Bottom, {-5.0, 327.0}, {760.0, 82.0}, {754.0, 76.0}),
+		// The combat bar, the jump meter and the Compass: his 3440x1440 folder (Personal/Layouts/3440x1440, 'local test/gvbz',
+		// 2026-12-16): the jump meter snapped on the combat bar, as wide; the Compass at the top edge, its ring 367.
+		L.Add(Snapped(Make(TEXT("HudCombat"), Bottom, {-5.0, 327.0}, {764.0, 86.0}, {754.0, 76.0}),
 			TEXT("ShortcutBars"), A::AlignStart, TEXT("ShortcutBars"), A::Before));
-		L.Add(Make(TEXT("HudJump"), Bottom, {11.0, 415.0}, {560.0, 32.0}));
+		L.Add(Snapped(Make(TEXT("HudJump"), Bottom, {-5.0, 413.0}, {764.0, 36.0}, {754.0, 26.0}), TEXT("HudCombat"), A::AlignStart, TEXT("HudCombat"), A::Before));
 		L.Add(Make(TEXT("HudEffects"), Top, {372.0, 105.0}, {368.0, 741.0}, {360.0, 693.0}));
-		L.Add(Make(TEXT("HudCompass"), TopLeft, {9.0, 7.0}, {420.0, 508.0}));
+		L.Add(Make(TEXT("HudCompass"), TopLeft, {9.0, 1.0}, {391.0, 479.0}));
 		L.Add(Make(TEXT("Chat"), BottomLeft, {0.0, 0.0}, {919.0, 275.0}, {915.0, 271.0}));
 		L.Add(Pinned(Snapped(Make(TEXT("PluginBar"), BottomLeft, {919.0, 0.0}, {60.0, 167.0}), TEXT("Chat"), A::After, nullptr, A::None)));
 		L.Add(Snapped(Make(TEXT("Chat1"), BottomLeft, {0.0, 275.0}, {919.0, 184.0}, {915.0, 180.0}), TEXT("Chat"), A::AlignStart, TEXT("Chat"), A::Before));
@@ -125,6 +129,9 @@ namespace
 		F.Set(Make(TEXT("Menu1"), Middle, F.Css(4, -87), F.Css(704, 560)));
 		F.Set(Make(TEXT("Menu2"), Right, F.Css(107, -47), F.Css(704, 560)));
 		F.Set(Make(TEXT("AutopackWindow"), Right, F.Css(369, -85), {882.0, 700.0}));
+		// The combat bar on the Shortcut Menu and the jump meter on it, both as wide as the menu (his folder, 2026-12-16).
+		F.Set(Snapped(Make(TEXT("HudCombat"), Bottom, F.Css(-11, 237), F.Css(569, 69), {701.25, 76.0}), TEXT("ShortcutBars"), A::AlignStart, TEXT("ShortcutBars"), A::Before));
+		F.Set(Snapped(Make(TEXT("HudJump"), Bottom, F.Css(-11, 306), F.Css(569, 29), {701.25, 26.0}), TEXT("HudCombat"), A::AlignStart, TEXT("HudCombat"), A::Before));
 		return F.L;
 	}
 
@@ -144,6 +151,8 @@ namespace
 		F.Set(Snapped(Make(TEXT("Chat2"), BottomLeft, F.Css(0, 414), F.Css(712, 166), {786.66666666666663, 180.0}), TEXT("Chat1"), A::AlignStart, TEXT("Chat1"), A::Before));
 		F.Set(Snapped(Make(TEXT("Chat4"), BottomRight, F.Css(319, 0), F.Css(622, 248), {686.66666666666663, 271.11111111111109}), TEXT("ShortcutBars"), A::After, nullptr, A::None));
 		F.Set(Snapped(Make(TEXT("Chat3"), BottomRight, F.Css(319, 248), F.Css(622, 166), {686.66666666666663, 180.0}), TEXT("ShortcutBars"), A::After, TEXT("Chat4"), A::Before));
+		F.Set(Snapped(Make(TEXT("HudCombat"), Bottom, F.Css(-4.5, 295), F.Css(687, 78), {752.22222222222217, 76.0}), TEXT("ShortcutBars"), A::AlignStart, TEXT("ShortcutBars"), A::Before));
+		F.Set(Snapped(Make(TEXT("HudJump"), Bottom, F.Css(-4.5, 373), F.Css(687, 33), {752.22222222222217, 26.0}), TEXT("HudCombat"), A::AlignStart, TEXT("HudCombat"), A::Before));
 		return F.L;
 	}
 
@@ -151,9 +160,13 @@ namespace
 	{
 		using A = EPersonalUIAttach;
 		// gvbz's arrangement (Personal/Layouts/3840x2160, 'local test/gvbz', 2026-12-16), 3840 by 2160 at 120%, as for 1920 by 1080.
-		// The vitals, the Compass and chat windows 3 and 4 as on 3440 by 1440; the status bar on the vitals by its place.
+		// The vitals and chat windows 3 and 4 as on 3440 by 1440; the status bar on the vitals by its place; the Compass where the 3440 by
+		// 1440 layout had it when he arranged this one (he left it there).
 		FFrom3440 F;
 		F.Step = 120;
+		F.Set(Make(TEXT("HudCompass"), TopLeft, {9.0, 7.0}, {420.0, 508.0}));
+		F.Set(Snapped(Make(TEXT("HudCombat"), Bottom, F.Css(-1, 443), F.Css(1050, 103), {865.0, 76.0}), TEXT("ShortcutBars"), A::AlignStart, TEXT("ShortcutBars"), A::Before));
+		F.Set(Snapped(Make(TEXT("HudJump"), Bottom, F.Css(-1, 546), F.Css(1050, 43), {865.0, 26.0}), TEXT("HudCombat"), A::AlignStart, TEXT("HudCombat"), A::Before));
 		F.Set(Between(Make(TEXT("HudStatus"), Bottom, F.Css(16, 38), F.Css(290, 46))));
 		F.Set(Between(Pinned(Make(TEXT("ShortcutBars"), Bottom, F.Css(-1, 111), F.Css(1050, 332)), 160)));
 		F.Set(Make(TEXT("Chat"), BottomLeft, F.Css(0, 0), F.Css(915, 442), {759.16666666666663, 365.0}));
@@ -170,12 +183,14 @@ namespace
 		/** Interface Scale and Compass ring (gvbz's, 2026-12-16; the Shortcut Menu's scale is its entry's). */
 		int32 InterfaceScale;
 		double CompassRingCss;
+		/** Chat Font Size (gvbz's, 2026-12-16): 2 Medium, 3 Large, 4 Extra Large. */
+		int32 ChatFontSize;
 	};
 	const FLayoutInfo Infos[] = {
-		{ELayout::S1920x1080, FIntPoint(1920, 1080), 80, 290.0},
-		{ELayout::S2560x1440, FIntPoint(2560, 1440), 90, 335.55555555555554},
-		{ELayout::S3440x1440, FIntPoint(3440, 1440), 100, PersonalUICompass::GvbzRingCss},
-		{ELayout::S3840x2160, FIntPoint(3840, 2160), 120, PersonalUICompass::GvbzRingCss},
+		{ELayout::S1920x1080, FIntPoint(1920, 1080), 80, 290.0, 2},
+		{ELayout::S2560x1440, FIntPoint(2560, 1440), 90, 335.55555555555554, 3},
+		{ELayout::S3440x1440, FIntPoint(3440, 1440), 100, 367.0, 3},
+		{ELayout::S3840x2160, FIntPoint(3840, 2160), 120, PersonalUICompass::GvbzRingCss, 4},
 	};
 
 	const FLayoutInfo& InfoOf(ELayout Layout)
@@ -257,6 +272,11 @@ double CompassRingCssOf(ELayout Layout)
 	return InfoOf(Layout).CompassRingCss;
 }
 
+int32 ChatFontSizeOf(ELayout Layout)
+{
+	return InfoOf(Layout).ChatFontSize;
+}
+
 TConstArrayView<FEntry> Entries(ELayout Layout)
 {
 	static const TArray<FEntry> Lists[] = {Make1920x1080(), Make2560x1440(), Make3440x1440(), Make3840x2160()};
@@ -323,6 +343,70 @@ double CompassRingCss()
 	return CompassRingCssOf(Current());
 }
 
+int32 ChatFontSize()
+{
+	return ChatFontSizeOf(Current());
+}
+
+namespace
+{
+	// The client's chat font options (ACERuntimeOptions, [ACE.Presentation]); their own defaults (Palatino, Small) stay as they are.
+	const TCHAR* const ChatFontFaceKey = TEXT("ChatFontFace");
+	const TCHAR* const ChatFontSizeKey = TEXT("ChatFontSize");
+
+	/** The option's value saved in the settings file, if any. */
+	TOptional<int32> SavedOption(const TCHAR* Key)
+	{
+		float V = 0.f;
+		if (GConfig && GConfig->GetFloat(TEXT("ACE.Presentation"), Key, V, GGameUserSettingsIni) && FMath::IsFinite(V))
+		{
+			return FMath::RoundToInt(V);
+		}
+		return TOptional<int32>();
+	}
+
+	void SetChatFont(bool bFace, bool bSize, const TCHAR* Why)
+	{
+		if (bFace)
+		{
+			ACERuntimeOptions::Set(ChatFontFaceKey, float(ChatFontFace));
+		}
+		if (bSize)
+		{
+			ACERuntimeOptions::Set(ChatFontSizeKey, float(ChatFontSize()));
+		}
+		if ((bFace || bSize) && GConfig)
+		{
+			GConfig->Flush(false, GGameUserSettingsIni);
+			UE_LOG(LogTemp, Display, TEXT("PersonalUI: chat font of the default layout %s:%s%s (%s)"), *NameOf(Current()), bFace ? TEXT(" Arial") : TEXT(""),
+				bSize ? *FString::Printf(TEXT(" size %d"), ChatFontSize()) : TEXT(""), Why);
+		}
+	}
+}
+
+void GiveChatFont(TOptional<ELayout> Before)
+{
+	if (!IsEnabled() || !GConfig)
+	{
+		return;
+	}
+	const TOptional<int32> Face = SavedOption(ChatFontFaceKey);
+	const TOptional<int32> Size = SavedOption(ChatFontSizeKey);
+	const bool bOtherLayout = Before.IsSet() && Before.GetValue() != Current();
+	SetChatFont(!Face.IsSet(), !Size.IsSet() || (bOtherLayout && Size.GetValue() == ChatFontSizeOf(Before.GetValue())),
+		bOtherLayout ? TEXT("the layout chosen again") : TEXT("nothing saved"));
+}
+
+void ChatFontDefaults()
+{
+	if (IsEnabled())
+	{
+		const TOptional<int32> Face = SavedOption(ChatFontFaceKey);
+		const TOptional<int32> Size = SavedOption(ChatFontSizeKey);
+		SetChatFont(!Face.IsSet() || Face.GetValue() != ChatFontFace, !Size.IsSet() || Size.GetValue() != ChatFontSize(), TEXT("Chat Defaults"));
+	}
+}
+
 bool IsChosen()
 {
 	return Saved().IsSet();
@@ -341,6 +425,8 @@ void Choose(FIntPoint Screen, const TCHAR* Why)
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 	UE_LOG(LogTemp, Display, TEXT("PersonalUI: default layout %s (%s, screen %dx%d)"), *NameOf(L), Why, Screen.X, Screen.Y);
+	// Its chat font where the profile has none of its own.
+	GiveChatFont(Before);
 	// The open windows take the layout's defaults; what is saved for them stays.
 	if (!GIsAutomationTesting && (!Before.IsSet() || Before.GetValue() != L))
 	{

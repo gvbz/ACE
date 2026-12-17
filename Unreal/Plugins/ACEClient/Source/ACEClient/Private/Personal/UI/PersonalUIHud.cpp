@@ -1421,6 +1421,8 @@ void SetLayer(const TSharedPtr<SConstraintCanvas>& Windows, const TSharedPtr<SCo
 	}
 	// The default layout (2026-12-16): gvbz's chat where nothing of the player's is saved.
 	PersonalUISettings::ApplyChatDefaultsOnce();
+	// And the layout's chat font where nothing is saved for it (2026-12-16).
+	PersonalUIDefaultLayout::GiveChatFont();
 	OpenPieces();
 }
 

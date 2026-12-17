@@ -749,6 +749,8 @@ void DefaultsChat(const TCHAR* Source)
 	}
 	// Every chat filter box ticked again.
 	PersonalUIChatFilters::Defaults(Source);
+	// The chat font of the layout in use: Arial and its size (2026-12-16).
+	PersonalUIDefaultLayout::ChatFontDefaults();
 	Log(FString::Printf(TEXT("Chat Defaults (%s)"), Source));
 }
 

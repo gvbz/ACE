@@ -120,7 +120,11 @@ namespace PersonalUIDefaultLayoutTests
 		return Set;
 	}
 
-	/** His saved places (shares of the room left) on the 3440 by 1440 screen at 100%, per axis; a negative share: snapped on that axis. */
+	/**
+	 * His saved places (shares of the room left) on the 3440 by 1440 screen at 100%, per axis; a negative share: snapped on that axis.
+	 * The jump meter, the Compass and the status bar (free) from his 3440x1440 folder (Personal/Layouts/3440x1440, 2026-12-16 evening),
+	 * the others from Conquest.
+	 */
 	struct FHis
 	{
 		const TCHAR* Id;
@@ -128,10 +132,10 @@ namespace PersonalUIDefaultLayoutTests
 		double Y;
 	};
 	const FHis HisPlaces[] = {
-		{TEXT("HudVitals"), 0.5058139534883721, 1.0}, {TEXT("HudStatus"), 0.50406504065040647, -1.0},
+		{TEXT("HudVitals"), 0.5058139534883721, 1.0}, {TEXT("HudStatus"), 0.50406504065040647, 0.97717546362339514},
 		{TEXT("ShortcutBars"), 0.49813153961136025, 0.92672772689425476}, {TEXT("AuxiliaryBar"), 1.0, 1.0},
-		{TEXT("HudCombat"), -1.0, -1.0}, {TEXT("HudJump"), 0.50381944444444449, 0.70525568181818177},
-		{TEXT("HudEffects"), 0.62095730918499348, 0.15021459227467812}, {TEXT("HudCompass"), 0.002980132450331126, 0.0075107296137339056},
+		{TEXT("HudCombat"), -1.0, -1.0}, {TEXT("HudJump"), -1.0, -1.0},
+		{TEXT("HudEffects"), 0.62095730918499348, 0.15021459227467812}, {TEXT("HudCompass"), 0.0029517874713020664, 0.0010405827263267431},
 		{TEXT("Chat"), 0.0, 1.0}, {TEXT("PluginBar"), -1.0, 1.0}, {TEXT("Chat1"), -1.0, -1.0}, {TEXT("Chat2"), -1.0, -1.0},
 		{TEXT("Chat4"), 0.87009174311926607, 1.0}, {TEXT("Chat3"), -1.0, -1.0}, {TEXT("FindTargetWindow"), -1.0, -1.0},
 		{TEXT("PackWindow_50001F98"), 1.0, 0.77987421383647804}, {TEXT("Menu1"), 0.49960937500000002, 0.3418918918918919},
@@ -345,6 +349,9 @@ bool FPersonalUIDefaultPlacesTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("the status bar on the vitals"), Status.Max.Y, Vitals.Min.Y);
 		TestEqual(TEXT("the combat bar on the Shortcut Menu"), Combat.Max.Y, Bars.Min.Y);
 		TestEqual(TEXT("the combat bar lined up with it"), Combat.Min.X, Bars.Min.X);
+		const FIntRect Jump = D.Rect(TEXT("HudJump"));
+		TestEqual(TEXT("the jump meter on the combat bar"), Jump.Max.Y, Combat.Min.Y);
+		TestEqual(TEXT("the jump meter lined up with it, as wide"), FIntPoint(Jump.Min.X, Jump.Width()), FIntPoint(Combat.Min.X, Combat.Width()));
 		TestEqual(TEXT("the plugin bar beside the chat"), Plugin.Min.X, Chat.Max.X);
 	}
 	// Every screen and step: the standing layout whole on the screen where it is placed; the others kept on it. Overlaps logged.
@@ -525,8 +532,11 @@ namespace PersonalUIDefaultLayoutTests
 	}
 
 	using A = EPersonalUIAttach;
-	// His three folders (Personal/Layouts/<size>, 'local test/gvbz': UIHud.json, UIWindows.json; 2026-12-16), the windows he saved.
+	// His four folders (Personal/Layouts/<size>, 'local test/gvbz': UIHud.json, UIWindows.json; 2026-12-16), the windows he saved. The
+	// combat bar and the jump meter as he saved them in the evening (17:48 to 17:55).
 	const FHisSaved His1920[] = {
+		{TEXT("HudCombat"), 0.49148778682457439, 0.76557863501483681, 701.25, 76.0, false, 0, TEXT("ShortcutBars"), A::AlignStart, TEXT("ShortcutBars"), A::Before},
+		{TEXT("HudJump"), 0.49148778682457439, 0.70884871550903905, 701.25, 26.0, false, 0, TEXT("HudCombat"), A::AlignStart, TEXT("HudCombat"), A::Before},
 		{TEXT("HudCompass"), 0.0054413542926239422, 0.0054200542005420054},
 		{TEXT("ShortcutBars"), 0.49148778682457439, 0.93562708102108771, 0.0, 0.0, true, 130},
 		{TEXT("HudVitals"), 0.50359138068635279, 1.0, 780.0, 28.235294117647058, false, 0, nullptr, A::None, TEXT("HudStatus"), A::After},
@@ -542,6 +552,8 @@ namespace PersonalUIDefaultLayoutTests
 		{TEXT("Chat4"), 0.81882202304737517, 1.0, 442.5, 271.25, false, 0, TEXT("HudVitals"), A::After},
 	};
 	const FHisSaved His2560[] = {
+		{TEXT("HudCombat"), 0.49759743726641753, 0.78340675477239352, 752.22222222222217, 76.0, false, 0, TEXT("ShortcutBars"), A::AlignStart, TEXT("ShortcutBars"), A::Before},
+		{TEXT("HudJump"), 0.49759743726641753, 0.73489694385216775, 752.22222222222217, 26.0, false, 0, TEXT("HudCombat"), A::AlignStart, TEXT("HudCombat"), A::Before},
 		{TEXT("HudCompass"), 0.0062611806797853312, 0.0038610038610038611},
 		{TEXT("HudVitals"), 0.50965250965250963, 1.0, 1113.3333333333333, 27.777777777777779, false, 0, nullptr, A::None, TEXT("HudStatus"), A::After},
 		{TEXT("HudStatus"), 0.50555081127241674, 0.97935943060498221},
@@ -553,12 +565,22 @@ namespace PersonalUIDefaultLayoutTests
 		{TEXT("Chat1"), 0.0, 0.80533751962323386, 786.66666666666663, 180.0, false, 0, TEXT("Chat"), A::AlignStart, TEXT("Chat"), A::Before},
 	};
 	const FHisSaved His3840[] = {
+		{TEXT("HudCombat"), 0.49964157706093187, 0.7846378220709771, 865.0, 76.0, false, 0, TEXT("ShortcutBars"), A::AlignStart, TEXT("ShortcutBars"), A::Before},
+		{TEXT("HudJump"), 0.49964157706093187, 0.74208786017949924, 865.0, 26.0, false, 0, TEXT("HudCombat"), A::AlignStart, TEXT("HudCombat"), A::Before},
+		// Not saved: the Compass where the 3440x1440 layout had it when he arranged this one (11,8, 503 by 611 px in his folder's log).
+		{TEXT("HudCompass"), 11.0 / (3840.0 - 503.0), 8.0 / (2160.0 - 611.0)},
 		{TEXT("ShortcutBars"), 0.49964157706093187, 0.93927789934354489, 0.0, 0.0, true, 160},
 		{TEXT("HudStatus"), 0.50450704225352117, 0.98202459791863761},
 		{TEXT("PluginBar"), 0.2428343949044586, 0.854726368159204, 0.0, 0.0, true, 0, TEXT("Chat"), A::After, TEXT("Chat"), A::AlignStart},
 		{TEXT("Chat"), 0.0, 1.0, 759.16666666666663, 365.0},
 		{TEXT("Chat2"), 0.0, 0.65876288659793814, 759.16666666666663, 180.0, false, 0, TEXT("Chat1"), A::AlignStart, TEXT("Chat1"), A::Before},
 		{TEXT("Chat1"), 0.0, 0.77216494845360828, 759.16666666666663, 180.0, false, 0, TEXT("Chat"), A::AlignStart, TEXT("Chat"), A::Before},
+	};
+	// His 3440x1440 folder (an empty one at first: the layout as built): the Compass, the status bar (where it was) and the jump meter.
+	const FHisSaved His3440[] = {
+		{TEXT("HudCompass"), 0.0029517874713020664, 0.0010405827263267431},
+		{TEXT("HudJump"), 0.49813153961136025, 0.70584045584045585, 754.0, 26.0, false, 0, TEXT("HudCombat"), A::AlignStart, TEXT("HudCombat"), A::Before},
+		{TEXT("HudStatus"), 0.50406504065040647, 0.97717546362339514},
 	};
 
 	struct FArranged
@@ -576,6 +598,7 @@ namespace PersonalUIDefaultLayoutTests
 		return {
 			{ELayout::S1920x1080, His1920, 80, 130, 290.0},
 			{ELayout::S2560x1440, His2560, 90, 140, 335.55555555555554},
+			{ELayout::S3440x1440, His3440, 100, 140, 367.0},
 			{ELayout::S3840x2160, His3840, 120, 160, PersonalUICompass::GvbzRingCss},
 		};
 	}
@@ -717,6 +740,20 @@ bool FPersonalUIDefaultLayoutsArrangedTest::RunTest(const FString& Parameters)
 		}
 		const FString Overlaps = OverlapsOf(New, Shown);
 		TestEqual(FString::Printf(TEXT("%s: the overlaps are his"), *Name), Overlaps, OverlapsOf(His, Shown));
+		// The combat bar and the jump meter (2026-12-16): over nothing he could see, the jump meter on the combat bar.
+		for (const TCHAR* Piece : {TEXT("HudCombat"), TEXT("HudJump")})
+		{
+			for (const FString& Other : Shown)
+			{
+				if (Other != Piece)
+				{
+					const FIntRect P = New.Rect(Piece), Q = New.Rect(Other);
+					const bool bOver = FMath::Min(P.Max.X, Q.Max.X) > FMath::Max(P.Min.X, Q.Min.X) && FMath::Min(P.Max.Y, Q.Max.Y) > FMath::Max(P.Min.Y, Q.Min.Y);
+					TestFalse(FString::Printf(TEXT("%s: %s over %s"), *Name, Piece, *Other), bOver);
+				}
+			}
+		}
+		TestEqual(FString::Printf(TEXT("%s: the jump meter on the combat bar"), *Name), New.Rect(TEXT("HudJump")).Max.Y, New.Rect(TEXT("HudCombat")).Min.Y);
 		AddInfo(FString::Printf(TEXT("%s at %d%%: %d of %d windows at his place; overlaps:%s"), *Name, L.Scale, Same, PersonalUIDefaultLayout::Entries(L.Layout).Num(), *Overlaps));
 	}
 	// Every layout lists the same windows, in the same order.
@@ -886,6 +923,123 @@ bool FPersonalUIDefaultLayoutsProfilesTest::RunTest(const FString& Parameters)
 		GConfig->RemoveKey(TEXT("ACE.Presentation"), TEXT("PersonalNewInterface"), GGameUserSettingsIni);
 		PersonalUIDefaultLayout::SetEnabledForTests(false);
 		TestFalse(TEXT("without gvbz's defaults (tests): off, as before"), PersonalNewInterfacePlugin::SavedOptionOrDefault());
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIDefaultLayoutsChatFontTest, "ACE.Personal.DefaultLayout.Sizes.ChatFont",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIDefaultLayoutsChatFontTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIDefaultLayoutTests;
+	// The chat font per layout (gvbz, 2026-12-16): Arial at every size; Medium, Large, Large, Extra Large. The client's own defaults
+	// (Palatino, Small) are not changed; the layout's values are set where nothing is saved.
+	const auto Saved = [](const TCHAR* Key, int32& Out)
+	{
+		float V = 0.f;
+		const bool bSaved = GConfig->GetFloat(TEXT("ACE.Presentation"), Key, V, GGameUserSettingsIni);
+		Out = FMath::RoundToInt(V);
+		return bSaved;
+	};
+	const TPair<ELayout, int32> Sizes[] = {{ELayout::S1920x1080, 2}, {ELayout::S2560x1440, 3}, {ELayout::S3440x1440, 3}, {ELayout::S3840x2160, 4}};
+	for (const ACERuntimeOptions::FOption& O : ACERuntimeOptions::Values)
+	{
+		if (FCString::Strcmp(O.Key, TEXT("ChatFontFace")) == 0)
+		{
+			TestEqual(TEXT("the client's Chat Font default as it was: Palatino"), FMath::RoundToInt(O.Default), 2);
+		}
+		if (FCString::Strcmp(O.Key, TEXT("ChatFontSize")) == 0)
+		{
+			TestEqual(TEXT("the client's Chat Font Size default as it was: Small"), FMath::RoundToInt(O.Default), 1);
+		}
+	}
+	PersonalUIDefaultLayout::SetEnabledForTests(true);
+	ON_SCOPE_EXIT
+	{
+		PersonalUIDefaultLayout::SetEnabledForTests(TOptional<bool>());
+		PersonalUIDefaultLayout::SetLayoutForTests(TOptional<ELayout>());
+		PersonalUIDefaultLayout::ForgetSavedForTests(false);
+	};
+	for (const TPair<ELayout, int32>& S : Sizes)
+	{
+		const FString Name = PersonalUIDefaultLayout::NameOf(S.Key);
+		TestEqual(FString::Printf(TEXT("%s: Chat Font Size %d"), *Name, S.Value), PersonalUIDefaultLayout::ChatFontSizeOf(S.Key), S.Value);
+		PersonalUIDefaultLayout::SetLayoutForTests(S.Key);
+		TestEqual(FString::Printf(TEXT("%s: Main Window Opacity 100"), *Name), PersonalUIInterfaceLook::DefaultOpacity(PersonalUIInterfaceLook::EOpacity::MainWindow), 100);
+		PersonalUIDefaultLayout::SetLayoutForTests(TOptional<ELayout>());
+		// An empty profile, its first start on the layout's screen: Arial and the layout's size.
+		{
+			FEmptySettings Settings(TEXT("DefaultLayoutChatFont.ini"));
+			PersonalUIDefaultLayout::ForgetSavedForTests(true);
+			PersonalUIDefaultLayout::ChooseAtFirstStart(PersonalUIDefaultLayout::ScreenOf(S.Key));
+			int32 Face = -1, Size = -1;
+			TestTrue(FString::Printf(TEXT("%s: an empty profile gets Arial"), *Name), Saved(TEXT("ChatFontFace"), Face) && Face == 0);
+			TestTrue(FString::Printf(TEXT("%s: an empty profile gets size %d"), *Name, S.Value), Saved(TEXT("ChatFontSize"), Size) && Size == S.Value);
+			TestEqual(FString::Printf(TEXT("%s: the font the chat uses"), *Name), FMath::RoundToInt(ACERuntimeOptions::Get(TEXT("ChatFontSize"))), S.Value);
+		}
+		// A profile with its own font and size: both kept, at the first start and at world entry.
+		{
+			FEmptySettings Settings(TEXT("DefaultLayoutChatFontOwn.ini"));
+			PersonalUIDefaultLayout::ForgetSavedForTests(true);
+			ACERuntimeOptions::Set(TEXT("ChatFontFace"), 3.f);
+			ACERuntimeOptions::Set(TEXT("ChatFontSize"), 0.f);
+			PersonalUIDefaultLayout::ChooseAtFirstStart(PersonalUIDefaultLayout::ScreenOf(S.Key));
+			PersonalUIDefaultLayout::GiveChatFont();
+			int32 Face = -1, Size = -1;
+			TestTrue(FString::Printf(TEXT("%s: a saved font kept"), *Name), Saved(TEXT("ChatFontFace"), Face) && Face == 3);
+			TestTrue(FString::Printf(TEXT("%s: a saved size kept"), *Name), Saved(TEXT("ChatFontSize"), Size) && Size == 0);
+		}
+		// Only a size saved: the font is given, the size kept.
+		{
+			FEmptySettings Settings(TEXT("DefaultLayoutChatFontSize.ini"));
+			PersonalUIDefaultLayout::ForgetSavedForTests(true);
+			ACERuntimeOptions::Set(TEXT("ChatFontSize"), 1.f);
+			PersonalUIDefaultLayout::ChooseAtFirstStart(PersonalUIDefaultLayout::ScreenOf(S.Key));
+			int32 Face = -1, Size = -1;
+			TestTrue(FString::Printf(TEXT("%s: only a size saved: Arial given"), *Name), Saved(TEXT("ChatFontFace"), Face) && Face == 0);
+			TestTrue(FString::Printf(TEXT("%s: only a size saved: kept"), *Name), Saved(TEXT("ChatFontSize"), Size) && Size == 1);
+		}
+	}
+	// A layout chosen earlier (a profile from before the chat font was part of it): given at world entry.
+	{
+		FEmptySettings Settings(TEXT("DefaultLayoutChatFontEarlier.ini"));
+		GConfig->SetString(TEXT("Personal.UI"), TEXT("DefaultLayout"), TEXT("3840x2160"), GGameUserSettingsIni);
+		PersonalUIDefaultLayout::ForgetSavedForTests(true);
+		PersonalUIDefaultLayout::ChooseAtFirstStart(FIntPoint(1920, 1080));
+		int32 Size = -1;
+		TestFalse(TEXT("chosen earlier: nothing at the first-start check"), Saved(TEXT("ChatFontSize"), Size));
+		PersonalUIDefaultLayout::GiveChatFont();
+		TestTrue(TEXT("chosen earlier: world entry gives its size"), Saved(TEXT("ChatFontSize"), Size) && Size == 4);
+	}
+	// A window reset that chooses another layout: the size the earlier layout gave follows; a size of the player's own is kept.
+	{
+		FEmptySettings Settings(TEXT("DefaultLayoutChatFontReset.ini"));
+		PersonalUIDefaultLayout::ForgetSavedForTests(true);
+		PersonalUIDefaultLayout::ChooseAtFirstStart(FIntPoint(1920, 1080));
+		PersonalUIDefaultLayout::Choose(FIntPoint(3840, 2160), TEXT("test reset"));
+		int32 Face = -1, Size = -1;
+		TestTrue(TEXT("a reset on 3840x2160: its size"), Saved(TEXT("ChatFontSize"), Size) && Size == 4);
+		TestTrue(TEXT("a reset: Arial kept"), Saved(TEXT("ChatFontFace"), Face) && Face == 0);
+		ACERuntimeOptions::Set(TEXT("ChatFontSize"), 1.f);
+		PersonalUIDefaultLayout::Choose(FIntPoint(2560, 1440), TEXT("test reset"));
+		TestTrue(TEXT("a reset: the player's own size kept"), Saved(TEXT("ChatFontSize"), Size) && Size == 1);
+		ACERuntimeOptions::Set(TEXT("ChatFontFace"), 4.f);
+		PersonalUIDefaultLayout::Choose(FIntPoint(1920, 1080), TEXT("test reset"));
+		TestTrue(TEXT("a reset: the player's own font kept"), Saved(TEXT("ChatFontFace"), Face) && Face == 4);
+		// Chat's Defaults: Arial and the size of the layout in use.
+		PersonalUIDefaultLayout::ChatFontDefaults();
+		TestTrue(TEXT("Chat Defaults: Arial"), Saved(TEXT("ChatFontFace"), Face) && Face == 0);
+		TestTrue(TEXT("Chat Defaults: the size of the layout in use (1920x1080)"), Saved(TEXT("ChatFontSize"), Size) && Size == 2);
+	}
+	// Without gvbz's defaults (tests): nothing set.
+	{
+		FEmptySettings Settings(TEXT("DefaultLayoutChatFontOff.ini"));
+		PersonalUIDefaultLayout::SetEnabledForTests(false);
+		PersonalUIDefaultLayout::GiveChatFont();
+		PersonalUIDefaultLayout::ChatFontDefaults();
+		int32 Size = -1;
+		TestFalse(TEXT("defaults off: nothing saved"), Saved(TEXT("ChatFontSize"), Size));
+		TestEqual(TEXT("defaults off: the client's Small"), FMath::RoundToInt(ACERuntimeOptions::Get(TEXT("ChatFontSize"))), 1);
 	}
 	return true;
 }

@@ -898,7 +898,7 @@ The held wand or launcher is appraised once, quietly, when its details are not k
 
 Added 2026-12-14.
 
-- `Scrolling Combat Text` (Settings, Game Play, off by default): damage numbers, `EVADE` and `RESIST` rise above a monster and fade; damage taken shows above the character in red; a critical hit is larger, orange to red. The numbers are gold with an even shade from top to foot, drawn in code, at one size whatever the `Interface Scale`.
+- `Scrolling Combat Text` (Settings, Game Play, on by default): damage numbers, `EVADE` and `RESIST` rise above a monster and fade; damage taken shows above the character in red; a critical hit is larger, orange to red. The numbers are gold with an even shade from top to foot, drawn in code, at one size whatever the `Interface Scale`.
 - The health bars above monsters and the selection brackets are also drawn at one size whatever the `Interface Scale`.
 - Placement: on a server that sends the health change of each monster with its id (the client asks for it only while the option is on), every monster hit gets its own number, ring spells and damage over time included. On other servers only the selected monster gets numbers: melee and missile hits, and spells when it is the only monster of its name nearby or the spell has one target. Damage over time shows where the server sends its lines.
 - A monster killed by its first hit shows its number where it stood.
@@ -966,6 +966,7 @@ Added 2026-12-15, from the last testing of the interface.
 - A slot key made of a held letter and a key (V held, then 1) is kept across a restart.
 - The default layout and key set (2026-12-16) are the fork owner's: the windows' places, sizes, pinned and snapped states, kept as distances to the nearest screen edges or the center so the layout keeps its shape on other screens and scale steps (on a narrower screen the vitals, status bar and Shortcut Menu stay between the chat and the Auxiliary Menu), his key set, and his interface options. Saved settings are kept; the defaults apply where nothing is saved and to `Defaults`.
 - A default layout for each usual screen size (2026-12-16), each arranged by the fork owner on a screen of that size: 1920x1080 at `Interface Scale` 80 %, 2560x1440 at 90 %, 3440x1440 at 100 % and 3840x2160 at 120 %, each with its own window places and sizes, Shortcut Menu scale and Compass size. A profile gets the layout of its screen's size at the first start (the exact size, else 2.1 times as wide as high or more the 3440x1440 one, else by height: up to 1200 the 1920x1080 one, up to 1600 the 2560x1440 one, above that the 3840x2160 one) and keeps it when the screen changes; a window reset chooses again. Saved places are never replaced. `New Interface` is on for a new player; a player who turned it off keeps it off.
+- The chat font is part of each layout (2026-12-16): Arial at every size, and `Chat Font Size` Medium at 1920x1080, Large at 2560x1440 and 3440x1440, Extra Large at 3840x2160. A profile with nothing saved for them gets them, also when a window reset chooses another layout; a saved font or size is kept. The Chat page's `Defaults` gives Arial and the size of the layout in use.
 - Pop-ups (drop-down lists, right-click menus, the chat button's list of chat windows, tooltips and the hover card) take clicks wherever the game window is: in a borderless window on a larger monitor and on a monitor left of the main one, a click on a list or menu row closed it without acting, because a press (desktop space) was compared with places kept while painting (the window's space).
 
 Tests: `PersonalUIBackpackTests.cpp`, `PersonalUIDefaultLayoutTests.cpp`, `PersonalUIDesktopSpaceTests.cpp`, `PersonalUIHudTests.cpp`, `PersonalUIScaleTests.cpp`, `PersonalUISettingsTests.cpp`, `PersonalUISettingsPicturesTests.cpp`.
@@ -977,7 +978,7 @@ Tests: `PersonalUIBackpackTests.cpp`, `PersonalUIDefaultLayoutTests.cpp`, `Perso
 
 ### Tests
 
-`ACE.Personal` (620 tests with `-nullrhi`), and `ACE.Personal.UI` (573 tests with `-RenderOffscreen`) at 80, 90, 100, 110 and 120 %. The picture tests compare the windows with reference pictures that are not in the repository; without them they skip. Thwargle's groups as before: `ACE.Plugins` 114 of 119 (the five failures are his known ones), the weather and sky tests with his known `ACE.RetailParity.Weather` failure, and the launcher and login tests.
+`ACE.Personal` (621 tests with `-nullrhi`), and `ACE.Personal.UI` (573 tests with `-RenderOffscreen`) at 80, 90, 100, 110 and 120 %. The picture tests compare the windows with reference pictures that are not in the repository; without them they skip. Thwargle's groups as before: `ACE.Plugins` 114 of 119 (the five failures are his known ones), the weather and sky tests with his known `ACE.RetailParity.Weather` failure, and the launcher and login tests.
 
 ### Checked
 

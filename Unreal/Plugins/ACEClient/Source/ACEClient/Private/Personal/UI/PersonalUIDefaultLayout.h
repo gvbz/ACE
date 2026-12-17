@@ -10,7 +10,8 @@
  * and at every Interface Scale step. A saved place always wins.
  *
  * Layouts per screen size (gvbz, 2026-12-16): four layouts, each arranged by him on a screen of its size at its own Interface Scale
- * (1920x1080 at 80%, 2560x1440 at 90%, 3440x1440 at 100%, 3840x2160 at 120%), each with its own Shortcut Menu scale and Compass ring.
+ * (1920x1080 at 80%, 2560x1440 at 90%, 3440x1440 at 100%, 3840x2160 at 120%), each with its own Shortcut Menu scale and Compass ring,
+ * and its own Chat Font Size (Arial at every size).
  * A profile gets the layout of its screen's size the first time (ForScreen), kept in [Personal.UI] DefaultLayout so a later change of
  * screen does not move what it has; a window reset chooses again for the screen of that moment. Options that are not part of the
  * layout (keys, chat filters, toggles, opacity) are one set for all four.
@@ -64,6 +65,10 @@ namespace PersonalUIDefaultLayout
 	int32 InterfaceScaleOf(ELayout Layout);
 	/** The layout's Compass ring (css px), while the character has none of its own. */
 	double CompassRingCssOf(ELayout Layout);
+	/** The layout's Chat Font Size (the client's option ChatFontSize: 0 Tiny to 4 Extra Large). */
+	int32 ChatFontSizeOf(ELayout Layout);
+	/** The chat font of every layout (gvbz, 2026-12-16): Arial (the client's option ChatFontFace: 0 Arial). */
+	inline constexpr int32 ChatFontFace = 0;
 
 	/** Every window of a layout. */
 	TConstArrayView<FEntry> Entries(ELayout Layout);
@@ -78,6 +83,16 @@ namespace PersonalUIDefaultLayout
 	ELayout Current();
 	int32 InterfaceScale();
 	double CompassRingCss();
+	int32 ChatFontSize();
+	/**
+	 * The chat font (gvbz, 2026-12-16): Arial and the size of the profile's layout, for each of the two options (the client's ChatFontFace
+	 * and ChatFontSize, [ACE.Presentation]) with nothing saved; a size the layout Before gave (nothing of the player's) becomes the size of
+	 * the layout now (a window reset that chose another one). A saved font or size of the player's is kept. Nothing while the defaults
+	 * are off. Called when a layout is chosen and at world entry.
+	 */
+	void GiveChatFont(TOptional<ELayout> Before = TOptional<ELayout>());
+	/** Chat's Defaults: Arial and the size of the layout in use, in place of what is saved. Nothing while the defaults are off. */
+	void ChatFontDefaults();
 	/** A layout is saved for the profile. */
 	bool IsChosen();
 	/** The saved choice, if any (read once from [Personal.UI] DefaultLayout). */

@@ -85,7 +85,8 @@ namespace PersonalUISettings
 	void SetChatGroup(int32 Window, int32 Group, bool bOn, const TCHAR* Source);
 	/** Linked as retail's: inactive stays at or below active (the one moved wins); in effect at once. */
 	void SetChatOpacity(bool bActive, float Value);
-	/** gvbz's chat (2026-12-16): his masks for the main window and the four windows, and his opacity (.5 and .5). */
+	/** gvbz's chat (2026-12-16): his masks for the main window and the four windows, his opacity (.5 and .5), and the chat font of the
+	 *  layout in use (Arial and its size). */
 	void DefaultsChat(const TCHAR* Source);
 	/** At world entry, once per computer: gvbz's chat masks and opacity where the player still has retail's (nothing of their own). */
 	void ApplyChatDefaultsOnce();
