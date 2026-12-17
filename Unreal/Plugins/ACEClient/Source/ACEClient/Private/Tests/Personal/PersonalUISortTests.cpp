@@ -216,9 +216,6 @@ bool FPersonalUISortKeysTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Item Type"), FString(TypeString(EType::ItemType)), FString(TEXT("OC,ES,CV,MA,NM,SC-")));
 	TestEqual(TEXT("Weight"), FString(TypeString(EType::Weight)), FString(TEXT("BU-,NM")));
 	TestEqual(TEXT("Value"), FString(TypeString(EType::Value)), FString(TEXT("VA-,NM")));
-	TestEqual(TEXT("the tooltip, Item Type"), TipText(EType::ItemType), FString(TEXT("Sort by: Item Type")));
-	TestEqual(TEXT("the tooltip, Weight"), TipText(EType::Weight), FString(TEXT("Sort by: Weight")));
-	TestEqual(TEXT("the tooltip, Value"), TipText(EType::Value), FString(TEXT("Sort by: Value")));
 	EType T = EType::ItemType;
 	TestTrue(TEXT("the console's words"), ParseType(TEXT("weight"), T) && T == EType::Weight && ParseType(TEXT("VALUE"), T) && T == EType::Value && ParseType(TEXT("item"), T) && T == EType::ItemType
 		&& ParseType(TEXT("Item Type"), T) && !ParseType(TEXT("size"), T));

@@ -110,14 +110,14 @@ private:
  *   or closes its block; an open pack is outlined;
  * - the sigil places show only once their Aetheria is unlocked, as retail;
  * - the pack list (stage B's scroll box): one block per open pack in the column's order, with the pack's name as its heading,
- *   one small gem (Sort; Pack Window until the final testing fixes, Protect Pack until automation build 1, 2026-12-05) and every slot of the pack, 17 in a row. The wheel scrolls it.
+ *   no gem (Sort until 2026-12-17, now Sort Pack in the item menu; Pack Window until the final testing fixes, Protect Pack until automation build 1) and every slot of the pack, 17 in a row. The wheel scrolls it.
  * Hovering a gem, a pack item or a worn item shows a one-line tooltip (the gem's name; for an item what the client's retail
  * tooltip shows there).
  * Stage D3 (PersonalUIBackpackControl.h): items are selected (a click, Ctrl and click, Shift and click; the light blue outline),
  * used (a double click), dragged (the dashed outline where the drop would go) and have a right-click menu; protected items show
  * the protection mark while Show Protected Items is on; Select Target, Give Selected, Give All, Show Protected Items
  * act when available; the window's bottom edge makes the pack list taller by slot rows. Auto
- * Combine and Recharge Equipment are still drawn not available. Inventory sort (2026-12-05): each block's Sort gem sorts its pack.
+ * Combine and Recharge Equipment are still drawn not available. Sort Pack (2026-12-17): an item's menu sorts its pack.
  * Stage D4 (PersonalUIPackWindow.h): a right click on a pack of the column
  * opens Rename Pack (the heading becomes a text field); a side pack dragged from the column moves its contents. The slots, the
  * menu and the tooltips are FPersonalUIBackpackSlotHost's (PersonalUIBackpackSlots.h), shared with the pack windows.
@@ -165,7 +165,6 @@ public:
 	/** The gems' names in the page's order: Auto Combine, Recharge Equipment, Select Target, the five large gems, then per block its two. */
 	static TConstArrayView<const TCHAR*> RatingGemNames();
 	static TConstArrayView<const TCHAR*> LargeGemNames();
-	static TConstArrayView<const TCHAR*> BlockGemNames();
 	static TConstArrayView<const TCHAR*> RatingNames();
 	static const TCHAR* TargetGemName() { return TEXT("Select Target"); }
 	static const TCHAR* TargetBoxText() { return TEXT("Target Player"); }
@@ -245,8 +244,6 @@ public:
 	bool OpenMenuFor(int32 Guid, FVector2D Absolute);
 	/** The open right-click menu, or null. */
 	TSharedPtr<SPersonalUIMenu> GetMenu() const;
-	/** Inventory sort (2026-12-05): the Sort gem's menu of the three sort types at a point (desktop pixels), as a right click on the gem. */
-	bool OpenSortMenu(FVector2D Absolute);
 	/**
 	 * After-merge build 1: the pixels past the page's own height that the window's bottom edge added (the pack list takes them, by the
 	 * pixel). SetExtraRows: that many slot rows of pixels (the console verb).

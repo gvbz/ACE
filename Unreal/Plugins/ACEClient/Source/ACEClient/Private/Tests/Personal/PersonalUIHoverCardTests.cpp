@@ -883,7 +883,7 @@ bool FPersonalUIHoverCardOpenTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("on: the Backpack's host shows the card, and it counts as the open tooltip"), CardOn(Host->TipAnchor).IsValid() && Host->GetOpenTipText() == TEXT("Aquamarine Nether Staff"));
 	Host->CloseTip();
 	TestFalse(TEXT("closed as a tooltip"), Host->TipAnchor->IsOpen());
-	Host->OpenTipOrCard(TEXT("Sort by: Type"), 0, FVector2D(500, 400));
+	Host->OpenTipOrCard(TEXT("Give All"), 0, FVector2D(500, 400));
 	TestEqual(TEXT("on: a piece with no item keeps its tooltip"), PopupType(Host->TipAnchor), FString(TEXT("SPersonalUITooltip")));
 	Host->CloseTip();
 	// Path 3: the Shortcut Menu's and the Auxiliary Menu's slots: an item and a spell; a macro, a function and an item not carried keep theirs.

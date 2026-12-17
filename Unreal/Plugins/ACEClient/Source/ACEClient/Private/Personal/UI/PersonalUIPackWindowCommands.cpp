@@ -286,7 +286,9 @@ namespace
 			{
 				if (const TSharedPtr<SPersonalUIMenu> Menu = W->GetHost()->GetMenu())
 				{
-					const int32 Move = Menu->GetItems().IndexOfByPredicate([](const FPersonalUIMenuItem& Row) { return Row.Sub.Num() > 0; });
+					// Sort Pack (2026-12-17): sub <row text> opens that row's list (Move to Pack's without one).
+					const FString Named = Args.IsValidIndex(At + 1) ? FString::Join(TArrayView<const FString>(Args).RightChop(At + 1), TEXT(" ")) : FString();
+					const int32 Move = Menu->GetItems().IndexOfByPredicate([&Named](const FPersonalUIMenuItem& Row) { return Row.Sub.Num() > 0 && (Named.IsEmpty() || Row.Text.Equals(Named, ESearchCase::IgnoreCase)); });
 					if (Move != INDEX_NONE)
 					{
 						Menu->OpenSub(Move);
@@ -302,6 +304,42 @@ namespace
 				Page->CloseTip();
 			}
 			PersonalUIPackWindows::CloseTips();
+			return;
+		}
+		// Sort Pack (2026-12-17): menupick <row> [> <list row>]: a row of the main pack's window's open menu, or a row of that row's list.
+		if (Verb == TEXT("menupick") && Args.Num() >= 2)
+		{
+			const TSharedPtr<SPersonalUIPackWindow> W = PersonalUIPackWindows::FindMain();
+			const TSharedPtr<SPersonalUIMenu> Menu = W ? W->GetHost()->GetMenu() : nullptr;
+			if (!Menu)
+			{
+				Log(TEXT("menupick: no menu open in the main pack's window"));
+				return;
+			}
+			const FString Joined = FString::Join(TArrayView<const FString>(Args).RightChop(1), TEXT(" "));
+			FString Row = Joined, ListRow;
+			Joined.Split(TEXT(" > "), &Row, &ListRow);
+			const int32 I = Menu->GetItems().IndexOfByPredicate([&Row](const FPersonalUIMenuItem& R) { return R.Text.Equals(Row, ESearchCase::IgnoreCase); });
+			if (I == INDEX_NONE || !Menu->GetItems()[I].bEnabled)
+			{
+				Log(FString::Printf(TEXT("menupick: '%s' %s"), *Row, I == INDEX_NONE ? TEXT("not in the menu") : TEXT("not available: nothing")));
+				return;
+			}
+			Menu->Pick(I);
+			if (ListRow.IsEmpty())
+			{
+				Log(FString::Printf(TEXT("menupick: '%s'"), *Row));
+				return;
+			}
+			const TSharedPtr<SPersonalUIMenu> Sub = Menu->GetSub();
+			const int32 J = Sub ? Sub->GetItems().IndexOfByPredicate([&ListRow](const FPersonalUIMenuItem& R) { return R.Text.Equals(ListRow, ESearchCase::IgnoreCase); }) : INDEX_NONE;
+			if (J == INDEX_NONE)
+			{
+				Log(FString::Printf(TEXT("menupick: no '%s' in the list of '%s'"), *ListRow, *Row));
+				return;
+			}
+			Log(FString::Printf(TEXT("menupick: '%s' > '%s'"), *Row, *ListRow));
+			Sub->Pick(J);
 			return;
 		}
 		// rename heading|head <n> [name|-]: the field in the heading on the page or in the window's head; with a name, Enter.
@@ -337,19 +375,16 @@ namespace
 			}
 			return;
 		}
-		// Inventory sort (2026-12-05). For these three a pack is counted from 0: 0 is the main pack, then the side packs in the column's order.
-		if (Verb == TEXT("sorttype"))
+		// Inventory sort (2026-12-05). For these two a pack is counted from 0: 0 is the main pack, then the side packs in the column's order.
+		// Sort Pack (2026-12-17): the type is given (item, weight, value; Item Type without one).
+		if ((Verb == TEXT("sort") || Verb == TEXT("sortplan")) && Args.Num() >= 2)
 		{
 			PersonalUISort::EType Type = PersonalUISort::EType::ItemType;
-			if (Args.Num() >= 2 && PersonalUISort::ParseType(Args[1], Type))
+			if (Args.Num() >= 3 && !PersonalUISort::ParseType(Args[2], Type))
 			{
-				PersonalUIBackpack::SetSortType(Type);
+				Log(FString::Printf(TEXT("%s: no sort type '%s' (item, weight, value)"), *Verb, *Args[2]));
+				return;
 			}
-			Log(FString::Printf(TEXT("sorttype: %s"), PersonalUISort::TypeName(PersonalUIBackpack::SortType())));
-			return;
-		}
-		if ((Verb == TEXT("sort") || Verb == TEXT("sortplan") || Verb == TEXT("sortmenu")) && Args.Num() >= 2)
-		{
 			// The inventory is read first, so the command works with no page open.
 			PersonalUIBackpack::ReadIfPossible();
 			const FPersonalUIBackpackSnapshot& Snap = PersonalUIBackpack::Current();
@@ -357,28 +392,14 @@ namespace
 			const int32 Pack = Snap.Packs.IsValidIndex(N) ? Snap.Packs[N].Guid : 0;
 			if (Verb == TEXT("sortplan"))
 			{
-				for (const FString& Line : PersonalUIBackpack::DescribeSortPlan(Pack))
+				for (const FString& Line : PersonalUIBackpack::DescribeSortPlan(Pack, Type))
 				{
 					Log(Line);
 				}
 				return;
 			}
-			if (Verb == TEXT("sortmenu"))
-			{
-				// A right click on the pack's Sort gem on the page.
-				const TSharedPtr<SPersonalUIBackpackPage> Page = FirstPage();
-				const TSharedPtr<SPersonalUIHeading> Heading = Page ? Page->GetBlockHeading(Pack) : nullptr;
-				const TSharedPtr<SPersonalUIGemRightClick> Click = Heading && Heading->GetGemRightClicks().Num() ? Heading->GetGemRightClicks()[0] : nullptr;
-				if (!Click)
-				{
-					Log(TEXT("sortmenu: no Sort gem there (the block closed, or no page)"));
-					return;
-				}
-				Click->RightClickForTests();
-				return;
-			}
-			const bool bStarted = PersonalUIBackpack::SortPack(Pack);
-			Log(FString::Printf(TEXT("sort: pack %d %s"), N, bStarted ? TEXT("started") : TEXT("not started (not available, or already sorted)")));
+			const bool bStarted = PersonalUIBackpack::SortPack(Pack, Type);
+			Log(FString::Printf(TEXT("sort: pack %d by %s %s"), N, PersonalUISort::TypeName(Type), bStarted ? TEXT("started") : TEXT("not started (not available, or already sorted)")));
 			return;
 		}
 		if (Verb == TEXT("scroll") && Args.Num() >= 3)
@@ -400,11 +421,11 @@ namespace
 		TEXT("move 1 <x> <y> (a drag there with Quick-show held: it snaps); wheel 1 <notches> (over its slots); quickshow [0|1] (held for screenshots); ")
 		TEXT("drag <from> <to> (from and to: page <n> <slot>, window <n> <slot> (the main pack's window while it shows the nth pack), column <n>: a ")
 		TEXT("column's pack moves its contents); menu heading <n> or menu head 1 (a right click on the pack's name on the page or in the window: ")
-		TEXT("Rename Pack), or menu window <n> <slot> [sub] (the item's menu; sub: Move to Pack's list open); menuclose; rename heading|head <n> ")
+		TEXT("Rename Pack), or menu window <n> <slot> [sub [row]] (the item's menu; sub: Move to Pack's list open, or that row's); menupick <row> [> <list row>] (a row of the window's open menu); menuclose; rename heading|head <n> ")
 		TEXT("(the field there) [name|-] (Enter with the name; - clears it); renamecancel; tip column <n>; scroll 1 <rows>; ")
-		TEXT("sorttype <item|weight|value> (the Sort gem's chosen type); sort <pack> (sorts a pack as its Sort gem does; here 0 is the main pack, then the side ")
-		TEXT("packs in the column's order); sortplan <pack> (logs, with no move, each item's slot, name, class, rank and key values, the planned order and ")
-		TEXT("the number of moves); sortmenu <pack> (a right click on the pack's Sort gem on the page); log."),
+		TEXT("sort <pack> [item|weight|value] (sorts a pack as Sort Pack does; here 0 is the main pack, then the side ")
+		TEXT("packs in the column's order); sortplan <pack> [type] (logs, with no move, each item's slot, name, class, rank and key values, the planned order and ")
+		TEXT("the number of moves); log."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld*) { Run(Args); }));
 }
 }

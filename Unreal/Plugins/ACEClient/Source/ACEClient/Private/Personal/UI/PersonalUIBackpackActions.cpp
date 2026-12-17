@@ -272,13 +272,15 @@ const TCHAR* MenuRowText(EMenuRow Row)
 	case EMenuRow::SelectAll: return TEXT("Select All");
 	case EMenuRow::SplitStack: return TEXT("Split Stack");
 	case EMenuRow::MoveToPack: return TEXT("Move to Pack");
+	case EMenuRow::SortPack: return TEXT("Sort Pack");
 	case EMenuRow::Protect: return TEXT("Protect Items");
 	case EMenuRow::Unprotect: return TEXT("Unprotect Items");
 	}
 	return TEXT("");
 }
 
-TArray<FMenuRowSpec> MenuRows(const FPersonalUIBackpackSnapshot& Snapshot, const FOpenPacks& State, TConstArrayView<int32> Selected)
+TArray<FMenuRowSpec> MenuRows(const FPersonalUIBackpackSnapshot& Snapshot, const FOpenPacks& State, TConstArrayView<int32> Selected, int32 Clicked,
+	bool bBusy)
 {
 	TArray<FMenuRowSpec> Out;
 	auto Add = [&Out](EMenuRow Row, bool bEnabled = true) -> FMenuRowSpec&
@@ -329,6 +331,16 @@ TArray<FMenuRowSpec> MenuRows(const FPersonalUIBackpackSnapshot& Snapshot, const
 			{
 				Move.Packs.Add(TPair<int32, FString>(Pack.Guid, Pack.Name));
 			}
+		}
+	}
+	// Sort Pack (gvbz, 2026-12-17): the right-clicked item's pack, the main pack or a side pack (not a worn item, not a focus), also with
+	// several items selected. Not available while that pack is protected or a series runs.
+	{
+		const FItemPlace Place = Clicked != 0 ? FindItem(Snapshot, Clicked) : FItemPlace();
+		const FPersonalUIBackpackPack* Pack = Place.IsValid() && !Place.IsWorn() ? Snapshot.FindPack(Place.Pack) : nullptr;
+		if (Pack && !Pack->bFocus)
+		{
+			Add(EMenuRow::SortPack, !bBusy && !State.IsPackProtected(Pack->Guid)).SortPack = Pack->Guid;
 		}
 	}
 	// Protect Items: some selected item is not protected; Unprotect Items: some is marked by itself. Worn items are always

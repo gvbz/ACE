@@ -565,7 +565,7 @@ TArray<FMenuRowSpec> RightClicked(int32 Guid)
 		}
 		RedrawPages();
 	}
-	return MenuRows(Current(), OpenPacks(), S.Selection.Get());
+	return MenuRows(Current(), OpenPacks(), S.Selection.Get(), Guid, IsBusy());
 }
 
 void PickRow(EMenuRow Row, int32 Pack)
@@ -615,6 +615,9 @@ void PickRow(EMenuRow Row, int32 Pack)
 		break;
 	case EMenuRow::MoveToPack:
 		RunPlan(PlanMoveToPack(Current(), Items, Pack, Env().Facts));
+		break;
+	case EMenuRow::SortPack:
+		// Sort Pack acts from its list's rows (SortPack with a type).
 		break;
 	case EMenuRow::Protect:
 	case EMenuRow::Unprotect:

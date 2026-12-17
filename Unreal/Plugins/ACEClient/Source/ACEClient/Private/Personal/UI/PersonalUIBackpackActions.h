@@ -94,6 +94,8 @@ namespace PersonalUIBackpack
 		SelectAll,
 		SplitStack,
 		MoveToPack,
+		/** Sort Pack (2026-12-17): the right-clicked item's pack sorted by a type of its list. */
+		SortPack,
 		Protect,
 		Unprotect,
 	};
@@ -105,9 +107,16 @@ namespace PersonalUIBackpack
 		bool bEnabled = true;
 		/** Move to Pack: the packs, main backpack first (ids and names). */
 		TArray<TPair<int32, FString>> Packs;
+		/** Sort Pack: the pack that holds the right-clicked item. */
+		int32 SortPack = 0;
 	};
-	/** The rows for a selection, in the decided order; a row that does not apply is not shown. */
-	TArray<FMenuRowSpec> MenuRows(const FPersonalUIBackpackSnapshot& Snapshot, const FOpenPacks& State, TConstArrayView<int32> Selected);
+	/**
+	 * The rows for a selection, in the decided order; a row that does not apply is not shown. Sort Pack (2026-12-17) needs the
+	 * right-clicked item (Clicked): shown for an item in the main pack or a side pack, not for a worn one; drawn not available while its
+	 * pack is protected or a series runs (bBusy).
+	 */
+	TArray<FMenuRowSpec> MenuRows(const FPersonalUIBackpackSnapshot& Snapshot, const FOpenPacks& State, TConstArrayView<int32> Selected,
+		int32 Clicked = 0, bool bBusy = false);
 	const TCHAR* MenuRowText(EMenuRow Row);
 
 	// --- Steps the queue runs --------------------------------------------------------------------------------------------------

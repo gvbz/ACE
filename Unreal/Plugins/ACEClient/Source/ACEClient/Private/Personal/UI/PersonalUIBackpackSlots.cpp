@@ -1,6 +1,7 @@
 #include "Personal/UI/PersonalUIBackpackSlots.h"
 #include "Personal/UI/PersonalUITipPlace.h"
 #include "Personal/UI/PersonalUIBackpackControl.h"
+#include "Personal/UI/PersonalUIBackpackSort.h"
 #include "Personal/UI/PersonalUIHoverCardLive.h"
 #include "Personal/UI/PersonalUIMenus.h"
 #include "Personal/UI/PersonalUISizes.h"
@@ -203,6 +204,22 @@ bool FPersonalUIBackpackSlotHost::OpenMenuFor(int32 Guid, FVector2D Absolute)
 				Sub.Text = Pack.Value;
 				const int32 PackGuid = Pack.Key;
 				Sub.OnPicked = FSimpleDelegate::CreateLambda([PackGuid] { PickRow(EMenuRow::MoveToPack, PackGuid); });
+			}
+		}
+		else if (Kind == EMenuRow::SortPack)
+		{
+			// Sort Pack (gvbz, 2026-12-17): a list built as Move to Pack's, Item Type, Weight, Value, no marks (nothing is remembered); a row
+			// sorts the right-clicked item's pack at once. Not available: no list, a click does nothing.
+			if (Row.bEnabled)
+			{
+				const int32 PackGuid = Row.SortPack;
+				for (int32 T = 0; T < PersonalUISort::NumTypes; ++T)
+				{
+					const PersonalUISort::EType Type = PersonalUISort::EType(T);
+					FPersonalUIMenuItem& Sub = Item.Sub.AddDefaulted_GetRef();
+					Sub.Text = PersonalUISort::TypeName(Type);
+					Sub.OnPicked = FSimpleDelegate::CreateLambda([PackGuid, Type] { SortPack(PackGuid, Type); });
+				}
 			}
 		}
 		else if (Row.bEnabled)

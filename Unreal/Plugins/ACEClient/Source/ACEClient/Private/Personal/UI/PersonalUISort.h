@@ -97,8 +97,6 @@ namespace PersonalUISort
 	/** OC,ES,CV,MA,NM,SC- ; BU-,NM ; VA-,NM. */
 	const TCHAR* TypeString(EType Type);
 	TArray<FSortKey> TypeKeys(EType Type);
-	/** Sort by: Item Type. */
-	FString TipText(EType Type);
 	/** item, weight, value (the console), or a type's name with or without the space; false for anything else. */
 	bool ParseType(const FString& Word, EType& Out);
 

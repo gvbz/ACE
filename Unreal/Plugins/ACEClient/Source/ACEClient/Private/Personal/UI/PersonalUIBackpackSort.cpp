@@ -1,33 +1,12 @@
 #include "Personal/UI/PersonalUIBackpackSort.h"
 #include "Personal/UI/PersonalUIBackpack.h"
 #include "Personal/UI/PersonalUIBackpackControl.h"
-#include "Personal/UI/PersonalUIMenus.h"
 #include "ACETypes.h"
-#include "Misc/ConfigCacheIni.h"
 
 namespace PersonalUIBackpack
 {
 namespace
 {
-	const TCHAR* SettingsSection = TEXT("Personal.UI");
-	const TCHAR* SortTypeKey = TEXT("SortType");
-
-	const TCHAR* SavedWord(PersonalUISort::EType Type)
-	{
-		switch (Type)
-		{
-		case PersonalUISort::EType::Weight: return TEXT("Weight");
-		case PersonalUISort::EType::Value: return TEXT("Value");
-		default: return TEXT("ItemType");
-		}
-	}
-
-	TOptional<PersonalUISort::EType>& ChosenType()
-	{
-		static TOptional<PersonalUISort::EType> Type;
-		return Type;
-	}
-
 	/** How many of each pack's items may move, for one state of the inventory and of protection. */
 	struct FSortCounts
 	{
@@ -65,70 +44,6 @@ namespace
 		bKnown = true;
 		return PersonalUISort::MakeItem(Object);
 	}
-}
-
-PersonalUISort::EType SortType()
-{
-	TOptional<PersonalUISort::EType>& Type = ChosenType();
-	if (!Type.IsSet())
-	{
-		// With nothing saved: Item Type.
-		Type = PersonalUISort::EType::ItemType;
-		FString Saved;
-		if (GConfig && GConfig->GetString(SettingsSection, SortTypeKey, Saved, GGameUserSettingsIni))
-		{
-			PersonalUISort::EType Read = PersonalUISort::EType::ItemType;
-			if (PersonalUISort::ParseType(Saved, Read))
-			{
-				Type = Read;
-			}
-		}
-	}
-	return Type.GetValue();
-}
-
-void SetSortType(PersonalUISort::EType Type)
-{
-	if (SortType() == Type)
-	{
-		return;
-	}
-	ChosenType() = Type;
-	if (GConfig)
-	{
-		GConfig->SetString(SettingsSection, SortTypeKey, SavedWord(Type), GGameUserSettingsIni);
-		GConfig->Flush(false, GGameUserSettingsIni);
-	}
-	UE_LOG(LogTemp, Display, TEXT("PersonalUI: Backpack sort type %s"), PersonalUISort::TypeName(Type));
-	// The Sort gems' tooltip names the type: the headings are built again.
-	RebuildHeadings();
-}
-
-void ForgetSortTypeForTests()
-{
-	ChosenType().Reset();
-}
-
-FString SortTip()
-{
-	return PersonalUISort::TipText(SortType());
-}
-
-TArray<FPersonalUIMenuItem> SortMenuRows()
-{
-	TArray<FPersonalUIMenuItem> Rows;
-	const PersonalUISort::EType Chosen = SortType();
-	for (int32 T = 0; T < PersonalUISort::NumTypes; ++T)
-	{
-		const PersonalUISort::EType Type = PersonalUISort::EType(T);
-		FPersonalUIMenuItem& Row = Rows.AddDefaulted_GetRef();
-		Row.Text = PersonalUISort::TypeName(Type);
-		Row.bRadio = true;
-		Row.bChecked = Type == Chosen;
-		// A row chooses the type; the menu closes; nothing is sorted.
-		Row.OnPicked = FSimpleDelegate::CreateLambda([Type] { SetSortType(Type); });
-	}
-	return Rows;
 }
 
 FSortPlan PlanSort(int32 PackGuid, PersonalUISort::EType Type)
@@ -214,23 +129,23 @@ int32 SortCountUpdatesForTests()
 	return SortCounts().Updates;
 }
 
-bool SortPack(int32 PackGuid)
+bool SortPack(int32 PackGuid, PersonalUISort::EType Type)
 {
 	if (!CanSortPack(PackGuid))
 	{
 		return false;
 	}
-	const FSortPlan Plan = PlanSort(PackGuid, SortType());
+	const FSortPlan Plan = PlanSort(PackGuid, Type);
 	const FPersonalUIBackpackPack* Pack = Current().FindPack(PackGuid);
 	UE_LOG(LogTemp, Display, TEXT("PersonalUI: Backpack sort: pack '%s' by %s, %d items, %d moves"), Pack ? *Pack->Name : TEXT("?"), PersonalUISort::TypeName(Plan.Type),
 		Plan.Items.Num(), Plan.Moves.Num());
 	return Plan.bValid && RunPlan(Plan.Plan);
 }
 
-TArray<FString> DescribeSortPlan(int32 PackGuid)
+TArray<FString> DescribeSortPlan(int32 PackGuid, PersonalUISort::EType Type)
 {
 	TArray<FString> Lines;
-	const FSortPlan Plan = PlanSort(PackGuid, SortType());
+	const FSortPlan Plan = PlanSort(PackGuid, Type);
 	const FPersonalUIBackpackPack* Pack = Current().FindPack(PackGuid);
 	if (!Plan.bValid || !Pack)
 	{

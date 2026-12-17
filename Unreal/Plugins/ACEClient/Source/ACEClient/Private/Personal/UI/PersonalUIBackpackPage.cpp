@@ -1,6 +1,5 @@
 #include "Personal/UI/PersonalUIBackpackPage.h"
 #include "Personal/UI/PersonalUIAuto.h"
-#include "Personal/UI/PersonalUIBackpackSort.h"
 #include "Personal/UI/PersonalUIPageArea.h"
 #include "Personal/UI/PersonalUIMenu.h"
 #include "Personal/UI/PersonalUIBackpackControl.h"
@@ -53,7 +52,7 @@ namespace PersonalUIBackpackPageData
 	constexpr float ColumnX = PageW - 65.5f, ColumnStep = 46.f, PackMeterGap = 3.f, PackMeterW = 6.f;
 	// The pack list fills its column: it ends on the page's bottom line (the spacing rule, FPersonalUIPageArea), at every height.
 	constexpr float ListX = 16.f, ListY = 275.f, ListW = PageW - 96.f, ListH = SPersonalUIBackpackPage::HeightCss - Pad - ListY;
-	constexpr float ListPadX = 10.f, ListPadTop = 12.f, BlockGap = 10.f, BlockW = ListW - 34.f, BlockTail = 110.f;
+	constexpr float ListPadX = 10.f, ListPadTop = 12.f, BlockGap = 10.f, BlockW = ListW - 34.f;
 
 	/**
 	 * The page's height in pixels at its normal size: the main menu window's body on Backpack (its inside less the section row, in
@@ -391,16 +390,6 @@ TConstArrayView<const TCHAR*> SPersonalUIBackpackPage::LargeGemNames()
 	using namespace PersonalUIBackpackPageData;
 	// Autopack (2026-12-08): Autopack, then Global Inventory (the pyreal gem that was Sell Selected), Give Selected, Give All, Show Protected Items.
 	static const TCHAR* Names[] = {TEXT("Autopack"), TEXT("Global Inventory"), TEXT("Give Selected"), TEXT("Give All"), TEXT("Show Protected Items")};
-	return Names;
-}
-
-TConstArrayView<const TCHAR*> SPersonalUIBackpackPage::BlockGemNames()
-{
-	using namespace PersonalUIBackpackPageData;
-	// Inventory sort (2026-12-05): one Sort gem in place of Sort by Item Type and Sort by Weight.
-	// Automation build 1 (2026-12-05): no Protect Pack gem; Sort sits where it was. Protect Pack stays on a pack's right click.
-	// (gvbz, 2026-12-15) no Pack Window gem (the side packs' windows are gone); Sort alone, the heading's tail after it.
-	static const TCHAR* Names[] = {TEXT("Sort")};
 	return Names;
 }
 
@@ -920,25 +909,7 @@ void SPersonalUIBackpackPage::BuildBlockHeading(FBlock& Block, const FPersonalUI
 {
 	using namespace PersonalUIBackpackPageData;
 	Block.Name = Pack.Name;
-	TArray<FPersonalUIHeadingGem> Gems = HeadingGems(BlockGemNames());
-	{
-		const int32 Guid = Pack.Guid;
-		// Inventory sort (2026-12-05): Sort, the built small gem with the Sort by Item Type symbol. A click sorts this pack by the chosen
-		// type; a right click opens the menu of the types, also while the gem is not available (a protected pack, a series running,
-		// fewer than two items that may move).
-		FPersonalUIHeadingGem& Sort = Gems[0];
-		Sort.Symbol = TEXT("sort_by_item_type");
-		Sort.Enabled = TAttribute<bool>::CreateLambda([Guid] { return PersonalUIBackpack::CanSortPack(Guid); });
-		Sort.OnClicked = FSimpleDelegate::CreateLambda([Guid] { PersonalUIBackpack::SortPack(Guid); });
-		Sort.OnRightClicked = FOnPersonalUIPoint::CreateLambda([WeakPage = TWeakPtr<SPersonalUIBackpackPage>(SharedThis(this))](FVector2D At)
-		{
-			using namespace PersonalUIBackpackPageData;
-			if (const TSharedPtr<SPersonalUIBackpackPage> Page = WeakPage.Pin())
-			{
-				Page->OpenSortMenu(At);
-			}
-		});
-	}
+	// Sort Pack (gvbz, 2026-12-17): no gem on a pack heading (the Sort gem left for the item menu's Sort Pack); its line runs to the end.
 	// Stage D4: Rename Pack: a right click on the name opens it; the field in place of the name, with the name selected.
 	const bool bRenaming = PersonalUIPackNames::IsRenamingIn(Pack.Guid, false);
 	const TWeakPtr<SPersonalUIBackpackPage> Weak = SharedThis(this);
@@ -946,9 +917,6 @@ void SPersonalUIBackpackPage::BuildBlockHeading(FBlock& Block, const FPersonalUI
 	SAssignNew(Block.Heading, SPersonalUIHeading)
 		.Text(FText::FromString(Pack.Name))
 		.WidthCss(int32(BlockW))
-		.Gems(Gems)
-		.TailCss(int32(BlockTail))
-		.bGemsEnabled(false)
 		.NameWidget(bRenaming ? TSharedPtr<SWidget>(PersonalUIPackNames::MakeField(Pack.Guid, Pack.Name)) : nullptr)
 		.NameWidthCss(PersonalUIPackNames::FieldWidthCss)
 		.OnNameRightClicked(FOnPersonalUIPoint::CreateLambda([Weak, PackGuid](FVector2D At)
@@ -960,12 +928,6 @@ void SPersonalUIBackpackPage::BuildBlockHeading(FBlock& Block, const FPersonalUI
 			}
 		}));
 	Block.bRenaming = bRenaming;
-	for (int32 I = 0; I < BlockGemNames().Num(); ++I)
-	{
-		using namespace PersonalUIBackpackPageData;
-		// Inventory sort: Sort's tooltip is Sort by: <type>, by the type chosen now (the headings are built again when it changes).
-		AddTip(Block.Heading->GetGems()[I], I == 0 ? PersonalUIBackpack::SortTip() : FString(BlockGemNames()[I]));
-	}
 }
 
 void SPersonalUIBackpackPage::BuildBlockSlot(FBlock& Block, const FPersonalUIBackpackPack& Pack, int32 Slot)
@@ -1281,18 +1243,6 @@ bool SPersonalUIBackpackPage::OpenPackMenu(int32 PackGuid, FVector2D Absolute)
 	Rename.OnPicked = FSimpleDelegate::CreateLambda([PackGuid] { PersonalUIPackNames::BeginRename(PackGuid, false); });
 	UE_LOG(LogTemp, Display, TEXT("PersonalUI: Backpack pack menu: Rename Pack"));
 	return Host->OpenMenu(MoveTemp(Items), Absolute);
-}
-
-bool SPersonalUIBackpackPage::OpenSortMenu(FVector2D Absolute)
-{
-	using namespace PersonalUIBackpackPageData;
-	if (!Host)
-	{
-		using namespace PersonalUIBackpackPageData;
-		return false;
-	}
-	UE_LOG(LogTemp, Display, TEXT("PersonalUI: Backpack sort menu: %s chosen"), PersonalUISort::TypeName(PersonalUIBackpack::SortType()));
-	return Host->OpenMenu(PersonalUIBackpack::SortMenuRows(), Absolute, PersonalUIBackpack::SortMenuMinWidthCss);
 }
 
 void SPersonalUIBackpackPage::PressItemForTests(int32 Guid, bool bCtrl, bool bShift)

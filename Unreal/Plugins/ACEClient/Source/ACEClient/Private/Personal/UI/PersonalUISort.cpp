@@ -120,11 +120,6 @@ TArray<FSortKey> TypeKeys(EType Type)
 	return Parse(TypeString(Type));
 }
 
-FString TipText(EType Type)
-{
-	return FString(TEXT("Sort by: ")) + TypeName(Type);
-}
-
 bool ParseType(const FString& Word, EType& Out)
 {
 	const FString W = Word.ToLower().Replace(TEXT(" "), TEXT(""));

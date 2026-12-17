@@ -911,22 +911,22 @@ bool FPersonalUIBackpackPageTest::RunTest(const FString& Parameters)
 	}
 
 	// Gems, each with its name as a one-line tooltip. Stage D3: with no target, no vendor and no player selected, only the two
-	// toggles are available (Show Protected Items, Pack Window) and Sort; every other gem is drawn not available and does nothing.
+	// toggles are available (Show Protected Items, Pack Window); every other gem is drawn not available and does nothing.
 	{
 		const TArray<TSharedPtr<SPersonalUIGem>> Gems = Page->GetAllGems();
-		TestEqual(TEXT("gems: 2 on Ratings, Select Target, 5 large, 1 on the block (Sort alone)"), Gems.Num(), 9);
+		TestEqual(TEXT("gems: 2 on Ratings, Select Target, 5 large, none on the block (Sort Pack, 2026-12-17)"), Gems.Num(), 8);
 		TArray<FString> Names;
 		for (const TSharedPtr<SPersonalUIGem>& Gem : Gems)
 		{
 			const FString Name = Page->TipFor(Gem);
 			// Stage D4: Pack Window is a toggle too.
-			const bool bAvailable = Name == TEXT("Show Protected Items") || Name == TEXT("Pack Window") || Name == TEXT("Sort by: Item Type") || Name == TEXT("Auto Combine") || Name == TEXT("Recharge Equipment") || Name == TEXT("Autopack") || Name == TEXT("Global Inventory");
+			const bool bAvailable = Name == TEXT("Show Protected Items") || Name == TEXT("Pack Window") || Name == TEXT("Auto Combine") || Name == TEXT("Recharge Equipment") || Name == TEXT("Autopack") || Name == TEXT("Global Inventory");
 			TestEqual(Name + TEXT(": available or not"), Gem->IsEnabled(), bAvailable);
 			TestEqual(Name + TEXT(": its body"), Gem->GetBodyName().ToString().EndsWith(TEXT("disabled")), !bAvailable);
 			Names.Add(Name);
 		}
 		TestEqual(TEXT("the gems' tooltips"), FString::Join(Names, TEXT(", ")),
-			FString(TEXT("Auto Combine, Recharge Equipment, Select Target, Autopack, Global Inventory, Give Selected, Give All, Show Protected Items, Sort by: Item Type")));
+			FString(TEXT("Auto Combine, Recharge Equipment, Select Target, Autopack, Global Inventory, Give Selected, Give All, Show Protected Items")));
 		const int32 Before = PersonalUIBackpack::OpenPacks().Blocks(S).Num();
 		for (const TSharedPtr<SPersonalUIGem>& Gem : Gems)
 		{
@@ -957,7 +957,7 @@ bool FPersonalUIBackpackPageTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("two packs opened: the blocks in the column's order"), Ids(Page->GetBlocks()), Ids({Player, S.Packs[2].Guid, S.Packs[4].Guid}));
 	TestEqual(TEXT("a side pack's block: 24 slots"), Page->NumBlockSlots(S.Packs[2].Guid), 24);
 	TestEqual(TEXT("its heading: the pack's name"), Page->GetBlockName(S.Packs[2].Guid), FString(TEXT("Pack 2")));
-	TestEqual(TEXT("gems: one more per block"), Page->GetAllGems().Num(), 11);
+	TestEqual(TEXT("gems: none on a block (Sort Pack, 2026-12-17)"), Page->GetAllGems().Num(), 8);
 	ClickPack(0);
 	TestEqual(TEXT("the main backpack closed"), Ids(Page->GetBlocks()), Ids({S.Packs[2].Guid, S.Packs[4].Guid}));
 	{
@@ -1424,9 +1424,10 @@ bool FPersonalUIBackpackPicturesTest::RunTest(const FString& Parameters)
 					Check(Name + TEXT(" grid"), Local(RectOf(Page->GetBlockGrid(Blocks[B]))), RefRects(RB, TEXT("grid"))[0], true);
 					const TArray<FRefRect> Gems = RefRects(RB, TEXT("gems"));
 					// Automation build 1 (2026-12-05): two gems where the reference has four. The final testing fixes: one (Sort), in its last place.
+					// Sort Pack (2026-12-17): none.
 					const TArray<TSharedPtr<SPersonalUIGem>>& Built = Page->GetBlockHeading(Blocks[B])->GetGems();
 					const int32 Gone = Gems.Num() - Built.Num();
-					TestEqual(At + TEXT(": three gems fewer than the reference on ") + Name, Gone, 3);
+					TestEqual(At + TEXT(": the reference's four gems all gone on ") + Name, Gone, 4);
 					for (int32 G = 0; G < Built.Num() && Gems.IsValidIndex(G + Gone); ++G)
 					{
 						Check(FString::Printf(TEXT("%s gems %d"), *Name, G + 1), Local(RectOf(Built[G])), Gems[G + Gone], true);
@@ -1548,7 +1549,7 @@ bool FPersonalUIBackpackPicturesTest::RunTest(const FString& Parameters)
 		for (const TSharedPtr<SPersonalUIGem>& Gem : Page->GetAllGems())
 		{
 			const FString Name = Page->TipFor(Gem);
-			const bool bAvailable = Name == TEXT("Show Protected Items") || Name == TEXT("Pack Window") || Name == TEXT("Sort by: Item Type") || Name == TEXT("Auto Combine") || Name == TEXT("Recharge Equipment") || Name == TEXT("Autopack") || Name == TEXT("Global Inventory");
+			const bool bAvailable = Name == TEXT("Show Protected Items") || Name == TEXT("Pack Window") || Name == TEXT("Auto Combine") || Name == TEXT("Recharge Equipment") || Name == TEXT("Autopack") || Name == TEXT("Global Inventory");
 			TestEqual(At + TEXT(": ") + Name + TEXT(" drawn available or not"), !Gem->GetBodyName().ToString().EndsWith(TEXT("disabled")), bAvailable);
 		}
 
@@ -2815,7 +2816,7 @@ bool FPersonalUIBackpackMenuTest::RunTest(const FString& Parameters)
 	TSharedPtr<SPersonalUIMenu> Menu = A.Page->GetMenu();
 	if (TestTrue(TEXT("the menu opened"), Menu.IsValid()))
 	{
-		TestEqual(TEXT("the menu for two items: two rows"), Menu->GetItems().Num(), 2);
+		TestEqual(TEXT("the menu for two items: three rows (Move to Pack, Sort Pack, Protect Items)"), Menu->GetItems().Num(), 3);
 		TestFalse(TEXT("stone, not green"), Menu->IsGreen());
 		Menu->OpenSub(0);
 		TArray<FString> Packs;
@@ -4353,8 +4354,7 @@ bool FPersonalUIPackWindowSidePackTest::RunTest(const FString& Parameters)
 
 	// Step 8: no Pack Window gem; no window of a side pack.
 	const TSharedPtr<SPersonalUIHeading> Heading = A.Page->GetBlockHeading(Sack);
-	TestTrue(TEXT("a pack heading has one gem, Sort"), Heading && Heading->GetGems().Num() == 1 && SPersonalUIBackpackPage::BlockGemNames().Num() == 1
-		&& FString(SPersonalUIBackpackPage::BlockGemNames()[0]) == TEXT("Sort"));
+	TestTrue(TEXT("a pack heading has no gem (Sort Pack, 2026-12-17)"), Heading && Heading->GetGems().Num() == 0);
 	TestFalse(TEXT("a side pack has no window"), PersonalUIPackWindows::Open(Sack));
 	TestFalse(TEXT("none opened"), PersonalUIPackWindows::IsOpen(Sack));
 	OpenPacks().SetPackWindowOpen(Pack2, true);
@@ -4987,18 +4987,10 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 			PersonalUIBackpack::SetSnapshotForTests(&S);
 		}
 
-		// Heading_Rename: a block heading (700 css px, its gems) with the field in place of the name.
+		// Heading_Rename: a block heading (700 css px; no gem since Sort Pack, 2026-12-17) with the field in place of the name.
 		{
-			TArray<FPersonalUIHeadingGem> Gems;
-			for (const TCHAR* Gem : SPersonalUIBackpackPage::BlockGemNames())
-			{
-				// Inventory sort (2026-12-05): Sort has the Sort by Item Type symbol.
-				Gems.Add({FString(Gem) == TEXT("Sort") ? FString(TEXT("sort_by_item_type")) : FString(Gem).ToLower().Replace(TEXT(" "), TEXT("_")), false});
-			}
 			const TSharedRef<SPersonalUIHeading> Heading = SNew(SPersonalUIHeading)
 				.WidthCss(700)
-				.TailCss(110)
-				.Gems(Gems)
 				.ForceLook(EPersonalUIPressLook::Ready)
 				.NameWidget(PersonalUIPackNames::MakeField(0, TEXT("Salvage")))
 				.NameWidthCss(PersonalUIPackNames::FieldWidthCss);
@@ -5030,7 +5022,7 @@ bool FPersonalUIPackWindowPicturesTest::RunTest(const FString& Parameters)
 				TArray<TPair<FString, FIntRect>> Pieces = {{TEXT("heading"), HeadingRect}, {TEXT("name_field"), Field}};
 				for (int32 G = 0; G < Heading->GetGems().Num(); ++G)
 				{
-					// One gem (Sort) in the last of the reference's four places.
+					// No gem since Sort Pack (2026-12-17); before it one (Sort) in the last of the reference's four places.
 					Pieces.Add({FString::Printf(TEXT("gems %d"), G + 4), RectOf(Heading->GetGems()[G])});
 				}
 				double Worst = 0.0;
@@ -9469,9 +9461,9 @@ bool FPersonalUIBackpackSelectAllMenuProtectedTest::RunTest(const FString& Param
 		return FString::Join(Rows, TEXT(", "));
 	};
 	auto CloseMenu = [&A] { PersonalUIControls::HandlePressAt(FVector2D(A.CenterOfSlot(Player, 70))); A.Scene->Paint(); };
-	const FString Unprotected = TEXT("Examine, Select All, Move to Pack, Protect Items");
-	const FString ProtectedItem = TEXT("Examine, Move to Pack, Unprotect Items");
-	const FString InProtectedPack = TEXT("Examine, Move to Pack");
+	const FString Unprotected = TEXT("Examine, Select All, Move to Pack, Sort Pack, Protect Items");
+	const FString ProtectedItem = TEXT("Examine, Move to Pack, Sort Pack, Unprotect Items");
+	const FString InProtectedPack = TEXT("Examine, Move to Pack, Sort Pack");
 	for (const bool bShow : {true, false})
 	{
 		OpenPacks().SetShowProtected(bShow);
@@ -9491,11 +9483,11 @@ bool FPersonalUIBackpackSelectAllMenuProtectedTest::RunTest(const FString& Param
 		ItemClicked(Free, false, false);
 		ItemClicked(Prot, true, false);
 		A.Scene->Click(A.CenterOfSlot(Player, ProtSlot), EKeys::RightMouseButton);
-		TestEqual(FString::Printf(TEXT("%s, page: two selected, opened on the protected one"), *At), RowsOf(A.Page->GetMenu()), FString(TEXT("Move to Pack, Protect Items, Unprotect Items")));
+		TestEqual(FString::Printf(TEXT("%s, page: two selected, opened on the protected one"), *At), RowsOf(A.Page->GetMenu()), FString(TEXT("Move to Pack, Sort Pack, Protect Items, Unprotect Items")));
 		TestEqual(FString::Printf(TEXT("%s, page: the selection kept"), *At), Selection().Num(), 2);
 		CloseMenu();
 		A.Scene->Click(A.CenterOfSlot(Player, FreeSlot), EKeys::RightMouseButton);
-		TestEqual(FString::Printf(TEXT("%s, page: two selected, opened on the unprotected one"), *At), RowsOf(A.Page->GetMenu()), FString(TEXT("Move to Pack, Protect Items, Unprotect Items")));
+		TestEqual(FString::Printf(TEXT("%s, page: two selected, opened on the unprotected one"), *At), RowsOf(A.Page->GetMenu()), FString(TEXT("Move to Pack, Sort Pack, Protect Items, Unprotect Items")));
 		CloseMenu();
 		// A side pack's window: an item in the protected pack.
 		EmptyClicked();
@@ -9962,6 +9954,9 @@ bool FPersonalUIBackpackUseTargetTest::RunTest(const FString& Parameters)
 #include "Personal/UI/PersonalUIBackpackSort.h"
 #include "Personal/UI/PersonalUIAuto.h"
 #include "Algo/Reverse.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Personal/UI/PersonalUILoot.h"
+#include "Personal/UI/PersonalUIServerRow.h"
 #include "Widgets/SBoxPanel.h"
 
 namespace PersonalUIBackpackTests
@@ -9979,20 +9974,70 @@ namespace PersonalUIBackpackTests
 		return Out;
 	}
 
-	/** The developer's own saved sort type is put back when a test ends. */
-	struct FSortTypeKeeper
+	/** The settings (GameUserSettings.ini) read from a file of the test's own, never the developer's. */
+	struct FSortSettingsFile
 	{
-		PersonalUISort::EType Before;
-		FSortTypeKeeper()
-			: Before(SortType())
+		FString Previous;
+		FConfigFile File;
+		explicit FSortSettingsFile(const TCHAR* Name)
 		{
-			SetSortType(PersonalUISort::EType::ItemType);
+			Previous = GGameUserSettingsIni;
+			GGameUserSettingsIni = FPaths::ProjectSavedDir() / TEXT("Automation/PersonalUIBackpack") / Name;
+			File.NoSave = true;
+			GConfig->SetFile(GGameUserSettingsIni, &File);
 		}
-		~FSortTypeKeeper()
+		~FSortSettingsFile()
 		{
-			SetSortType(Before);
+			GGameUserSettingsIni = Previous;
 		}
 	};
+
+	/** The open item menu's row texts, joined. */
+	FString MenuTexts(const TSharedPtr<SPersonalUIMenu>& Menu)
+	{
+		TArray<FString> Out;
+		if (Menu)
+		{
+			for (const FPersonalUIMenuItem& Row : Menu->GetItems())
+			{
+				Out.Add(Row.Text);
+			}
+		}
+		return FString::Join(Out, TEXT(", "));
+	}
+
+	int32 SortPackRow(const TSharedPtr<SPersonalUIMenu>& Menu)
+	{
+		return Menu ? Menu->GetItems().IndexOfByPredicate([](const FPersonalUIMenuItem& Row) { return Row.Text == TEXT("Sort Pack"); }) : INDEX_NONE;
+	}
+
+	/** Sort Pack's list opened in a menu and its row of that type picked; false when the row or its list is not there. */
+	bool PickSortType(const TSharedPtr<SPersonalUIMenu>& Menu, PersonalUISort::EType Type)
+	{
+		const int32 Row = SortPackRow(Menu);
+		if (Row == INDEX_NONE)
+		{
+			return false;
+		}
+		Menu->Pick(Row);
+		const TSharedPtr<SPersonalUIMenu> Sub = Menu->GetSub();
+		if (!Sub || !Sub->GetItems().IsValidIndex(int32(Type)))
+		{
+			return false;
+		}
+		Sub->Pick(int32(Type));
+		return true;
+	}
+
+	/** Distinct keys for every item (a name, a burden and a value of its own), so each type has an order to make. */
+	bool DistinctSortItem(int32 Guid, FPersonalUISortItem& Out)
+	{
+		Out.Guid = Guid;
+		Out.Name = FString::Printf(TEXT("Thing %08X"), uint32(Guid));
+		Out.Burden = int32((uint32(Guid) * 7u) % 97u);
+		Out.Value = int32((uint32(Guid) * 13u) % 89u);
+		return true;
+	}
 
 	FPicture Enlarge(const FPicture& P, int32 Times)
 	{
@@ -10011,193 +10056,234 @@ namespace PersonalUIBackpackTests
 	}
 }
 
-// The gem's three states (available, a protected pack, a running series), fewer than two items, the tooltip for each type, the
-// menu's rows and the filled radio, a row click changing the type and not sorting, the type kept across a restart, and a right click
-// on Pack Window doing what it did. Automation build 1 (2026-12-05): two gems, Sort and Pack Window, in the last two of the old places.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIBackpackSortGemTest, "ACE.Personal.UI.Backpack.SortGem",
+// Sort Pack (gvbz, 2026-12-17): the row's place in the item menu; its list of three types with no marks; each type sorting the
+// right-clicked item's pack and no other, also with several items selected across packs; drawn not available on a protected pack and
+// while a series runs; live when fewer than two items may move (a pick then does nothing); not on worn items, packs, foci or in the
+// other windows' menus; the same in the main pack's window, shown on the Backpack page; a saved sort type of an old settings file ignored.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIBackpackSortPackMenuTest, "ACE.Personal.UI.Backpack.SortPackMenu",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIBackpackSortGemTest::RunTest(const FString& Parameters)
+bool FPersonalUIBackpackSortPackMenuTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIBackpackTests;
 	using PersonalUISort::EType;
-	FFixture Fixture(TEXT("SortGem.json"));
-	FSortTypeKeeper Keeper;
+	FFixture Fixture(TEXT("SortPackMenu.json"));
+	// An old settings file: the Sort gem's saved type, which nothing reads now.
+	FSortSettingsFile Settings(TEXT("SortPackMenu.ini"));
+	GConfig->SetString(TEXT("Personal.UI"), TEXT("SortType"), TEXT("Weight"), GGameUserSettingsIni);
 	FActionScene A;
-	auto Heading = [&](int32 Pack) { A.Scene->Paint(); return A.Page->GetBlockHeading(Pack); };
-	auto SortGem = [&](int32 Pack) { return Heading(Pack)->GetGems()[0]; };
-
-	// One gem: Sort (the final testing fixes: no Pack Window). Sort is the built small gem with the Sort by Item Type symbol, a one-action gem.
+	A.EnvCopy.SortItem = &DistinctSortItem;
+	PersonalUIBackpack::SetEnvForTests(&A.EnvCopy);
+	A.Server.Show();
+	const int32 Side = Current().Packs[1].Guid, Other = Current().Packs[2].Guid;
+	SetPackOpen(Side, true);
+	SetPackOpen(Other, true);
+	A.Scene->Paint();
+	auto OpenOn = [&](int32 Guid) -> TSharedPtr<SPersonalUIMenu>
 	{
-		const TSharedPtr<SPersonalUIHeading> H = Heading(Player);
-		if (!TestTrue(TEXT("one gem on a pack heading"), H.IsValid() && H->GetGems().Num() == 1))
-		{
-			return false;
-		}
-		TestEqual(TEXT("the names of the block's gems"), FString::Join(SPersonalUIBackpackPage::BlockGemNames(), TEXT(", ")), FString(TEXT("Sort")));
-		TestEqual(TEXT("it is Sort"), A.Page->TipFor(H->GetGems()[0]), FString(TEXT("Sort by: Item Type")));
-		TestTrue(TEXT("Sort is a small gem with the built symbol"), H->GetGems()[0]->IsSmall() && H->GetGems()[0]->GetSymbolName() == FName(TEXT("sym_sort_by_item_type_sm_off")));
-		TestTrue(TEXT("Sort takes a right click"), H->GetGemRightClicks().Num() == 1 && H->GetGemRightClicks()[0].IsValid());
-		// The last of the old places, with the usual tail of 110 after it (3.10); the line runs to it and on to the heading's end.
-		const FIntRect HR = RectOf(H), R0 = RectOf(H->GetGems()[0]);
-		TestEqual(TEXT("Sort ends where the tail starts"), HR.Max.X - R0.Max.X, PersonalUISizes::CssPx(110.f, 100));
-	}
-
-	// Available: a pack that is not protected, no series, two or more items that may move.
-	TestTrue(TEXT("available on the main pack"), SortGem(Player)->IsEnabled() && CanSortPack(Player));
-	TestFalse(TEXT("available: not the not-available body"), SortGem(Player)->GetBodyName().ToString().EndsWith(TEXT("disabled")));
-	{
-		const int32 Before = SortCountUpdatesForTests();
-		for (int32 I = 0; I < 50; ++I)
-		{
-			CanSortPack(Player);
-			A.Scene->Paint();
-		}
-		TestEqual(TEXT("the items that may move are not counted again while nothing changes"), SortCountUpdatesForTests(), Before);
-	}
-
-	// A protected pack: drawn not available, a click does nothing, a right click still opens the menu.
-	SetPackProtected(Player, true);
-	TestFalse(TEXT("a protected pack: not available"), SortGem(Player)->IsEnabled());
-	TestTrue(TEXT("a protected pack: the not-available body"), SortGem(Player)->GetBodyName().ToString().EndsWith(TEXT("disabled")));
-	A.Scene->Click(A.CenterOf(SortGem(Player)));
-	TestTrue(TEXT("a protected pack: a click does nothing"), !IsBusy() && A.Server.Sent.Num() == 0);
-	TestFalse(TEXT("a protected pack: the sort starts nothing"), SortPack(Player));
-	Heading(Player)->GetGemRightClicks()[0]->RightClickForTests();
-	TestTrue(TEXT("a protected pack: a right click still opens the menu"), A.Page->GetMenu().IsValid());
-	A.Page->CloseTip();
-	SetPackProtected(Player, false);
-	TestTrue(TEXT("unprotected: available again"), SortGem(Player)->IsEnabled());
-
-	// The right click as the mouse sends it: the press is taken before the gem, the release over the gem opens the menu.
-	{
-		const TSharedPtr<SPersonalUIGemRightClick> Click = Heading(Player)->GetGemRightClicks()[0];
-		const FIntPoint P = A.CenterOf(Click);
-		const FGeometry G = Click->GetPaintSpaceGeometry();
-		TestFalse(TEXT("the left press goes on to the gem"), Click->OnPreviewMouseButtonDown(G, FHitScene::Event(P, EKeys::LeftMouseButton)).IsEventHandled());
-		TestTrue(TEXT("the right press is taken"), Click->OnPreviewMouseButtonDown(G, FHitScene::Event(P, EKeys::RightMouseButton)).IsEventHandled());
-		TestFalse(TEXT("no menu on the press"), A.Page->GetMenu().IsValid());
-		Click->OnMouseButtonUp(G, FHitScene::Event(P, EKeys::RightMouseButton));
-		TestTrue(TEXT("the menu on the release over the gem"), A.Page->GetMenu().IsValid());
 		A.Page->CloseTip();
-		Click->OnPreviewMouseButtonDown(G, FHitScene::Event(P, EKeys::RightMouseButton));
-		Click->OnMouseButtonUp(G, FHitScene::Event(P + FIntPoint(200, 0), EKeys::RightMouseButton));
-		TestFalse(TEXT("no menu on a release elsewhere"), A.Page->GetMenu().IsValid());
-	}
-
-	// The menu: three rows with a radio, the chosen type's filled; a row chooses its type, closes the menu and sorts nothing.
-	auto OpenMenu = [&]() -> TSharedPtr<SPersonalUIMenu>
-	{
-		Heading(Player)->GetGemRightClicks()[0]->RightClickForTests();
+		A.Page->OpenMenuFor(Guid, FVector2D(300, 300));
 		A.Scene->Paint();
 		return A.Page->GetMenu();
 	};
-	auto Filled = [](const TSharedPtr<SPersonalUIMenu>& Menu)
+	auto Reverse = [&](int32 Index)
 	{
-		FString Out;
-		for (const FPersonalUIMenuItem& Row : Menu->GetItems())
-		{
-			Out += Row.bChecked ? TEXT("1") : TEXT("0");
-		}
-		return Out;
+		Algo::Reverse(A.Server.S.Packs[Index].Items);
+		A.Server.Show();
+		A.Scene->Paint();
 	};
+	TestTrue(TEXT("the old settings file loads: the page is built, a heading with no gem"), A.Page->GetBlockHeading(Player).IsValid() && A.Page->GetBlockHeading(Player)->GetGems().Num() == 0);
+
+	// The place: after Move to Pack, before Protect Items (or Unprotect Items).
 	{
-		const TSharedPtr<SPersonalUIMenu> Menu = OpenMenu();
-		if (!TestTrue(TEXT("the menu opens with three rows"), Menu.IsValid() && Menu->GetItems().Num() == 3))
+		const TSharedPtr<SPersonalUIMenu> Menu = OpenOn(A.ItemAt(Player, 0));
+		const FString Rows = MenuTexts(Menu);
+		AddInfo(TEXT("the menu: ") + Rows);
+		TestTrue(TEXT("Examine first, then Move to Pack, Sort Pack, Protect Items: ") + Rows, Rows.StartsWith(TEXT("Examine")) && Rows.EndsWith(TEXT("Move to Pack, Sort Pack, Protect Items")));
+		int32 Stack = INDEX_NONE;
+		for (int32 I = 0; I < Current().Packs[0].Items.Num() && Stack == INDEX_NONE; ++I)
+		{
+			Stack = Current().Packs[0].Items[I].Count > 1 && Current().Packs[0].Items[I].WeenieClass == 377 ? I : INDEX_NONE;
+		}
+		if (TestTrue(TEXT("a stack in the main pack"), Stack != INDEX_NONE))
+		{
+			const FString Full = MenuTexts(OpenOn(A.ItemAt(Player, Stack)));
+			TestEqual(TEXT("the full order on a stack"), Full, FString(TEXT("Examine, Select All, Split Stack, Move to Pack, Sort Pack, Protect Items")));
+		}
+		OpenPacks().SetItemProtected(A.ItemAt(Player, 1), true);
+		const FString Marked = MenuTexts(OpenOn(A.ItemAt(Player, 1)));
+		TestTrue(TEXT("before Unprotect Items: ") + Marked, Marked.EndsWith(TEXT("Move to Pack, Sort Pack, Unprotect Items")));
+		OpenPacks().SetItemProtected(A.ItemAt(Player, 1), false);
+	}
+
+	// The list: Item Type, Weight, Value, built as Move to Pack's, no marks.
+	{
+		const TSharedPtr<SPersonalUIMenu> Menu = OpenOn(A.ItemAt(Side, 0));
+		const int32 Row = SortPackRow(Menu);
+		if (!TestTrue(TEXT("Sort Pack on a side pack's item"), Row != INDEX_NONE))
 		{
 			return false;
 		}
-		TestTrue(TEXT("the rows: Item Type, Weight, Value"), Menu->GetItems()[0].Text == TEXT("Item Type") && Menu->GetItems()[1].Text == TEXT("Weight") && Menu->GetItems()[2].Text == TEXT("Value"));
-		TestTrue(TEXT("every row has a radio"), Menu->HasRadioRows() && !Menu->GetItems().ContainsByPredicate([](const FPersonalUIMenuItem& Row) { return !Row.bRadio || !Row.bEnabled; }));
-		TestEqual(TEXT("Item Type's radio is filled"), Filled(Menu), FString(TEXT("100")));
-		// The mock-up is 132 wide; the longest row (the radio's 31, Item Type, the menus' 28 at the right) needs one pixel more.
-		TestTrue(FString::Printf(TEXT("the menu is as wide as the mock-up within a pixel at 100%% (132; it is %d)"), Menu->SizePx().X), FMath::Abs(Menu->SizePx().X - 132) <= 1);
-		TestEqual(TEXT("three rows of 28 inside the 2 px frame"), Menu->SizePx().Y, 3 * 28 + 4);
-		TestEqual(TEXT("a row's text starts after the radio: 6, 18, 7"), PersonalUIMenuCheck::TextLeftCss(Menu->GetItems()), 31.f);
-		const TArray<int32> Before = PackOrder(Player);
-		Menu->Pick(1);
-		A.Scene->Paint();
-		TestTrue(TEXT("a row click chooses the type"), SortType() == EType::Weight);
-		TestFalse(TEXT("and closes the menu"), A.Page->GetMenu().IsValid());
-		TestTrue(TEXT("and does not sort"), !IsBusy() && A.Server.Sent.Num() == 0 && PackOrder(Player) == Before);
-		TestEqual(TEXT("the tooltip names the type: Weight"), A.Page->TipFor(SortGem(Player)), FString(TEXT("Sort by: Weight")));
-		TestEqual(TEXT("the tooltip on another pack's heading too (one choice for every pack)"), SortTip(), FString(TEXT("Sort by: Weight")));
-	}
-	{
-		const TSharedPtr<SPersonalUIMenu> Menu = OpenMenu();
-		if (TestTrue(TEXT("the menu opens again"), Menu.IsValid()))
-		{
-			TestEqual(TEXT("Weight's radio is filled"), Filled(Menu), FString(TEXT("010")));
-			// Kept across a restart of the interface: read from the saved setting again.
-			ForgetSortTypeForTests();
-			TestTrue(TEXT("the type is kept across a restart"), SortType() == EType::Weight);
-			Menu->Pick(2);
-			A.Scene->Paint();
-			TestTrue(TEXT("Value chosen"), SortType() == EType::Value);
-			TestEqual(TEXT("the tooltip: Value"), A.Page->TipFor(SortGem(Player)), FString(TEXT("Sort by: Value")));
-			ForgetSortTypeForTests();
-			TestTrue(TEXT("Value kept across a restart"), SortType() == EType::Value);
-		}
-		const TSharedPtr<SPersonalUIMenu> Again = OpenMenu();
-		if (TestTrue(TEXT("the menu a third time"), Again.IsValid()))
-		{
-			TestEqual(TEXT("Value's radio is filled"), Filled(Again), FString(TEXT("001")));
-			Again->Pick(0);
-			A.Scene->Paint();
-			TestEqual(TEXT("the tooltip: Item Type"), A.Page->TipFor(SortGem(Player)), FString(TEXT("Sort by: Item Type")));
-		}
+		const FPersonalUIMenuItem& Item = Menu->GetItems()[Row];
+		TestTrue(TEXT("the row is live and has three rows in its list"), Item.bEnabled && Item.Sub.Num() == 3 && !Item.OnPicked.IsBound());
+		TestTrue(TEXT("Item Type, Weight, Value"), Item.Sub.Num() == 3 && Item.Sub[0].Text == TEXT("Item Type") && Item.Sub[1].Text == TEXT("Weight") && Item.Sub[2].Text == TEXT("Value"));
+		TestFalse(TEXT("no check marks or radios (nothing is remembered)"), Item.bCheckable || Item.bRadio
+			|| Item.Sub.ContainsByPredicate([](const FPersonalUIMenuItem& Sub) { return Sub.bCheckable || Sub.bChecked || Sub.bRadio || !Sub.bEnabled; }));
+		const int32 Move = Menu->GetItems().IndexOfByPredicate([](const FPersonalUIMenuItem& R) { return R.Text == TEXT("Move to Pack"); });
+		TestTrue(TEXT("a list as Move to Pack's (rows with a list, no action of their own)"), Move != INDEX_NONE && Menu->GetItems()[Move].Sub.Num() > 0 && !Menu->GetItems()[Move].OnPicked.IsBound());
+		Menu->Pick(Row);
+		TestTrue(TEXT("a click opens the list"), Menu->GetSub().IsValid() && Menu->GetSub()->GetItems().Num() == 3 && Menu->GetSubIndex() == Row);
+		TestFalse(TEXT("and sorts nothing"), IsBusy());
 	}
 
-	// No Pack Window gem: Sort is a pack heading's only gem.
+	// Each type sorts the right-clicked item's pack at once, and no other.
+	for (int32 T = 0; T < PersonalUISort::NumTypes; ++T)
 	{
-		const int32 PackGuid = Current().Packs[1].Guid;
-		SetPackOpen(PackGuid, true);
-		TestEqual(TEXT("one gem on a pack heading: Sort"), Heading(PackGuid)->GetGems().Num(), 1);
-	}
-
-	// Fewer than two items that may move: not available; a right click still opens the menu.
-	{
-		A.Server.S.Packs[2].Items.SetNum(1);
-		A.Server.Show();
-		const int32 Small = A.Server.S.Packs[2].Guid;
-		SetPackOpen(Small, true);
-		TestFalse(TEXT("one item: not available"), SortGem(Small)->IsEnabled());
-		Heading(Small)->GetGemRightClicks()[0]->RightClickForTests();
-		TestTrue(TEXT("one item: a right click still opens the menu"), A.Page->GetMenu().IsValid());
-		A.Page->CloseTip();
-		// A pack of five with four protected: one may move.
-		const int32 Five = A.Server.S.Packs[1].Guid;
-		TestTrue(TEXT("five items: available"), SortGem(Five)->IsEnabled());
-		const TArray<int32> Items = PackOrder(Five);
-		for (int32 I = 0; I < 4; ++I)
+		const EType Type = EType(T);
+		const FString Name = PersonalUISort::TypeName(Type);
+		Reverse(1);
+		const FSortPlan Plan = PlanSort(Side, Type);
+		if (!TestTrue(Name + TEXT(": the reversed side pack has moves to make"), Plan.bValid && Plan.Moves.Num() > 1))
 		{
-			OpenPacks().SetItemProtected(Items[I], true);
+			continue;
 		}
-		TestFalse(TEXT("one of five may move: not available"), SortGem(Five)->IsEnabled());
-		OpenPacks().SetItemProtected(Items[0], false);
-		TestTrue(TEXT("two of five may move: available"), SortGem(Five)->IsEnabled());
-		for (int32 Guid : Items)
-		{
-			OpenPacks().SetItemProtected(Guid, false);
-		}
-	}
-
-	// While a series runs: not available, and a click starts nothing more.
-	{
-		const int32 PackGuid = Current().Packs[1].Guid;
-		Selection().Set({A.ItemAt(Player, 0), A.ItemAt(Player, 1), A.ItemAt(Player, 3)});
-		A.Server.PollsToAnswer = 3;
-		PickRow(EMenuRow::MoveToPack, PackGuid);
-		TestTrue(TEXT("a series runs"), IsBusy());
-		TestFalse(TEXT("a running series: Sort is not available"), SortGem(Player)->IsEnabled());
-		TestTrue(TEXT("a running series: the not-available body"), SortGem(Player)->GetBodyName().ToString().EndsWith(TEXT("disabled")));
+		const TArray<int32> MainBefore = PackOrder(Player), OtherBefore = PackOrder(Other);
 		const int32 Sent = A.Server.Sent.Num();
-		TestFalse(TEXT("a running series: the sort starts nothing"), SortPack(Player));
-		Heading(Player)->GetGemRightClicks()[0]->RightClickForTests();
-		TestTrue(TEXT("a running series: a right click still opens the menu"), A.Page->GetMenu().IsValid());
+		TestTrue(Name + TEXT(": picked in Sort Pack's list"), PickSortType(OpenOn(A.ItemAt(Side, 2)), Type));
+		TestTrue(Name + TEXT(": the series starts at once"), IsBusy());
+		TestFalse(Name + TEXT(": the menu closed"), A.Page->GetMenu().IsValid());
+		if (T == 0)
+		{
+			PersonalUIBackpack::TickActions();
+			TestEqual(TEXT("the queue's own progress text"), ProgressText(), FString::Printf(TEXT("Moving Items: 1 of %d"), Plan.Moves.Num()));
+		}
+		A.Server.Run(2000);
+		TestTrue(Name + TEXT(": the side pack in the planned order"), !IsBusy() && PackOrder(Side) == Plan.Target && A.Server.Sent.Num() == Sent + Plan.Moves.Num());
+		TestTrue(Name + TEXT(": the main pack and the other side pack as they were"), PackOrder(Player) == MainBefore && PackOrder(Other) == OtherBefore);
+		TestFalse(Name + TEXT(": every step a move into the side pack"), A.Server.Sent.ContainsByPredicate([Side](const FStep& S) { return S.Kind != EStepKind::Move || S.Target != Side; }));
+	}
+	TestEqual(TEXT("the saved type of the old file is left as it was (not read, not written)"), GConfig->GetStr(TEXT("Personal.UI"), TEXT("SortType"), GGameUserSettingsIni), FString(TEXT("Weight")));
+
+	// Several items selected across packs: the right-clicked item's pack only.
+	{
+		// The other side pack as made: lightest first, so a sort by Weight moves its items.
+		const int32 Clicked = A.ItemAt(Other, 1);
+		Selection().Set({A.ItemAt(Player, 0), A.ItemAt(Side, 1), Clicked});
+		const TArray<FMenuRowSpec> Specs = MenuRows(Current(), OpenPacks(), Selection().Get(), Clicked);
+		const FMenuRowSpec* Spec = Specs.FindByPredicate([](const FMenuRowSpec& R) { return R.Row == EMenuRow::SortPack; });
+		TestTrue(TEXT("several selected: the row is for the right-clicked item's pack"), Spec && Spec->SortPack == Other && Spec->bEnabled);
+		const TArray<FMenuRowSpec> MainSpecs = MenuRows(Current(), OpenPacks(), Selection().Get(), A.ItemAt(Player, 0));
+		const FMenuRowSpec* MainSpec = MainSpecs.FindByPredicate([](const FMenuRowSpec& R) { return R.Row == EMenuRow::SortPack; });
+		TestTrue(TEXT("the same selection right-clicked on the main pack's item: the main pack"), MainSpec && MainSpec->SortPack == Player);
+		const FSortPlan Plan = PlanSort(Other, EType::Weight);
+		const TArray<int32> MainBefore = PackOrder(Player), SideBefore = PackOrder(Side);
+		const TSharedPtr<SPersonalUIMenu> Menu = OpenOn(Clicked);
+		TestEqual(TEXT("the selection is kept"), Selection().Num(), 3);
+		TestTrue(TEXT("Weight picked"), Plan.Moves.Num() > 1 && PickSortType(Menu, EType::Weight));
+		A.Server.Run(2000);
+		TestTrue(TEXT("several selected: only the right-clicked item's pack is sorted"), PackOrder(Other) == Plan.Target && PackOrder(Player) == MainBefore && PackOrder(Side) == SideBefore);
+		Selection().Clear();
+	}
+
+	// Not available: the item's pack protected (drawn as rows that cannot act; a click opens no list and does nothing).
+	{
+		SetPackProtected(Side, true);
+		const TSharedPtr<SPersonalUIMenu> Menu = OpenOn(A.ItemAt(Side, 0));
+		const int32 Row = SortPackRow(Menu);
+		if (TestTrue(TEXT("a protected pack: the row is shown"), Row != INDEX_NONE))
+		{
+			TestTrue(TEXT("a protected pack: not available, no list"), !Menu->GetItems()[Row].bEnabled && Menu->GetItems()[Row].Sub.Num() == 0);
+			const int32 Sent = A.Server.Sent.Num();
+			Menu->Pick(Row);
+			TestTrue(TEXT("a protected pack: a click opens no list and does nothing"), !Menu->GetSub().IsValid() && !IsBusy() && A.Server.Sent.Num() == Sent);
+		}
+		TestTrue(TEXT("a protected pack: the main pack's item still has it live"), [&] { const TSharedPtr<SPersonalUIMenu> M = OpenOn(A.ItemAt(Player, 0)); const int32 R = SortPackRow(M); return R != INDEX_NONE && M->GetItems()[R].bEnabled; }());
+		SetPackProtected(Side, false);
+	}
+
+	// Not available while a series runs (the menu itself waits for the series; the row's state as the model gives it).
+	{
+		Selection().Set({A.ItemAt(Player, 0), A.ItemAt(Player, 1)});
+		A.Server.PollsToAnswer = 3;
+		PickRow(EMenuRow::MoveToPack, Other);
+		TestTrue(TEXT("a series runs"), IsBusy());
+		const TArray<FMenuRowSpec> Specs = MenuRows(Current(), OpenPacks(), {A.ItemAt(Side, 0)}, A.ItemAt(Side, 0), IsBusy());
+		const FMenuRowSpec* Spec = Specs.FindByPredicate([](const FMenuRowSpec& R) { return R.Row == EMenuRow::SortPack; });
+		TestTrue(TEXT("a running series: the row not available"), Spec && !Spec->bEnabled);
+		TestTrue(TEXT("a running series: no menu opens"), RightClicked(A.ItemAt(Side, 0)).Num() == 0);
+		TestFalse(TEXT("a running series: a sort starts nothing"), SortPack(Side, EType::ItemType));
+		A.Server.Run(2000);
+		A.Server.PollsToAnswer = 2;
+		Selection().Clear();
+	}
+
+	// Fewer than two items that may move: the row is live; a pick does nothing.
+	{
+		A.Server.S.Packs[3].Items.SetNum(1);
+		A.Server.Show();
+		const int32 Small = A.Server.S.Packs[3].Guid;
+		SetPackOpen(Small, true);
+		A.Scene->Paint();
+		const TSharedPtr<SPersonalUIMenu> Menu = OpenOn(A.ItemAt(Small, 0));
+		const int32 Row = SortPackRow(Menu);
+		TestTrue(TEXT("one item: the row is live with its list"), Row != INDEX_NONE && Menu->GetItems()[Row].bEnabled && Menu->GetItems()[Row].Sub.Num() == 3);
+		const int32 Sent = A.Server.Sent.Num();
+		TestTrue(TEXT("one item: Value picked"), PickSortType(Menu, EType::Value));
+		TestTrue(TEXT("one item: nothing happens"), !IsBusy() && A.Server.Sent.Num() == Sent);
+	}
+
+	// Not on a worn item, a pack, a focus's item, or in the other windows' menus.
+	{
+		const int32 Worn = 0x80003001;
+		TestTrue(TEXT("the worn tunic is in the snapshot"), FindItem(Current(), Worn).IsWorn());
+		TestFalse(TEXT("a worn item: no Sort Pack"), MenuRows(Current(), OpenPacks(), {Worn}, Worn).ContainsByPredicate([](const FMenuRowSpec& R) { return R.Row == EMenuRow::SortPack; }));
+		TestFalse(TEXT("a worn item's drawn menu: no Sort Pack"), MenuTexts(OpenOn(Worn)).Contains(TEXT("Sort Pack")));
+		TestFalse(TEXT("a pack's menu: no Sort Pack"), PackMenuRows(Side).Contains(TEXT("Sort Pack")) || PackMenuRows(Player).Contains(TEXT("Sort Pack")));
+		TestFalse(TEXT("a pack as the right-clicked piece: no Sort Pack"), MenuRows(Current(), OpenPacks(), {Side}, Side).ContainsByPredicate([](const FMenuRowSpec& R) { return R.Row == EMenuRow::SortPack; }));
+		FPersonalUIBackpackSnapshot Focus = A.Server.S;
+		Focus.Packs[2].bFocus = true;
+		const int32 InFocus = Focus.Packs[2].Items.Num() ? Focus.Packs[2].Items[0].Guid : 0;
+		TestFalse(TEXT("an item of a focus: no Sort Pack"), InFocus == 0 || MenuRows(Focus, OpenPacks(), {InFocus}, InFocus).ContainsByPredicate([](const FMenuRowSpec& R) { return R.Row == EMenuRow::SortPack; }));
 		A.Page->CloseTip();
-		A.Server.Run();
-		TestTrue(TEXT("the series ended with its own steps only"), !IsBusy() && A.Server.Sent.Num() == Sent + 2);
-		TestTrue(TEXT("after the series: available again"), SortGem(Player)->IsEnabled());
+		auto HasSort = [](const TArray<FPersonalUIMenuItem>& Items) { return Items.ContainsByPredicate([](const FPersonalUIMenuItem& R) { return R.Text == TEXT("Sort Pack"); }); };
+		TestFalse(TEXT("the loot window's menu: no Sort Pack"), HasSort(PersonalUILoot::MenuFor(A.ItemAt(Player, 0))));
+		TestFalse(TEXT("the vendor, trade, salvage and house windows' menu: no Sort Pack"), HasSort(PersonalUIServerRow::ExamineMenu(A.ItemAt(Player, 0), [](int32) {})));
+	}
+
+	// The main pack's window: the row there; a sort of the side pack it shows; the Backpack page, open beside it, shows the new order.
+	{
+		const TSharedPtr<SPersonalUIPackWindow> W = OpenPackWindow(A, Player, FIntPoint(1150, 100));
+		if (!TestTrue(TEXT("the main pack's window"), W.IsValid()))
+		{
+			return false;
+		}
+		W->GetHost()->OpenMenuFor(A.ItemAt(Player, 0), FVector2D(1200, 200));
+		A.Scene->Paint();
+		const TSharedPtr<SPersonalUIMenu> MainMenu = W->GetHost()->GetMenu();
+		const int32 Row = SortPackRow(MainMenu);
+		TestTrue(TEXT("the window: Sort Pack after Move to Pack on a main pack item"), Row != INDEX_NONE && MainMenu->GetItems()[Row - 1].Text == TEXT("Move to Pack") && MainMenu->GetItems()[Row].Sub.Num() == 3);
+		W->GetHost()->CloseTip();
+		W->ClickRowPack(Side);
+		A.Scene->Paint();
+		TestEqual(TEXT("the window shows the side pack"), W->GetShownPack(), Side);
+		Reverse(1);
+		const FSortPlan Plan = PlanSort(Side, EType::Value);
+		const TArray<int32> MainBefore = PackOrder(Player);
+		W->GetHost()->OpenMenuFor(A.ItemAt(Side, 3), FVector2D(1200, 200));
+		A.Scene->Paint();
+		TestTrue(TEXT("the window: Value picked"), Plan.Moves.Num() > 1 && PickSortType(W->GetHost()->GetMenu(), EType::Value));
+		TestTrue(TEXT("the window: the series runs"), IsBusy());
+		A.Server.Run(2000);
+		A.Scene->Paint();
+		TestTrue(TEXT("the window: the shown side pack sorted, the main pack as it was"), PackOrder(Side) == Plan.Target && PackOrder(Player) == MainBefore);
+		bool bWindow = true, bPage = true;
+		for (int32 I = 0; I < Plan.Target.Num(); ++I)
+		{
+			bWindow &= W->FindItemSlot(Plan.Target[I]) == W->GetSlot(I) && W->GetSlot(I).IsValid();
+			bPage &= A.Page->FindItemSlot(Plan.Target[I]) == A.Page->GetBlockSlot(Side, I) && A.Page->GetBlockSlot(Side, I).IsValid();
+		}
+		TestTrue(TEXT("the window shows the new order"), bWindow);
+		TestTrue(TEXT("the Backpack page, open too, shows the new order"), bPage);
+		PersonalUIPackWindows::HideAll();
 	}
 	return true;
 }
@@ -10211,7 +10297,6 @@ bool FPersonalUIBackpackSortSeriesTest::RunTest(const FString& Parameters)
 	using namespace PersonalUIBackpackTests;
 	using PersonalUISort::EType;
 	FFixture Fixture(TEXT("SortSeries.json"));
-	FSortTypeKeeper Keeper;
 	FActionScene A;
 	A.Scene->Paint();
 
@@ -10232,9 +10317,9 @@ bool FPersonalUIBackpackSortSeriesTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("only the main pack's items move (no side pack, no item of another pack)"), Plan.Plan.Steps.ContainsByPredicate([&](const FStep& S) { return !Main.Contains(S.Item); }));
 		const TArray<TArray<int32>> SidesBefore = {PackOrder(Current().Packs[1].Guid), PackOrder(Current().Packs[2].Guid)};
 		const int32 PacksBefore = Current().Packs.Num();
-		// The gem's click.
-		A.Scene->Click(A.CenterOf(A.Page->GetBlockHeading(Player)->GetGems()[0]));
-		TestTrue(TEXT("the click starts the series"), IsBusy());
+			// Sort Pack's Item Type.
+		SortPack(Player, EType::ItemType);
+		TestTrue(TEXT("the sort starts the series"), IsBusy());
 		PersonalUIBackpack::TickActions();
 		TestEqual(TEXT("one step sent at a time"), A.Server.Sent.Num(), 1);
 		TestEqual(TEXT("the queue's own progress text"), ProgressText(), FString::Printf(TEXT("Moving Items: 1 of %d"), Plan.Moves.Num()));
@@ -10249,8 +10334,8 @@ bool FPersonalUIBackpackSortSeriesTest::RunTest(const FString& Parameters)
 		// Sorted: nothing more to do.
 		TestEqual(TEXT("a second plan has no move"), PlanSort(Player, EType::ItemType).Moves.Num(), 0);
 		const int32 Sent = A.Server.Sent.Num();
-		A.Scene->Click(A.CenterOf(A.Page->GetBlockHeading(Player)->GetGems()[0]));
-		TestTrue(TEXT("a second click starts nothing"), !IsBusy() && A.Server.Sent.Num() == Sent);
+			TestFalse(TEXT("a second sort starts nothing"), SortPack(Player, EType::ItemType));
+		TestTrue(TEXT("nothing sent"), !IsBusy() && A.Server.Sent.Num() == Sent);
 	}
 
 	// Without protection the two take their sorted places too.
@@ -10260,7 +10345,7 @@ bool FPersonalUIBackpackSortSeriesTest::RunTest(const FString& Parameters)
 		const FSortPlan Plan = PlanSort(Player, EType::ItemType);
 		const int32 Sent = A.Server.Sent.Num();
 		TestTrue(TEXT("the unprotected items need moving"), Plan.Moves.Num() >= 1 && Plan.Moves.Num() <= 2);
-		TestTrue(TEXT("the sort starts"), SortPack(Player));
+		TestTrue(TEXT("the sort starts"), SortPack(Player, EType::ItemType));
 		A.Server.Run(2000);
 		TestTrue(TEXT("the planned order again"), PackOrder(Player) == Plan.Target && A.Server.Sent.Num() == Sent + Plan.Moves.Num());
 	}
@@ -10275,7 +10360,7 @@ bool FPersonalUIBackpackSortSeriesTest::RunTest(const FString& Parameters)
 		const int32 Sent = A.Server.Sent.Num();
 		TestTrue(TEXT("a reversed pack needs many moves"), Plan.Moves.Num() > 10);
 		A.Server.CannotGo.Add(Plan.Moves[1].Item);
-		TestTrue(TEXT("the sort starts on the reversed pack"), SortPack(Player));
+		TestTrue(TEXT("the sort starts on the reversed pack"), SortPack(Player, EType::ItemType));
 		A.Server.Run(2000);
 		TestEqual(TEXT("the step that cannot go is skipped, the others sent"), A.Server.Sent.Num(), Sent + Plan.Moves.Num() - 1);
 		TestTrue(TEXT("the queue's chat line for the skipped step"), A.Server.ChatLines.Num() == 1 && A.Server.ChatLines[0] == FString::Printf(TEXT("%d of %d items moved."), Plan.Moves.Num() - 1, Plan.Moves.Num()));
@@ -10284,7 +10369,7 @@ bool FPersonalUIBackpackSortSeriesTest::RunTest(const FString& Parameters)
 		A.Server.Show();
 		const FSortPlan Again = PlanSort(Player, EType::ItemType);
 		const int32 SentBefore = A.Server.Sent.Num();
-		if (TestTrue(TEXT("a second reversed pack"), Again.Moves.Num() > 10 && SortPack(Player)))
+		if (TestTrue(TEXT("a second reversed pack"), Again.Moves.Num() > 10 && SortPack(Player, EType::ItemType)))
 		{
 			PersonalUIBackpack::TickActions();
 			Queue().Stop();
@@ -10313,28 +10398,25 @@ bool FPersonalUIBackpackSortSeriesTest::RunTest(const FString& Parameters)
 		const FSortPlan Plan = PlanSort(Player, EType::Weight);
 		TestTrue(TEXT("by Weight: the heaviest item first"), Plan.bValid && Plan.Target.Num() == Now.Num() && Plan.Target[0] == Heavy);
 		TestTrue(TEXT("an item with no description keeps its slot"), Plan.Target[5] == Unknown && Plan.Items[5].bFixed);
-		const TArray<FString> Lines = DescribeSortPlan(Player);
+		const TArray<FString> Lines = DescribeSortPlan(Player, EType::Weight);
 		TestTrue(TEXT("sortplan: a line per item, the planned order and the number of moves"), Lines.Num() > 2 * Now.Num() && Lines.Last() == FString::Printf(TEXT("sortplan: moves %d"), Plan.Moves.Num()));
 		TestEqual(TEXT("sortplan sends nothing"), IsBusy(), false);
 	}
 	return true;
 }
 
-// Pictures: the page with two gems on each heading (automation build 1), the heading at every step, the Sort gem's looks enlarged, the menu with each
-// type chosen, the tooltip.
+// Pictures (Sort Pack, 2026-12-17): the heading with no gem at every step; at 100% the page, and an item's menu with Sort Pack's list open.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIBackpackSortPicturesTest, "ACE.Personal.UI.Backpack.SortPictures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIBackpackSortPicturesTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIBackpackTests;
-	using PersonalUISort::EType;
 	if (GUsingNullRHI || !FApp::CanEverRender())
 	{
 		AddInfo(TEXT("No renderer (-nullrhi): pictures skipped."));
 		return true;
 	}
 	FFixture Fixture(TEXT("SortPictures.json"));
-	FSortTypeKeeper Keeper;
 	FPersonalUIStyle::SetDataDirForTests(FString());
 	PersonalUIControls::SetListInPlaceForTests(true);
 	ON_SCOPE_EXIT { PersonalUIBackpack::SetPointerForTests(TOptional<FVector2D>()); };
@@ -10356,7 +10438,6 @@ bool FPersonalUIBackpackSortPicturesTest::RunTest(const FString& Parameters)
 		const FIntPoint Screen(Css(1200.f, Step), Css(900.f, Step));
 		D.SetScreen(Screen, Step);
 		const int32 M = Css(24.f, Step);
-		SetSortType(EType::ItemType);
 		FFakeServer Server;
 		Server.S = MakeActionInventory();
 		Server.OtherWindow = FIntRect();
@@ -10396,106 +10477,46 @@ bool FPersonalUIBackpackSortPicturesTest::RunTest(const FString& Parameters)
 			return FIntRect(H.Min - FIntPoint(M, M), FIntPoint(H.Max.X + M, H.Max.Y + Below));
 		};
 
-		// The heading with its one gem, at every step.
+		// The heading with no gem, at every step.
 		const TSharedPtr<SPersonalUIHeading> Heading = Page->GetBlockHeading(Player);
-		if (!TestTrue(At + TEXT(": the main pack's heading with one gem"), Heading.IsValid() && Heading->GetGems().Num() == 1))
+		if (!TestTrue(At + TEXT(": the main pack's heading with no gem"), Heading.IsValid() && Heading->GetGems().Num() == 0))
 		{
 			continue;
 		}
 		Shot(TEXT("Sort_Heading"), HeadingArea(Player, Css(60.f, Step)));
-		{
-			const FIntRect H = RectOf(Heading), G0 = RectOf(Heading->GetGems()[0]);
-			const int32 Gem = PersonalUIScale::Px(ESize::GemSmall);
-			TestTrue(At + TEXT(": Sort is the small gem, the tail of 110 after it, on the heading's middle"), G0.Width() == Gem && G0.Height() == Gem && H.Max.X - G0.Max.X == Css(110.f, Step)
-				&& FMath::Abs((G0.Min.Y + G0.Max.Y) - (H.Min.Y + H.Max.Y)) <= 1);
-			Summary.Add(FString::Printf(TEXT("Sort_Heading | %d | one gem at x %d (heading from %d to %d), gem %d px"), Step, G0.Min.X - H.Min.X, 0, H.Width(), Gem));
-		}
+		Summary.Add(FString::Printf(TEXT("Sort_Heading | %d | no gem, the line to the heading's end (%d px wide)"), Step, RectOf(Heading).Width()));
 		if (Step != 100)
 		{
 			PersonalUIMenu::CloseAll(TEXT("test"));
 			continue;
 		}
 
-		// The page with two gems on each heading.
+		// The page: two blocks open, no gem on their headings.
 		Shot(TEXT("Sort_Page"), WindowArea());
-		Summary.Add(FString::Printf(TEXT("Sort_Page | %d | the Backpack page, two blocks open, one gem on each heading"), Step));
+		Summary.Add(FString::Printf(TEXT("Sort_Page | %d | the Backpack page, two blocks open, no gem on the headings"), Step));
 
-		// The menu open with each type chosen.
-		const FIntRect GemRect = RectOf(Heading->GetGems()[0]);
-		const FVector2D MenuAt = FVector2D(GemRect.Min + GemRect.Size() / 2) + FVector2D(Css(4.f, Step), Css(4.f, Step));
-		for (int32 T = 0; T < PersonalUISort::NumTypes; ++T)
+		// An item's menu with Sort Pack's list open.
 		{
-			SetSortType(EType(T));
-			Render(Root, Screen);
-			TestTrue(At + TEXT(": the menu opens"), Page->OpenSortMenu(MenuAt));
-			const FString Name = FString::Printf(TEXT("Sort_Menu_%s"), *FString(PersonalUISort::TypeName(EType(T))).Replace(TEXT(" "), TEXT("")));
-			const FPicture Cut = Shot(Name, HeadingArea(Player, Css(110.f, Step)));
-			if (T == 0)
-			{
-				SavePng(Out / FString::Printf(TEXT("%d/Sort_Menu_ItemType_x3.png"), Step), Enlarge(Cut, 3));
-			}
+			const FIntRect SlotRect = RectOf(Page->GetBlockSlot(Player, 2));
+			const FVector2D MenuAt = FVector2D(SlotRect.Min + SlotRect.Size() / 2);
+			TestTrue(At + TEXT(": the item's menu opens"), Page->OpenMenuFor(Server.S.Packs[0].Items[2].Guid, MenuAt));
 			const TSharedPtr<SPersonalUIMenu> Menu = Page->GetMenu();
-			if (TestTrue(At + TEXT(": the menu is open for the picture"), Menu.IsValid()))
+			const int32 Row = SortPackRow(Menu);
+			if (TestTrue(At + TEXT(": Sort Pack in it"), Row != INDEX_NONE))
 			{
-				Summary.Add(FString::Printf(TEXT("%s | %d | menu %dx%d px, rows Item Type, Weight, Value, radio filled on row %d"), *Name, Step, Menu->SizePx().X, Menu->SizePx().Y,
-					Menu->GetItems().IndexOfByPredicate([](const FPersonalUIMenuItem& Row) { return Row.bChecked; }) + 1));
+				Menu->OpenSub(Row);
+				Render(Root, Screen);
+				const TSharedPtr<SPersonalUIMenu> Sub = Menu->GetSub();
+				const FIntRect MR = RectOf(Menu), SR = Sub ? RectOf(Sub) : MR;
+				const FIntRect Area(FIntPoint(FMath::Min(MR.Min.X, SR.Min.X) - M, FMath::Min(MR.Min.Y, SR.Min.Y) - M), FIntPoint(FMath::Max(MR.Max.X, SR.Max.X) + M, FMath::Max(MR.Max.Y, SR.Max.Y) + M));
+				const FPicture Cut = Shot(TEXT("SortPack_Menu"), Area);
+				SavePng(Out / FString::Printf(TEXT("%d/SortPack_Menu_x3.png"), Step), Enlarge(Cut, 3));
+				TestTrue(At + TEXT(": its list open with three rows"), Sub.IsValid() && Sub->GetItems().Num() == 3);
+				Summary.Add(FString::Printf(TEXT("SortPack_Menu | %d | rows %s; list %s"), Step, *MenuTexts(Menu), Sub ? *MenuTexts(Sub) : TEXT("not open")));
 			}
 			Page->CloseTip();
-		}
-		SetSortType(EType::ItemType);
-		Render(Root, Screen);
-
-		// The tooltip.
-		{
-			const TSharedPtr<SPersonalUIGem> Gem = Page->GetBlockHeading(Player)->GetGems()[0];
-			TestTrue(At + TEXT(": the tooltip opens"), Page->ShowTipFor(Gem) && Page->GetOpenTipText() == TEXT("Sort by: Item Type"));
-			const FPicture Cut = Shot(TEXT("Sort_Tooltip"), HeadingArea(Player, Css(60.f, Step)));
-			SavePng(Out / FString::Printf(TEXT("%d/Sort_Tooltip_x3.png"), Step), Enlarge(Cut, 3));
-			Page->CloseTip();
-			Summary.Add(FString::Printf(TEXT("Sort_Tooltip | %d | Sort by: Item Type"), Step));
 		}
 		PersonalUIMenu::CloseAll(TEXT("test"));
-
-		// The Sort gem's looks: off, hover, held, not available, each on a heading of its own, enlarged 3 times.
-		{
-			struct FLook { const TCHAR* Name; TOptional<EPersonalUIPressLook> Look; bool bAvailable; };
-			const FLook Looks[] = {{TEXT("off"), EPersonalUIPressLook::Ready, true}, {TEXT("hover"), EPersonalUIPressLook::Hover, true}, {TEXT("held"), EPersonalUIPressLook::Held, true},
-				{TEXT("not available"), EPersonalUIPressLook::Ready, false}};
-			const TSharedRef<SVerticalBox> Stack = SNew(SVerticalBox);
-			TArray<TSharedPtr<SPersonalUIHeading>> Built;
-			for (const FLook& Look : Looks)
-			{
-				TArray<FPersonalUIHeadingGem> Gems;
-				FPersonalUIHeadingGem& Sort = Gems.AddDefaulted_GetRef();
-				Sort.Symbol = TEXT("sort_by_item_type");
-				Sort.OnClicked = FSimpleDelegate::CreateLambda([] {});
-				Sort.Enabled = TAttribute<bool>(Look.bAvailable);
-				FPersonalUIHeadingGem& Window = Gems.AddDefaulted_GetRef();
-				Window.Symbol = TEXT("pack_window");
-				Window.Enabled = TAttribute<bool>(true);
-				TSharedPtr<SPersonalUIHeading> H;
-				Stack->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, float(Css(14.f, Step)))
-				[
-					SAssignNew(H, SPersonalUIHeading).Text(FText::FromString(FString::Printf(TEXT("Sort, %s"), Look.Name))).WidthCss(420).TailCss(60).Gems(Gems).ForceLook(Look.Look)
-				];
-				Built.Add(H);
-			}
-			const FIntPoint Size(Css(480.f, Step), Css(4.f * 34.f + 40.f, Step));
-			const TSharedRef<SWidget> LRoot = SNew(SOverlay)
-				+ SOverlay::Slot()[SNew(SBorder).BorderImage(&Ground()).Padding(0.f)]
-				+ SOverlay::Slot().Padding(float(M), float(M), 0.f, 0.f).HAlign(HAlign_Left).VAlign(VAlign_Top)[SNew(SPersonalUIScaler)[Stack]];
-			Render(LRoot, Size);
-			const FPicture Looked = Render(LRoot, Size);
-			SavePng(Out / FString::Printf(TEXT("%d/Sort_Gem_Looks.png"), Step), Looked);
-			SavePng(Out / FString::Printf(TEXT("%d/Sort_Gem_Looks_x3.png"), Step), Enlarge(Looked, 3));
-			TArray<FString> Bodies;
-			for (const TSharedPtr<SPersonalUIHeading>& H : Built)
-			{
-				Bodies.Add(H->GetGems()[0]->GetBodyName().ToString());
-			}
-			TestTrue(At + TEXT(": four different bodies for off, hover, held and not available"), TSet<FString>(Bodies).Num() == 4 && Bodies[3].EndsWith(TEXT("disabled")));
-			Summary.Add(FString::Printf(TEXT("Sort_Gem_Looks | %d | bodies: %s"), Step, *FString::Join(Bodies, TEXT(", "))));
-		}
 	}
 	FFileHelper::SaveStringArrayToFile(Summary, *(Out / TEXT("Summary.txt")));
 	return true;
@@ -10848,7 +10869,6 @@ bool FPersonalUIBackpackAuto1PicturesTest::RunTest(const FString& Parameters)
 		return true;
 	}
 	FFixture Fixture(TEXT("Auto1Pictures.json"));
-	FSortTypeKeeper Keeper;
 	FPersonalUIStyle::SetDataDirForTests(FString());
 	PersonalUIControls::SetListInPlaceForTests(true);
 	ON_SCOPE_EXIT { PersonalUIBackpack::SetPointerForTests(TOptional<FVector2D>()); };
@@ -10869,7 +10889,6 @@ bool FPersonalUIBackpackAuto1PicturesTest::RunTest(const FString& Parameters)
 		const FIntPoint Screen(Css(1200.f, Step), Css(900.f, Step));
 		D.SetScreen(Screen, Step);
 		const int32 M = Css(24.f, Step);
-		PersonalUIBackpack::SetSortType(PersonalUISort::EType::ItemType);
 		FFakeServer Server;
 		Server.S = MakeActionInventory();
 		Server.OtherWindow = FIntRect();
@@ -10902,17 +10921,16 @@ bool FPersonalUIBackpackAuto1PicturesTest::RunTest(const FString& Parameters)
 			SavePng(Out / FString::Printf(TEXT("%d/%s.png"), Step, *Name), Cut);
 			return Cut;
 		};
-		// The heading with its one gem, at every step: Sort in the last of the old places, the tail after it (the final testing fixes: no Pack Window).
+		// The heading at every step: no gem since Sort Pack (2026-12-17); its line runs to the end.
 		const TSharedPtr<SPersonalUIHeading> Heading = Page->GetBlockHeading(Player);
-		if (!TestTrue(At + TEXT(": the main pack's heading with one gem"), Heading.IsValid() && Heading->GetGems().Num() == 1))
+		if (!TestTrue(At + TEXT(": the main pack's heading with no gem"), Heading.IsValid() && Heading->GetGems().Num() == 0))
 		{
 			continue;
 		}
 		{
-			const FIntRect H = RectOf(Heading), G0 = RectOf(Heading->GetGems()[0]);
+			const FIntRect H = RectOf(Heading);
 			Shot(TEXT("Auto1_Heading"), FIntRect(H.Min - FIntPoint(M, M), FIntPoint(H.Max.X + M, H.Max.Y + Css(60.f, Step))));
-			TestTrue(At + TEXT(": Sort ends where the tail of 110 starts"), H.Max.X - G0.Max.X == Css(110.f, Step));
-			Summary.Add(FString::Printf(TEXT("Auto1_Heading | %d | Sort at x %d, heading %d wide, tail %d px"), Step, G0.Min.X - H.Min.X, H.Width(), H.Max.X - G0.Max.X));
+			Summary.Add(FString::Printf(TEXT("Auto1_Heading | %d | no gem, heading %d wide"), Step, H.Width()));
 		}
 		if (Step != 100)
 		{
@@ -10921,7 +10939,7 @@ bool FPersonalUIBackpackAuto1PicturesTest::RunTest(const FString& Parameters)
 		}
 		const FIntRect W = D.Rect(Id);
 		Shot(TEXT("Auto1_Page"), FIntRect(W.Min - FIntPoint(M, M), W.Max + FIntPoint(M, M)));
-		Summary.Add(FString::Printf(TEXT("Auto1_Page | %d | the Backpack page, two blocks open, one gem on each heading"), Step));
+		Summary.Add(FString::Printf(TEXT("Auto1_Page | %d | the Backpack page, two blocks open, no gem on the headings"), Step));
 		// The large gems: nothing selected and no vendor; then a target, a vendor and a selected pack item.
 		FIntRect Row = RectOf(Page->GetLargeGem(0));
 		for (int32 I = 1; I < 5; ++I)
