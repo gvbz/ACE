@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "windowsVersion": "2026.12.16.185.1",
+  "updates": {
+    "schema": 1,
+    "windows": {
+      "file": "ACpp-Setup-v1.exe",
+      "bytes": 523185298,
+      "sha256": "7F41857752D1D2503448D03E70F8BE9779B11516B5E88474C6D67BDCA9D55E7F"
+    }
+  }
+}
