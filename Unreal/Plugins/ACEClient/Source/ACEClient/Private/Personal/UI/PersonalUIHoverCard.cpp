@@ -399,7 +399,7 @@ namespace PersonalUIHoverCard::CardData
 				const double Mod = D.Floats.FindRef(KeyDamageMod);
 				if (FMath::IsFinite(Mod) && Mod > 0.0)
 				{
-					Add(S, ERow::Big, TEXT("Damage Modifier"), FString::Printf(TEXT("%s%d%%"), Mod < 1.0 ? TEXT("-") : TEXT("+"), FMath::RoundToInt(FMath::Abs(Mod - 1.0) * 100.0)),
+					Add(S, ERow::Big, TEXT("Damage Modifier"), FString::Printf(TEXT("%s%d%%"), Mod < 1.0 ? TEXT("-") : TEXT("+"), FMath::RoundToInt32(FMath::Abs(Mod - 1.0) * 100.0)),
 						Raised(D.Raised[1], 32));
 				}
 				Add(S, ERow::Row, TEXT("Damage Bonus"), DamageText(Damage, Variance), DamageInk);
@@ -419,7 +419,7 @@ namespace PersonalUIHoverCard::CardData
 			if (bLauncher && FMath::IsFinite(Velocity) && Velocity > 0.0)
 			{
 				const double Range = FMath::Min(85.0, FMath::Square(Velocity) * 1.094 / 9.8);
-				Add(S, ERow::Row, TEXT("Range"), FString::Printf(TEXT("%d yds."), Range >= 10.0 ? FMath::FloorToInt(Range / 5.0) * 5 : FMath::CeilToInt(Range)));
+				Add(S, ERow::Row, TEXT("Range"), FString::Printf(TEXT("%d yds."), Range >= 10.0 ? FMath::FloorToInt32(Range / 5.0) * 5 : FMath::CeilToInt32(Range)));
 			}
 			if (bLauncher)
 			{
@@ -459,11 +459,11 @@ namespace PersonalUIHoverCard::CardData
 		{
 			if (const double* V = D.Floats.Find(0x57); V && FMath::IsFinite(*V))
 			{
-				Add(S, ERow::Row, TEXT("Efficiency"), FString::Printf(TEXT("%d%%"), FMath::TruncToInt(*V * 100.0)));
+				Add(S, ERow::Row, TEXT("Efficiency"), FString::Printf(TEXT("%d%%"), FMath::TruncToInt32(*V * 100.0)));
 			}
 			if (const double* V = D.Floats.Find(0x89); V && FMath::IsFinite(*V))
 			{
-				Add(S, ERow::Row, TEXT("Chance of Destruction"), FString::Printf(TEXT("%d%%"), FMath::TruncToInt(*V * 100.0)));
+				Add(S, ERow::Row, TEXT("Chance of Destruction"), FString::Printf(TEXT("%d%%"), FMath::TruncToInt32(*V * 100.0)));
 			}
 			if (Item.Class == ClassManaStone && D.Ints.Contains(0x6B))
 			{
@@ -479,7 +479,7 @@ namespace PersonalUIHoverCard::CardData
 			}
 			if (const double* V = D.Floats.Find(100); V && FMath::IsFinite(*V))
 			{
-				Add(S, ERow::Row, TEXT("Restoration Bonus"), FString::Printf(TEXT("%d%%"), FMath::TruncToInt(*V * 100.0)));
+				Add(S, ERow::Row, TEXT("Restoration Bonus"), FString::Printf(TEXT("%d%%"), FMath::TruncToInt32(*V * 100.0)));
 			}
 		}
 		else if (D.Ints.Contains(90))
@@ -716,7 +716,7 @@ namespace PersonalUIHoverCard::CardData
 		}
 		if (const double* V = D.Floats.Find(147))
 		{
-			Property(TEXT("Biting Strike"), FString::Printf(TEXT("%d%% Critical Chance"), FMath::RoundToInt(*V * 100.0)));
+			Property(TEXT("Biting Strike"), FString::Printf(TEXT("%d%% Critical Chance"), FMath::RoundToInt32(*V * 100.0)));
 		}
 		if (D.Floats.Contains(155))
 		{

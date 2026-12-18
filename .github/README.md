@@ -6,7 +6,7 @@ with a few added options. The original README is in the repository root.
 ## Branches
 
 - `master` matches Thwargle's repository.
-- `gvbz` has the changes below, on top of client v184 (2026.12.15.184). The v158 changes are part of Thwargle's client since v159 (pull request #1), and Max Fog Distance with the Far Terrain Horizon band since v164 (pull request #2), with his later changes.
+- `gvbz` has the changes below, on top of client v185 (2026.12.16.185). The v158 changes are part of Thwargle's client since v159 (pull request #1), and Max Fog Distance with the Far Terrain Horizon band since v164 (pull request #2), with his later changes.
 
 ## Changes in v179
 

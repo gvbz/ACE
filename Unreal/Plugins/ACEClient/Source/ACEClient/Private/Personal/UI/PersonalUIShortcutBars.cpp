@@ -4067,7 +4067,7 @@ namespace PersonalUIShortcutBarsConsole
 				const FString What = FString::Join(TArrayView<const FString>(Args), TEXT(" "));
 				FVector2D At = FVector2D::ZeroVector;
 				const bool bFound = PersonalUIShortcutBarsWidgets::WherePoint(Args, At);
-				Log(bFound ? FString::Printf(TEXT("%s = %d %d"), *What, FMath::RoundToInt(At.X), FMath::RoundToInt(At.Y)) : FString::Printf(TEXT("%s = none"), *What));
+				Log(bFound ? FString::Printf(TEXT("%s = %d %d"), *What, FMath::RoundToInt32(At.X), FMath::RoundToInt32(At.Y)) : FString::Printf(TEXT("%s = none"), *What));
 				return;
 			}
 			Log(Describe());

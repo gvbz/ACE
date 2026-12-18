@@ -2420,7 +2420,7 @@ namespace PersonalUIHudConsole
 					const int32 Index = Q ? Q->GetForm().ShownButtons().IndexOfByPredicate([&Args](const FString& B) { return B.Equals(FString::Join(TArrayView<const FString>(Args).RightChop(2), TEXT(" ")), ESearchCase::IgnoreCase); }) : INDEX_NONE;
 					bFound = Q && Q->GetButtons().IsValidIndex(Index) && Abs(StaticCastSharedPtr<SWidget>(Q->GetButtons()[Index]), At);
 				}
-				Log(bFound ? FString::Printf(TEXT("where %s = %d %d"), *What, FMath::RoundToInt(At.X), FMath::RoundToInt(At.Y)) : FString::Printf(TEXT("where %s = none"), *What));
+				Log(bFound ? FString::Printf(TEXT("where %s = %d %d"), *What, FMath::RoundToInt32(At.X), FMath::RoundToInt32(At.Y)) : FString::Printf(TEXT("where %s = none"), *What));
 				return;
 			}
 			Log(Describe());

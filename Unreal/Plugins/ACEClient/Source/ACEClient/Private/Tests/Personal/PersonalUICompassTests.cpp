@@ -62,6 +62,7 @@ namespace PersonalUICompassTests
 		O.Name = FString::Printf(TEXT("Creature %d"), Guid);
 		O.ItemType = ACEItemType::Creature;
 		O.ObjectDescriptionFlags = ACEObjectDescFlag::Attackable;
+		O.RadarBehavior = ACERadarBehavior::ShowMovement;
 		O.bHasPosition = true;
 		O.Position = Holtburg(0.0, FVector(East, North, Up));
 		return O;
@@ -431,7 +432,7 @@ bool FPersonalUICompassPieceTest::RunTest(const FString& Parameters)
 	{
 		TArray<FACEWorldObject> Objects;
 		Objects.Add(Creature(20, 10.0, 0.0));
-		// Not shown by his rule: carried, wielded, dying, never shown, with no position, and a thing with no radar color.
+		// Not shown by his rule: carried, wielded, dying, never shown, with no position, and a thing with no radar behavior.
 		FACEWorldObject Carried = Creature(21, 12.0, 0.0);
 		Carried.ContainerId = Self;
 		Objects.Add(Carried);
@@ -457,6 +458,7 @@ bool FPersonalUICompassPieceTest::RunTest(const FString& Parameters)
 		FACEWorldObject Portal;
 		Portal.Guid = 27;
 		Portal.ItemType = ACEItemType::Portal;
+		Portal.RadarBehavior = ACERadarBehavior::ShowAlways;
 		Portal.bHasPosition = true;
 		Portal.Position = Holtburg(0.0, FVector(0.0, -20.0, 0.0));
 		Objects.Add(Portal);
@@ -1311,6 +1313,7 @@ bool FPersonalUICompassPicturesTest::RunTest(const FString& Parameters)
 		FACEWorldObject Portal;
 		Portal.Guid = 15;
 		Portal.ItemType = ACEItemType::Portal;
+		Portal.RadarBehavior = ACERadarBehavior::ShowAlways;
 		Portal.ObjectDescriptionFlags = ACEObjectDescFlag::Portal;
 		Portal.bHasPosition = true;
 		Portal.Position = Holtburg(0.0, FVector(80.0, -60.0, 0.0));

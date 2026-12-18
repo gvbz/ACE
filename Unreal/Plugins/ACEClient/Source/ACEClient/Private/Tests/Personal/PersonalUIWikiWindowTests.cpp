@@ -912,7 +912,8 @@ bool FPersonalUIWikiKeysTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the page has the keyboard"), Page->HasKeyboard() && Browser->bFocused);
 	TestTrue(TEXT("the game's own check for typing sees it: no game key and no interface key fires"), ACEInputBindings::IsTextEntryFocused());
 	const int32 Before = Browser->KeysDown;
-	for (const FKey K : {EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::I, EKeys::M, EKeys::F1, EKeys::Enter, EKeys::SpaceBar, EKeys::Tab})
+	// F2 for the function keys: the 5.9 editor keeps F1 for its own assistant, ahead of every widget.
+	for (const FKey K : {EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::I, EKeys::M, EKeys::F2, EKeys::Enter, EKeys::SpaceBar, EKeys::Tab})
 	{
 		Key(K);
 	}

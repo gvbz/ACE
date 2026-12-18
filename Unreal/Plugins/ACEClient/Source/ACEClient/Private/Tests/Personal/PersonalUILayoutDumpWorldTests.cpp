@@ -42,6 +42,7 @@ namespace PersonalUILayoutDumpWorld
 		O.Name = FString::Printf(TEXT("Creature %d"), Guid);
 		O.ItemType = ACEItemType::Creature;
 		O.ObjectDescriptionFlags = ACEObjectDescFlag::Attackable;
+		O.RadarBehavior = ACERadarBehavior::ShowMovement;
 		O.bHasPosition = true;
 		O.Position = Holtburg(0.0, FVector(East, North, Up));
 		return O;
@@ -156,6 +157,7 @@ bool FPersonalLayoutDumpWorldTest::RunTest(const FString& Parameters)
 			FACEWorldObject Portal;
 			Portal.Guid = 15;
 			Portal.ItemType = ACEItemType::Portal;
+			Portal.RadarBehavior = ACERadarBehavior::ShowAlways;
 			Portal.ObjectDescriptionFlags = ACEObjectDescFlag::Portal;
 			Portal.bHasPosition = true;
 			Portal.Position = Holtburg(0.0, FVector(80.0, -60.0, 0.0));

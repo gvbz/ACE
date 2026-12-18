@@ -630,7 +630,7 @@ namespace PersonalUIHudCombatConsole
 						bFound = true;
 					}
 				}
-				PersonalUIHud::Log(bFound ? FString::Printf(TEXT("%s = %d %d"), *What, FMath::RoundToInt(At.X), FMath::RoundToInt(At.Y)) : FString::Printf(TEXT("%s = none"), *What));
+				PersonalUIHud::Log(bFound ? FString::Printf(TEXT("%s = %d %d"), *What, FMath::RoundToInt32(At.X), FMath::RoundToInt32(At.Y)) : FString::Printf(TEXT("%s = none"), *What));
 				return;
 			}
 			PersonalUIHud::Log(Describe());
