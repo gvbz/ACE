@@ -815,7 +815,7 @@ Not measured. The feature adds a few vector operations per frame with the AC2 sk
 
 ### What it does
 
-The client compiles on macOS with Unreal Engine 5.8. On macOS the launcher saves profiles the way the client already does on Linux: one profile file that only the user's account can read, with password saving off by default, and the DAT files in the app's own saved-data folder. It reuses Thwargle's Linux profile code; no new code path was written. Windows, Android and Linux behave as before.
+The client compiles on macOS with Unreal Engine 5.8 (not tried on 5.9). On macOS the launcher saves profiles the way the client already does on Linux: one profile file that only the user's account can read, with password saving off by default, and the DAT files in the app's own saved-data folder. It reuses Thwargle's Linux profile code; no new code path was written. Windows, Android and Linux behave as before.
 
 ### Files
 
