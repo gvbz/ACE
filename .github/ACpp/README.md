@@ -106,7 +106,7 @@ AC++ is on by default on first install. Toggle it with the `AC++` entry in Plugi
 | Off | Retail windows and retail keys. Those plugins return to their earlier state |
 
 - Setting is remembered. Turned off stays off.
-- Cannot switch while a vendor, trade, loot, salvage or house window is open.
+- Cannot switch while a vendor, trade, loot, salvage or house window is open, or while a key is being set on Keybinds.
 
 **First start.** Client picks a window layout to match the screen. Chosen once.
 
@@ -117,7 +117,7 @@ AC++ is on by default on first install. Toggle it with the `AC++` entry in Plugi
 | UWQHD | 100% | Large |
 | 4K | 120% | Extra Large |
 
-Other screen sizes get the closest match. All windows can be moved afterwards.
+Other screen sizes: 21:9 or wider gets the UWQHD layout. Others get the layout closest in height. All windows can be moved afterwards.
 
 ### Interface layout
 
@@ -144,15 +144,15 @@ Interface starts locked. Windows only move with Left Control held.
 | Size a window | Hold Left Control, drag an edge |
 | Unlock interface | Press `Lock Interface` gem on the Compass ring: ![](images/ic_lock.png) Lit while locked |
 | Skip snapping once | Hold Shift while dragging |
-| Close last opened window | Escape |
+| Close most recently opened window | Escape. Pinned windows stay |
 | Hide everything | `Hide UI`, Alt+X. Press again to show |
 
 - **Left Control** is the `Quick-Show Pinned Windows (Hold)` command. Rebind on Settings, Keybinds.
 - **Unlocked:** plain drag moves and sizes windows. Pinned windows and chat windows still need Left Control.
-- **Snapping:** windows snap to each other and to screen edges. Snapped windows move together. Toggle with `Snap Windows`.
-- **Pin:** pin button at top right of a window: ![](images/ic_pin.png) Hides frame and tabs, leaves the page. Hold Left Control to show pin and close buttons again. Escape does not close pinned windows.
+- **Snapping:** windows snap to each other and to screen edges. Dragging a window moves that window only. Snapped windows stay together when the screen size or `Interface Scale` changes. Toggle with `Snap Windows`.
+- **Pin:** pin button on the main menu window, Shortcut Menu and plugin bar: ![](images/ic_pin.png) Hides frame and tabs, leaves the page. Hold Left Control to show pin and close buttons again. Escape does not close pinned windows.
 - **`Keep UI windows on screen`:** Settings, Config. Stops windows being dragged off screen.
-- **`Hide UI`:** slot keys, movement, combat and camera keys still work. Automation keeps running. Chat and window keys do nothing.
+- **`Hide UI`:** slot keys, movement, combat and camera keys still work. Automation keeps running. Chat and window keys, Escape and `Examine Selected Object` do nothing.
 
 ### Status bar
 
@@ -162,7 +162,7 @@ Seven signs, left to right. Click a sign to open it.
 
 | Sign | Color | Click |
 |---|---|---|
-| ![](images/ic_status1.png) `Link Status` | Green. Yellow after 5 seconds without server contact, red after 20 | Opens Link Status window: packet loss and ping |
+| ![](images/ic_status1.png) `Link Status` | Green. Yellow after 5 seconds without server contact, 2% packet loss or 300 ms ping. Red after 20 seconds, 10% or 1,000 ms | Opens Link Status window: packet loss and ping |
 | ![](images/ic_status2.png) `Beneficial Spells in Effect` | Blue while active | Opens effects window, beneficial spells |
 | ![](images/ic_status3.png) `Harmful Spells in Effect` | Red while active | Opens effects window, harmful spells |
 | ![](images/ic_status4.png) `Vitae` | Rose while character has vitae | Opens vitae page |
@@ -188,7 +188,7 @@ Client plugins as icons. Plugin Manager first.
 
 ### Notices
 
-Short yellow messages at top center of the screen. Fade after a few seconds. Examples: `Coordinates copied.`, or the reason a slot cannot act.
+Short yellow messages at top center of the screen. Up to four lines. Each shows for 4 seconds, then fades. Examples: `Coordinates copied.`, or the reason a slot cannot act.
 
 ## Main windows
 
@@ -232,7 +232,7 @@ One window for every game panel. Sections along the top, pages under each.
 | World | Map, Atlas, House | M opens Map |
 | Settings | Game Play, Character, Chat, Config, Keybinds | O opens Config |
 
-- **Keys:** every page has a command on Settings, Keybinds, group `Main Menu`, named `Section: Page`. Press a key again to close its window.
+- **Keys:** every page except Keybinds has a command on Settings, Keybinds, group `Main Menu`, named `Section: Page`. Press a key again to close its window.
 - **Multiple windows:** Shift and click a tab to open it in another window. Target window gems do the same. Keep Backpack open beside Spellbook or Map.
 - **Sizing:** drag bottom edge of Backpack page and Settings, Config. Drag right or bottom edge of Map page. Sizes are saved.
 - Escape closes it, unless pinned.
@@ -271,11 +271,11 @@ One window for every game panel. Sections along the top, pages under each.
 
 | Action | Result |
 |---|---|
-| Double click a spell | Adds it to first empty Shortcut Menu slot. Bottom row first, from the left |
+| Double click a spell | Adds it to first empty Shortcut Menu slot. Bottom row first, from the left. None empty: notice `No empty slots available.` |
 | Drag a spell to a slot | Places it there |
 | Right click a spell | `Examine`, `Add to Shortcut Menu`, `Remove from Spellbook` |
 
-Learning a new spell opens the Spellbook on it.
+Learning a new spell opens the Spellbook on it, when its school and level are ticked in the Spellbook.
 
 ![Components](images/components.png)
 
@@ -464,7 +464,7 @@ Main pack on top, side packs below.
 
 ![Rename Pack](images/rename_pack.png)
 
-**`Rename Pack`.** Right click a pack name, on its heading or in the main pack's window.
+**`Rename Pack`.** Right click a pack name, on its heading or in the main pack's window. Menu opens with `Rename Pack`.
 
 - Up to 24 characters. Enter saves.
 - Empty name restores the default.
@@ -523,9 +523,11 @@ Protection prevents automation features from working on the item, it can also be
 - `Sort`
 - `Autopack`
 - `Auto Combine` and `Recharge Equipment`
-- Dropping a whole pack on a vendor, trade or salvage window
+- Dropping a whole pack on a vendor, trade, salvage, house, loot or chest window, or on another pack
 
 **Protected items can still be** used, sold, given or dropped by hand.
+
+A protected pack still receives items from `Autopack`.
 
 | Goal | Steps |
 |---|---|
@@ -556,7 +558,7 @@ Protection prevents automation features from working on the item, it can also be
 2. Press `Select Target` gem under `Ratings`: ![](images/ic_select_target.png) Player name appears in the field.
 3. Press `Give Selected` or `Give All`.
 
-- Give gems stay grey until a target player is set.
+- Give gems stay grey until a target player is set, and while items are being moved.
 - Worn items and packs are never given.
 - Target resets each session.
 
@@ -573,7 +575,7 @@ Two switches on the `Ratings` line. Green while on. Off by default. Saved per ch
 
 - Full stacks are left alone.
 - No charged stone: notice `No Charged Mana Stone Available in Inventory`.
-- Both wait during a drag, a sort, or while a vendor or trade window is open.
+- Both wait during a drag, an item use, any series of moves (sort, give, `Autopack`, purchases), while a vendor, trade or salvage window or the `Split Stack` box is open, and while a recovery slot acts.
 - Neither touches protected items.
 
 ### Autopack
@@ -639,7 +641,7 @@ Items are saved on this computer as each character plays. List covers characters
 
 | Control | Function |
 |---|---|
-| `Filter` | Type words. Every word must match. Searches name, type, details and character |
+| `Filter` | Type words. Every word must match. Searches name, type, effect, info, details and character |
 | `"quoted words"` | Matches as a phrase |
 | `word*2` | Matches items with that word at least twice |
 | Categories | `Weapons`, `Armor`, `Clothing`, `Jewelry`, `Cloaks`, `Summons`, `Aetheria`, `Salvage`, `Others`. One at a time. Each has finer check boxes |
@@ -895,7 +897,7 @@ Middle row: bow, atlatl and crossbow, each with ammunition in the slot above. Bo
 - **Switching in combat:** press another weapon slot. Peace mode, weapon, ammunition and combat mode all change automatically. Works for bows, crossbows, thrown weapons, melee weapons and casters.
 - A second weapon press during a switch is queued.
 - Pressing the slot of the held weapon puts it away.
-- **No ammunition:** character stays in peace mode. Notice: `You are out of ammunition!`
+- **No matching ammunition** above the slot or worn: character stays in peace mode. Notice: `You are out of ammunition!`
 
 ### Auto Buff
 
@@ -934,10 +936,11 @@ Highest reliable level is used: school skill at least 30 above spell difficulty.
 - **In combat:** `Autocast` waits. Combat means any attack or cast by or at the character in the last 10 seconds.
 - **From melee or missile mode,** out of combat: switches to peace mode, wields the caster, casts, then restores weapon and mode.
 - **Fizzles** are recast, up to three more times.
-- **Missing components or mana:** spell is skipped.
+- **Missing components or mana:** no check before casting. A spell the server refuses is passed over.
+- After an `Autocast` run, the same buffs are not checked again for 60 seconds.
 - **Existing buffs** at the same or higher level count, whoever cast them.
 - **No caster:** notice `No Casting Item Available`.
-- Stamina and mana are restored between spells by a recovery slot with `Autocast` on.
+- Recovery slots with `Autocast` on check health, stamina and mana before each spell and act first.
 
 ### Recovery
 
@@ -966,7 +969,7 @@ Three functions, one per vital.
 - Spells use the highest known level. Casters are wielded and restored as with `Auto Buff`.
 - `Stamina to Health` and `Stamina to Mana` need 20% stamina. `Mana to Health` needs 20% mana.
 - Protected items are used.
-- Nothing available: chat warns every 30 seconds. `Warning: could not find a way to regain vital 'Health'`
+- Nothing available: notice every 30 seconds. `Warning: could not find a way to regain vital 'Health'`
 
 ### Summon
 
@@ -978,7 +981,7 @@ Slot for summoning essences.
 |---|---|
 | `Essences` | Essences to use. Top row is the default (`Set as Default`). When it runs out, the next carried essence takes over |
 | Press | Uses the default essence. Slot shows uses left and cooldown |
-| `Autocast` | Summons whenever the cooldown ends. Needs a combat mode, a selected enemy and a started fight. Waits while the pet is out |
+| `Autocast` | Summons whenever the cooldown ends. Needs a combat mode, a selected enemy and a started fight. Waits as long as the pet lives. No pet timer |
 | `Autofill Spirit` | Refills the essence with an Encapsulated Spirit, in peace mode, when uses drop below `Autofill Spirit Below` (1 to 49, default 10). None carried: `No Encapsulated Spirit Available in Inventory` |
 
 **One `Autocast` per kind.** Across all pages: one `Auto Buff`, one `Summon`, one of each recovery function. Row is grey on other slots.
@@ -1160,8 +1163,8 @@ Settings, Chat. Rows are channels and kinds of lines. Columns are chat windows. 
 | `Recharge` | Healing kits, periodic healing, food and potions |
 | `Messages` | NPC tells, vendor tells |
 
-- **Default:** combat lines go to Chat Window 4. NPC and vendor tells go to Chat Window 1. Main window stays readable.
-- `Defaults` at the bottom of the page restores that. Asks for confirmation.
+- **Default:** combat and magic lines go to the main window and Chat Window 4. Tells, allegiance and fellowship chat go to Chat Window 1.
+- `Defaults` at the bottom of the page restores channels, filters, chat opacity and chat font. Asks for confirmation.
 
 ## Map, Compass and Find Target
 
@@ -1316,6 +1319,7 @@ Every target in range matching a watched name. Nearest first, with distance. `Fi
   ![Chat alert](images/find_target_alert.png)
 
 - Sound plays, with `Sound Alert` on.
+- A target counts as new when it was not detected for 30 seconds, or when its name or class changes.
 - Nearest 16 detected targets show as a red x on the Compass. Held at the edge when outside the view:
 
   ![Detected targets on the Compass](images/find_target_compass.png)
@@ -1389,7 +1393,7 @@ These windows open automatically, as in retail: at a vendor, on a trade, with a 
 
 1. On `Items`, click an item. Items sold in quantity open a small amount box.
 2. Press `Buy` to buy now, or `Add to List` to add it to `Buying`. Double click also buys.
-3. On `Buying`, press `Buy All` to buy the list.
+3. On `Buying`, press `Buy All` to buy the list. `Buy` buys the selected row, or the first row when none is selected.
 
 **Selling**
 
@@ -1407,7 +1411,7 @@ These windows open automatically, as in retail: at a vendor, on a trade, with a 
 Other player at the left. `You` at the right. `Total Items` under each.
 
 1. Drag items onto the window to offer them.
-2. Press your `Trade` arrow to accept. Arrow turns green.
+2. Press your `Trade` arrow to accept. Arrow turns green. Needs at least one item on either side.
 3. Trade completes when both arrows are green.
 
 - Press your arrow again to withdraw acceptance.
@@ -1457,8 +1461,8 @@ One window for items, spells, players and creatures.
 | Window | Details |
 |---|---|
 | House page | World, House. Shows house type, location, purchase price, maintenance paid and due, and when another house can be bought. Location is a link that sets the destination. `House Recall` recalls to the house |
-| House window | Opens at the crystal outside a house. Tabs: `Buy`, `Maintenance`. Lists requirements and amounts added, green when enough. Drag items in, then press `Buy House` or `Pay Maintenance`. Buying asks for confirmation |
-| Barber | Every retail control, new look. Head preview turns with its two arrows or a drag. `Apply` saves. `Cancel` discards |
+| House window | Opens at the crystal outside a house. Tabs: `Buy`, `Maintenance`. Lists requirements and amounts added, green when enough. Drag items in, then press `Buy House` or `Pay Maintenance`. Buying a landscape house and paying maintenance on someone else's house ask for confirmation |
+| Barber | Every retail control, new look. Head preview turns with its two arrows or a drag. `Apply` saves. `Cancel`, close button or Escape discards |
 | Chess | Click a piece, then a square. `Resign` asks for confirmation. Closing the window does not end the game. `Chess` sign in the status bar reopens it |
 
 ![House window, Buy](images/house_buy.png)
@@ -1471,7 +1475,7 @@ One window for items, spells, players and creatures.
 
 ### Pages
 
-**To open:** O for Config, or Settings gem in the target window: ![](images/ic_settings.png)
+**To open:** O for Config, or Settings gem in the target window: ![](images/ic_settings.png) Gem opens the page shown last.
 
 ![Settings, Game Play](images/settings_game_play.png)
 
@@ -1501,7 +1505,7 @@ Settings, Game Play. Shortcut Menu options are listed under [Slots](#slots).
 | `Interface Scale` | By layout | Size of the whole interface. 80 to 120% |
 | `Background Color` | `Oxblood` | Window background color: `Umber`, `Grey`, `Slate Blue`, `Oxblood`, `Moss`, `Violet Dusk` |
 | `Main Window Opacity` | 100% | Background opacity of the main menu window. Text and icons stay solid |
-| `Pack Window Opacity` | 75% | Background opacity of the main pack's window |
+| `Pack Window Opacity` | 75% | Background opacity of pack windows |
 | `Snap Windows` | On | Windows snap to each other and to screen edges |
 | `Health Bars Above Mobs` | On | [Combat](#scrolling-combat-text-and-health-bars) |
 | `Scrolling Combat Text` | On | [Combat](#scrolling-combat-text-and-health-bars) |
@@ -1558,6 +1562,7 @@ Commands not listed have no default key.
 | | `Overhead Camera` | Num 5 |
 | | `Bird's-Eye Camera` | Num Enter |
 | | `Hold Alternate Camera` | Num / |
+| | `Alternate Camera: Rotate` | Arrow keys, while held |
 | | `Toggle Classic Rendering` | Alt+V |
 | | `Show / Hide 3D World` | Alt+H |
 | `Combat` | `Combat Mode` | ` |
