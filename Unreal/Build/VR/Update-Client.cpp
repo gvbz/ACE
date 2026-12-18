@@ -171,7 +171,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int)
     catch(const std::exception& error)
     {
         const std::string message=(installed ? "The update installed successfully, but the game could not reopen.\nOpen the game from your normal shortcut.\n\n"
-            : "The update could not finish. Use the latest installer from thwargle.com if retrying fails.\n\n")
+            : "The update could not finish. Use the latest installer from github.com/gvbz/ACE/releases if retrying fails.\n\n") // personal: release
             +stage+" failed. "+error.what()+"\n\nIf Windows denies access, check folder permissions and Windows Security Protection history."
             +"\nDetails: "+log.u8string();
         Log(log,message);

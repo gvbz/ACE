@@ -3,6 +3,7 @@
 #include "ACEClientBuild.h"
 #include "ACEClientSubsystem.h"
 #include "ACESession.h"
+#include "Personal/PersonalRelease.h" // personal: release
 #include "Async/Async.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonSerializer.h"
@@ -66,7 +67,7 @@ private:
 
 FString FACEUpdateRelease::DownloadURL() const
 {
-    return FString::Printf(TEXT("https://thwargle.com/downloads/ac/v%d/%s"), Number, *File);
+    return PersonalRelease::DownloadURL(Number, File); // personal: release
 }
 
 bool ACEUpdates::ParseManifest(const FString& Json, bool bQuest, FACEUpdateRelease& Out, FString& Error, bool bLinux, bool bMobile)
@@ -80,7 +81,7 @@ bool ACEUpdates::ParseManifest(const FString& Json, bool bQuest, FACEUpdateRelea
     const TSharedPtr<FJsonObject>* Artifact = nullptr;
     if (!Root->TryGetNumberField(TEXT("version"), Number) || !FMath::IsFinite(Number) || Number < 1 || Number > 100000 || Number != FMath::FloorToDouble(Number)) return false;
     if (!Root->TryGetObjectField(TEXT("updates"), Updates) || !(*Updates)->TryGetNumberField(TEXT("schema"), Schema) || Schema != 1)
-    { Error = TEXT("This release does not offer in-game updates yet. Downloads are available on thwargle.com."); return false; }
+    { Error = TEXT("This release does not offer in-game updates yet. Downloads are available on github.com/gvbz/ACE/releases."); return false; } // personal: release
     if (int32(bQuest)+int32(bLinux)+int32(bMobile)>1) return false;
     if (!(*Updates)->TryGetObjectField(bMobile ? TEXT("android") : bQuest ? TEXT("quest") : bLinux ? TEXT("linux") : TEXT("windows"), Artifact))
     { if (bMobile) Error=TEXT("No Android phone/tablet release is published yet. Install the latest mobile preview package to update.");
@@ -93,7 +94,7 @@ bool ACEUpdates::ParseManifest(const FString& Json, bool bQuest, FACEUpdateRelea
     if (!FMath::IsFinite(Bytes) || Bytes < 1 || Bytes > 2147483648. || Bytes != FMath::FloorToDouble(Bytes)) return false;
     Parsed.Bytes = int64(Bytes);
     const FString Expected = bMobile ? FString::Printf(TEXT("AC-Unreal-Android-v%d.apk"), Parsed.Number) : bQuest ? FString::Printf(TEXT("AC-VR-Quest-v%d.apk"), Parsed.Number)
-        : bLinux ? FString::Printf(TEXT("AC-Unreal-Linux-v%d.tar.gz"), Parsed.Number) : FString::Printf(TEXT("AC-Unreal-Setup-v%d.exe"), Parsed.Number);
+        : bLinux ? FString::Printf(TEXT("AC-Unreal-Linux-v%d.tar.gz"), Parsed.Number) : PersonalRelease::InstallerFile(Parsed.Number); // personal: release
     if (Parsed.File != Expected || Parsed.Sha256.Len() != 64 || Parsed.Version.IsEmpty() || Parsed.Version.Len() > 48) return false;
     for (TCHAR C : Parsed.Sha256) if (!FChar::IsHexDigit(C)) return false;
     for (TCHAR C : Parsed.Version) if (!FChar::IsDigit(C) && C != '.' && !(bQuest && FString(TEXT("quest")).Contains(FString::Chr(C)))) return false;
@@ -156,7 +157,7 @@ void UACEUpdateSubsystem::Cancel()
     InstallAt = 0;
     bAutoUpdatePaused = true;
     // Keep an already verified payload for another install attempt; partial downloads never install.
-    State = bVerified ? EACEUpdateState::Ready : Release.Number > ACEClientBuild::ReleaseNumber ? EACEUpdateState::Available : EACEUpdateState::Idle;
+    State = bVerified ? EACEUpdateState::Ready : Release.Number > PersonalRelease::Build ? EACEUpdateState::Available : EACEUpdateState::Idle; // personal: release
     Message = bAutoUpdateEnabled ? TEXT("Update cancelled. Automatic updates are paused until you restart the app or choose Check now. You can keep playing.") : TEXT("Update cancelled. You can keep playing or try again.");
 }
 void UACEUpdateSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -203,12 +204,12 @@ EACEAutoUpdateAction UACEUpdateSubsystem::TakeAutomaticAction(double Now, bool b
 {
     if (bLowData && State == EACEUpdateState::Downloading && bAutoDownloadStarted) DeferAutomaticDownload();
     if (!bAutoUpdateEnabled || bAutoUpdatePaused || !bInLobby) return EACEAutoUpdateAction::None;
-    if (!bLowData && State == EACEUpdateState::Available && Release.Number > ACEClientBuild::ReleaseNumber && !bAutoDownloadStarted)
+    if (!bLowData && State == EACEUpdateState::Available && Release.Number > PersonalRelease::Build && !bAutoDownloadStarted) // personal: release
     {
         bAutoDownloadStarted = true;
         return EACEAutoUpdateAction::Download;
     }
-    if (State == EACEUpdateState::Ready && Release.Number > ACEClientBuild::ReleaseNumber && !bAutoInstallStarted)
+    if (State == EACEUpdateState::Ready && Release.Number > PersonalRelease::Build && !bAutoInstallStarted) // personal: release
     {
         // Consume before opening the OS installer. Permission prompts/cancellation
         // can leave Ready intact; neither may reopen the installer on every tick.
@@ -259,7 +260,7 @@ void UACEUpdateSubsystem::Check(bool bAutomatic)
     Release = {}; State = EACEUpdateState::Checking; Message = TEXT("Checking for updates...");
     const uint32 Ticket = Generation;
     auto Body = MakeShared<FACEUpdateStream, ESPMode::ThreadSafe>(65536); Stream = Body;
-    Request = FHttpModule::Get().CreateRequest(); Request->SetURL(ACEUpdates::ManifestURL); Request->SetVerb(TEXT("GET"));
+    Request = FHttpModule::Get().CreateRequest(); Request->SetURL(PersonalRelease::ManifestURL()); Request->SetVerb(TEXT("GET")); // personal: release
     Request->SetHeader(TEXT("Cache-Control"), TEXT("no-cache")); Request->SetTimeout(15.f);
     Request->SetDelegateThreadPolicy(EHttpRequestDelegateThreadPolicy::CompleteOnGameThread);
     Request->SetResponseBodyReceiveStreamDelegateV2(FHttpRequestStreamDelegateV2::CreateLambda([Body](void* Data, int64& Length) { Body->Receive(Data, Length); }));
@@ -267,12 +268,12 @@ void UACEUpdateSubsystem::Check(bool bAutomatic)
     {
         if (Ticket != Generation) return;
         Request.Reset(); Stream.Reset(); const bool Closed = Body->Close();
-        if (!Success || !Closed || !Response || Response->GetResponseCode() != 200 || Response->GetEffectiveURL() != ACEUpdates::ManifestURL)
+        if (!Success || !Closed || !Response || Response->GetResponseCode() != 200 || Response->GetEffectiveURL() != PersonalRelease::ManifestURL()) // personal: release
         { Fail(TEXT("Could not check for updates. You can still log in; try again later.")); return; }
         FString Error;
         const bool Mobile=PLATFORM_ANDROID && UACEMobileSettings::IsEnabled();
         if (!ACEUpdates::ParseManifest(Body->Text(), PLATFORM_ANDROID && !Mobile, Release, Error, PLATFORM_LINUX, Mobile)) { Fail(Error); return; }
-        State = Release.Number > ACEClientBuild::ReleaseNumber ? EACEUpdateState::Available : EACEUpdateState::Current;
+        State = Release.Number > PersonalRelease::Build ? EACEUpdateState::Available : EACEUpdateState::Current; // personal: release
         Message = State == EACEUpdateState::Available ? FString::Printf(TEXT("Version %s is available (%.0f MB)."), *Release.Version, Release.Bytes / 1048576.) : TEXT("You have the latest version.");
     });
     if (!Request->ProcessRequest()) { Request.Reset(); Fail(TEXT("Could not check for updates. You can still log in.")); }
@@ -280,7 +281,7 @@ void UACEUpdateSubsystem::Check(bool bAutomatic)
 
 void UACEUpdateSubsystem::Download(bool bAutomatic)
 {
-    if (IsBusy() || !CanUseLobby() || Release.Number <= ACEClientBuild::ReleaseNumber) return;
+    if (IsBusy() || !CanUseLobby() || Release.Number <= PersonalRelease::Build) return; // personal: release
     if (bAutomatic && UACEMobileSettings::IsLowDataActive()) { DeferAutomaticDownload(); return; }
     bAutoDownloadStarted = bAutomatic;
     ResetRequest(); State = EACEUpdateState::Downloading; Message = TEXT("Downloading update...");
@@ -299,7 +300,7 @@ void UACEUpdateSubsystem::Download(bool bAutomatic)
     {
         if (Ticket != Generation) return;
         Request.Reset(); Stream.Reset(); const bool Closed = Body->Close();
-        if (!Success || !Closed || !Response || Response->GetResponseCode() != 200 || Response->GetEffectiveURL() != Release.DownloadURL() || Body->Received() != Release.Bytes)
+        if (!Success || !Closed || !Response || Response->GetResponseCode() != 200 || !PersonalRelease::IsAllowedDownload(Release.DownloadURL(), Response->GetEffectiveURL()) || Body->Received() != Release.Bytes) // personal: release
         { Fail(TEXT("Download interrupted or incomplete. Choose Download update to retry.")); return; }
         VerifyDownload(PayloadPath() + TEXT(".part"), false);
     });
@@ -402,7 +403,7 @@ void UACEUpdateSubsystem::LaunchInstaller()
     const FString Script = Root / TEXT("Update-Client.exe");
     const FString Helper = CacheDirectory() / TEXT("Update-Client.exe");
     if (!FPaths::FileExists(Root / TEXT("ACUnreal.exe")) || IFileManager::Get().Copy(*Helper, *Script, true, true) != COPY_OK)
-    { Fail(TEXT("The update helper is missing. Please use the installer from thwargle.com.")); return; }
+    { Fail(TEXT("The update helper is missing. Please use the installer from github.com/gvbz/ACE/releases.")); return; } // personal: release
     // Wine installations may provide a PowerShell stub that starts without
     // running scripts. Keep update/restart in the existing Wine/Proton prefix.
     const FString Args = FString::Printf(TEXT("-Installer \"%s\" -ExpectedSha256 %s -InstallDirectory \"%s\" -GameProcessId %u -Mode %s"),
@@ -534,7 +535,7 @@ bool FACEAutoUpdateTest::RunTest(const FString&)
     TestEqual(TEXT("Failures cannot trigger an automatic retry loop"),Updater->TakeAutomaticAction(4000,true),EACEAutoUpdateAction::None);
     Updater->SetAutoUpdateEnabled(false); Updater->SetAutoUpdateEnabled(true);
     TestEqual(TEXT("Explicit re-enable after failure starts a fresh check"),Updater->TakeAutomaticAction(4000,true),EACEAutoUpdateAction::Check);
-    Updater->Release.Number=ACEClientBuild::ReleaseNumber;
+    Updater->Release.Number=PersonalRelease::Build; // personal: release
     Updater->State=EACEUpdateState::Ready;
     TestEqual(TEXT("The installed version is never reinstalled"),Updater->TakeAutomaticAction(4000,true),EACEAutoUpdateAction::None);
     Updater->State=EACEUpdateState::Current; Updater->NextAutomaticCheck=4900;
@@ -554,22 +555,22 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACEUpdateManifestTest, "ACE.Updates.ManifestIn
 bool FACEUpdateManifestTest::RunTest(const FString&)
 {
     const FString Hash=TEXT("BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD"); // SHA-256 of abc
-    const FString Json=FString::Printf(TEXT("{\"version\":74,\"windowsVersion\":\"2026.09.25.80\",\"questVersion\":\"2026.09.25.quest.74\",\"updates\":{\"schema\":1,\"windows\":{\"file\":\"AC-Unreal-Setup-v74.exe\",\"bytes\":3,\"sha256\":\"%s\"},\"quest\":{\"file\":\"AC-VR-Quest-v74.apk\",\"bytes\":3,\"sha256\":\"%s\"}}}"),*Hash,*Hash);
+    const FString Json=FString::Printf(TEXT("{\"version\":74,\"windowsVersion\":\"2026.09.25.80\",\"questVersion\":\"2026.09.25.quest.74\",\"updates\":{\"schema\":1,\"windows\":{\"file\":\"ACpp-Setup-v74.exe\",\"bytes\":3,\"sha256\":\"%s\"},\"quest\":{\"file\":\"AC-VR-Quest-v74.apk\",\"bytes\":3,\"sha256\":\"%s\"}}}"),*Hash,*Hash); // personal: release
     FACEUpdateRelease Win, Quest; FString Error;
     TestTrue(TEXT("Windows release parses"),ACEUpdates::ParseManifest(Json,false,Win,Error));
     TestTrue(TEXT("Quest direct APK parses"),ACEUpdates::ParseManifest(Json,true,Quest,Error));
     const FString LinuxJson=Json.Replace(TEXT("windowsVersion"),TEXT("linuxVersion"))
         .Replace(TEXT("\"windows\":"),TEXT("\"linux\":"))
-        .Replace(TEXT("AC-Unreal-Setup-v74.exe"),TEXT("AC-Unreal-Linux-v74.tar.gz"));
+        .Replace(TEXT("ACpp-Setup-v74.exe"),TEXT("AC-Unreal-Linux-v74.tar.gz")); // personal: release
     FACEUpdateRelease Linux;
     TestTrue(TEXT("Linux selects the native archive"),ACEUpdates::ParseManifest(LinuxJson,false,Linux,Error,true));
-    TestEqual(TEXT("Linux download stays on the fixed publisher"),Linux.DownloadURL(),FString(TEXT("https://thwargle.com/downloads/ac/v74/AC-Unreal-Linux-v74.tar.gz")));
+    TestEqual(TEXT("Linux download stays on the fixed publisher"),Linux.DownloadURL(),FString(TEXT("https://github.com/gvbz/ACE/releases/download/acpp-v74/AC-Unreal-Linux-v74.tar.gz"))); // personal: release
     TestFalse(TEXT("Linux cannot select a Windows installer"),ACEUpdates::ParseManifest(Json,false,Linux,Error,true));
     TestFalse(TEXT("Windows cannot select a Linux archive"),ACEUpdates::ParseManifest(LinuxJson,false,Linux,Error));
     TestFalse(TEXT("Linux rejects a renamed Windows payload"),ACEUpdates::ParseManifest(LinuxJson.Replace(TEXT("AC-Unreal-Linux-v74.tar.gz"),TEXT("AC-Unreal-Setup-v74.exe")),false,Linux,Error,true));
-    TestEqual(TEXT("APK uses the fixed HTTPS publisher"),Quest.DownloadURL(),FString(TEXT("https://thwargle.com/downloads/ac/v74/AC-VR-Quest-v74.apk")));
-    for(const FString& Bad:TArray<FString>{Json.Replace(TEXT("AC-Unreal-Setup-v74.exe"),TEXT("../evil.exe")),
-        Json.Replace(TEXT("AC-Unreal-Setup-v74.exe"),TEXT("https://other.invalid/a.exe")),
+    TestEqual(TEXT("APK uses the fixed HTTPS publisher"),Quest.DownloadURL(),FString(TEXT("https://github.com/gvbz/ACE/releases/download/acpp-v74/AC-VR-Quest-v74.apk"))); // personal: release
+    for(const FString& Bad:TArray<FString>{Json.Replace(TEXT("ACpp-Setup-v74.exe"),TEXT("../evil.exe")), // personal: release
+        Json.Replace(TEXT("ACpp-Setup-v74.exe"),TEXT("https://other.invalid/a.exe")), // personal: release
         Json.Replace(TEXT("\"version\":74"),TEXT("\"version\":74.5")),
         Json.Replace(TEXT("\"bytes\":3"),TEXT("\"bytes\":2147483649")),
         Json.Replace(TEXT("\"bytes\":3"),TEXT("\"bytes\":-1")),
@@ -590,7 +591,7 @@ bool FACEUpdateManifestTest::RunTest(const FString&)
     TestEqual(TEXT("Late writes after cancellation cannot reach a new download"),Length,int64(0));
     Data[2]='d'; FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Data,3),*Path);
     TestFalse(TEXT("Same-sized corrupt payload rejected"),ACEUpdates::VerifyFile(Path,Win));
-    auto* Updater=NewObject<UACEUpdateSubsystem>(NewObject<UGameInstance>()); Updater->Release.Number=ACEClientBuild::ReleaseNumber-1;
+    auto* Updater=NewObject<UACEUpdateSubsystem>(NewObject<UGameInstance>()); Updater->Release.Number=PersonalRelease::Build-1; // personal: release
     Updater->State=EACEUpdateState::Available; Updater->Download();
     TestFalse(TEXT("Old releases never start a download"),Updater->IsBusy());
     Updater->State=EACEUpdateState::Downloading; const uint32 Before=Updater->Generation; Updater->Cancel();

@@ -1043,6 +1043,56 @@ Added in the commit "Tests: the layout dump with filled windows". Every window w
 - Some rows have no hover look or no selection in the client, so their filled states show none: the Character pages' stat rows (no hover look), the Information, House and Components rows (not interactive), the salvage and trade slots (their selection is the game's selected object), the macro window's icon grid (no hover). The fellowship holds at most nine, which fit without a scrollbar.
 - Data the client holds as its own strings (skill names, spell components, statuses) is written as a fixed label (`sample` false), as the source's literals decide.
 
+## 14. Release channel
+
+| | |
+|---|---|
+| Merged | 2026-12-17, client v185, in the commit that added this section |
+| Setting | `[Personal.Release] Channel` in `GameUserSettings.ini`, `test` or `stable`; no control for it yet |
+| Needs | For a release: Inno Setup 6, and the GitHub CLI for the publish step |
+
+### What it does
+
+The client has a build number of its own, AC++ 1, 2, 3, beside the version of Thwargle's client it is built on, and looks for newer builds in this fork's releases in place of thwargle.com. It installs as AC++, in its own folder with its own shortcuts and uninstall entry, so AC:Unreal stays as it is. The login screen shows `Version <version>, AC++ <build>`, its Updates page offers and installs a newer build, and `Release notes` opens the fork's release. The window title is `AC++`.
+
+### How it works
+
+- Thwargle's update code stays: his manifest format (schema 1), parser, size and SHA-256 checks, download and update helper. Where it names his host, his installer or his release number, it asks `PersonalRelease` instead.
+- The build number is `PersonalRelease::Build`, raised by one for every published build and never used twice.
+- Channels: `test.json` and `stable.json` on the branch `acpp-channel`, which holds no source, read from `raw.githubusercontent.com` without a redirect. The channel is a saved setting. Where nothing is saved, the first start saves the build's default, so an install keeps the channel it started on. Any value but `test` counts as `stable`.
+- The version text in a manifest is digits and dots, his version with the build number added (`2026.12.16.185.1`): his parser takes nothing else.
+- Downloads come from `github.com/gvbz/ACE/releases/download/acpp-v<build>/ACpp-Setup-v<build>.exe`. The final address may be that one or GitHub's store for release files (`https://release-assets.githubusercontent.com/`), the rule his plugin downloads have.
+- The installer (Inno Setup) is per user, in `%LOCALAPPDATA%\Programs\ACpp`. On a first install it offers to copy servers, accounts, settings, journal and plugins from AC:Unreal; it only reads there, and a file already in the AC++ folder stays. An update runs the same installer silently through his update helper, into the folder the client was started from.
+- `Personal-Release.ps1` makes the installer from a finished package: it refuses a changed tree, another branch or a build number already tagged, copies the package without saved data, logs, symbols and DAT files, stops if any is left, and writes the installer, the channel file and a record of the commit, its tree, the size and the SHA-256.
+- `Personal-Release.ps1 -Publish` checks that the tag and its commit are on GitHub and that the installer is the one recorded, then makes a draft pre-release. It pushes nothing. The draft is published by hand, and the channel file is pushed last, so no client is offered a file that is not there.
+- A release is packaged with the engine at its usual `Program Files` place: the engine's folder is compiled into the program.
+
+### Files
+
+| File | Role |
+|---|---|
+| `Private/Personal/PersonalRelease.h/.cpp` | Build number, channel, addresses, allowed download address, window title |
+| `Unreal/Build/VR/Personal-Installer.iss` | The installer |
+| `Unreal/Build/VR/Personal-Release.ps1` | Payload, installer, channel file; the draft release |
+| T `Private/ACEUpdateSubsystem.cpp` (21 marked lines) | Addresses, installer name, build number, two messages; 8 of the lines are in his tests |
+| T `Private/ACELoginLobby.cpp` (4) | The version line, the Updates page, `Release notes` |
+| T `Private/ACEClientBuild.cpp` (2) | The window title |
+| T `Unreal/Build/VR/Update-Client.cpp` (1) | The message of a failed update |
+
+### Tests
+
+`ACE.Personal.Release`: `Addresses` (names, addresses, which final addresses are allowed, the title), `Channel` (default, saved, bad values), `Offer` (his installer or another build's is refused; only a newer build is offered). Thwargle's `ACE.Updates` tests run with the fork's names.
+
+### Open
+
+- The channel has no control on the login screen yet, and `stable` is not open.
+- The installer is not signed, so Windows warns before it runs.
+- The Linux and Android messages still name thwargle.com; the fork does not build those.
+
+### Depends on (Thwargle's code)
+
+`ACEUpdates::ParseManifest` and `UACEUpdateSubsystem` (manifest schema 1), `Update-Client.cpp` (installs into the folder it was started from), `Windows-Prerequisites.iss`, `Get-WindowsPrerequisiteVersions.ps1`.
+
 ## Abandoned
 
 Kept so the same idea is not tried again without new information.

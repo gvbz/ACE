@@ -1,4 +1,5 @@
 #include "ACEClientBuild.h"
+#include "Personal/PersonalRelease.h" // personal: release
 #include "Mobile/ACEMobileSettings.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -26,7 +27,7 @@ void ACEClientBuild::UpdateWindowTitle(UWorld* World, bool bVR)
 		{
 			// Embedded PIE shares an editor window; only rename dedicated preview windows.
 			if (World->WorldType == EWorldType::PIE && Window->GetTag() != FName(TEXT("PIEWindow"))) return;
-			Window->SetTitle(FText::FromString(ProductName(bVR)));
+			Window->SetTitle(FText::FromString(PersonalRelease::WindowTitle(ProductName(bVR)))); // personal: release
 		}
 	}
 }

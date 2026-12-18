@@ -9,6 +9,7 @@
 #include "Mods/ACEPluginPanel.h"
 #include "ACELoginSettings.h"
 #include "ACEClientBuild.h"
+#include "Personal/PersonalRelease.h" // personal: release
 #include "ACEUpdateSubsystem.h"
 #include "Components/ProgressBar.h"
 #include "Components/CheckBox.h"
@@ -424,7 +425,7 @@ void UACELoginWidget::EnsureDefaultLayout()
 	auto* StatusBorder=WidgetTree->ConstructWidget<UBorder>(); StatusBorder->SetBrush(FSlateRoundedBoxBrush(Ink,0.f)); StatusBorder->SetPadding(FMargin(12,10));
 	StatusText=Label(TEXT(""),18); StatusBorder->SetContent(StatusText); AddLine(Footer,StatusBorder,0);
 	StatusBorder->SetVisibility(ESlateVisibility::Collapsed);
-	auto* BuildLabel=Label(FString::Printf(TEXT("Version %s"),ACEClientBuild::Version),16);
+	auto* BuildLabel=Label(FString::Printf(TEXT("Version %s, AC++ %d"),ACEClientBuild::Version,PersonalRelease::Build),16); // personal: release
 	BuildLabel->SetJustification(ETextJustify::Right); AddLine(Footer,BuildLabel,0);
 	// Retained for Blueprint/test compatibility; retail DAT owns character selection.
 	EnterWorldButton=ActionButton(TEXT("Enter world"),TEXT("enter")); EnterWorldButton->SetVisibility(ESlateVisibility::Collapsed);
@@ -575,7 +576,7 @@ void UACELoginWidget::RefreshUpdateControls()
 	if (!Updater || !UpdateText) return;
 	const auto State=Updater->State;
 	const bool Busy=Updater->IsBusy();
-	const bool Available=Updater->Release.Number>ACEClientBuild::ReleaseNumber;
+	const bool Available=Updater->Release.Number>PersonalRelease::Build; // personal: release
 	FString Text=Updater->Message;
 	if (State==EACEUpdateState::Downloading) Text+=FString::Printf(TEXT(" %.0f%%"),Updater->Progress()*100);
 	if (UpdateText->GetText().ToString()!=Text) UpdateText->SetText(FText::FromString(Text));
@@ -861,7 +862,7 @@ void UACELoginWidget::RunAction(const FString& Action, const FString& Value)
 		if (Action==TEXT("downloadupdate")) { Updater->Download(); RefreshUpdateControls(); return; }
 		if (Action==TEXT("cancelupdate")) { Updater->Cancel(); RefreshUpdateControls(); return; }
 		if (Action==TEXT("installupdate")) { SaveLoginEntries(); Updater->Install(UHeadMountedDisplayFunctionLibrary::IsHeadMountedDisplayEnabled()); RefreshUpdateControls(); return; }
-		if (Action==TEXT("updatenotes")) { FPlatformProcess::LaunchURL(*(Updater->Release.Number>0?FString::Printf(TEXT("https://thwargle.com/downloads/ac/v%d/RELEASE-NOTES.md"),Updater->Release.Number):FString(TEXT("https://thwargle.com/unreal/#download"))),nullptr,nullptr); return; }
+		if (Action==TEXT("updatenotes")) { FPlatformProcess::LaunchURL(*PersonalRelease::NotesURL(Updater->Release.Number),nullptr,nullptr); return; } // personal: release
 	}
 	if (Action==TEXT("launch")) { DoLogin(); return; }
 	if (Action==TEXT("enter")) { DoEnterSelectedCharacter(); return; }

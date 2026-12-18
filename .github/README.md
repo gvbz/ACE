@@ -8,6 +8,11 @@ with a few added options. The original README is in the repository root.
 - `master` matches Thwargle's repository.
 - `gvbz` has the changes below, on top of client v185 (2026.12.16.185). The v158 changes are part of Thwargle's client since v159 (pull request #1), and Max Fog Distance with the Far Terrain Horizon band since v164 (pull request #2), with his later changes.
 
+## Changes in v185
+
+- AC++ release channel: the client installs as AC++, beside AC:Unreal, and updates itself from this fork's releases, on a test or stable channel. Its build number shows on the login screen. Builds: [Releases](https://github.com/gvbz/ACE/releases)
+- A target picked on the Compass or in Find Target stays selected up to 192 m, also when out of view.
+
 ## Changes in v179
 
 - AC++: a completely revamped user interface for the AC:Unreal client
