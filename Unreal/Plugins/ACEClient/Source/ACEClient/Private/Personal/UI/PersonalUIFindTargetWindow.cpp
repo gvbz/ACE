@@ -3,6 +3,7 @@
 #include "Personal/UI/PersonalUIMenu.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/IConsoleManager.h"
+#include "Personal/UI/PersonalFarPick.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIBackpack.h"
 #include "Personal/UI/PersonalUIBackpackModel.h"
@@ -957,6 +958,7 @@ void SPersonalUIFindTargetWindow::ClickRow(int32 Index)
 	}
 	SelectedGuid = RowGuids[Index];
 	PersonalUIFindTarget::SelectInWorld(SelectedGuid, TEXT("Detected row"));
+	PersonalFarPick::Pick(SelectedGuid);
 	// Long check fixes: the click also sets the destination, at the object's place then (it does not follow it).
 	PersonalUIFindTarget::SetAsDestination(SelectedGuid, TEXT("Find Target"));
 }

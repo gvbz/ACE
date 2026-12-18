@@ -5,6 +5,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Mods/ACEWaypoint.h"
+#include "Personal/UI/PersonalFarPick.h"
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUICompassWidget.h"
 #include "Personal/UI/PersonalUIHud.h"
@@ -629,6 +630,7 @@ void Select(int32 Guid, bool bExamine)
 	if (UACEClientSubsystem* Client = PersonalUITargetBar::Client())
 	{
 		Client->SelectObject(Guid);
+		PersonalFarPick::Pick(Guid);
 		if (bExamine)
 		{
 			Client->SendIdentifyObject(Guid);

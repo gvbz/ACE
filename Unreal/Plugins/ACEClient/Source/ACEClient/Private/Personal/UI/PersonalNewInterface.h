@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Personal/UI/PersonalFarPick.h"
 
 class AACEPlayerController;
 class APlayerController;
@@ -142,6 +143,8 @@ public:
 	static void ShowUseTargetCursor(const UACEUIGameplayBinder* Binder, APlayerController* PC, int32 Guid, bool bCharacter);
 	/** Tests: a use waiting for its target, as his UseInventoryItem leaves one for an item used on a target (0: none). */
 	static void SetPendingUseForTests(UACEUIGameplayBinder* Binder, int32 Source);
+	/** Tests: whether his range rule (TickSelectionRange) looks at this selected object when its time comes. */
+	static bool IsRangeRuleLookingForTests(UACEUIGameplayBinder* Binder, int32 Selected);
 	/** A retail (DAT) window is at the point (desktop pixels): the same test as the DAT part of AACEPlayerController::IsMouseOverBlockingUI. */
 	static bool IsRetailWindowAt(const UACEUIGameplayBinder* Binder, FVector2D Absolute);
 

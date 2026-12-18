@@ -407,6 +407,15 @@ void FPersonalNewInterface::SetPendingUseForTests(UACEUIGameplayBinder* Binder, 
 	}
 }
 
+bool FPersonalNewInterface::IsRangeRuleLookingForTests(UACEUIGameplayBinder* Binder, int32 Selected)
+{
+	Binder->LastSelection.Guid = Selected;
+	Binder->SelectionRange.Register(Selected, 75.f);
+	const double Due = Binder->SelectionRange.NextCheck;
+	Binder->TickSelectionRange(Due + .01);
+	return Binder->SelectionRange.NextCheck > Due;
+}
+
 bool FPersonalNewInterface::IsRetailWindowAt(const UACEUIGameplayBinder* Binder, FVector2D Absolute)
 {
 	// The same test as the DAT part of AACEPlayerController::IsMouseOverBlockingUI: the canvas's element tree at the point.

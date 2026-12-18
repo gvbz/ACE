@@ -3,6 +3,7 @@
 #include "ACEClientSubsystem.h"
 #include "ACESession.h"
 #include "Mods/ACEWaypoint.h"
+#include "Personal/UI/PersonalFarPick.h"
 #include "Personal/UI/PersonalUIFindTarget.h"
 #include "Personal/UI/PersonalUIMapDestination.h"
 #include "Personal/UI/PersonalUITargetBar.h"
@@ -536,6 +537,7 @@ void SelectAndSetDestination(int32 Guid, const TCHAR* Why)
 		}
 	}
 	PersonalUIFindTarget::SelectInWorld(Guid, Why);
+	PersonalFarPick::Pick(Guid);
 	if (At.IsValid())
 	{
 		PersonalUIMapDestination::Set(ACEWaypoint::Coordinates(At), Name, PersonalUIMapDestination::DungeonOf(At), TEXT("Find Target"));

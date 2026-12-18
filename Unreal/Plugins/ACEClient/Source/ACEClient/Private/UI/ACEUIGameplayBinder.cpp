@@ -13924,6 +13924,7 @@ bool UACEUIGameplayBinder::TryFinishScrollbarDrag()
 
 void UACEUIGameplayBinder::TickSelectionRange(double Now)
 {
+	if (PersonalFarPick::Keeps(LastSelection.Guid)) return; // personal: far-pick
 	if (!SelectionRange.Poll(LastSelection.Guid, Now) || !PlayerController) return;
 	const auto Session = Client->GetSession();
 	if (!Session || Session->GetState() != EACESessionState::InWorld
