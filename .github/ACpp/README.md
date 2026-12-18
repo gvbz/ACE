@@ -529,6 +529,8 @@ Protection prevents automation features from working on the item, it can also be
 
 A protected pack still receives items from `Autopack`.
 
+Decal plugins do not see protection. A plugin that salvages or moves items can act on protected items.
+
 | Goal | Steps |
 |---|---|
 | Protect items | Select items. Right click, `Protect Items` |
