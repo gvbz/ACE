@@ -9,6 +9,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/ScopeExit.h"
+#include "Misc/SecureHash.h"
 #include "ACECharacterOptions.h"
 #include "ACEInputBindings.h"
 #include "ACERuntimeOptions.h"
@@ -39,13 +40,6 @@
 
 namespace PersonalUIScaleTests
 {
-	/** -PersonalUITheme="<Personal\UI_Theme\Client>", or empty. */
-	FString ThemeDir()
-	{
-		FString Dir;
-		return FParse::Value(FCommandLine::Get(), TEXT("PersonalUITheme="), Dir) ? Dir : FString();
-	}
-
 	struct FStepScope
 	{
 		~FStepScope()
@@ -425,46 +419,31 @@ bool FPersonalUIScaleResampleTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// The new 4 px frame: the client's three textures are the files given (Mockups\Frame_New_Textures) and the theme's copies.
+// The new 4 px frame: the client's three textures are the ones made for it (their checksums) at the manifest's sizes.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIScaleFrameFilesTest, "ACE.Personal.UI.Scale.FrameFiles",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIScaleFrameFilesTest::RunTest(const FString& Parameters)
 {
-	using namespace PersonalUIScaleTests;
 	FPersonalUIStyle::SetDataDirForTests(FString());
 	FPersonalUIStyle& Style = FPersonalUIStyle::Get();
-	const FString Theme = ThemeDir();
-	const FString Given = Theme.IsEmpty() ? FString() : FPaths::Combine(Theme, TEXT(".."), TEXT("Mockups"), TEXT("Frame_New_Textures"));
-	if (Theme.IsEmpty())
+	struct FFrameFile
 	{
-		AddInfo(TEXT("The theme (-PersonalUITheme=) is not given: the client's textures are checked by size only."));
-	}
-	const int32 Sizes[] = {179, 224, 269};
-	const int32 Steps[] = {80, 100, 120};
-	for (int32 I = 0; I < 3; ++I)
+		int32 Step;
+		int32 Size;
+		const TCHAR* Md5;
+	};
+	const FFrameFile Files[] = {
+		{80, 179, TEXT("dcf79e1acd6498764a5c3f4447c44fcb")},
+		{100, 224, TEXT("2f441e3dd94ce5e66063205f9c89816a")},
+		{120, 269, TEXT("b9a0c74a526e6b38d7e96240e04bc63b")}};
+	for (const FFrameFile& F : Files)
 	{
-		const int32 Step = Steps[I];
-		TArray<uint8> Client, File, Copy;
-		const FString ClientPath = FPersonalUIStyle::DataDir() / FString::Printf(TEXT("Textures/%d/frame_thin.png"), Step);
-		TestTrue(FString::Printf(TEXT("%d: the client's frame_thin"), Step), FFileHelper::LoadFileToArray(Client, *ClientPath));
+		const FString Path = FPersonalUIStyle::DataDir() / FString::Printf(TEXT("Textures/%d/frame_thin.png"), F.Step);
+		TestEqual(FString::Printf(TEXT("%d: the client's frame_thin"), F.Step), LexToString(FMD5Hash::HashFile(*Path)), FString(F.Md5));
 		const FPersonalUIStyle::FPiece* Piece = Style.FindPiece(TEXT("frame_thin"));
-		if (TestNotNull(TEXT("frame_thin in the manifest"), Piece) && Piece->Steps.Contains(Step))
+		if (TestNotNull(TEXT("frame_thin in the manifest"), Piece) && Piece->Steps.Contains(F.Step))
 		{
-			TestEqual(FString::Printf(TEXT("%d: the manifest's size is unchanged"), Step), Piece->Steps[Step].Size, FIntPoint(Sizes[I], Sizes[I]));
-		}
-		if (!Given.IsEmpty() && FFileHelper::LoadFileToArray(File, *(Given / FString::Printf(TEXT("%d/frame_thin.png"), Step))))
-		{
-			TestTrue(FString::Printf(TEXT("%d: the client's file is the one given, byte for byte"), Step), Client == File);
-			if (FFileHelper::LoadFileToArray(Copy, *(Theme / FString::Printf(TEXT("Textures/%d/frame_thin.png"), Step))))
-			{
-				TestTrue(FString::Printf(TEXT("%d: the theme's copy is the one given"), Step), Copy == File);
-			}
-			TestTrue(FString::Printf(TEXT("%d: the old one is kept in Textures/Replaced"), Step),
-				IFileManager::Get().FileExists(*(Theme / FString::Printf(TEXT("Textures/Replaced/%d/frame_thin.png"), Step))));
-		}
-		else if (!Given.IsEmpty())
-		{
-			AddInfo(FString::Printf(TEXT("%d: the file given is not on this computer"), Step));
+			TestEqual(FString::Printf(TEXT("%d: the manifest's size is unchanged"), F.Step), Piece->Steps[F.Step].Size, FIntPoint(F.Size, F.Size));
 		}
 	}
 	return true;
