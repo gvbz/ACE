@@ -442,7 +442,21 @@ bool FPersonalUIDefaultOptionsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Map: Fill Walkable Areas on"), PersonalUIWorld::ShowDefault(PersonalUIWorld::EShow::FillWalkableAreas));
 	TestTrue(TEXT("Map zoom his 214.75 m"), FMath::IsNearlyEqual(PersonalUIWorld::GvbzZoomMeters, 214.74836479999979, 1e-6));
 	TestTrue(TEXT("Map dungeon zoom his 192 m"), FMath::IsNearlyEqual(PersonalUIWorld::GvbzDungeonZoomMeters, 191.99999999999994, 1e-6));
-	TestEqual(TEXT("Global Inventory sort: by character, A to Z"), FString(PersonalUIGlobalInventory::Sort()), FString(TEXT("c+")));
+	{
+		// The start sort: by character, A to Z, also after Reset; a sort the player chose is loaded as saved.
+		const auto StartsByCharacter = []
+		{
+			bool bAscending = false;
+			return PersonalUIGlobalInventoryRules::SortedColumn(PersonalUIGlobalInventory::Sort(), bAscending) == PersonalUIGlobalInventoryRules::EColumn::Character && bAscending;
+		};
+		TestEqual(TEXT("Global Inventory sort: by character, A to Z"), FString(PersonalUIGlobalInventory::Sort()), FString(TEXT("ch+")));
+		TestTrue(TEXT("Global Inventory: the Character head is marked, going up"), StartsByCharacter());
+		PersonalUIGlobalInventory::SetSort(TEXT("n-"), TEXT("test"));
+		PersonalUIGlobalInventory::ResetForTests(false);
+		TestEqual(TEXT("Global Inventory: a chosen sort stays as saved"), FString(PersonalUIGlobalInventory::Sort()), FString(TEXT("n-")));
+		PersonalUIGlobalInventory::Reset(TEXT("test"));
+		TestTrue(TEXT("Global Inventory: by character after Reset"), StartsByCharacter());
+	}
 	TestEqual(TEXT("Compass size 396"), PersonalUICompass::GvbzRingCss, 396.0);
 	TestEqual(TEXT("Compass zoom 195.3125 m"), PersonalUICompass::GvbzMeters, 195.3125);
 	const PersonalUIFindTarget::FOptions Find;

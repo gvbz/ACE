@@ -22,7 +22,7 @@ namespace PersonalUIGlobalInventoryModelData
 	/** By character, A to Z: gvbz's default (2026-12-16); before it the current character first. */
 	const TCHAR* StartSort()
 	{
-		return PersonalUIDefaultLayout::IsEnabled() ? TEXT("c+") : TEXT("cur");
+		return PersonalUIDefaultLayout::IsEnabled() ? TEXT("ch+") : TEXT("cur");
 	}
 	using namespace PersonalUIGlobalInventory;
 	using namespace PersonalUIGlobalInventoryRules;
