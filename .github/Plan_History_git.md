@@ -1093,6 +1093,115 @@ The client has a build number of its own, AC++ 1, 2, 3, beside the version of Th
 
 `ACEUpdates::ParseManifest` and `UACEUpdateSubsystem` (manifest schema 1), `Update-Client.cpp` (installs into the folder it was started from), `Windows-Prerequisites.iss`, `Get-WindowsPrerequisiteVersions.ps1`.
 
+## 15. World pack, Terrain Shadows and Fixed Shadows
+
+| | |
+|---|---|
+| Merged | 2026-12-18, client v185, in the commit that added this section |
+| Settings | `Terrain Shadows` (`PersonalTerrainShadows`) and `Fixed Shadows` (`PersonalFixedShadows`), check boxes after `Far Terrain Horizon`, on AC++ Settings' Config page and in the options window. Both on by default; Defaults includes them |
+| Needs | `Terrain Shadows`: Shadows at Low or higher. `Fixed Shadows`: Shadows at High or Cinematic. Both are off with Classic rendering. Neither needs `Far Terrain` |
+
+### What it does
+
+- **Terrain Shadows:** hills shade the land, the far terrain, buildings and trees behind them, at any distance, at sunrise, at sunset and by moonlight. No shadow map is used for it: terrain stays out of the shadow maps, as in Thwargle's client.
+- **Fixed Shadows:** what casts a shadow is measured from the player, not the camera. Trees and rocks cast whenever they are loaded (before: within 200 m of the camera), and the sun's shadow maps have one range, 1,050 m at cascade exponent 3. Shadows no longer come and go when the camera zooms out or turns.
+- **World pack:** one file that describes the whole world, made from the DAT files on the first start and read from disk after that.
+
+### The content key
+
+`PersonalDatKey` makes a number from what a DAT file holds: its iteration, file count and file table (id, size, date and iteration of each file, sorted by id). The path and the time of the DAT file on disk do not count, so the same content gives the same key on every PC. It is read from the files the client has already opened and takes about 25 ms, once, at world entry.
+
+- The world pack and the far terrain's files are named with it: `FarTerrain_<key>_<artwork>.bin` and `FarTerrainTiles_<key>_<artwork>.bin` (in place of the names and key in sections 2 and 3). Older files of the same kind are removed after a newer one is saved.
+- The tiles file is limited to 128 MB: a save past that first drops the tiles not used for the longest time, down to 96 MB.
+- `GetSourceFingerprint` in Thwargle's `ACEDatDatabase.cpp` returns it, so the client's own disk caches are not rebuilt when only a DAT file's date changes. All of them rebuild once after the update to this version.
+- His terrain texture cache (`PCodes`) holds 4 GB in place of 512 MB, and the limits of all caches are also applied at the login screen. Before, a login deleted up to 1.4 GB of terrain textures and the client made them again.
+
+### The world pack
+
+`Saved/Personal/WorldPack_<key>.bin`, 54.4 MB. `UPersonalWorldPackSubsystem` starts it at world entry, on a worker thread, on desktop only. It stays compressed in memory, and a reader unpacks one part at a time. Each layer has its own version, so a change of one does not rebuild the others.
+
+| Layer | Content |
+|---|---|
+| Heights | Lowest and highest corner of each landblock, and the DAT's 256 heights |
+| Horizon | How high the land stands against the sky, at every 24 m corner (2,041 x 2,041), in 16 directions, out to 11.5 km. One byte, linear in the tangent |
+| Horizon distance | The distance that corrects the horizon for a point above the ground, fitted for 30 m. One byte, 255 x sqrt(24 m / distance). 28.6 MB compressed |
+| Sky | Share of the sky above the horizon |
+| Ground | Height of every corner. 1.2 MB compressed |
+| Buildings, Lights | 6,979 buildings and 41,980 lights, with their places |
+
+Sky, Buildings and Lights have no user yet.
+
+### Terrain Shadows
+
+- A light function on the sun (by night the moon, which is the same light) with one material, `M_PersonalTerrainShadow`. It reads the horizon by world position and takes the light away where the horizon toward the light is higher than the light. It covers all that the sun lights, near and far.
+- Only the two stored directions beside the light's bearing are on the graphics card, blended by bearing: 8 MB of angles and 8 MB of distances. They are read on a worker and replaced when the light passes a stored direction. Two more textures hold the ground height (4 MB) and the 256 heights.
+- Tall objects: a point H meters above the ground gets the horizon's tangent minus H / distance, so a tower top can be in the sun while its foot is in shadow. The ground between corners is the cell's two triangles, as loaded terrain is drawn.
+- The direction is taken before the client's 0.12 degree step, so the shadow's edge moves smoothly.
+- Without a pack (the first seconds of the first start) there is no terrain shadow.
+- The material is a file made by the commandlet `-run=PersonalTerrainShadowMaterial` from the shader code in `PersonalTerrainShadowMaterial.cpp`. A test fails when the file and the code differ.
+
+Console variables: `personal.TerrainShadow.Draw` (the option), `.EdgeSoftness` (0.03), `.Strength` (1), `.TallObjects` (1).
+
+### Fixed Shadows
+
+- `PersonalShadows::ReferencePoint` gives the player's place where the client used the camera's to choose the shadow casters.
+- `FloraShadowDistCm` lifts the 200 m limit of trees and rocks.
+- `UPersonalShadowsSubsystem` writes the range and the cascade exponent to the sun when they differ, and puts the client's values back when the option is off or Shadows is below High.
+
+Console variables: `personal.Shadows.Fixed` (the option), `.Range` (300 to 3,000 m, 1,050), `.Exponent` (1 to 5, 3), `.TreesAlways` (1).
+
+All eight controls are on the Development Dashboard's `Shadows` tab.
+
+### Files
+
+| File | Role |
+|---|---|
+| `Private/Personal/PersonalDatKey.*` | The content key, file names, removal of older files |
+| `Private/Personal/PersonalWorldPack.*`, `PersonalWorldPackSubsystem.*` | The pack: layers, file, start |
+| `Private/Personal/PersonalHorizon.*`, `PersonalWorldIndex.*` | The horizon layers; the building and light indexes |
+| `Private/Personal/PersonalTerrainShadow.*`, `PersonalTerrainShadowMaterial.*` | The shadow on the sun; the material's code and commandlet |
+| `Private/Personal/PersonalShadows.*`, `PersonalShadowsSubsystem.*` | Fixed Shadows |
+| `Private/Personal/PersonalOptionVariable.*` | One setting as an option and a console variable |
+| `Unreal/Content/Personal/M_PersonalTerrainShadow.uasset` | The material |
+| T `Private/Dat/ACEDatDatabase.cpp` (2 marked lines), `Public/Dat/ACEDatDatabase.h` (1) | The fingerprint takes the content key; its comment |
+| T `Public/Dat/ACEDiskTileCache.h` (1) | The 4 GB limit |
+| T `Private/ACEDatSubsystem.cpp` (2) | The cache limits at the login screen |
+| T `Private/ACESkyDomeActor.cpp` (1) | The call at the sun |
+| T `Private/ACETerrainPresenterComponent.cpp` (2), `Private/ACELandblockActor.cpp` (2) | Casters from the player; the distance of trees and rocks |
+| T `Public/ACERuntimeOptions.h` (2), `Private/UI/ACEVideoSettingsWidget.cpp` (2) | The two options and their check boxes |
+| T `Unreal/Config/DefaultGame.ini` (1, for the line below it) | `/Game/Personal` is cooked |
+
+### Measured
+
+- World pack: 13.7 s for the first start's build, in the background; 0.014 to 0.019 s to load it later. One direction unpacks in 2.3 ms.
+- Frame rate (RTX 5080, 3440x1440, editor build in game mode): 229 FPS with the terrain shadow on and off; 236 FPS with and without the correction for tall objects. Not measured in a packaged client.
+- Terrain shadow against an exact march over the land, 20,000 corners and 16 bearings, wrong in percent:
+
+| Height above the ground | Sun 2 degrees | Sun 10 | Sun 25 | Sun 45 |
+|---|---|---|---|---|
+| 0 m | 5.1 | 3.5 | 1.2 | 0.4 |
+| 10 m | 13.2 | 6.5 | 1.3 | 0.2 |
+| 30 m | 8.2 | 2.7 | 0.6 | 0.3 |
+| 60 m | 17.0 | 3.3 | 0.7 | 0.2 |
+| Without the correction: 10 / 30 / 60 m | 15.3 / 26.5 / 38.4 | 11.5 / 19.5 / 26.3 | 3.7 / 6.9 / 9.3 | 0.9 / 1.8 / 2.4 |
+
+### Tests
+
+- `ACE.Personal.WorldPack`: `Key`, `OldFiles`, `File`, `Horizon` (against the exact march).
+- `ACE.Personal.TerrainShadows`: `Math`, `Options`, `Material` (file and code are the same), `Drawn` (a rendered plane matches the math).
+- `ACE.Personal.Shadows`: `Settings`, `Rules`.
+
+### Limits
+
+- The shadow's edge is as coarse as the 24 m grid. Far peaks are a little low in the smoothed heights, so some far shadows are missed.
+- About 10 m above the ground, at a very low sun, most errors are shadow where there should be light.
+- Buildings and trees cast only through the shadow maps, within the range above.
+- A DAT file changed in place with the same sizes, dates and iterations keeps its key.
+
+### Depends on (Thwargle's code)
+
+`AACESkyDomeActor::UpdateWorldLighting` (the sun's final direction), `RefreshOutdoorShadowCasters` and `RefreshEntityShadowCasters`, `ApplySceneryShadowWinners`, `FACEDatDatabase::GetSourceFingerprint`, `ACEDiskTileCache::MaintainAfterDatLoad`. In this fork: the far terrain's world bake (section 2), which gives the heights.
+
 ## Abandoned
 
 Kept so the same idea is not tried again without new information.

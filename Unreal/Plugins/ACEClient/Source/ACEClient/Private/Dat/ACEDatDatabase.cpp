@@ -1,4 +1,5 @@
 #include "Dat/ACEDatDatabase.h"
+#include "Personal/PersonalDatKey.h" // personal: data pack
 #include "HAL/PlatformFileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/Paths.h"
@@ -101,13 +102,7 @@ uint64 FACEDatDatabase::GetSourceFingerprint() const
 	{
 		return 0;
 	}
-	const FFileStatData Stat = FPlatformFileManager::Get().GetPlatformFile().GetStatData(*FilePath);
-	uint32 Hash = FCrc::StrCrc32(*FilePath);
-	Hash = HashCombine(Hash, GetTypeHash(Stat.FileSize));
-	Hash = HashCombine(Hash, GetTypeHash(Stat.ModificationTime.ToUnixTimestamp()));
-	Hash = HashCombine(Hash, DatFileSize);
-	Hash = HashCombine(Hash, static_cast<uint32>(Files.Num()));
-	return (static_cast<uint64>(Hash) << 32) ^ static_cast<uint64>(DatFileSize);
+	return PersonalDatKey::OfDatabase(*this, Files); // personal: data pack: what the DAT holds, not its path and time
 }
 
 bool FACEDatDatabase::ReadHeader(IFileHandle* Handle)

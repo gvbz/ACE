@@ -1,6 +1,7 @@
 #include "ACETerrainPresenterComponent.h"
 #include "ACEGameEngine.h"
 #include "ACEProfiling.h"
+#include "Personal/PersonalShadows.h" // personal: shadows
 #include "Sky/ACELegionsGroundCover.h"
 #include "Sky/ACELegionsEnvironment.h"
 #include "ACEClientSubsystem.h"
@@ -1252,6 +1253,7 @@ void UACETerrainPresenterComponent::TickComponent(
 				}
 			}
 		}
+		CamWorld = PersonalShadows::ReferencePoint(GetWorld(), CamWorld); // personal: shadows
 		RefreshOutdoorShadowCasters(CamWorld);
 		RefreshEntityShadowCasters(CamWorld);
 	}

@@ -103,17 +103,17 @@ bool FPersonalFarTerrainBakeTest::RunTest(const FString& Parameters)
 	IFileManager::Get().Delete(*Path);
 	TestFalse(TEXT("Unsaved empty bake"), FPersonalFarTerrainBake().Save(Path, 42));
 
-	TestEqual(TEXT("No key without DAT files"), PersonalFarTerrainBake::SourceKey(FPaths::ProjectSavedDir() / TEXT("Automation/NoSuchDatFolder")), uint64(0));
+	TestFalse(TEXT("No key without DAT files"), PersonalFarTerrainBake::SourceKey(FPaths::ProjectSavedDir() / TEXT("Automation/NoSuchDatFolder")).IsSet());
 
 	// Real DAT files: the bake must agree with the terrain the client draws.
 	const FString DatDirectory = TEXT("C:/Turbine/Asheron's Call");
-	const uint64 Key = PersonalFarTerrainBake::SourceKey(DatDirectory);
-	if (Key == 0)
+	const PersonalFarTerrainBake::FKey Key = PersonalFarTerrainBake::SourceKey(DatDirectory);
+	if (!Key.IsSet())
 	{
 		AddInfo(TEXT("DAT files not found; skipped the comparison with real terrain"));
 		return !HasAnyErrors();
 	}
-	TestEqual(TEXT("Key is stable"), PersonalFarTerrainBake::SourceKey(DatDirectory), Key);
+	TestTrue(TEXT("Key is stable"), PersonalFarTerrainBake::SourceKey(DatDirectory) == Key);
 	FPersonalFarTerrainBake& World = Loaded;
 	double Start = FPlatformTime::Seconds();
 	if (!TestTrue(TEXT("World bake builds"), PersonalFarTerrainBake::Build(DatDirectory, World)))

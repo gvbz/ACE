@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 struct FPersonalFarTerrainBake;
+namespace PersonalFarTerrainBake { struct FKey; }
 
 /**
  * Personal far terrain: one texture around the player made from the same per-cell
@@ -68,10 +69,15 @@ public:
 	int32 TileCount() const { return Tiles.Num(); }
 	/** Tiles made since the last save or load. */
 	int32 UnsavedTiles() const { return Unsaved; }
-	bool SaveTiles(const FString& Path, uint64 Key);
+	/**
+	 * Most bytes the tiles may take, in the file and in memory. A save that would pass it first drops the tiles not used
+	 * for the longest time, to three quarters of it. A dropped tile is made again when a landblock needs it.
+	 */
+	static constexpr int64 TileLimitBytes = 128ll << 20;
+	bool SaveTiles(const FString& Path, uint64 Key, int64 LimitBytes = TileLimitBytes);
 	bool LoadTiles(const FString& Path, uint64 Key);
 
-	static FString TileCachePath(uint64 Key);
+	static FString TileCachePath(const PersonalFarTerrainBake::FKey& Key);
 	/** Pixels of one tile: the five cell mips one after another. */
 	static constexpr int32 TilePixels = 16 * 16 + 8 * 8 + 4 * 4 + 2 * 2 + 1;
 
@@ -80,7 +86,15 @@ private:
 	TConstArrayView<FColor> Tile(const FPersonalFarTerrainBake& Bake, int32 CellX, int32 CellY, const FBakeTile& BakeTile);
 
 	/** Per palette code: the cell mips, already turned the way the texture needs them. */
-	TMap<uint32, TArray<FColor>> Tiles;
+	struct FTile
+	{
+		TArray<FColor> Pixels;
+		/** The update that last used it. Tiles from the file are older than any update, in the file's order. */
+		int64 Used = 0;
+		int64 FileBytes() const { return 2 * sizeof(uint32) + Pixels.Num() * sizeof(FColor); }
+	};
+	TMap<uint32, FTile> Tiles;
+	int64 Updates = 0;
 	int32 Unsaved = 0;
 	/** Which landblock each slot of the texture holds. */
 	TArray<FIntPoint> SlotBlock;

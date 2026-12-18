@@ -285,20 +285,22 @@ void UPersonalFarTerrainSubsystem::UpdateDetail(FIntPoint Center, const FString&
 	}
 	bDetailBusy = true;
 	Async(EAsyncExecution::ThreadPool,
-		[Weak = TWeakObjectPtr<UPersonalFarTerrainSubsystem>(this), State = Detail, Tiles = DetailTiles, Data = Bake, Center, Key = PersonalFarTerrainBake::SourceKey(DatDirectory), bFirst]()
+		[Weak = TWeakObjectPtr<UPersonalFarTerrainSubsystem>(this), State = Detail, Tiles = DetailTiles, Data = Bake, Center, DatDirectory, Art = ACELegionsSky::ActiveEnvironment(), bFirst]()
 	{
+		const PersonalFarTerrainBake::FKey Key = PersonalFarTerrainBake::SourceKey(DatDirectory, Art);
+		const FString TilePath = FPersonalFarTerrainDetail::TileCachePath(Key);
 		const double Start = FPlatformTime::Seconds();
-		if (bFirst && Key != 0)
+		if (bFirst && Key.IsSet())
 		{
-			State->LoadTiles(FPersonalFarTerrainDetail::TileCachePath(Key), Key);
+			State->LoadTiles(TilePath, Key.Both());
 		}
 		const int32 TilesBefore = State->TileCount();
 		auto Uploads = MakeShared<TArray<FPersonalFarTerrainDetail::FUpload>, ESPMode::ThreadSafe>();
 		State->Update(*Data, Center, Tiles, *Uploads);
-		if (State->UnsavedTiles() > 0 && Key != 0)
+		if (State->UnsavedTiles() > 0 && Key.IsSet())
 		{
 			// A failed save only means these tiles are made again next time.
-			State->SaveTiles(FPersonalFarTerrainDetail::TileCachePath(Key), Key);
+			if (State->SaveTiles(TilePath, Key.Both())) PersonalDatKey::RemoveOlder(TilePath);
 		}
 		const double Seconds = FPlatformTime::Seconds() - Start;
 		if (bFirst || Seconds > 0.25)

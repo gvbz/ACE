@@ -781,7 +781,7 @@ bool FPersonalUIWorldFollowCostTest::RunTest(const FString& Parameters)
 	Map->SetNowForTests(TOptional<double>());
 
 	// The tile builder: asked when the view crosses into another tile, not on every frame. With the DAT files, a source of its own.
-	if (TestTrue(TEXT("the DAT files are there"), PersonalFarTerrainBake::SourceKey(ACETestDatDirectory()) != 0))
+	if (TestTrue(TEXT("the DAT files are there"), PersonalFarTerrainBake::SourceKey(ACETestDatDirectory()).IsSet()))
 	{
 		FPersonalUIMapSource::FEnvironment E = FPersonalUIMapSource::DefaultEnvironment();
 		E.DatDirectory = [] { return ACETestDatDirectory(); };

@@ -5,9 +5,10 @@
 #include "Dat/ACEDatTextureResolver.h"
 #include "Dat/ACELandblockMeshBuilder.h"
 #include "Async/Async.h"
-#include "HAL/FileManager.h"
+#include "Hash/xxhash.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeLock.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
 
@@ -45,18 +46,8 @@ namespace
 		return true;
 	}
 
-	void HashDatFile(const FString& Path, uint32& Hash, bool& bOk)
-	{
-		const FFileStatData Stat = IFileManager::Get().GetStatData(*Path);
-		if (!Stat.bIsValid || Stat.FileSize <= 0)
-		{
-			bOk = false;
-			return;
-		}
-		Hash = HashCombine(Hash, GetTypeHash(Path.ToLower()));
-		Hash = HashCombine(Hash, GetTypeHash(Stat.FileSize));
-		Hash = HashCombine(Hash, GetTypeHash(Stat.ModificationTime.ToUnixTimestamp()));
-	}
+	/** Held while a bake is loaded or built: the far terrain, the map and the world pack may all ask at world entry. */
+	FCriticalSection FarTerrainBuildLock;
 
 	int32 FarTerrainLevelDim(int32 Level) { return ((FPersonalFarTerrainBake::Dim - 1) >> Level) + 1; }
 }
@@ -226,22 +217,24 @@ bool FPersonalFarTerrainBake::Load(const FString& Path, uint64 Key)
 
 namespace PersonalFarTerrainBake
 {
-uint64 SourceKey(const FString& DatDirectory, ACELegionsSky::FEnvironmentPtr Art)
+uint64 FKey::Both() const
 {
-	uint32 Hash = FarTerrainCacheVersion;
-	bool bOk = true;
-	HashDatFile(DatDirectory / TEXT("client_cell_1.dat"), Hash, bOk);
-	const uint32 CellHash = Hash;
-	HashDatFile(DatDirectory / TEXT("client_portal.dat"), Hash, bOk);
-	const FString HighRes = DatDirectory / TEXT("client_highres.dat");
-	if (IFileManager::Get().FileExists(*HighRes)) HashDatFile(HighRes, Hash, bOk);
-	const uint64 Key = (uint64(CellHash) << 32) | Hash;
-	return bOk ? Art->TerrainCacheKey(FMath::Max<uint64>(Key, 1)) : 0;
+	const uint64 Parts[2] = {World, Artwork};
+	return FXxHash64::HashBuffer(Parts, sizeof(Parts)).Hash;
 }
 
-FString CachePath(uint64 Key)
+FKey SourceKey(const FString& DatDirectory, ACELegionsSky::FEnvironmentPtr Art)
 {
-	return FPaths::ProjectSavedDir() / TEXT("Personal") / FString::Printf(TEXT("FarTerrain_%016llX.bin"), Key);
+	FKey Key;
+	Key.World = PersonalDatKey::OfWorld(DatDirectory);
+	// The highres DAT only has textures, so it counts as artwork. Without one the number is 0.
+	if (Key.IsSet()) Key.Artwork = Art->TerrainCacheKey(PersonalDatKey::OfFile(DatDirectory / TEXT("client_highres.dat")));
+	return Key;
+}
+
+FString CachePath(const FKey& Key, const FString& Folder)
+{
+	return Folder / PersonalDatKey::FileName(TEXT("FarTerrain"), Key.World, Key.Artwork);
 }
 
 bool Build(const FString& DatDirectory, FPersonalFarTerrainBake& Out, ACELegionsSky::FEnvironmentPtr Art)
@@ -331,20 +324,21 @@ bool Build(const FString& DatDirectory, FPersonalFarTerrainBake& Out, ACELegions
 	return true;
 }
 
-bool LoadOrBuild(const FString& DatDirectory, FPersonalFarTerrainBake& Out, ACELegionsSky::FEnvironmentPtr Art)
+bool LoadOrBuild(const FString& DatDirectory, FPersonalFarTerrainBake& Out, ACELegionsSky::FEnvironmentPtr Art, const FString& Folder)
 {
-	const uint64 Key = SourceKey(DatDirectory, Art);
-	if (Key != 0)
+	const FKey Key = SourceKey(DatDirectory, Art);
+	FScopeLock Lock(&FarTerrainBuildLock);
+	if (Key.IsSet())
 	{
-		const FString Path = CachePath(Key);
-		if (Out.Load(Path, Key))
+		const FString Path = CachePath(Key, Folder);
+		if (Out.Load(Path, Key.Both()))
 		{
 			return true;
 		}
 		if (Build(DatDirectory, Out, Art))
 		{
 			// A failed save only means the next start builds again.
-			Out.Save(Path, Key);
+			if (Out.Save(Path, Key.Both())) PersonalDatKey::RemoveOlder(Path);
 			return true;
 		}
 	}

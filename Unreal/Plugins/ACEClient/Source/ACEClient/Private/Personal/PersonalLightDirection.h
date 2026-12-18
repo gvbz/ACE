@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Sky/ACELegionsSkyRenderer.h"
+#include "Personal/PersonalTerrainShadow.h" // for the client's sun, so ACESkyDomeActor.cpp has one line of it
 
 struct FACEDatSkyTimeOfDay;
 

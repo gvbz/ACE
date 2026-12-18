@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "Async/Future.h"
+#include "Personal/PersonalDatKey.h"
 
 struct FACEDatCellLandblock;
 
@@ -79,16 +80,34 @@ namespace PersonalFarTerrainBake
 {
 	using FBakePtr = TSharedPtr<FPersonalFarTerrainBake, ESPMode::ThreadSafe>;
 
-	/** Changes when the DAT files change (path, size, time). 0 when a file is missing. */
-	uint64 SourceKey(const FString& DatDirectory, ACELegionsSky::FEnvironmentPtr Art = ACELegionsSky::ActiveEnvironment());
+	/** What the far terrain's files are made from: the world's content key, and the textures (the highres DAT and the artwork choice). */
+	struct FKey
+	{
+		uint64 World = 0;
+		uint64 Artwork = 0;
+		bool IsSet() const { return World != 0; }
+		bool operator==(const FKey& Other) const = default;
+		/** One number of both, as stored in the files. */
+		uint64 Both() const;
+	};
 
-	FString CachePath(uint64 Key);
+	/**
+	 * Not set when a DAT file is missing. The first call may open the DAT files (PersonalDatKey::OfFile), so it belongs
+	 * on a worker.
+	 */
+	FKey SourceKey(const FString& DatDirectory, ACELegionsSky::FEnvironmentPtr Art = ACELegionsSky::ActiveEnvironment());
+
+	FString CachePath(const FKey& Key, const FString& Folder = PersonalDatKey::SavedFolder());
 
 	/** Read the whole world from the DAT files. Slow; call off the game thread. */
 	bool Build(const FString& DatDirectory, FPersonalFarTerrainBake& Out, ACELegionsSky::FEnvironmentPtr Art = ACELegionsSky::ActiveEnvironment());
 
-	/** Use the cache file when it matches the DAT files, otherwise build and save. */
-	bool LoadOrBuild(const FString& DatDirectory, FPersonalFarTerrainBake& Out, ACELegionsSky::FEnvironmentPtr Art = ACELegionsSky::ActiveEnvironment());
+	/**
+	 * Use the cache file when it matches the DAT files, otherwise build and save it, and remove the one it replaces.
+	 * One at a time: a second caller finds the file of the first.
+	 */
+	bool LoadOrBuild(const FString& DatDirectory, FPersonalFarTerrainBake& Out, ACELegionsSky::FEnvironmentPtr Art = ACELegionsSky::ActiveEnvironment(),
+		const FString& Folder = PersonalDatKey::SavedFolder());
 
 	/** LoadOrBuild, height levels and color pixels on a worker thread. Null when the bake failed. */
 	TFuture<FBakePtr> LoadOrBuildAsync(const FString& DatDirectory);

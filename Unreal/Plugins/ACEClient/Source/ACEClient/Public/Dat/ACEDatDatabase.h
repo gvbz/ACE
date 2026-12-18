@@ -35,7 +35,7 @@ public:
 	TArray<uint32> GetFileIds(uint8 Type,int32 MaxFileSize=0) const;
 
 	/**
-	 * Stable fingerprint of this DAT on disk (path + size + mtime). Used by the
+	 * Stable fingerprint of this DAT's content (PersonalDatKey), not its path or time. Used by the // personal: data pack
 	 * landblock mesh disk cache so a swapped DAT invalidates baked geometry.
 	 */
 	uint64 GetSourceFingerprint() const;

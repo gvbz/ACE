@@ -294,8 +294,8 @@ bool FPersonalUIMapFarViewTest::RunTest(const FString& Parameters)
 	using namespace PersonalUIMapTests;
 	constexpr int32 Size = FPersonalFarTerrainBake::ColorTextureSize;
 	const FString Directory = ACETestDatDirectory();
-	const uint64 Key = PersonalFarTerrainBake::SourceKey(Directory);
-	if (!TestTrue(TEXT("the DAT files are there"), Key != 0))
+	const PersonalFarTerrainBake::FKey Key = PersonalFarTerrainBake::SourceKey(Directory);
+	if (!TestTrue(TEXT("the DAT files are there"), Key.IsSet()))
 	{
 		return false;
 	}
@@ -370,7 +370,7 @@ bool FPersonalUIMapFarViewTest::RunTest(const FString& Parameters)
 		AddInfo(FString::Printf(TEXT("Far view built from the DAT files: %.2f s to the texture"), FPlatformTime::Seconds() - Start));
 		TestEqual(TEXT("the built far view's width"), Source.FarTexture()->GetSizeX(), Size);
 		FPersonalFarTerrainBake Cached;
-		if (TestTrue(TEXT("the cache loads"), Cached.Load(PersonalFarTerrainBake::CachePath(Key), Key)))
+		if (TestTrue(TEXT("the cache loads"), Cached.Load(PersonalFarTerrainBake::CachePath(Key), Key.Both())))
 		{
 			Cached.BuildColorPixels();
 			TestTrue(TEXT("the build and the cache give the same picture"), Cached.ColorPixels == *Built);
@@ -498,7 +498,7 @@ bool FPersonalUIMapTilesTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIMapTests;
 	using FAsk = TTuple<FName, FPersonalUIMapView, EPersonalUIMapShape>;
-	if (!TestTrue(TEXT("the DAT files are there"), PersonalFarTerrainBake::SourceKey(ACETestDatDirectory()) != 0))
+	if (!TestTrue(TEXT("the DAT files are there"), PersonalFarTerrainBake::SourceKey(ACETestDatDirectory()).IsSet()))
 	{
 		return false;
 	}
@@ -1121,8 +1121,8 @@ bool FPersonalUIMapPicturesTest::RunTest(const FString& Parameters)
 		return true;
 	}
 	const FString Directory = ACETestDatDirectory();
-	const uint64 Key = PersonalFarTerrainBake::SourceKey(Directory);
-	if (!TestTrue(TEXT("the DAT files are there"), Key != 0))
+	const PersonalFarTerrainBake::FKey Key = PersonalFarTerrainBake::SourceKey(Directory);
+	if (!TestTrue(TEXT("the DAT files are there"), Key.IsSet()))
 	{
 		return false;
 	}
@@ -1165,7 +1165,7 @@ bool FPersonalUIMapPicturesTest::RunTest(const FString& Parameters)
 	// The far view as it is in the bake: color and place of every cell corner, north up and turned.
 	{
 		FPersonalFarTerrainBake Bake;
-		if (TestTrue(TEXT("the cache loads"), Bake.Load(PersonalFarTerrainBake::CachePath(Key), Key)))
+		if (TestTrue(TEXT("the cache loads"), Bake.Load(PersonalFarTerrainBake::CachePath(Key), Key.Both())))
 		{
 			for (const double Angle : {0.0, 45.0})
 			{
@@ -1456,7 +1456,7 @@ bool FPersonalUIMapKeptDiscTest::RunTest(const FString& Parameters)
 
 	// Outdoors, with the far view where the DAT files are there.
 	FPersonalUIMapSource Source(TestEnvironment());
-	const bool bDat = PersonalFarTerrainBake::SourceKey(ACETestDatDirectory()) != 0;
+	const bool bDat = PersonalFarTerrainBake::SourceKey(ACETestDatDirectory()).IsSet();
 	if (TestTrue(TEXT("the DAT files are there"), bDat))
 	{
 		Source.EnsureFar();
@@ -1598,8 +1598,8 @@ bool FPersonalUIMapMeasureTest::RunTest(const FString& Parameters)
 		return true;
 	}
 	const FString Directory = ACETestDatDirectory();
-	const uint64 Key = PersonalFarTerrainBake::SourceKey(Directory);
-	if (!TestTrue(TEXT("the DAT files are there"), Key != 0))
+	const PersonalFarTerrainBake::FKey Key = PersonalFarTerrainBake::SourceKey(Directory);
+	if (!TestTrue(TEXT("the DAT files are there"), Key.IsSet()))
 	{
 		return false;
 	}

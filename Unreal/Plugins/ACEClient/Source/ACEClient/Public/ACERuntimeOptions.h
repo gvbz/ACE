@@ -52,6 +52,8 @@ inline constexpr FOption Values[] = {
  {TEXT("PersonalMaxFogDistance"),TEXT("Max Fog Distance"),11,5,43}, // personal: fog-distance
  {TEXT("PersonalFarTerrainTextures"),TEXT("Far Terrain Textures"),0,0,1}, // personal: far-textures
  {TEXT("PersonalSkyHorizon"),TEXT("Far Terrain Horizon"),0,0,1}, // personal: sky-horizon
+ {TEXT("PersonalTerrainShadows"),TEXT("Terrain Shadows"),1,0,1}, // personal: terrain shadows
+ {TEXT("PersonalFixedShadows"),TEXT("Fixed Shadows"),1,0,1}, // personal: shadows
  {TEXT("PersonalFarSceneryFog"),TEXT("Hide Far Terrain with Fog"),0,0,1}, // personal: far-scenery
  {TEXT("PersonalFarWindows"),TEXT("Far Terrain Rooms"),0,0,1}, // personal: far-windows
  {TEXT("PersonalNewInterface"),TEXT("New Interface"),0,0,1}, // personal: new-interface

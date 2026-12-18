@@ -2148,6 +2148,8 @@ void UACEDatSubsystem::InstallBackgroundLoadResult(TSharedRef<FBackgroundLoadRes
 	CachedDatFingerprint = 0;
 	bPendingDiskCacheMaintenance = true;
 	TryStartDiskCacheMaintenance();
+	// personal: data pack: the budgets also without a world entry. Fingerprint 0 purges no tile of any DAT, only .tmp files.
+	RunDatBackgroundWork([] { ACEDiskTileCache::MaintainAfterDatLoad(0); }); // personal: data pack
 
 	UE_LOG(LogTemp, Log, TEXT("ACEDat: portal install complete (game thread)"));
 }

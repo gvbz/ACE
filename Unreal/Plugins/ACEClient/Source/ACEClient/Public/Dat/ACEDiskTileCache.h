@@ -11,7 +11,7 @@ namespace ACEDiskTileCache
 	/** Soft budgets (bytes). Overages delete oldest files by mtime. */
 	static constexpr uint64 LandblockBudgetBytes = 4ull << 30; // 4 GiB
 	static constexpr uint64 EnvCellBudgetBytes = 2ull << 30;   // 2 GiB
-	static constexpr uint64 PCodeBudgetBytes = 512ull << 20;   // 512 MiB
+	static constexpr uint64 PCodeBudgetBytes = 4ull << 30;     // 4 GiB; personal: data pack (was 512 MiB)
 	static constexpr uint64 SceneryBudgetBytes = 128ull << 20; // 128 MiB
 
 	FString GetRootDir();

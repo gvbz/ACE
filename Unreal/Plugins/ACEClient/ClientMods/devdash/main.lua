@@ -91,7 +91,15 @@ local pages={
         {id="fr_mark_clear",text="Clear mark",name="personal.FarWindows.Mark",args="clear"}}},
     {id="fog",text="Fog",controls=fog_controls,fog=true},
     {id="lighting",text="Lighting",controls=light_controls,current="ld_current"},
-    {id="shadows",text="Shadows"},
+    {id="shadows",text="Shadows",controls={
+        {id="ts_draw",text="Terrain Shadow",name="personal.TerrainShadow.Draw",kind="checkbox",default=1},
+        {id="ts_edge",text="Edge Softness",name="personal.TerrainShadow.EdgeSoftness",kind="slider",min=0,max=0.2,step=0.005,default=0.03},
+        {id="ts_strength",text="Strength",name="personal.TerrainShadow.Strength",kind="slider",min=0,max=1,step=0.05,default=1},
+        {id="ts_tall",text="Tall Objects",name="personal.TerrainShadow.TallObjects",kind="checkbox",default=1},
+        {id="fx_draw",text="Fixed Shadows",name="personal.Shadows.Fixed",kind="checkbox",default=1},
+        {id="fx_range",text="Shadow Range",name="personal.Shadows.Range",kind="slider",min=300,max=3000,step=10,default=1050},
+        {id="fx_exponent",text="Cascade Exponent",name="personal.Shadows.Exponent",kind="slider",min=1,max=5,step=0.1,default=3},
+        {id="fx_trees",text="Trees Always Cast",name="personal.Shadows.TreesAlways",kind="checkbox",default=1}}},
     {id="performance",text="Performance"},
     {id="admin",text="Admin",admin=true}}
 local frame_rate={id="log_frame_rate",text="Log frame rate",name="personal.FarScenery.LogFrameRate"}

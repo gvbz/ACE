@@ -196,6 +196,32 @@ bool FPersonalFarTerrainDetailTest::RunTest(const FString& Parameters)
 	Loaded.Update(Bake, Center, Source, Uploads);
 	TestEqual(TEXT("Loaded tiles are used, none is baked again"), Bakes, 0);
 	TestEqual(TEXT("Loaded tiles give the same pixels"), FarDetailTestWrongPixels(Uploads, Bake, 800, 480), 0);
+
+	// The size limit: the tiles not used for the longest time go, to three quarters of it.
+	{
+		FPersonalFarTerrainDetail Limited, Again;
+		TestTrue(TEXT("Tiles load for the limit"), Limited.LoadTiles(Path, 42));
+		const int32 Count = Limited.TileCount();
+		int64 Bytes = 0;
+		TArray<uint32> Codes;
+		for (const auto& Pair : Limited.Tiles)
+		{
+			Bytes += Pair.Value.FileBytes();
+			Codes.Add(Pair.Key);
+		}
+		if (TestTrue(TEXT("The fixture has enough tiles"), Count >= 4))
+		{
+			TestTrue(TEXT("At the limit nothing goes"), Limited.SaveTiles(Path, 42, Bytes) && Limited.TileCount() == Count);
+			// The oldest tile of the file is used again, so the second oldest is the first to go.
+			Limited.Tiles[Codes[0]].Used = 1;
+			TestTrue(TEXT("Tiles past the limit save"), Limited.SaveTiles(Path, 42, Bytes - 1));
+			int64 Left = 0;
+			for (const auto& Pair : Limited.Tiles) Left += Pair.Value.FileBytes();
+			TestTrue(TEXT("What is left is under three quarters of the limit"), Left > 0 && Left <= (Bytes - 1) / 4 * 3);
+			TestTrue(TEXT("The tile used last stays, the oldest goes"), Limited.Tiles.Contains(Codes[0]) && Limited.Tiles.Contains(Codes.Last()) && !Limited.Tiles.Contains(Codes[1]));
+			TestTrue(TEXT("The file has the same tiles"), Again.LoadTiles(Path, 42) && Again.TileCount() == Limited.TileCount() && Again.Tiles.Contains(Codes[0]));
+		}
+	}
 	IFileManager::Get().Delete(*Path);
 
 	// The mesh: quads inside the detail cells go to the detail part, nothing is lost or doubled.
@@ -252,7 +278,7 @@ bool FPersonalFarTerrainDetailTest::RunTest(const FString& Parameters)
 
 	// Real DAT files: the same textures as the terrain the client draws, and what they cost.
 	const FString DatDirectory = TEXT("C:/Turbine/Asheron's Call");
-	if (PersonalFarTerrainBake::SourceKey(DatDirectory) == 0)
+	if (!PersonalFarTerrainBake::SourceKey(DatDirectory).IsSet())
 	{
 		AddInfo(TEXT("DAT files not found; skipped the comparison with real terrain"));
 		return !HasAnyErrors();

@@ -92,7 +92,11 @@ TConstArrayView<FColor> FPersonalFarTerrainDetail::Tile(const FPersonalFarTerrai
 		const int32 Index = Tile.Num() == TilePixels ? 0 : FarDetailMod(CellY,N)*N+FarDetailMod(CellX,N);
 		return MakeArrayView(Tile).Slice(Index*TilePixels,TilePixels);
 	};
-	if (const auto* Found = Tiles.Find(PalCode)) return Phase(*Found);
+	if (FTile* Found = Tiles.Find(PalCode))
+	{
+		Found->Used = Updates;
+		return Phase(Found->Pixels);
+	}
 	TArray<FColor> Pixels;
 	int32 Size = 0, Cells = 1;
 	if (!BakeTile || !BakeTile(PalCode,Pixels,Size,Cells) ||
@@ -110,7 +114,9 @@ TConstArrayView<FColor> FPersonalFarTerrainDetail::Tile(const FPersonalFarTerrai
 		Pixels = MoveTemp(Smaller);
 		Size /= 2;
 	}
-	TArray<FColor>& Out = Tiles.Add(PalCode);
+	FTile& Added = Tiles.Add(PalCode);
+	Added.Used = Updates;
+	TArray<FColor>& Out = Added.Pixels;
 	Out.Reserve(TilePixels*Cells*Cells);
 	// Reduce the shared world-aligned texture once. Keep the 16px patch for
 	// each phase so the shell agrees with the loaded cells across block edges.
@@ -171,6 +177,7 @@ void FPersonalFarTerrainDetail::Update(const FPersonalFarTerrainBake& Bake, FInt
 	{
 		return;
 	}
+	++Updates;
 	// A large change is sent as whole mips, so everything is written again.
 	const bool bWhole = Changed.Num() > BlocksAcross * BlocksAcross / 4;
 	if (bWhole)
@@ -255,23 +262,38 @@ void FPersonalFarTerrainDetail::Update(const FPersonalFarTerrainBake& Bake, FInt
 	}
 }
 
-FString FPersonalFarTerrainDetail::TileCachePath(uint64 Key)
+FString FPersonalFarTerrainDetail::TileCachePath(const PersonalFarTerrainBake::FKey& Key)
 {
-	return FPaths::ProjectSavedDir() / TEXT("Personal") / FString::Printf(TEXT("FarTerrainTiles_%016llX.bin"), Key);
+	return PersonalDatKey::SavedFolder() / PersonalDatKey::FileName(TEXT("FarTerrainTiles"), Key.World, Key.Artwork);
 }
 
-bool FPersonalFarTerrainDetail::SaveTiles(const FString& Path, uint64 Key)
+bool FPersonalFarTerrainDetail::SaveTiles(const FString& Path, uint64 Key, int64 LimitBytes)
 {
+	// The file has the tiles in the order of their last use, the oldest first.
+	Tiles.ValueStableSort([](const FTile& A, const FTile& B) { return A.Used < B.Used; });
+	int64 Total = 0;
+	for (const auto& Pair : Tiles) Total += Pair.Value.FileBytes();
+	if (Total > LimitBytes)
+	{
+		const int32 Before = Tiles.Num();
+		for (auto It = Tiles.CreateIterator(); It && Total > LimitBytes / 4 * 3; ++It)
+		{
+			Total -= It->Value.FileBytes();
+			It.RemoveCurrent();
+		}
+		Tiles.CompactStable();
+		UE_LOG(LogTemp, Log, TEXT("PersonalFarTerrain: %d of %d tiles dropped, not used for the longest time"), Before - Tiles.Num(), Before);
+	}
 	TArray<uint8> Bytes;
-	Bytes.Reserve(32 + Tiles.Num() * (sizeof(uint32) + TilePixels * sizeof(FColor)));
+	Bytes.Reserve(32 + int32(Total));
 	FMemoryWriter Writer(Bytes);
 	uint32 Magic = FarDetailCacheMagic, Version = FarDetailCacheVersion, Pixels = TilePixels, Count = Tiles.Num();
 	Writer << Magic << Version << Key << Pixels << Count;
 	for (const auto& Pair : Tiles)
 	{
-		uint32 Code = Pair.Key, Length = Pair.Value.Num();
+		uint32 Code = Pair.Key, Length = Pair.Value.Pixels.Num();
 		Writer << Code << Length;
-		Writer.Serialize(const_cast<FColor*>(Pair.Value.GetData()), Length * sizeof(FColor));
+		Writer.Serialize(const_cast<FColor*>(Pair.Value.Pixels.GetData()), Length * sizeof(FColor));
 	}
 	if (!FFileHelper::SaveArrayToFile(Bytes, *Path))
 	{
@@ -298,7 +320,7 @@ bool FPersonalFarTerrainDetail::LoadTiles(const FString& Path, uint64 Key)
 	{
 		return false;
 	}
-	TMap<uint32,TArray<FColor>> Loaded;
+	TMap<uint32, FTile> Loaded;
 	for (uint32 I = 0; I < Count; ++I)
 	{
 		uint32 Code = 0, Length = TilePixels;
@@ -307,7 +329,9 @@ bool FPersonalFarTerrainDetail::LoadTiles(const FString& Path, uint64 Key)
 		constexpr int32 N = ACELegionsSky::FEnvironment::TerrainCellsAcross;
 		if (Reader.IsError() || (Length != TilePixels && Length != TilePixels*N*N) ||
 			int64(Length)*sizeof(FColor) > uint64(Bytes.Num()-Reader.Tell()) || Loaded.Contains(Code)) return false;
-		TArray<FColor>& Tile = Loaded.Add(Code);
+		FTile& Added = Loaded.Add(Code);
+		Added.Used = int64(I) - Count;
+		TArray<FColor>& Tile = Added.Pixels;
 		Tile.SetNumUninitialized(Length);
 		Reader.Serialize(Tile.GetData(), Length * sizeof(FColor));
 	}

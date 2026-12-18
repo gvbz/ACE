@@ -254,6 +254,8 @@ TSharedRef<SWidget> UACEVideoSettingsWidget::RebuildWidget()
  AddFarTerrainCheck(TEXT("PersonalFarWindows"), TEXT("Far Terrain Rooms"), TEXT("Show the rooms behind the windows and other openings of far buildings, with their lights at night, and close far doors with dark panels. Needs Far Terrain Objects."));
  AddFarTerrainCheck(TEXT("PersonalFarTerrainTextures"), TEXT("Far Terrain Textures"), TEXT("Draw the far terrain within about 2.7 km with the terrain textures. Off leaves it at flat colors. Needs Far Terrain."));
  AddFarTerrainCheck(TEXT("PersonalSkyHorizon"), TEXT("Far Terrain Horizon"), TEXT("Continue the night sky below eye level, down to the far terrain. Removes the bright strip at the horizon from sunset to dawn. Needs Far Terrain."));
+ AddFarTerrainCheck(TEXT("PersonalTerrainShadows"), TEXT("Terrain Shadows"), TEXT("Hills and mountains shade the land and the objects behind them. Needs Shadows at Low or higher.")); // personal: terrain shadows
+ AddFarTerrainCheck(TEXT("PersonalFixedShadows"), TEXT("Fixed Shadows"), TEXT("Shadows around the player stay the same while the camera moves and zooms, and all loaded trees cast them. Needs Shadows at High or Cinematic.")); // personal: shadows
  Resolution=Combo(TEXT("Resolution")); Resolution->Rename(TEXT("DisplayResolution"));
  Resolution->OnOpening.AddDynamic(this,&UACEVideoSettingsWidget::RefreshResolutions);
  UACEHoverTooltipWidget::SetWidgetTooltip(Resolution,FText::FromString(TEXT("Resolution for fullscreen and windowed modes. Borderless fills the desktop at its native resolution.")));

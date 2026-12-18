@@ -20,6 +20,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"
+#include "Personal/PersonalShadows.h" // personal: shadows
 
 namespace
 {
@@ -897,7 +898,7 @@ void AACELandblockActor::ApplySceneryShadowWinners(
 			Mesh->MarkRenderStateDirty();
 		}
 	}
-	constexpr float HismShadowDistCm = 20000.f;
+	const float HismShadowDistCm = PersonalShadows::FloraShadowDistCm(20000.f); // personal: shadows
 	for (const auto& Pair : SceneryHisms)
 	{
 		UInstancedStaticMeshComponent* Hism = Pair.Value;

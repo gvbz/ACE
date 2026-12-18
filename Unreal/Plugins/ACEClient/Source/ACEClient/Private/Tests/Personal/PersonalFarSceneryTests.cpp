@@ -6,6 +6,7 @@
 #include "Personal/PersonalFarTerrainBake.h"
 #include "Personal/PersonalFarTerrain.h"
 #include "Personal/PersonalSliderLabel.h"
+#include "Tests/Personal/PersonalTestDatFingerprint.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "ACEDatSubsystem.h"
@@ -46,7 +47,7 @@ bool FPersonalFarSceneryPlacementTest::RunTest(const FString& Parameters)
 
 	// Real DAT files: the placement must equal what the client places near the player.
 	const FString DatDirectory = TEXT("C:/Turbine/Asheron's Call");
-	if (PersonalFarTerrainBake::SourceKey(DatDirectory) == 0)
+	if (!PersonalFarTerrainBake::SourceKey(DatDirectory).IsSet())
 	{
 		AddInfo(TEXT("DAT files not found; skipped the comparison with the client's scenery"));
 		return !HasAnyErrors();
@@ -114,6 +115,14 @@ bool FPersonalFarSceneryPlacementTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	FPersonalTestDatFingerprint OwnTiles(*Dat);
+	ON_SCOPE_EXIT
+	{
+		int32 Left = 0;
+		const int32 Made = OwnTiles.Clean(Left);
+		AddInfo(FString::Printf(TEXT("Disk tiles made by the test and deleted: %d"), Made));
+		TestEqual(TEXT("No disk tile is left behind"), Left, 0);
+	};
 
 	// Sawato, Hoshino and Mizuda with the landblocks around them, two towns (buildings),
 	// and the steepest landblock within 8 of Sawato and Hoshino.
@@ -485,7 +494,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalFarSceneryDrawTest, "ACE.Personal.FarS
 bool FPersonalFarSceneryDrawTest::RunTest(const FString& Parameters)
 {
 	const FString DatDirectory = TEXT("C:/Turbine/Asheron's Call");
-	if (PersonalFarTerrainBake::SourceKey(DatDirectory) == 0)
+	if (!PersonalFarTerrainBake::SourceKey(DatDirectory).IsSet())
 	{
 		AddInfo(TEXT("DAT files not found; skipped"));
 		return true;
@@ -512,6 +521,14 @@ bool FPersonalFarSceneryDrawTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	FPersonalTestDatFingerprint OwnTiles(*Dat);
+	ON_SCOPE_EXIT
+	{
+		int32 Left = 0;
+		const int32 Made = OwnTiles.Clean(Left);
+		AddInfo(FString::Printf(TEXT("Disk tiles made by the test and deleted: %d"), Made));
+		TestEqual(TEXT("No disk tile is left behind"), Left, 0);
+	};
 	const PersonalFarTerrainBake::FBakePtr Bake = MakeShared<FPersonalFarTerrainBake, ESPMode::ThreadSafe>();
 	if (!TestTrue(TEXT("World bake loads"), PersonalFarTerrainBake::LoadOrBuild(DatDirectory, *Bake)))
 	{

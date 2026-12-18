@@ -1633,6 +1633,7 @@ void AACESkyDomeActor::UpdateWorldLighting(const FLandscapeLight& Light, float D
 			LightDir.Z = -0.42f;
 			LightDir.Normalize();
 		}
+		PersonalTerrainShadow::UpdateSun(*SunLightActor, LightDir, WorldScale); // personal: terrain shadows
 		const FRotator SunRot = LightDir.Rotation();
 		const bool bSunRotChanged = !bHaveAppliedSunRotation || !SunRot.Equals(AppliedSunRotation, 0.12f);
 		if (bSunRotChanged)

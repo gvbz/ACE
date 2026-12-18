@@ -386,6 +386,8 @@ const TArray<FRow>& Rows()
 		L.Add(Option(EKind::Check, TEXT("PersonalFarWindows"), 1));
 		L.Add(Option(EKind::Check, TEXT("PersonalFarTerrainTextures"), 1));
 		L.Add(Option(EKind::Check, TEXT("PersonalSkyHorizon"), 1));
+		L.Add(Option(EKind::Check, TEXT("PersonalTerrainShadows"), 1));
+		L.Add(Option(EKind::Check, TEXT("PersonalFixedShadows"), 1));
 		L.Add(Choice(TEXT("Resolution"), 1, TEXT("Resolution"), {}));
 		L.Add(Choice(TEXT("Display"), 1, TEXT("Display"), {TEXT("Fullscreen"), TEXT("Borderless"), TEXT("Windowed")}));
 		L.Add(Choice(TEXT("FrameLimit"), 1, TEXT("Frame limit"), {TEXT("Unlimited"), TEXT("30"), TEXT("60"), TEXT("120"), TEXT("144"), TEXT("240")}));
@@ -789,7 +791,8 @@ void Defaults(const TCHAR* Source)
 	const bool bHadHorizon = PersonalSkyHorizon::IsEnabled();
 	TArray<TPair<FString, float>> Values;
 	static const TSet<FString> FarChecks = {TEXT("PersonalFogColor"), TEXT("PersonalFarTerrain"), TEXT("PersonalFarScenery"), TEXT("PersonalFarSceneryFog"),
-		TEXT("PersonalFarWindows"), TEXT("PersonalFarTerrainTextures"), TEXT("PersonalSkyHorizon")};
+		TEXT("PersonalFarWindows"), TEXT("PersonalFarTerrainTextures"), TEXT("PersonalSkyHorizon"),
+		TEXT("PersonalTerrainShadows"), TEXT("PersonalFixedShadows")};
 	for (const ACERuntimeOptions::FOption& O : ACERuntimeOptions::Values)
 	{
 		const FRow* R = FindRow(O.Key);
