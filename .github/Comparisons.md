@@ -2,6 +2,8 @@
 
 Screenshots of each change in this fork, with its setting off and on. Each pair is from the same spot, camera and time of day. The pictures are at 3440x1440, shown at half size. Click a picture to open it.
 
+- [v185](#v185)
+  - [Terrain Shadows](#terrain-shadows)
 - [v163](#v163)
   - [Fog Colors by Weather](#fog-colors-by-weather)
 - [v161](#v161)
@@ -15,6 +17,20 @@ Screenshots of each change in this fork, with its setting off and on. Each pair 
   - [Far Terrain Horizon](#far-terrain-horizon)
   - [Far Terrain Rooms](#far-terrain-rooms)
   - [All Features](#all-features-1)
+
+## v185
+
+### Terrain Shadows
+
+The same spot, camera and time of day in each pair, AC++ 2 (2026.12.16.185), with the AC2 sky on: On has `Terrain Shadows` on, Off has it off. Hills shade the land, trees and buildings behind them; the shadows of trees are shadow maps and are in both pictures. Pair 5 is cut from a larger picture and shows `Terrain Shadows` on in both: Off shades the tower like the ground under it, On lets the parts that stand above the hill's shadow catch the light.
+
+| | Off | On |
+|---|---|---|
+| 1. Dusk, from a hilltop | [![Terrain Shadows off, v185, 1 (Dusk, from a hilltop)](comparisons/terrain-shadows_1_off.jpg)](comparisons/terrain-shadows_1_off.jpg) | [![Terrain Shadows on, v185, 1 (Dusk, from a hilltop)](comparisons/terrain-shadows_1_on.jpg)](comparisons/terrain-shadows_1_on.jpg) |
+| 2. Low sun, snow hills from above | [![Terrain Shadows off, v185, 2 (Low sun, snow hills from above)](comparisons/terrain-shadows_2_off.jpg)](comparisons/terrain-shadows_2_off.jpg) | [![Terrain Shadows on, v185, 2 (Low sun, snow hills from above)](comparisons/terrain-shadows_2_on.jpg)](comparisons/terrain-shadows_2_on.jpg) |
+| 3. Low sun, a hill beside a building | [![Terrain Shadows off, v185, 3 (Low sun, a hill beside a building)](comparisons/terrain-shadows_3_off.jpg)](comparisons/terrain-shadows_3_off.jpg) | [![Terrain Shadows on, v185, 3 (Low sun, a hill beside a building)](comparisons/terrain-shadows_3_on.jpg)](comparisons/terrain-shadows_3_on.jpg) |
+| 4. Night, a coast from above | [![Terrain Shadows off, v185, 4 (Night, a coast from above)](comparisons/terrain-shadows_4_off.jpg)](comparisons/terrain-shadows_4_off.jpg) | [![Terrain Shadows on, v185, 4 (Night, a coast from above)](comparisons/terrain-shadows_4_on.jpg)](comparisons/terrain-shadows_4_on.jpg) |
+| 5. Dawn, a tower above a hill's shadow | [![Terrain Shadows on, tall objects off, v185, 5 (Dawn, a tower above a hill's shadow)](comparisons/terrain-shadows_tall-objects_off.jpg)](comparisons/terrain-shadows_tall-objects_off.jpg) | [![Terrain Shadows on, tall objects on, v185, 5 (Dawn, a tower above a hill's shadow)](comparisons/terrain-shadows_tall-objects_on.jpg)](comparisons/terrain-shadows_tall-objects_on.jpg) |
 
 ## v163
 
