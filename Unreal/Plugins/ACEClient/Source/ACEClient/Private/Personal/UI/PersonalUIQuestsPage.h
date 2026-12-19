@@ -33,8 +33,10 @@ enum class EPersonalUIQuestsPage : uint8
 class SPersonalUIQuestsRow : public SPersonalUIPressable
 {
 public:
-	SLATE_BEGIN_ARGS(SPersonalUIQuestsRow) {}
+	SLATE_BEGIN_ARGS(SPersonalUIQuestsRow) : _bGreyGrounds(false) {}
 		SLATE_ATTRIBUTE(bool, bSelected)
+		/** The Map's and the Atlas's lists: grey grounds for the hovered and the selected row. */
+		SLATE_ARGUMENT(bool, bGreyGrounds)
 		SLATE_EVENT(FSimpleDelegate, OnClicked)
 		SLATE_DEFAULT_SLOT(FArguments, Content)
 	SLATE_END_ARGS()
@@ -47,6 +49,7 @@ public:
 
 private:
 	TAttribute<bool> bSelectedAttribute;
+	bool bGreyGrounds = false;
 };
 
 /**

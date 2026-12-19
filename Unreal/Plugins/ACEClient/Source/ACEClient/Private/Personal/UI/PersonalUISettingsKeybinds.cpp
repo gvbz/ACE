@@ -94,7 +94,7 @@ int32 SKbRowGround::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateR
 {
 	if (IsSelected())
 	{
-		// The tables' selected ground (stone-800, #1f1f22), as the Quests tables draw it.
+		// The selected ground (stone-800, #1f1f22), as the Map's and the Atlas's lists draw it.
 		const FIntPoint Size = PersonalUIPaint::SizePx(G);
 		PersonalUIControlsData::PaintLine(Out, Layer, G, 0, 0, Size.X, Size.Y, FLinearColor::FromSRGBColor(FColor(0x1F, 0x1F, 0x22)));
 	}

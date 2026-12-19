@@ -17,6 +17,7 @@ Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
 - Terrain Shadows: hills shade the land, buildings and trees behind them at any distance, at sunrise, sunset and by moonlight, with no shadow maps. On by default (Settings, Config).
 - Fixed Shadows: object shadows are measured from the character, not the camera, so they no longer come and go when the camera zooms out or turns. On by default at Shadows High and Cinematic.
 - World pack: on first start the client reads the DAT files once (about 15 seconds, in the background) and keeps a file that describes the whole world. Caches no longer rebuild when a DAT file's date changes, and the terrain texture cache holds 4 GB.
+- AC++: brighter hovered rows in lists and drop-down lists, and brighter hovered and selected rows in the tables of the Quests and Community pages.
 
 ## Changes in v179
 

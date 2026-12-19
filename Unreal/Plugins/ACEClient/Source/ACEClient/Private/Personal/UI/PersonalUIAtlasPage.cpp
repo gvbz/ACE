@@ -308,6 +308,7 @@ void SPersonalUIAtlasPage::PlaceRows(bool bForce)
 		Type->SetWidthOverride(UnitsOf(Css(170.f, Step)));
 		TSharedRef<SBox> Location = CenteredLine(Cell(2), Font, Ink, RowH, Step, HAlign_Right);
 		TSharedRef<SPersonalUIQuestsRow> Row = SNew(SPersonalUIQuestsRow)
+			.bGreyGrounds(true)
 			.bSelected_Lambda([Weak, Slot] { const TSharedPtr<SPersonalUIAtlasPage> P = Weak.Pin(); return P && P->Selected != INDEX_NONE && P->Selected == P->First + Slot; })
 			.OnClicked(FSimpleDelegate::CreateLambda([Weak, Slot] { if (const TSharedPtr<SPersonalUIAtlasPage> P = Weak.Pin()) { P->ClickPlace(P->First + Slot); } }))
 			[

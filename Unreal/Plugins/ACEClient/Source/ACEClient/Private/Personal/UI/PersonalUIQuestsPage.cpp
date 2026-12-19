@@ -46,10 +46,11 @@ namespace PersonalUIQuestsPageData
 	FLinearColor LinkYellow() { return Srgb(0xFFFF00); }
 	FLinearColor Gold400() { return Srgb(0xCAB06D); }
 	FLinearColor Gold800() { return Srgb(0x613610); }
-	/** The table's ground (.ac-table: stone-950) and the selected row's (the list's selected ground), as the reference draws them. */
+	/** The table's ground (.ac-table: stone-950). */
 	FLinearColor TableGround() { return Srgb(0x070708); }
-	FLinearColor SelectedGround() { return Srgb(0x1F1F22); }
-	FLinearColor HoverGround() { return Srgb(0x141416); }
+	/** A selected and a hovered row: the mean colors of the pieces drop_row_selected and drop_row_hover. Grey on the World pages. */
+	FLinearColor SelectedGround(bool bGrey) { return bGrey ? Srgb(0x1F1F22) : Srgb(0x41321A); }
+	FLinearColor HoverGround(bool bGrey) { return bGrey ? Srgb(0x141416) : Srgb(0x261E13); }
 
 	PersonalUIFonts::FSpec Body() { return PersonalUIFonts::Body(); }
 	/** The table's head: bold, the text size (15/21), 0.04em (.ac-table th). */
@@ -308,6 +309,7 @@ namespace PersonalUIQuestsPageData
 void SPersonalUIQuestsRow::Construct(const FArguments& InArgs)
 {
 	bSelectedAttribute = InArgs._bSelected;
+	bGreyGrounds = InArgs._bGreyGrounds;
 	OnAct = InArgs._OnClicked;
 	SetVisibility(EVisibility::Visible);
 	ChildSlot[InArgs._Content.Widget];
@@ -320,11 +322,11 @@ int32 SPersonalUIQuestsRow::OnPaint(const FPaintArgs& Args, const FGeometry& All
 	const FIntPoint Size = PersonalUIPaint::SizePx(AllottedGeometry);
 	if (IsSelected())
 	{
-		PersonalUIControlsData::PaintLine(OutDrawElements, LayerId, AllottedGeometry, 0, 0, Size.X, Size.Y, SelectedGround());
+		PersonalUIControlsData::PaintLine(OutDrawElements, LayerId, AllottedGeometry, 0, 0, Size.X, Size.Y, SelectedGround(bGreyGrounds));
 	}
 	else if (GetLook() != EPersonalUIPressLook::Ready)
 	{
-		PersonalUIControlsData::PaintLine(OutDrawElements, LayerId, AllottedGeometry, 0, 0, Size.X, Size.Y, HoverGround());
+		PersonalUIControlsData::PaintLine(OutDrawElements, LayerId, AllottedGeometry, 0, 0, Size.X, Size.Y, HoverGround(bGreyGrounds));
 	}
 	return SCompoundWidget::OnPaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId + 1, InWidgetStyle, bParentEnabled);
 }
