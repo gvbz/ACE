@@ -13,7 +13,7 @@ enum class EPersonalWorldLayer : uint8
 	Horizon,
 	/** A part a direction: the distance that corrects it above the ground, PersonalHorizon::DecodeInverseDistance. */
 	HorizonDistance,
-	/** One part: the share of the sky over the horizon, 255 = all. A corner's own slope counts. */
+	/** One part: the share of the sky the surrounding land leaves open, 255 = all. A corner's own slope does not count. */
 	Sky,
 	/** Part 0: PersonalWorldIndex::FBuilding. Part 1: FModel. */
 	Buildings,
@@ -61,6 +61,7 @@ public:
 
 private:
 	friend class FPersonalWorldPackFileTest;
+	friend class FPersonalSkyVisibilityWorldTest;
 	struct FPart
 	{
 		int32 Raw = 0;

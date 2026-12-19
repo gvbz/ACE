@@ -57,12 +57,16 @@ for _,w in ipairs(fog_weathers) do
         c.weather=w;fog_controls[#fog_controls+1]=c
     end
 end
--- Lighting tab (personal.LightDir.*): smooth light direction with the imported AC2 sky, and its status line.
+-- Lighting tab (personal.LightDir.*): smooth light direction with the imported AC2 sky, and its status line; then sky visibility.
 local light_current_name="personal.LightDir.Current"
 local light_controls={
     {id="ld_smooth",text="Smooth light direction",name="personal.LightDir.Smooth",kind="checkbox",default=1},
     {id="ld_horizon_fade",text="Horizon fade",name="personal.LightDir.HorizonFade",kind="slider",min=5,max=45,step=1,default=20},
-    {id="ld_night_turn",text="Night turn",name="personal.LightDir.NightTurn",kind="slider",min=0.01,max=0.25,step=0.01,default=0.1}}
+    {id="ld_night_turn",text="Night turn",name="personal.LightDir.NightTurn",kind="slider",min=0.01,max=0.25,step=0.01,default=0.1},
+    {id="sv_draw",text="Sky Visibility",name="personal.SkyVisibility.Draw",kind="checkbox",default=1},
+    {id="sv_strength",text="Strength",name="personal.SkyVisibility.Strength",kind="slider",min=0,max=1,step=0.05,default=0.85},
+    {id="sv_sun",text="Strength in Sun",name="personal.SkyVisibility.StrengthInSun",kind="slider",min=0,max=1,step=0.05,default=1},
+    {id="sv_contrast",text="Contrast",name="personal.SkyVisibility.Contrast",kind="slider",min=0.5,max=4,step=0.1,default=1}}
 local pages={
     {id="far_terrain",text="Far Terrain",controls={
         {id="ft_wireframe",text="Wireframe",name="personal.FarTerrain.Wireframe",kind="checkbox",default=0},

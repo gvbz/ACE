@@ -187,24 +187,38 @@ bool Build(const FHeights& Heights, TArray<uint8>& OutTangents, TArray<uint8>& O
 	return !Cancel || !*Cancel;
 }
 
-void BuildSky(const TArray<uint8>& Tangents, TArray<uint8>& Out)
+float HiddenSky(float HorizonTangent, float SlopeTangent)
 {
-	// A ring sector from elevation E up to the zenith holds 1 - sin(E) of its part of the dome.
-	float Visible[256];
-	for (int32 I = 0; I < 256; ++I)
+	const float Slope = FMath::Max(SlopeTangent, 0.f);
+	if (HorizonTangent <= Slope) return 0.f;
+	return (HorizonTangent - Slope) / FMath::Sqrt((1.f + HorizonTangent * HorizonTangent) * (1.f + Slope * Slope));
+}
+
+void BuildSky(const TArray<uint8>& Tangents, const TArray<uint8>& Ground, const TArray<float>& Heights, TArray<uint8>& Out)
+{
+	check(Tangents.Num() == PlaneBytes * Directions && Ground.Num() == PlaneBytes && Heights.Num() == 256);
+	float East[Directions], North[Directions];
+	for (int32 D = 0; D < Directions; ++D)
 	{
-		const float Tangent = DecodeTangent(uint8(I));
-		Visible[I] = 1.f - Tangent / FMath::Sqrt(1.f + Tangent * Tangent);
+		const double Radians = UE_DOUBLE_TWO_PI * D / Directions;
+		East[D] = float(FMath::Cos(Radians));
+		North[D] = float(FMath::Sin(Radians));
 	}
-	check(Tangents.Num() == PlaneBytes * Directions);
 	Out.SetNumUninitialized(PlaneBytes);
 	ParallelFor(Dim, [&](int32 Y)
 	{
-		for (int32 Corner = Y * Dim; Corner < (Y + 1) * Dim; ++Corner)
+		const int32 South = FMath::Max(Y - 1, 0), Above = FMath::Min(Y + 1, Dim - 1);
+		for (int32 X = 0; X < Dim; ++X)
 		{
-			float Sum = 0.f;
-			for (int32 D = 0; D < Directions; ++D) Sum += Visible[Tangents[D * PlaneBytes + Corner]];
-			Out[Corner] = uint8(FMath::RoundToInt32(Sum / Directions * 255.f));
+			// The corner's own plane, through its neighbors.
+			const int32 Left = FMath::Max(X - 1, 0), Right = FMath::Min(X + 1, Dim - 1), Corner = Y * Dim + X;
+			const float SlopeEast = (Heights[Ground[Y * Dim + Right]] - Heights[Ground[Y * Dim + Left]]) / ((Right - Left) * CellMeters);
+			const float SlopeNorth = (Heights[Ground[Above * Dim + X]] - Heights[Ground[South * Dim + X]]) / ((Above - South) * CellMeters);
+			// A ring sector from elevation E up to the zenith holds 1 - sin(E) of its part of the dome.
+			float Hidden = 0.f;
+			for (int32 D = 0; D < Directions; ++D)
+				Hidden += HiddenSky(DecodeTangent(Tangents[D * PlaneBytes + Corner]), SlopeEast * East[D] + SlopeNorth * North[D]);
+			Out[Corner] = uint8(FMath::RoundToInt32(FMath::Clamp(1.f - Hidden / Directions, 0.f, 1.f) * 255.f));
 		}
 	}, WorkFlags);
 }

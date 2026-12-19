@@ -72,8 +72,9 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 			FogNames.Add(FString::Printf(TEXT("personal.FogColor.%s.%s"), Weather, Field));
 		}
 	}
-	// The Lighting tab's three variables (personal.LightDir.*).
-	const TArray<FString> LightNames = {TEXT("personal.LightDir.Smooth"), TEXT("personal.LightDir.HorizonFade"), TEXT("personal.LightDir.NightTurn")};
+	// The Lighting tab's seven variables (personal.LightDir.*, personal.SkyVisibility.*).
+	const TArray<FString> LightNames = {TEXT("personal.LightDir.Smooth"), TEXT("personal.LightDir.HorizonFade"), TEXT("personal.LightDir.NightTurn"),
+		TEXT("personal.SkyVisibility.Draw"), TEXT("personal.SkyVisibility.Strength"), TEXT("personal.SkyVisibility.StrengthInSun"), TEXT("personal.SkyVisibility.Contrast")};
 	TArray<FString> Names = FarNames;
 	Names.Append(FogNames);
 	Names.Append(LightNames);
@@ -643,7 +644,7 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("After Reset tab, Saturation shows the option's value again"), Controls[TEXT("fc_saturation")]->GetNumberField(TEXT("value")), .65, 1e-6);
 
 	// Lighting tab: the status line, Smooth light direction (on), Horizon fade (5 to 45, step 1, 20), Night turn
-	// (0.01 to 0.25, step 0.01, 0.1), in this order, then Reset tab.
+	// (0.01 to 0.25, step 0.01, 0.1), sky visibility's four, in this order, then Reset tab.
 	{
 		TArray<FString> LightIds;
 		for (const TSharedPtr<FJsonValue>& Row : Controls[TEXT("lighting")]->GetArrayField(TEXT("children")))
@@ -654,7 +655,7 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 			}
 		}
 		TestEqual(TEXT("Lighting tab controls in order"), LightIds, TArray<FString>{TEXT("ld_current"), TEXT("ld_smooth"), TEXT("ld_horizon_fade"),
-			TEXT("ld_night_turn"), TEXT("reset_lighting"), TEXT("lighting_reset_row_fill2"), TEXT("lighting_reset_row_fill3")});
+			TEXT("ld_night_turn"), TEXT("sv_draw"), TEXT("sv_strength"), TEXT("sv_sun"), TEXT("sv_contrast"), TEXT("reset_lighting"), TEXT("lighting_reset_row_fill2"), TEXT("lighting_reset_row_fill3")});
 	}
 	if (TestTrue(TEXT("Lighting control ld_smooth"), Controls.Contains(TEXT("ld_smooth"))))
 	{
@@ -665,7 +666,9 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Smooth light direction is enabled"), Enabled(TEXT("ld_smooth")));
 	}
 	for (const FSliderCheck& S : {FSliderCheck{TEXT("ld_horizon_fade"), TEXT("Horizon fade"), 5., 45., 1., 20.},
-		FSliderCheck{TEXT("ld_night_turn"), TEXT("Night turn"), .01, .25, .01, .1}})
+		FSliderCheck{TEXT("ld_night_turn"), TEXT("Night turn"), .01, .25, .01, .1},
+		FSliderCheck{TEXT("sv_strength"), TEXT("Strength"), 0., 1., .05, .85}, FSliderCheck{TEXT("sv_sun"), TEXT("Strength in Sun"), 0., 1., .05, 1.},
+		FSliderCheck{TEXT("sv_contrast"), TEXT("Contrast"), .5, 4., .1, 1.}})
 	{
 		if (TestTrue(*FString::Printf(TEXT("Lighting control %s"), S.Id), Controls.Contains(S.Id)))
 		{
@@ -710,7 +713,7 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 	Sent = Requests();
 	if (TestEqual(TEXT("Lighting reset sends one set"), Sent.Num(), 1))
 	{
-		TestEqual(TEXT("Every Lighting variable (3)"), Sent[0]->GetObjectField(TEXT("values"))->Values.Num(), 3);
+		TestEqual(TEXT("Every Lighting variable (7)"), Sent[0]->GetObjectField(TEXT("values"))->Values.Num(), 7);
 		TestTrue(TEXT("The Lighting reset is accepted"), Serve(Sent[0])->AsObject()->GetBoolField(TEXT("ok")));
 		TestEqual(TEXT("Smooth back to 1"), LightVariable(TEXT("personal.LightDir.Smooth"))->GetInt(), 1);
 		TestEqual(TEXT("Horizon fade back to 20"), LightVariable(TEXT("personal.LightDir.HorizonFade"))->GetFloat(), 20.f, 1e-6f);

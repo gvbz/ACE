@@ -22,12 +22,12 @@ namespace
 		const TCHAR* Name;
 		uint32 Version;
 	};
-	// Sky is made from Horizon: raise both when the angles change.
+	// Sky is made from Horizon, Ground and the 256 heights: raise it too when one of them changes.
 	constexpr FWorldPackLayer WorldPackLayers[] = {
 		{TEXT("height summary"), 1},
 		{TEXT("horizon angles"), 1},
 		{TEXT("horizon distances"), 2}, // 2: fitted for 30 m above the ground
-		{TEXT("sky visibility"), 1},
+		{TEXT("sky visibility"), 2}, // 2: the corner's own slope does not count
 		{TEXT("building index"), 1},
 		{TEXT("light index"), 1},
 		{TEXT("ground height"), 1},
@@ -293,8 +293,10 @@ bool BuildMissing(FPersonalWorldPack& Pack, const FSource& Source, const Persona
 				Tangents.Append(Plane);
 			}
 		}
-		TArray<uint8> Sky;
-		PersonalHorizon::BuildSky(Tangents, Sky);
+		TArray<uint8> Ground, Sky;
+		TArray<float> Heights;
+		if (!Pack.Read(ELayer::Ground, 0, Ground) || Ground.Num() != PersonalHorizon::PlaneBytes || !Pack.ReadAs(ELayer::Heights, 2, Heights) || Heights.Num() != 256) return false;
+		PersonalHorizon::BuildSky(Tangents, Ground, Heights, Sky);
 		Pack.Set(ELayer::Sky, {Sky});
 		Note(TEXT("sky"));
 	}

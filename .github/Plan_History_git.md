@@ -1126,11 +1126,11 @@ The client has a build number of its own, AC++ 1, 2, 3, beside the version of Th
 | Heights | Lowest and highest corner of each landblock, and the DAT's 256 heights |
 | Horizon | How high the land stands against the sky, at every 24 m corner (2,041 x 2,041), in 16 directions, out to 11.5 km. One byte, linear in the tangent |
 | Horizon distance | The distance that corrects the horizon for a point above the ground, fitted for 30 m. One byte, 255 x sqrt(24 m / distance). 28.6 MB compressed |
-| Sky | Share of the sky above the horizon |
+| Sky | Share of the sky the surrounding land leaves open (section 16) |
 | Ground | Height of every corner. 1.2 MB compressed |
 | Buildings, Lights | 6,979 buildings and 41,980 lights, with their places |
 
-Sky, Buildings and Lights have no user yet.
+Buildings and Lights have no user yet.
 
 ### Terrain Shadows
 
@@ -1202,6 +1202,70 @@ All eight controls are on the Development Dashboard's `Shadows` tab.
 ### Depends on (Thwargle's code)
 
 `AACESkyDomeActor::UpdateWorldLighting` (the sun's final direction), `RefreshOutdoorShadowCasters` and `RefreshEntityShadowCasters`, `ApplySceneryShadowWinners`, `FACEDatDatabase::GetSourceFingerprint`, `ACEDiskTileCache::MaintainAfterDatLoad`. In this fork: the far terrain's world bake (section 2), which gives the heights.
+
+## 16. Sky Visibility
+
+| | |
+|---|---|
+| Merged | 2026-12-18, client v185, in the commit that added this section |
+| Setting | `Sky Visibility` (`PersonalSkyVisibility`), a check box after `Fixed Shadows`, on AC++ Settings' Config page and in the options window. On by default; Defaults includes it |
+| Needs | The world pack (section 15). Off in dungeons and with Classic rendering. Does not need `Far Terrain` or `Terrain Shadows` |
+
+### What it does
+
+Valleys, gullies and the feet of cliffs get less light than open ground, by how much of the sky the land around them hides. A slope in the open is not darkened for being a slope. It shows most at dusk, at night and in rain, when little direct light gives the ground its shape.
+
+### The sky layer
+
+- The world pack's `Sky` layer holds, for every 24 m corner, the share of the sky that the surrounding land leaves open, in one byte. It is made from the 16 horizon angles. The slope of the corner's own plane (through its neighbors) is taken off each angle first, only where the ground rises in that direction.
+- This is version 2 of the layer; version 1 counted the corner's own slope. An existing pack gets only this layer again on the next start.
+
+### The pass
+
+- One post-process material, `M_PersonalSkyVisibility`, on the player's camera (`AddOrUpdateBlendable`), so the paper doll and other scene captures are not touched. It runs at `BL_SceneColorBeforeDOF`, before the tonemapper.
+- Each pixel's world position gives the place on the land. The picture there is multiplied by 1 - K x (1 - visibility)^Contrast. K is `Strength` inside a terrain shadow and `StrengthInSun` outside one, blended at the shadow's edge. The shadow comes from the same textures and shader code as Terrain Shadows; with Terrain Shadows off, every place counts as in the sun.
+- The effect is full at the ground and gone 30 m above it, so towers and treetops see more sky than the ground below them.
+- It fades out with the client's fog, from the same fog values as the client's own materials. The sky is left alone.
+- It is on outdoors and inside buildings, as the far terrain is, and off in dungeons, in portal space and at the login screen.
+- The ground height and the 256 heights are on the graphics card once, for this pass and Terrain Shadows (`UPersonalTerrainGroundSubsystem`).
+- The material is a file made by the commandlet `-run=PersonalSkyVisibilityMaterial`. A test fails when the file and the code differ.
+
+Console variables: `personal.SkyVisibility.Draw` (the option), `.Strength` (0.85), `.StrengthInSun` (1), `.Contrast` (1; 0.5 to 4). All four are on the Development Dashboard's `Lighting` tab.
+
+### Files
+
+| File | Role |
+|---|---|
+| `Private/Personal/PersonalSkyVisibility.*` | The option, the math, the pass on the camera |
+| `Private/Personal/PersonalSkyVisibilityMaterial.*` | The material's code and commandlet |
+| `Private/Personal/PersonalTerrainGround.*` | The ground textures shared with Terrain Shadows |
+| `Private/Personal/PersonalTerrainShader.*` | The shader code and the making of a material, shared with Terrain Shadows |
+| `Private/Personal/PersonalHorizon.*` | The sky layer (`BuildSky`, `HiddenSky`) |
+| `Unreal/Content/Personal/M_PersonalSkyVisibility.uasset` | The material |
+| T `Public/ACERuntimeOptions.h` (1 marked line) | The option |
+| T `Private/UI/ACEVideoSettingsWidget.cpp` (1) | Its check box in the options window |
+| T `Private/Tests/ACERetailMeshTests.cpp` (2) | The test `MeshApplication` removes the disk tiles it makes |
+
+### Measured
+
+- The new layer in an existing pack: 0.14 s, 0.20 s with loading and saving the file. 2.03 MB compressed.
+- Land that sees less than 90% of the sky: 37.4% (66.9% when the own slope counted). Less than 70%: 4.6% (15.1%).
+- Graphics memory: 4 MB with Terrain Shadows on, 8 MB with it off.
+- Frame rate (RTX 5080, 3440x1440, first version, editor build in game mode): 219 to 234 FPS across screenshots with it on and off, no clear difference. Not measured in a packaged client.
+
+### Tests
+
+`ACE.Personal.SkyVisibility`: `Layer`, `World` (the layer on the real land), `Math`, `Drawn` (a rendered pit matches the math), `Options`, `Material` (file and code are the same), `Pass` (on the camera outdoors and in buildings, off in dungeons). `Drawn` and most of `Pass` need a renderer.
+
+### Limits
+
+- It darkens the whole pixel, so direct light in a closed-in spot is dimmed too, and so are glass, portals and rain with what is behind them.
+- The grid is 24 m. Buildings and trees do not hide any sky.
+- Underground rooms in a landblock that also has buildings count as the inside of a building, so the pass stays on there.
+
+### Depends on (Thwargle's code)
+
+`UACETerrainPresenterComponent::NeedsExteriorTerrain` (dungeon or not), the fog values in `MPC_ACEWorldFog_v2`, the player's camera component. In this fork: the world pack and Terrain Shadows (section 15).
 
 ## Abandoned
 

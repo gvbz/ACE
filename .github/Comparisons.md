@@ -4,6 +4,7 @@ Screenshots of each change in this fork, with its setting off and on. Each pair 
 
 - [v185](#v185)
   - [Terrain Shadows](#terrain-shadows)
+  - [Sky Visibility](#sky-visibility)
 - [v163](#v163)
   - [Fog Colors by Weather](#fog-colors-by-weather)
 - [v161](#v161)
@@ -31,6 +32,14 @@ The same spot, camera and time of day in each pair, AC++ 2 (2026.12.16.185), wit
 | 3. Low sun, a hill beside a building | [![Terrain Shadows off, v185, 3 (Low sun, a hill beside a building)](comparisons/terrain-shadows_3_off.jpg)](comparisons/terrain-shadows_3_off.jpg) | [![Terrain Shadows on, v185, 3 (Low sun, a hill beside a building)](comparisons/terrain-shadows_3_on.jpg)](comparisons/terrain-shadows_3_on.jpg) |
 | 4. Night, a coast from above | [![Terrain Shadows off, v185, 4 (Night, a coast from above)](comparisons/terrain-shadows_4_off.jpg)](comparisons/terrain-shadows_4_off.jpg) | [![Terrain Shadows on, v185, 4 (Night, a coast from above)](comparisons/terrain-shadows_4_on.jpg)](comparisons/terrain-shadows_4_on.jpg) |
 | 5. Dawn, a tower above a hill's shadow | [![Terrain Shadows on, tall objects off, v185, 5 (Dawn, a tower above a hill's shadow)](comparisons/terrain-shadows_tall-objects_off.jpg)](comparisons/terrain-shadows_tall-objects_off.jpg) | [![Terrain Shadows on, tall objects on, v185, 5 (Dawn, a tower above a hill's shadow)](comparisons/terrain-shadows_tall-objects_on.jpg)](comparisons/terrain-shadows_tall-objects_on.jpg) |
+
+### Sky Visibility
+
+A gully at dusk in rain. Off, then on.
+
+| Off | On |
+|---|---|
+| [![Sky Visibility off, v185 (A gully at dusk in rain)](comparisons/sky-visibility_1_off.jpg)](comparisons/sky-visibility_1_off.jpg) | [![Sky Visibility on, v185 (A gully at dusk in rain)](comparisons/sky-visibility_1_on.jpg)](comparisons/sky-visibility_1_on.jpg) |
 
 ## v163
 

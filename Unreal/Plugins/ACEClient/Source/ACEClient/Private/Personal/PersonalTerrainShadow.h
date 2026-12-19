@@ -84,6 +84,17 @@ namespace PersonalTerrainShadow
 	void Upload(UTexture2D& Texture, const TSharedRef<TArray<uint8>, ESPMode::ThreadSafe>& Bytes);
 	void SetTextures(UMaterialInstanceDynamic& Material, const FTextures& Textures);
 	void SetParameters(UMaterialInstanceDynamic& Material, float Blend, float SunTangent, float WorldScale);
+	/** What the sun's function draws now, for another pass that needs the same shadow. */
+	struct FCurrent
+	{
+		UTexture2D* Angles = nullptr;
+		UTexture2D* Distances = nullptr;
+		float Blend = 0.f;
+		float SunTangent = 0.f;
+		float EdgeSoftness = 0.f;
+		float Strength = 0.f;
+		bool bTallObjects = false;
+	};
 	/** Puts the function on the light, seen at every distance; null takes it off. */
 	void SetFunction(UDirectionalLightComponent& Light, UMaterialInstanceDynamic* Material);
 
@@ -100,12 +111,14 @@ public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void Deinitialize() override;
 	void UpdateSun(UDirectionalLightComponent& Light, const FVector& LightDirection, float WorldScale);
+	/** Unset while there is no terrain shadow: the option off, the textures not ready, or Shadows Off. */
+	TOptional<PersonalTerrainShadow::FCurrent> GetCurrent() const;
 
 private:
-	/** The material file and the four textures. False when one is missing, said once in the log. */
+	/** The material file and the direction textures. False when one is missing, said once in the log. */
 	bool Prepare();
 	void UsePack(const PersonalWorldPack::FPackPtr& NewPack);
-	/** Reads two directions on a worker, then replaces both direction textures. The first time also the ground. */
+	/** Reads two directions on a worker, then replaces both direction textures. */
 	void StartSwap(const PersonalTerrainShadow::FPair& Pair);
 
 	UPROPERTY()
@@ -116,14 +129,12 @@ private:
 	TObjectPtr<UTexture2D> Angles;
 	UPROPERTY()
 	TObjectPtr<UTexture2D> Distances;
-	UPROPERTY()
-	TObjectPtr<UTexture2D> Ground;
-	UPROPERTY()
-	TObjectPtr<UTexture2D> Heights;
 
 	PersonalWorldPack::FPackPtr Pack;
 	/** What the textures have now. */
 	PersonalTerrainShadow::FPair Shown;
+	/** Where the light comes from, while the function is on it. */
+	TOptional<PersonalTerrainShadow::FSun> Drawn;
 	bool bSwapBusy = false;
 	bool bFailed = false;
 };

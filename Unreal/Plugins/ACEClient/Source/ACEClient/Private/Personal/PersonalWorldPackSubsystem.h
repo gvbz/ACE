@@ -27,6 +27,7 @@ public:
 
 private:
 	friend class FPersonalWorldPackFileTest;
+	friend class FPersonalSkyVisibilityPassTest;
 	bool Tick(float DeltaTime);
 	void Start(const FString& DatDirectory, const FString& Folder);
 	void Stop();

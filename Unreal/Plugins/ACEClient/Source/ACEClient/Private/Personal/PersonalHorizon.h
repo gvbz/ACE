@@ -71,6 +71,14 @@ namespace PersonalHorizon
 
 	/** One plane a direction, in texture order: Y (north) * Dim + X (east). False when cancelled. */
 	bool Build(const FHeights& Heights, TArray<uint8>& OutTangents, TArray<uint8>& OutDistances, const FCancel* Cancel = nullptr);
-	/** Share of the sky dome (solid angle) above the horizon, 255 = all of it, in texture order. From every plane of tangents. */
-	void BuildSky(const TArray<uint8>& Tangents, TArray<uint8>& Out);
+	/**
+	 * sin(horizon - slope) from the two tangents: the part of a direction's sky the land hides beyond the corner's own slope.
+	 * A slope that falls away lowers nothing, and a horizon behind the corner's own plane hides nothing.
+	 */
+	float HiddenSky(float HorizonTangent, float SlopeTangent);
+	/**
+	 * Share of the sky dome (solid angle) the surrounding land leaves open, 255 = all of it, in texture order. From every plane
+	 * of tangents, the ground as height indexes in texture order, and the 256 heights in meters.
+	 */
+	void BuildSky(const TArray<uint8>& Tangents, const TArray<uint8>& Ground, const TArray<float>& Heights, TArray<uint8>& Out);
 }

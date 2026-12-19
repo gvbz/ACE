@@ -284,8 +284,12 @@ bool FPersonalWorldPackFileTest::RunTest(const FString& Parameters)
 	{
 		FPersonalWorldPack Marked = *Loaded;
 		const TArray<uint8> Mark = {1, 2, 3};
-		for (const ELayer Layer : {ELayer::Heights, ELayer::Buildings, ELayer::Lights, ELayer::Sky})
+		for (const ELayer Layer : {ELayer::Buildings, ELayer::Lights, ELayer::Sky})
 			if (Layer != Changed) Marked.Set(Layer, MakeArrayView(TArray<TConstArrayView<uint8>>{Mark}));
+		// The sky layer is made from the 256 heights, so these stay.
+		TArray<uint8> Table;
+		Loaded->Read(ELayer::Heights, 2, Table);
+		Marked.Set(ELayer::Heights, MakeArrayView(TArray<TConstArrayView<uint8>>{Mark, Mark, Table}));
 		Marked.Layers[int32(Changed)].Version += 1000;
 		if (!TestTrue(TEXT("The changed pack saves"), Marked.Save(File, Key))) return false;
 		FPersonalWorldPack Read;

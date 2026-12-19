@@ -19,6 +19,7 @@
 #include "Materials/MaterialInterface.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Interfaces/Interface_CollisionDataProvider.h"
+#include "Tests/Personal/PersonalTestDatFingerprint.h" // personal: test tiles
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FACERetailPolygonSidesTest, "ACE.RetailParity.PolygonSides",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FACERetailPolygonSidesTest::RunTest(const FString& Parameters)
@@ -84,6 +85,7 @@ bool FACERetailMeshApplicationTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Login screen defers disk maintenance until world entry"),Dat->bPendingDiskCacheMaintenance);
         Dat->bPendingDiskCacheMaintenance=false;
     }
+    FPersonalTestDatFingerprint OwnTiles(*Dat); ON_SCOPE_EXIT { int32 Left=0; OwnTiles.Clean(Left); TestEqual(TEXT("No disk tile is left behind"),Left,0); }; // personal: test tiles
     // Material/static-mesh compilation may pump async game-thread completions.
     // Retain a real setup while the cache grows, gets a late duplicate, and evicts it.
     {

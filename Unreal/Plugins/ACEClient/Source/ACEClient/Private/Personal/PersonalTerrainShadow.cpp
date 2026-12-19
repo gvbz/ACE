@@ -10,6 +10,7 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Personal/PersonalOptionVariable.h"
+#include "Personal/PersonalTerrainGround.h"
 #include "Personal/PersonalWorldPackSubsystem.h"
 #include "RHI.h"
 #include "Tasks/Task.h"
@@ -195,9 +196,7 @@ bool UPersonalTerrainShadowSubsystem::Prepare()
 	Material = LoadObject<UMaterial>(nullptr, MaterialPath);
 	Angles = MakeTexture(Dim, Dim, PF_R8G8);
 	Distances = MakeTexture(Dim, Dim, PF_R8G8);
-	Ground = MakeTexture(Dim, Dim, PF_G8);
-	Heights = MakeTexture(256, 1, PF_R32_FLOAT);
-	bFailed = !Material || !Angles || !Distances || !Ground || !Heights;
+	bFailed = !Material || !Angles || !Distances;
 	if (bFailed) UE_LOG(LogTemp, Warning, TEXT("PersonalTerrainShadow: no terrain shadow, %s cannot be made"), Material ? TEXT("a texture") : MaterialPath);
 	return !bFailed;
 }
@@ -214,11 +213,10 @@ void UPersonalTerrainShadowSubsystem::StartSwap(const PersonalTerrainShadow::FPa
 	using namespace PersonalTerrainShadow;
 	using FBytes = TSharedRef<TArray<uint8>, ESPMode::ThreadSafe>;
 	bSwapBusy = true;
-	UE::Tasks::Launch(UE_SOURCE_LOCATION, [Weak = TWeakObjectPtr<UPersonalTerrainShadowSubsystem>(this), Source = Pack, Pair, bGround = !Shown.IsSet()]()
+	UE::Tasks::Launch(UE_SOURCE_LOCATION, [Weak = TWeakObjectPtr<UPersonalTerrainShadowSubsystem>(this), Source = Pack, Pair]()
 	{
 		const double Start = FPlatformTime::Seconds();
-		const FBytes AnglePixels = MakeShared<TArray<uint8>, ESPMode::ThreadSafe>(), DistancePixels = MakeShared<TArray<uint8>, ESPMode::ThreadSafe>(),
-			GroundPixels = MakeShared<TArray<uint8>, ESPMode::ThreadSafe>(), HeightPixels = MakeShared<TArray<uint8>, ESPMode::ThreadSafe>();
+		const FBytes AnglePixels = MakeShared<TArray<uint8>, ESPMode::ThreadSafe>(), DistancePixels = MakeShared<TArray<uint8>, ESPMode::ThreadSafe>();
 		auto Two = [&](EPersonalWorldLayer Layer, const FBytes& Out)
 		{
 			TArray<uint8> Even, Odd;
@@ -226,12 +224,7 @@ void UPersonalTerrainShadowSubsystem::StartSwap(const PersonalTerrainShadow::FPa
 			Interleave(Even, Odd, *Out);
 			return true;
 		};
-		bool bRead = Two(EPersonalWorldLayer::Horizon, AnglePixels) && Two(EPersonalWorldLayer::HorizonDistance, DistancePixels);
-		if (bGround)
-		{
-			bRead = bRead && Source->Read(EPersonalWorldLayer::Ground, 0, *GroundPixels) && GroundPixels->Num() == PersonalHorizon::PlaneBytes
-				&& Source->Read(EPersonalWorldLayer::Heights, 2, *HeightPixels) && HeightPixels->Num() == 256 * sizeof(float);
-		}
+		const bool bRead = Two(EPersonalWorldLayer::Horizon, AnglePixels) && Two(EPersonalWorldLayer::HorizonDistance, DistancePixels);
 		const double Worker = FPlatformTime::Seconds() - Start;
 		AsyncTask(ENamedThreads::GameThread, [=]()
 		{
@@ -247,11 +240,6 @@ void UPersonalTerrainShadowSubsystem::StartSwap(const PersonalTerrainShadow::FPa
 			// The render thread copies the pixels before it draws a frame with the parameters set after this.
 			Upload(*Self->Angles, AnglePixels);
 			Upload(*Self->Distances, DistancePixels);
-			if (bGround)
-			{
-				Upload(*Self->Ground, GroundPixels);
-				Upload(*Self->Heights, HeightPixels);
-			}
 			Self->Shown = Pair;
 			Self->bSwapBusy = false;
 			UE_LOG(LogTemp, Log, TEXT("PersonalTerrainShadow: directions %d and %d (worker %.1f ms, game thread %.3f ms)"),
@@ -263,6 +251,7 @@ void UPersonalTerrainShadowSubsystem::StartSwap(const PersonalTerrainShadow::FPa
 void UPersonalTerrainShadowSubsystem::UpdateSun(UDirectionalLightComponent& Light, const FVector& LightDirection, float WorldScale)
 {
 	using namespace PersonalTerrainShadow;
+	Drawn.Reset();
 	auto Off = [&] { if (Instance && Light.LightFunctionMaterial == Instance) SetFunction(Light, nullptr); };
 	if (!IsOn()) return Off();
 
@@ -276,14 +265,26 @@ void UPersonalTerrainShadowSubsystem::UpdateSun(UDirectionalLightComponent& Ligh
 	const FSun Sun = SunOf(LightDirection);
 	const FPair Wanted = PairOf(Sun.Step);
 	if (!bSwapBusy && !(Wanted == Shown)) StartSwap(Wanted);
+	auto* Land = GetWorld()->GetSubsystem<UPersonalTerrainGroundSubsystem>();
+	const bool bGround = Land && Land->Ask(Pack);
 	// Until the shaders are compiled (editor builds) the engine would draw its default light function instead.
-	if (!Shown.IsSet() || Material->IsCompilingOrHadCompileError(GMaxRHIShaderPlatform)) return Off();
+	if (!Shown.IsSet() || !bGround || Material->IsCompilingOrHadCompileError(GMaxRHIShaderPlatform)) return Off();
 
 	if (!Instance)
 	{
 		Instance = UMaterialInstanceDynamic::Create(Material, this);
-		SetTextures(*Instance, {Angles, Distances, Ground, Heights});
+		SetTextures(*Instance, {Angles, Distances, Land->GetGround(), Land->GetHeights()});
 	}
 	SetParameters(*Instance, BlendOf(Shown, Sun.Step), Sun.Tangent, WorldScale);
 	SetFunction(Light, Instance);
+	Drawn = Sun;
+}
+
+TOptional<PersonalTerrainShadow::FCurrent> UPersonalTerrainShadowSubsystem::GetCurrent() const
+{
+	using namespace PersonalTerrainShadow;
+	// The option is asked here too: the sun may not have been updated since it changed.
+	static const IConsoleVariable* Quality = IConsoleManager::Get().FindConsoleVariable(TEXT("r.LightFunctionQuality"));
+	if (!Drawn || !IsOn() || (Quality && Quality->GetInt() <= 0)) return {};
+	return FCurrent{Angles, Distances, BlendOf(Shown, Drawn->Step), Drawn->Tangent, EdgeSoftness(), Strength(), TallObjects()};
 }
