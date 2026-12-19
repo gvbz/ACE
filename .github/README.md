@@ -3,6 +3,8 @@
 A fork of Thwargle's AC:Unreal client (https://github.com/Thwargle/ace)
 with a few added options. The original README is in the repository root.
 
+Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
+
 ## Branches
 
 - `master` matches Thwargle's repository.
@@ -82,8 +84,6 @@ Max Fog Distance and Far Terrain Horizon were sent to Thwargle in pull request #
   Since client v166, bundled plugins are not packaged; for a packaged client, copy the `devdash` folder into its `Saved/ClientPlugins/Installed` folder.
 
 How each change was built: [Plan_History_git.md](Plan_History_git.md)
-
-Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
 
 Added code is in `Personal` folders and files named `Personal*`. Edits
 in existing files are marked `// personal:`.
