@@ -257,6 +257,7 @@ TSharedRef<SWidget> UACEVideoSettingsWidget::RebuildWidget()
  AddFarTerrainCheck(TEXT("PersonalTerrainShadows"), TEXT("Terrain Shadows"), TEXT("Hills and mountains shade the land and the objects behind them. Needs Shadows at Low or higher.")); // personal: terrain shadows
  AddFarTerrainCheck(TEXT("PersonalFixedShadows"), TEXT("Fixed Shadows"), TEXT("Shadows around the player stay the same while the camera moves and zooms, and all loaded trees cast them. Needs Shadows at High or Cinematic.")); // personal: shadows
  AddFarTerrainCheck(TEXT("PersonalSkyVisibility"), TEXT("Sky Visibility"), TEXT("Valley floors, the feet of cliffs and other places that see little open sky are darker. Off in dungeons and with Classic rendering.")); // personal: sky visibility
+ AddFarTerrainCheck(TEXT("PersonalFarLights"), TEXT("Far Lights"), TEXT("Show distant lamps, fires and lit rooms as points of light, and light the ground around lamps from farther away.")); // personal: far lights
  Resolution=Combo(TEXT("Resolution")); Resolution->Rename(TEXT("DisplayResolution"));
  Resolution->OnOpening.AddDynamic(this,&UACEVideoSettingsWidget::RefreshResolutions);
  UACEHoverTooltipWidget::SetWidgetTooltip(Resolution,FText::FromString(TEXT("Resolution for fullscreen and windowed modes. Borderless fills the desktop at its native resolution.")));

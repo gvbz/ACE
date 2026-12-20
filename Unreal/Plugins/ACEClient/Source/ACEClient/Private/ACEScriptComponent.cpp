@@ -12,6 +12,7 @@
 #include "ACERegionSceneryActor.h"
 #include "ACEEnvCellActor.h"
 #include "ACEEffectLightSubsystem.h"
+#include "Personal/PersonalFarLightsHandoff.h" // personal: far lights crossfade
 #include "ACEPlayerController.h"
 #include "ACELandblockActor.h"
 #include "ACETypes.h"
@@ -178,6 +179,7 @@ void UACEScriptComponent::InitializeFromObject(const FACEWorldObject& Object, fl
 	// Keep scenery's world-space parenting, distance culling and batching intact.
 	const AACERegionSceneryActor* Scenery = Cast<AACERegionSceneryActor>(GetOwner());
 	bAllowInferredParticleLights = !Scenery || !Scenery->IsRegionTerrainScenery();
+	PersonalFarLightsHandoff::Register(*this); // personal: far lights crossfade
 
 	SetupDefaultScript = 0;
 	SetupScriptTableId = 0;
@@ -2567,6 +2569,7 @@ void UACEScriptComponent::ApplyParticleVisual(FActiveEmitter& Emitter, FActivePa
 	const FQuat& Rotation, const FVector& Scale, float Opacity)
 {
 	if (Emitter.bDegraded) return;
+	Opacity *= PersonalFlameShare; // personal: far lights crossfade
 	if (Particle.InstanceIndex < 0 && !Particle.Mesh.IsValid())
 	{
 		if (EnsureParticleBatch(Emitter))
@@ -2839,6 +2842,7 @@ bool UACEScriptComponent::ShouldDegradeEmitter(const FActiveEmitter& Emitter, co
 	// or other particle object even though it remains in the overhead view.
 	const auto* PC = GetWorld() ? Cast<AACEPlayerController>(GetWorld()->GetFirstPlayerController()) : nullptr;
 	if (PC && PC->IsCameraMapView()) return false;
+	if (bPersonalFarLight) return PersonalFlameShare <= 0.f; // personal: far lights crossfade
 	const float Distance = Emitter.MaxDegradeDistance * FMath::Max(1.f, WorldScale);
 	const FVector Origin = Emitter.bCreatureBodyEffect ? GetOwner()->GetActorLocation() : GetEmitterTransform(Emitter).GetLocation();
 	return FVector::DistSquared(ViewLocation, Origin) > FMath::Square(Distance);
@@ -3222,6 +3226,7 @@ void UACEScriptComponent::TickParticleLights(bool bPresentationOnly)
 		// The world budget additionally limits summed overlap in crowded rooms.
 		Request.Intensity = FMath::Min(12.f, 10.f + FMath::Sqrt(Strength) * 1.4f)
 			* FMath::Clamp(Strength / .2f, 0.f, 1.f);
+		Request.Intensity *= PersonalFlameShare; // personal: far lights crossfade
 	}
 	if (!bPresentationOnly) Lights->SubmitParticles(this, Requests);
 }

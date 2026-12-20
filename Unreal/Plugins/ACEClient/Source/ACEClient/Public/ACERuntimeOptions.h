@@ -55,6 +55,7 @@ inline constexpr FOption Values[] = {
  {TEXT("PersonalTerrainShadows"),TEXT("Terrain Shadows"),1,0,1}, // personal: terrain shadows
  {TEXT("PersonalFixedShadows"),TEXT("Fixed Shadows"),1,0,1}, // personal: shadows
  {TEXT("PersonalSkyVisibility"),TEXT("Sky Visibility"),1,0,1}, // personal: sky visibility
+ {TEXT("PersonalFarLights"),TEXT("Far Lights"),1,0,1}, // personal: far lights
  {TEXT("PersonalFarSceneryFog"),TEXT("Hide Far Terrain with Fog"),0,0,1}, // personal: far-scenery
  {TEXT("PersonalFarWindows"),TEXT("Far Terrain Rooms"),0,0,1}, // personal: far-windows
  {TEXT("PersonalNewInterface"),TEXT("New Interface"),0,0,1}, // personal: new-interface

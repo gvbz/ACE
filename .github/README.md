@@ -19,6 +19,7 @@ Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
 - World pack: on first start the client reads the DAT files once (about 15 seconds, in the background) and keeps a file that describes the whole world. Caches no longer rebuild when a DAT file's date changes, and the terrain texture cache holds 4 GB.
 - AC++: brighter hovered rows in lists and drop-down lists, and brighter hovered and selected rows in the tables of the Quests and Community pages.
 - Sky Visibility: valleys, gullies and the feet of cliffs get less ambient light than open ground, which gives low ground depth at dusk and at night. On by default (Settings, Config).
+- Far Lights: distant lamps, fires and lit rooms show as points of light out to the horizon, by night and, for flames, by day. Lamps light the ground from farther away. On by default (Settings, Config).
 
 ## Changes in v179
 

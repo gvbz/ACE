@@ -1,6 +1,7 @@
 -- Development Dashboard: in-game test controls for the client's personal. console
 -- variables, through the dev service (permission dev_tools). Those values are not
--- saved: the variables live as long as the client runs.
+-- saved: the variables live as long as the client runs. The far lights' values are the
+-- exception: Save on the Lighting tab has the client write them to its FarLights.json.
 -- The Admin tab sends server admin commands through the chat service (permission
 -- say), one per second. Only its saved locations are kept, with state. It reads the
 -- server's place list from chat (permission chat, one subscribed line) for suggestions.
@@ -57,7 +58,7 @@ for _,w in ipairs(fog_weathers) do
         c.weather=w;fog_controls[#fog_controls+1]=c
     end
 end
--- Lighting tab (personal.LightDir.*): smooth light direction with the imported AC2 sky, and its status line; then sky visibility.
+-- Lighting tab (personal.LightDir.*): smooth light direction with the imported AC2 sky, and its status line; then sky visibility and far lights.
 local light_current_name="personal.LightDir.Current"
 local light_controls={
     {id="ld_smooth",text="Smooth light direction",name="personal.LightDir.Smooth",kind="checkbox",default=1},
@@ -66,7 +67,68 @@ local light_controls={
     {id="sv_draw",text="Sky Visibility",name="personal.SkyVisibility.Draw",kind="checkbox",default=1},
     {id="sv_strength",text="Strength",name="personal.SkyVisibility.Strength",kind="slider",min=0,max=1,step=0.05,default=0.85},
     {id="sv_sun",text="Strength in Sun",name="personal.SkyVisibility.StrengthInSun",kind="slider",min=0,max=1,step=0.05,default=1},
-    {id="sv_contrast",text="Contrast",name="personal.SkyVisibility.Contrast",kind="slider",min=0.5,max=4,step=0.1,default=1}}
+    {id="sv_contrast",text="Contrast",name="personal.SkyVisibility.Contrast",kind="slider",min=0.5,max=4,step=0.1,default=1},
+    -- Far lights (personal.FarLights.*). file: kept in the client's Data/Personal/FarLights.json; Save writes it,
+    -- Reset tab reads it back (personal.FarLights.Reload), so these are not reset to the client's code defaults.
+    {id="fl_draw",text="Far Lights",name="personal.FarLights.Draw",kind="checkbox",default=1},
+    {id="fl_strength",text="Light Strength",name="personal.FarLights.Strength",kind="slider",min=0,max=4,step=0.05,default=0.6,file=true},
+    {id="fl_size",text="Light Size",name="personal.FarLights.Size",kind="slider",min=0.1,max=4,step=0.05,default=1,file=true},
+    {id="fl_core_strength",text="Core Strength",name="personal.FarLights.CoreStrength",kind="slider",min=0,max=10,step=0.05,default=1,file=true},
+    {id="fl_core_size",text="Core Size",name="personal.FarLights.CoreSize",kind="slider",min=0.1,max=4,step=0.05,default=1,file=true},
+    {id="fl_halo_strength",text="Halo Strength",name="personal.FarLights.HaloStrength",kind="slider",min=0,max=4,step=0.05,default=1,file=true},
+    {id="fl_halo_size",text="Halo Size",name="personal.FarLights.HaloSize",kind="slider",min=0.25,max=4,step=0.05,default=1,file=true},
+    {id="fl_untuned_strength",text="Untuned Halo Strength",name="personal.FarLights.UntunedHaloStrength",kind="slider",min=0,max=2,step=0.05,default=0.5,file=true,untuned=true},
+    {id="fl_untuned_size",text="Untuned Halo Size",name="personal.FarLights.UntunedHaloSize",kind="slider",min=0.1,max=2,step=0.05,default=1,file=true,untuned=true},
+    {id="fl_lowest",text="Lowest Size",name="personal.FarLights.LowestSize",kind="slider",min=0.5,max=4,step=0.1,default=0.5,file=true},
+    {id="fl_handoff",text="Handoff",name="personal.FarLights.Handoff",kind="slider",min=0,max=30,step=1,default=0,file=true},
+    {id="fl_handoff_band",text="Handoff Band",name="personal.FarLights.HandoffBand",kind="slider",min=2,max=50,step=1,default=10,file=true},
+    {id="fl_handoff_time",text="Handoff Time",name="personal.FarLights.HandoffTime",kind="slider",min=0.1,max=2,step=0.05,default=0.5,file=true},
+    {id="fl_near_distance",text="Near Light Distance",name="personal.FarLights.NearLightDistance",kind="slider",min=25,max=200,step=5,default=100,file=true},
+    {id="fl_near_count",text="Near Light Count",name="personal.FarLights.NearLightCount",kind="slider",min=8,max=64,step=1,default=32,file=true},
+    {id="fl_door_distance",text="Door Light Distance",name="personal.FarLights.DoorLightDistance",kind="slider",min=40,max=100,step=5,default=40,file=true},
+    {id="fl_day_strength",text="Day Strength",name="personal.FarLights.DayStrength",kind="slider",min=0,max=1,step=0.05,default=1,file=true},
+    {id="fl_day_halo",text="Day Halo",name="personal.FarLights.DayHalo",kind="slider",min=0,max=1,step=0.05,default=0.5,file=true},
+    {id="fl_fog_dimming",text="Fog Dimming",name="personal.FarLights.FogDimming",kind="slider",min=0,max=1,step=0.05,default=0.85,file=true},
+    {id="fl_fog_halo",text="Fog Halo",name="personal.FarLights.FogHalo",kind="slider",min=0,max=4,step=0.05,default=0.25,file=true},
+    {id="fl_far_dimming",text="Far Dimming",name="personal.FarLights.FarDimming",kind="slider",min=0,max=1,step=0.05,default=1,file=true},
+    {id="fl_far_start",text="Far Dimming Start",name="personal.FarLights.FarDimmingStart",kind="slider",min=0,max=10000,step=100,default=2000,file=true},
+    {id="fl_far_end",text="Far Dimming End",name="personal.FarLights.FarDimmingEnd",kind="slider",min=500,max=20000,step=100,default=8000,file=true},
+    {id="fl_twinkle",text="Twinkle",name="personal.FarLights.Twinkle",kind="slider",min=0,max=0.5,step=0.01,default=0.2,file=true},
+    {id="fl_twinkle_speed",text="Twinkle Speed",name="personal.FarLights.TwinkleSpeed",kind="slider",min=0.25,max=4,step=0.05,default=0.8,file=true},
+    {id="fl_twinkle_share",text="Twinkle Share",name="personal.FarLights.TwinkleShare",kind="slider",min=0,max=1,step=0.05,default=0.4,file=true},
+    {id="fl_flame_height",text="Flame Height",name="personal.FarLights.FlameHeight",kind="slider",min=0.25,max=2,step=0.05,default=0.85,file=true},
+    {id="fl_room_lights",text="Room Lights",name="personal.FarLights.RoomLights",kind="select",default=2,file=true,
+        options={"None","Open rooms","Open rooms and in reach"},values={0,1,2}},
+    {id="fl_room_strength",text="Room Light Strength",name="personal.FarLights.RoomLightStrength",kind="slider",min=0,max=2,step=0.05,default=0.5,file=true},
+    {id="fl_room_halo",text="Room Light Halo",name="personal.FarLights.RoomLightHalo",kind="slider",min=0.5,max=4,step=0.05,default=1,file=true}}
+-- Far lights tuning: the list of kinds (personal.FarLights.Kinds, a line each), the tuned one (personal.FarLights.Tuned: its
+-- line, with ", flame" for a kind with flames, ", effect flame" where they are of objects with no light, and ", untuned" last
+-- until the kind is tuned by hand), and its values. untuned: on the kinds not tuned by hand, whose halo values have them in.
+-- flame: only for a kind with flames. The client keeps the kind table; Save writes it with the values above.
+local tuned_name="personal.FarLights.Tuned"
+local untuned_mark=", untuned"
+local kinds_name="personal.FarLights.Kinds"
+local drawn_name="personal.FarLights.TunedDrawn" -- how the nearest light of the tuned kind is drawn now; read with the status lines
+local kind_controls={
+    {id="fl_kind_strength",text="Kind Strength",name="personal.FarLights.KindStrength",kind="slider",min=0,max=2,step=0.01,default=1},
+    {id="fl_kind_size",text="Kind Size",name="personal.FarLights.KindSize",kind="slider",min=0.25,max=4,step=0.05,default=1},
+    {id="fl_kind_core_strength",text="Kind Core Strength",name="personal.FarLights.KindCoreStrength",kind="slider",min=0,max=10,step=0.05,default=1},
+    {id="fl_kind_core_size",text="Kind Core Size",name="personal.FarLights.KindCoreSize",kind="slider",min=0.1,max=4,step=0.05,default=1},
+    {id="fl_kind_halo_strength",text="Kind Halo Strength",name="personal.FarLights.KindHaloStrength",kind="slider",min=0,max=4,step=0.05,default=1},
+    {id="fl_kind_halo_size",text="Kind Halo Size",name="personal.FarLights.KindHaloSize",kind="slider",min=0.1,max=4,step=0.05,default=1},
+    {id="fl_kind_height",text="Kind Height",name="personal.FarLights.KindHeight",kind="slider",min=0.25,max=2,step=0.05,default=1,flame=true},
+    {id="fl_kind_twinkle",text="Kind Twinkle",name="personal.FarLights.KindTwinkle",kind="checkbox",default=1}}
+-- tuning: the tuned kind changes, so its line and values are read again. go: the reply is a @teleloc line to send, and
+-- after it a line for the status (Place 3 of 18).
+-- reload: every kept value is read again. Each one's reply is shown in the status line.
+local tuning_buttons={
+    {id="fl_select",text="Select",name="personal.FarLights.Select",tuning=true}, -- run by the Kind list, with the entry's number
+    {id="fl_nearest",text="Select Nearest",name="personal.FarLights.SelectNearest",tuning=true},
+    {id="fl_go",text="Go",name="personal.FarLights.Go",go=true},
+    {id="fl_next_place",text="Next Place",name="personal.FarLights.NextPlace",go=true}, -- the next light of the tuned kind, nearest first
+    {id="fl_save",text="Save",name="personal.FarLights.Save",reply=true},
+    {id="fl_apply",text="Apply to Untuned Kinds",name="personal.FarLights.ApplyToUntuned",reply=true}, -- the tuned kind's core and halo values
+    {id="fl_reload",text="Reload",name="personal.FarLights.Reload",reload=true}}
 local pages={
     {id="far_terrain",text="Far Terrain",controls={
         {id="ft_wireframe",text="Wireframe",name="personal.FarTerrain.Wireframe",kind="checkbox",default=0},
@@ -94,7 +156,7 @@ local pages={
         {id="fr_mark_open",text="Mark open",name="personal.FarWindows.Mark",args="open"},
         {id="fr_mark_clear",text="Clear mark",name="personal.FarWindows.Mark",args="clear"}}},
     {id="fog",text="Fog",controls=fog_controls,fog=true},
-    {id="lighting",text="Lighting",controls=light_controls,current="ld_current"},
+    {id="lighting",text="Lighting",controls=light_controls,current="ld_current",lighting=true},
     {id="shadows",text="Shadows",controls={
         {id="ts_draw",text="Terrain Shadow",name="personal.TerrainShadow.Draw",kind="checkbox",default=1},
         {id="ts_edge",text="Edge Softness",name="personal.TerrainShadow.EdgeSoftness",kind="slider",min=0,max=0.2,step=0.005,default=0.03},
@@ -129,6 +191,8 @@ for _,page in ipairs(pages) do
     if page.controls then resets["reset_"..page.id]=page end
 end
 buttons[frame_rate.id]=frame_rate
+for _,c in ipairs(kind_controls) do controls[c.id]=c end
+for _,b in ipairs(tuning_buttons) do buttons[b.id]=b end
 
 local info=nil          -- name -> entry from list; nil until the client answers
 local values={}         -- name -> value shown (a number)
@@ -141,6 +205,10 @@ local status="Reading the client's values..."
 local edit_weather="Clear" -- the weather whose Fog controls are shown
 local fog_current=nil       -- personal.FogColor.Current, read every two seconds
 local light_current=nil     -- personal.LightDir.Current, read with it
+local light_tuned=nil       -- personal.FarLights.Tuned, read after each tuning button
+local light_drawn=nil       -- personal.FarLights.TunedDrawn, read every two seconds
+local light_kinds={}        -- personal.FarLights.Kinds, read every two seconds until the client has it, and after Reset tab
+local kind_choice=nil       -- the entry chosen in the Kind list, shown until the client's answer is read
 local next_poll=0
 
 -- A number in Current after key (for example "saturation " -> 0.30); nil if Current is not read or has none.
@@ -220,10 +288,20 @@ end
 local function start(s)
     info=nil;values={};pending={};pending_count=0;queue={};inflight={};last_set={}
     status="Reading the client's values..."
-    edit_weather="Clear";fog_current=nil;light_current=nil;next_poll=0
+    edit_weather="Clear";fog_current=nil;light_current=nil;light_tuned=nil;light_drawn=nil;next_poll=0
+    light_kinds={};kind_choice=nil
     enqueue({operation="list"})
     admin={speed=4,place="",place_serial=0,name="",name_serial=0,location=nil,attackable=false,cloaked=false}
     chat_queue={};load_locations(s.state);state_dirty=false;places,places_asked,shown=nil,false,{}
+end
+local function read_kinds(text)
+    local list,at={},1;text=tostring(text or "")
+    while at<=#text do
+        local stop=string.findplain(text,"\n",at) or #text+1
+        if stop>at then list[#list+1]=string.sub(text,at,stop-1) end
+        at=stop+1
+    end
+    light_kinds=list
 end
 local function on_list(e)
     info={}
@@ -241,6 +319,9 @@ local function on_list(e)
     end
     if info[fog_current_name] then fog_current=tostring(info[fog_current_name].value) end
     if info[light_current_name] then light_current=tostring(info[light_current_name].value) end
+    if info[tuned_name] then light_tuned=tostring(info[tuned_name].value) end
+    if info[drawn_name] then light_drawn=tostring(info[drawn_name].value) end
+    if info[kinds_name] then read_kinds(info[kinds_name].value) end
     if #missing>0 then
         table.sort(missing);local seen,list={},{}
         for _,n in ipairs(missing) do if not seen[n] then seen[n]=true;list[#list+1]=n end end
@@ -254,6 +335,9 @@ local function on_values(e,id)
         -- A newer change of the same variable wins over an older reply.
         if name==fog_current_name then fog_current=tostring(v)
         elseif name==light_current_name then light_current=tostring(v)
+        elseif name==tuned_name then light_tuned=tostring(v);kind_choice=nil
+        elseif name==drawn_name then light_drawn=tostring(v)
+        elseif name==kinds_name then read_kinds(v)
         elseif pending[name]==nil and (id==nil or last_set[name]==nil or last_set[name]==id) then values[name]=number(v) end
     end
 end
@@ -272,10 +356,11 @@ local function failed(r,e)
         -- The request did not run: send it again.
         if r.operation=="set" then
             for name,v in pairs(r.values) do if pending[name]==nil then put(name,v) end end
-        else table.insert(queue,1,{operation=r.operation,names=r.names,text=r.text}) end
+        else table.insert(queue,1,{operation=r.operation,names=r.names,text=r.text,button=r.button}) end
         return
     end
     status=err
+    if r.button=="fl_select" then kind_choice=nil end
     if r.operation=="list" then return end
     if r.operation=="set" then
         -- Nothing was set: show what the client really uses.
@@ -284,13 +369,56 @@ local function failed(r,e)
         enqueue({operation="get",names=names})
     end
 end
+-- The tuned kind's line and values; with all, every value the client keeps in its file and the list of kinds too.
+local function read_tuning(all)
+    local names={}
+    for _,c in ipairs(kind_controls) do if usable(c.name,"variable") then names[#names+1]=c.name end end
+    if info and info[tuned_name] then names[#names+1]=tuned_name end
+    if all then
+        for _,c in ipairs(light_controls) do if c.file and usable(c.name,"variable") then names[#names+1]=c.name end end
+        if info and info[kinds_name] then names[#names+1]=kinds_name end
+    end
+    if #names>0 then enqueue({operation="get",names=names}) end
+end
+-- After a set that changes a kind not tuned by hand: its line loses ", untuned" with the first kind slider, and its halo
+-- values follow the untuned ones.
+local function read_untuned(r)
+    if not light_tuned or not string.contains(light_tuned,untuned_mark) then return end
+    for _,list in ipairs({kind_controls,light_controls}) do
+        for _,c in ipairs(list) do
+            if r.values[c.name]~=nil and (list==kind_controls or c.untuned) then read_tuning(false);return end
+        end
+    end
+end
+-- The tuned kind's line without what follows the kind's entry in the list.
+local function kind_entry(text)
+    for _,mark in ipairs({untuned_mark,", effect flame",", flame"}) do
+        if string.sub(text,-#mark)==mark then text=string.sub(text,1,-#mark-1) end
+    end
+    return text
+end
+-- The reply of a far lights button.
+local function tuning_reply(b,e)
+    local output=trim(e.output)
+    if b.go and string.sub(output,1,1)=="@" then
+        -- The line to send, then what to show: Place 3 of 18.
+        local cut=string.findplain(output,"\n",1)
+        local rest=cut and trim(string.sub(output,cut+1)) or ""
+        say(trim(cut and string.sub(output,1,cut-1) or output),rest~="" and rest or nil)
+    elseif output~="" then status=output end
+    if b.tuning or b.reload then read_tuning(b.reload) end
+end
 local function reset(page)
     local count=0
     for _,c in ipairs(page.controls) do
-        if usable(c.name,"variable") then
+        if not c.file and usable(c.name,"variable") then
             local v=clean(c,info[c.name].default)
             if v~=nil then put(c.name,v);count=count+1 end
         end
+    end
+    -- The far lights' values and the kind table go back to the saved file's.
+    if page.lighting and usable(buttons.fl_reload.name,"command") then
+        enqueue({operation="run",text=buttons.fl_reload.name,button="fl_reload"});count=count+1
     end
     status=count>0 and (page.text..": "..count.." values back to their defaults.") or (page.text..": nothing to reset.")
 end
@@ -406,7 +534,9 @@ local function row(id,children,extra)
     for k,v in pairs(extra or {}) do r[k]=v end
     return r
 end
-local function line(c) return row(c.id.."_line",{c}) end
+-- A control alone on its line, without a row around it: the output holds 256 objects, and a row is one of them. It looks the
+-- same with padding 7: the row's 2, its slot's 3 and the control's own 2.
+local function line(c) c.padding=7;return c end
 -- Three equal columns; empty text controls fill the unused ones. A button in a column of its
 -- own width never wraps its text (a row sized to its content can).
 local function thirds(id,children,extra)
@@ -498,9 +628,11 @@ return function(s)
             elseif r.service=="chat" then -- sent; the status line already shows it
             elseif r.operation=="list" then on_list(e)
             elseif r.operation=="get" then on_values(e,nil)
-            elseif r.operation=="set" then on_values(e,e.id)
+            elseif r.operation=="set" then on_values(e,e.id);read_untuned(r)
             elseif r.operation=="run" then
                 status=r.text==frame_rate.name and "Frame rate written to the log." or ("Ran "..r.text..".")
+                local b=r.button and buttons[r.button]
+                if b and (b.tuning or b.go or b.reply or b.reload) then tuning_reply(b,e) end
             end
         elseif e.type=="change" and controls[e.id] then
             local c=controls[e.id]
@@ -509,13 +641,19 @@ return function(s)
                 if c.kind=="select" then v=select_value(c,e.value) else v=clean(c,e.value) end
                 if v~=nil then put(c.name,v) end
             end
+        elseif e.type=="change" and e.id=="fl_kind" then
+            for i,k in ipairs(light_kinds) do
+                if k==e.value and usable(buttons.fl_select.name,"command") then
+                    kind_choice=k;enqueue({operation="run",text=buttons.fl_select.name.." "..i,button="fl_select"})
+                end
+            end
         elseif e.type=="change" and e.id=="fc_edit_weather" then
             for _,w in ipairs(fog_weathers) do if w==e.value then edit_weather=w end end
         elseif e.type=="change" and type(e.id)=="string" and string.sub(e.id,1,4)=="adm_" then admin_change(e.id,e.value)
         elseif e.type=="click" then
             local b=buttons[e.id]
             if b and usable(b.name,"command") then
-                enqueue({operation="run",text=b.args and (b.name.." "..b.args) or b.name})
+                enqueue({operation="run",text=b.args and (b.name.." "..b.args) or b.name,button=b.id})
             elseif resets[e.id] then reset(resets[e.id])
             elseif type(e.id)=="string" and string.sub(e.id,1,4)=="adm_" then admin_click(e.id,s.position) end
         end
@@ -526,10 +664,11 @@ return function(s)
     local requests
     local now=s.time or 0
     -- The Fog and Lighting tabs' status lines: personal.FogColor.Current and personal.LightDir.Current
-    -- every two seconds, in one get.
+    -- every two seconds, in one get; with them the list of light kinds until the client has read it.
     if info and now>=next_poll then
         local names={}
-        for _,n in ipairs({fog_current_name,light_current_name}) do if info[n] then names[#names+1]=n end end
+        for _,n in ipairs({fog_current_name,light_current_name,drawn_name}) do if info[n] then names[#names+1]=n end end
+        if #light_kinds==0 and info[kinds_name] then names[#names+1]=kinds_name end
         if #names>0 then
             next_poll=now+2
             local waiting=false
@@ -586,13 +725,38 @@ return function(s)
                 if page.current then children[1]=line({id=page.current,text="Now: "..(light_current or "waiting for the client.")}) end
                 for _,c in ipairs(page.controls) do children[#children+1]=line(control(c)) end
             end
+            if page.lighting then
+                -- Far lights tuning: the tuned kind, the list and the button that choose it, its values.
+                local tuned=light_tuned~=nil and string.sub(light_tuned,1,4)~="None"
+                local flame=tuned and (string.contains(light_tuned,", flame") or string.contains(light_tuned,", effect flame"))
+                -- With how the nearest light of the kind is drawn now: far light, client's flame, or both (handoff).
+                local drawn=tuned and light_drawn~=nil and light_drawn~="" and (". Nearest: "..light_drawn) or ""
+                children[#children+1]=line({id="fl_tuned",text="Tuned kind: "..(light_tuned or "waiting for the client.")..drawn})
+                local go=button(buttons.fl_go);go.enabled=go.enabled and tuned
+                local next_place=button(buttons.fl_next_place);next_place.enabled=next_place.enabled and tuned
+                local nearest=button(buttons.fl_nearest);nearest.auto_width=true;go.auto_width=true;next_place.auto_width=true
+                local known=#light_kinds>0
+                local shown_kind=kind_choice or (tuned and kind_entry(light_tuned))
+                    or (known and "Choose a kind" or "The client is reading the lights.")
+                children[#children+1]=row("fl_tuning_row",{{id="fl_kind",type="select",text="Kind",options=light_kinds,value=shown_kind,
+                    tooltip="Every kind of far light, largest light first. Choosing one shows its values below.",
+                    enabled=known and usable(buttons.fl_select.name,"command")},nearest,go,next_place},{valign="bottom"})
+                for _,c in ipairs(kind_controls) do
+                    local k=control(c);k.enabled=k.enabled and tuned and (not c.flame or flame)
+                    children[#children+1]=line(k)
+                end
+            end
             if page.commands then
                 local list={}
                 for _,b in ipairs(page.commands) do list[#list+1]=button(b) end
                 children[#children+1]=row(page.id.."_commands",list)
             end
-            children[#children+1]=thirds(page.id.."_reset_row",{
-                {id="reset_"..page.id,type="button",text="Reset tab",tooltip="Sets every variable of this tab back to the client's default.",enabled=info~=nil}})
+            local reset_button={id="reset_"..page.id,type="button",text="Reset tab",enabled=info~=nil,
+                tooltip=page.lighting and "Sets every variable of this tab back to the client's default, and the far lights' values and kinds back to the saved file's."
+                    or "Sets every variable of this tab back to the client's default."}
+            local apply=page.lighting and button(buttons.fl_apply)
+            if apply then apply.enabled=apply.enabled and light_tuned~=nil and string.sub(light_tuned,1,4)~="None" end
+            children[#children+1]=thirds(page.id.."_reset_row",page.lighting and {button(buttons.fl_save),apply,reset_button} or {reset_button})
         else
             children[1]=line({id=page.id.."_later",text="Added by a later step."})
         end

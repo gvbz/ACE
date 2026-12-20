@@ -5,6 +5,7 @@ Screenshots of each change in this fork, with its setting off and on. Each pair 
 - [v185](#v185)
   - [Terrain Shadows](#terrain-shadows)
   - [Sky Visibility](#sky-visibility)
+  - [Far Lights](#far-lights)
 - [v163](#v163)
   - [Fog Colors by Weather](#fog-colors-by-weather)
 - [v161](#v161)
@@ -40,6 +41,44 @@ A gully at dusk in rain. Off, then on.
 | Off | On |
 |---|---|
 | [![Sky Visibility off, v185 (A gully at dusk in rain)](comparisons/sky-visibility_1_off.jpg)](comparisons/sky-visibility_1_off.jpg) | [![Sky Visibility on, v185 (A gully at dusk in rain)](comparisons/sky-visibility_1_on.jpg)](comparisons/sky-visibility_1_on.jpg) |
+
+### Far Lights
+
+A forest town at night. Off, then on.
+
+| Off | On |
+|---|---|
+| [![Far Lights off, v185, 1 (A forest town at night)](comparisons/far-lights_1_off.jpg)](comparisons/far-lights_1_off.jpg) | [![Far Lights on, v185, 1 (A forest town at night)](comparisons/far-lights_1_on.jpg)](comparisons/far-lights_1_on.jpg) |
+
+A town at dusk in fog. Off, then on.
+
+| Off | On |
+|---|---|
+| [![Far Lights off, v185, 2 (A town at dusk in fog)](comparisons/far-lights_2_off.jpg)](comparisons/far-lights_2_off.jpg) | [![Far Lights on, v185, 2 (A town at dusk in fog)](comparisons/far-lights_2_on.jpg)](comparisons/far-lights_2_on.jpg) |
+
+A desert town at dusk. Off, then on.
+
+| Off | On |
+|---|---|
+| [![Far Lights off, v185, 3 (A desert town at dusk)](comparisons/far-lights_3_off.jpg)](comparisons/far-lights_3_off.jpg) | [![Far Lights on, v185, 3 (A desert town at dusk)](comparisons/far-lights_3_on.jpg)](comparisons/far-lights_3_on.jpg) |
+
+A river town at night. Off, then on.
+
+| Off | On |
+|---|---|
+| [![Far Lights off, v185, 4 (A river town at night)](comparisons/far-lights_4_off.jpg)](comparisons/far-lights_4_off.jpg) | [![Far Lights on, v185, 4 (A river town at night)](comparisons/far-lights_4_on.jpg)](comparisons/far-lights_4_on.jpg) |
+
+A village below a peak at night. Off, then on.
+
+| Off | On |
+|---|---|
+| [![Far Lights off, v185, 5 (A village below a peak at night)](comparisons/far-lights_5_off.jpg)](comparisons/far-lights_5_off.jpg) | [![Far Lights on, v185, 5 (A village below a peak at night)](comparisons/far-lights_5_on.jpg)](comparisons/far-lights_5_on.jpg) |
+
+A village past a windmill at night. Off, then on.
+
+| Off | On |
+|---|---|
+| [![Far Lights off, v185, 6 (A village past a windmill at night)](comparisons/far-lights_6_off.jpg)](comparisons/far-lights_6_off.jpg) | [![Far Lights on, v185, 6 (A village past a windmill at night)](comparisons/far-lights_6_on.jpg)](comparisons/far-lights_6_on.jpg) |
 
 ## v163
 

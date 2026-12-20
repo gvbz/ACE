@@ -4,6 +4,7 @@
 #include "Misc/ScopeExit.h"
 #include "Interfaces/IPluginManager.h"
 #include "Personal/PersonalDevService.h"
+#include "Personal/PersonalFarLights.h"
 #include "Mods/ACEPluginSubsystem.h"
 #include "Mods/ACEPluginVM.h"
 #include "Dom/JsonObject.h"
@@ -72,9 +73,16 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 			FogNames.Add(FString::Printf(TEXT("personal.FogColor.%s.%s"), Weather, Field));
 		}
 	}
-	// The Lighting tab's seven variables (personal.LightDir.*, personal.SkyVisibility.*).
+	// The Lighting tab's 45 variables (personal.LightDir.*, personal.SkyVisibility.*, personal.FarLights.*): 8 the client keeps
+	// only while it runs, 29 far lights values it keeps in its FarLights.json, and the tuned kind's 8.
 	const TArray<FString> LightNames = {TEXT("personal.LightDir.Smooth"), TEXT("personal.LightDir.HorizonFade"), TEXT("personal.LightDir.NightTurn"),
-		TEXT("personal.SkyVisibility.Draw"), TEXT("personal.SkyVisibility.Strength"), TEXT("personal.SkyVisibility.StrengthInSun"), TEXT("personal.SkyVisibility.Contrast")};
+		TEXT("personal.SkyVisibility.Draw"), TEXT("personal.SkyVisibility.Strength"), TEXT("personal.SkyVisibility.StrengthInSun"), TEXT("personal.SkyVisibility.Contrast"),
+		TEXT("personal.FarLights.Draw"), TEXT("personal.FarLights.Strength"), TEXT("personal.FarLights.Size"), TEXT("personal.FarLights.CoreStrength"), TEXT("personal.FarLights.CoreSize"),
+		TEXT("personal.FarLights.HaloStrength"), TEXT("personal.FarLights.HaloSize"), TEXT("personal.FarLights.UntunedHaloStrength"), TEXT("personal.FarLights.UntunedHaloSize"), TEXT("personal.FarLights.LowestSize"), TEXT("personal.FarLights.Handoff"), TEXT("personal.FarLights.HandoffBand"), TEXT("personal.FarLights.HandoffTime"), TEXT("personal.FarLights.NearLightDistance"), TEXT("personal.FarLights.NearLightCount"), TEXT("personal.FarLights.DoorLightDistance"), TEXT("personal.FarLights.DayStrength"), TEXT("personal.FarLights.DayHalo"), TEXT("personal.FarLights.FogDimming"),
+		TEXT("personal.FarLights.FogHalo"), TEXT("personal.FarLights.FarDimming"), TEXT("personal.FarLights.FarDimmingStart"), TEXT("personal.FarLights.FarDimmingEnd"), TEXT("personal.FarLights.Twinkle"),
+		TEXT("personal.FarLights.TwinkleSpeed"), TEXT("personal.FarLights.TwinkleShare"), TEXT("personal.FarLights.FlameHeight"), TEXT("personal.FarLights.RoomLights"), TEXT("personal.FarLights.RoomLightStrength"), TEXT("personal.FarLights.RoomLightHalo"),
+		TEXT("personal.FarLights.KindStrength"), TEXT("personal.FarLights.KindSize"), TEXT("personal.FarLights.KindCoreStrength"), TEXT("personal.FarLights.KindCoreSize"),
+		TEXT("personal.FarLights.KindHaloStrength"), TEXT("personal.FarLights.KindHaloSize"), TEXT("personal.FarLights.KindHeight"), TEXT("personal.FarLights.KindTwinkle")};
 	TArray<FString> Names = FarNames;
 	Names.Append(FogNames);
 	Names.Append(LightNames);
@@ -123,6 +131,24 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 	const FString SavedLightCurrent = LightCurrentVariable->GetString();
 	ON_SCOPE_EXIT { LightCurrentVariable->Set(*SavedLightCurrent, ECVF_SetByCode); };
 	LightCurrentVariable->Set(TEXT("On. Moon 0.42, sun 0.00. Light 8.3° up, bearing 12°."), ECVF_SetByCode);
+	// The far lights' tuned kind: none, as in a fresh client.
+	IConsoleVariable* TunedVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("personal.FarLights.Tuned"));
+	if (!TestNotNull(TEXT("Variable personal.FarLights.Tuned"), TunedVariable))
+	{
+		return false;
+	}
+	const FString SavedTuned = TunedVariable->GetString();
+	ON_SCOPE_EXIT { TunedVariable->Set(*SavedTuned, ECVF_SetByCode); };
+	TunedVariable->Set(TEXT("None. Choose a kind, or use Select Nearest."), ECVF_SetByCode);
+	// Its list of kinds: not read yet.
+	IConsoleVariable* KindsVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("personal.FarLights.Kinds"));
+	if (!TestNotNull(TEXT("Variable personal.FarLights.Kinds"), KindsVariable))
+	{
+		return false;
+	}
+	const FString SavedKinds = KindsVariable->GetString();
+	ON_SCOPE_EXIT { PersonalFarLightsTable::ShowKinds(SavedKinds); };
+	PersonalFarLightsTable::ShowKinds(FString());
 
 	FACEClientPlugin Plugin;
 	Plugin.Id = TEXT("devdash");
@@ -159,10 +185,14 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 		}
 		return true;
 	};
-	// The Fog and Lighting tabs read personal.FogColor.Current and personal.LightDir.Current every two seconds, in one get;
+	// The Fog and Lighting tabs read personal.FogColor.Current and personal.LightDir.Current every two seconds, in one get, with
+	// the far lights' list of kinds until the client has one;
 	// Requests leaves those gets out, AllRequests has them.
 	const FString CurrentName = TEXT("personal.FogColor.Current");
 	const FString LightCurrentName = TEXT("personal.LightDir.Current");
+	const FString KindsName = TEXT("personal.FarLights.Kinds");
+	// With them, how the nearest light of the tuned kind is drawn now.
+	const FString DrawnName = TEXT("personal.FarLights.TunedDrawn");
 	auto IsPoll = [&](const TSharedPtr<FJsonObject>& R)
 	{
 		const TArray<TSharedPtr<FJsonValue>>* PollNames = nullptr;
@@ -172,7 +202,7 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 		}
 		for (const TSharedPtr<FJsonValue>& PollName : *PollNames)
 		{
-			if (PollName->AsString() != CurrentName && PollName->AsString() != LightCurrentName)
+			if (PollName->AsString() != CurrentName && PollName->AsString() != LightCurrentName && PollName->AsString() != KindsName && PollName->AsString() != DrawnName)
 			{
 				return false;
 			}
@@ -223,7 +253,7 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 	};
 	// The UI as the host checks it: unique IDs, at most 256 controls, eight levels, known types.
 	TMap<FString, TSharedPtr<FJsonObject>> Controls;
-	int32 Count = 0;
+	int32 Count = 0, Most = 0;
 	auto ReadUI = [&]()
 	{
 		Controls.Reset();
@@ -254,6 +284,7 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 			return false;
 		}
 		Visit(*UI, 0);
+		Most = FMath::Max(Most, Count);
 		return bValid;
 	};
 	auto Enabled = [&](const TCHAR* Id)
@@ -404,7 +435,7 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 			{
 				PollNames.Add(PollName->AsString());
 			}
-			TestEqual(TEXT("One get for both status lines"), PollNames, TArray<FString>{CurrentName, LightCurrentName});
+			TestEqual(TEXT("One get for both status lines, and the kinds while there are none"), PollNames, TArray<FString>{CurrentName, LightCurrentName, DrawnName, KindsName});
 			if (!Step({Serve(Poll)}))
 			{
 				return false;
@@ -644,18 +675,32 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("After Reset tab, Saturation shows the option's value again"), Controls[TEXT("fc_saturation")]->GetNumberField(TEXT("value")), .65, 1e-6);
 
 	// Lighting tab: the status line, Smooth light direction (on), Horizon fade (5 to 45, step 1, 20), Night turn
-	// (0.01 to 0.25, step 0.01, 0.1), sky visibility's four, in this order, then Reset tab.
+	// (0.01 to 0.25, step 0.01, 0.1), sky visibility's four, the far lights' global values, then the tuning (the tuned kind's
+	// line, the list with Select Nearest and Go in one row, its values), in this order, then Save and Reset tab.
 	{
 		TArray<FString> LightIds;
 		for (const TSharedPtr<FJsonValue>& Row : Controls[TEXT("lighting")]->GetArrayField(TEXT("children")))
 		{
-			for (const TSharedPtr<FJsonValue>& Child : Row->AsObject()->GetArrayField(TEXT("children")))
+			// A control alone on its line has no row around it, only the row's padding.
+			const TArray<TSharedPtr<FJsonValue>>* InRow = nullptr;
+			if (!Row->AsObject()->TryGetArrayField(TEXT("children"), InRow))
+			{
+				LightIds.Add(Row->AsObject()->GetStringField(TEXT("id")));
+				TestEqual(*FString::Printf(TEXT("%s has a row's padding"), *LightIds.Last()), Row->AsObject()->GetNumberField(TEXT("padding")), 7.);
+				continue;
+			}
+			for (const TSharedPtr<FJsonValue>& Child : *InRow)
 			{
 				LightIds.Add(Child->AsObject()->GetStringField(TEXT("id")));
 			}
 		}
 		TestEqual(TEXT("Lighting tab controls in order"), LightIds, TArray<FString>{TEXT("ld_current"), TEXT("ld_smooth"), TEXT("ld_horizon_fade"),
-			TEXT("ld_night_turn"), TEXT("sv_draw"), TEXT("sv_strength"), TEXT("sv_sun"), TEXT("sv_contrast"), TEXT("reset_lighting"), TEXT("lighting_reset_row_fill2"), TEXT("lighting_reset_row_fill3")});
+			TEXT("ld_night_turn"), TEXT("sv_draw"), TEXT("sv_strength"), TEXT("sv_sun"), TEXT("sv_contrast"), TEXT("fl_draw"), TEXT("fl_strength"), TEXT("fl_size"), TEXT("fl_core_strength"), TEXT("fl_core_size"), TEXT("fl_halo_strength"),
+			TEXT("fl_halo_size"), TEXT("fl_untuned_strength"), TEXT("fl_untuned_size"), TEXT("fl_lowest"), TEXT("fl_handoff"), TEXT("fl_handoff_band"), TEXT("fl_handoff_time"), TEXT("fl_near_distance"), TEXT("fl_near_count"), TEXT("fl_door_distance"), TEXT("fl_day_strength"), TEXT("fl_day_halo"), TEXT("fl_fog_dimming"), TEXT("fl_fog_halo"),
+			TEXT("fl_far_dimming"), TEXT("fl_far_start"), TEXT("fl_far_end"), TEXT("fl_twinkle"), TEXT("fl_twinkle_speed"), TEXT("fl_twinkle_share"), TEXT("fl_flame_height"), TEXT("fl_room_lights"),
+			TEXT("fl_room_strength"), TEXT("fl_room_halo"), TEXT("fl_tuned"), TEXT("fl_kind"), TEXT("fl_nearest"), TEXT("fl_go"), TEXT("fl_next_place"),
+			TEXT("fl_kind_strength"), TEXT("fl_kind_size"), TEXT("fl_kind_core_strength"), TEXT("fl_kind_core_size"), TEXT("fl_kind_halo_strength"), TEXT("fl_kind_halo_size"),
+			TEXT("fl_kind_height"), TEXT("fl_kind_twinkle"), TEXT("fl_save"), TEXT("fl_apply"), TEXT("reset_lighting")});
 	}
 	if (TestTrue(TEXT("Lighting control ld_smooth"), Controls.Contains(TEXT("ld_smooth"))))
 	{
@@ -668,7 +713,25 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 	for (const FSliderCheck& S : {FSliderCheck{TEXT("ld_horizon_fade"), TEXT("Horizon fade"), 5., 45., 1., 20.},
 		FSliderCheck{TEXT("ld_night_turn"), TEXT("Night turn"), .01, .25, .01, .1},
 		FSliderCheck{TEXT("sv_strength"), TEXT("Strength"), 0., 1., .05, .85}, FSliderCheck{TEXT("sv_sun"), TEXT("Strength in Sun"), 0., 1., .05, 1.},
-		FSliderCheck{TEXT("sv_contrast"), TEXT("Contrast"), .5, 4., .1, 1.}})
+		FSliderCheck{TEXT("sv_contrast"), TEXT("Contrast"), .5, 4., .1, 1.},
+		FSliderCheck{TEXT("fl_strength"), TEXT("Light Strength"), 0., 4., .05, .6}, FSliderCheck{TEXT("fl_size"), TEXT("Light Size"), .1, 4., .05, 1.},
+		FSliderCheck{TEXT("fl_core_strength"), TEXT("Core Strength"), 0., 10., .05, 1.}, FSliderCheck{TEXT("fl_core_size"), TEXT("Core Size"), .1, 4., .05, 1.},
+		FSliderCheck{TEXT("fl_halo_strength"), TEXT("Halo Strength"), 0., 4., .05, 1.}, FSliderCheck{TEXT("fl_halo_size"), TEXT("Halo Size"), .25, 4., .05, 1.},
+		FSliderCheck{TEXT("fl_untuned_strength"), TEXT("Untuned Halo Strength"), 0., 2., .05, .5}, FSliderCheck{TEXT("fl_untuned_size"), TEXT("Untuned Halo Size"), .1, 2., .05, 1.},
+		FSliderCheck{TEXT("fl_handoff"), TEXT("Handoff"), 0., 30., 1., 0.}, FSliderCheck{TEXT("fl_handoff_band"), TEXT("Handoff Band"), 2., 50., 1., 10.},
+		FSliderCheck{TEXT("fl_handoff_time"), TEXT("Handoff Time"), .1, 2., .05, .5},
+		FSliderCheck{TEXT("fl_near_distance"), TEXT("Near Light Distance"), 25., 200., 5., 100.}, FSliderCheck{TEXT("fl_near_count"), TEXT("Near Light Count"), 8., 64., 1., 32.},
+		FSliderCheck{TEXT("fl_door_distance"), TEXT("Door Light Distance"), 40., 100., 5., 40.}, FSliderCheck{TEXT("fl_day_strength"), TEXT("Day Strength"), 0., 1., .05, 1.}, FSliderCheck{TEXT("fl_day_halo"), TEXT("Day Halo"), 0., 1., .05, .5},
+		FSliderCheck{TEXT("fl_kind_core_strength"), TEXT("Kind Core Strength"), 0., 10., .05, 1.}, FSliderCheck{TEXT("fl_kind_core_size"), TEXT("Kind Core Size"), .1, 4., .05, 1.},
+		FSliderCheck{TEXT("fl_kind_halo_strength"), TEXT("Kind Halo Strength"), 0., 4., .05, 1.}, FSliderCheck{TEXT("fl_kind_halo_size"), TEXT("Kind Halo Size"), .1, 4., .05, 1.},
+		FSliderCheck{TEXT("fl_lowest"), TEXT("Lowest Size"), .5, 4., .1, .5}, FSliderCheck{TEXT("fl_fog_dimming"), TEXT("Fog Dimming"), 0., 1., .05, .85},
+		FSliderCheck{TEXT("fl_fog_halo"), TEXT("Fog Halo"), 0., 4., .05, .25}, FSliderCheck{TEXT("fl_far_dimming"), TEXT("Far Dimming"), 0., 1., .05, 1.},
+		FSliderCheck{TEXT("fl_far_start"), TEXT("Far Dimming Start"), 0., 10000., 100., 2000.}, FSliderCheck{TEXT("fl_far_end"), TEXT("Far Dimming End"), 500., 20000., 100., 8000.},
+		FSliderCheck{TEXT("fl_twinkle"), TEXT("Twinkle"), 0., .5, .01, .2}, FSliderCheck{TEXT("fl_twinkle_speed"), TEXT("Twinkle Speed"), .25, 4., .05, .8},
+		FSliderCheck{TEXT("fl_twinkle_share"), TEXT("Twinkle Share"), 0., 1., .05, .4}, FSliderCheck{TEXT("fl_flame_height"), TEXT("Flame Height"), .25, 2., .05, .85},
+		FSliderCheck{TEXT("fl_room_strength"), TEXT("Room Light Strength"), 0., 2., .05, .5}, FSliderCheck{TEXT("fl_room_halo"), TEXT("Room Light Halo"), .5, 4., .05, 1.},
+		FSliderCheck{TEXT("fl_kind_strength"), TEXT("Kind Strength"), 0., 2., .01, 1.}, FSliderCheck{TEXT("fl_kind_size"), TEXT("Kind Size"), .25, 4., .05, 1.},
+		FSliderCheck{TEXT("fl_kind_height"), TEXT("Kind Height"), .25, 2., .05, 1.}})
 	{
 		if (TestTrue(*FString::Printf(TEXT("Lighting control %s"), S.Id), Controls.Contains(S.Id)))
 		{
@@ -711,14 +774,350 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Sent = Requests();
-	if (TestEqual(TEXT("Lighting reset sends one set"), Sent.Num(), 1))
+	// Reset tab: the eight variables the client does not keep go back to its defaults in one set; the far lights' values and
+	// kinds go back to the saved file's with personal.FarLights.Reload, and are read again after it.
+	TSharedPtr<FJsonObject> ResetSet, ResetRun;
+	for (const TSharedPtr<FJsonObject>& R : Sent)
 	{
-		TestEqual(TEXT("Every Lighting variable (7)"), Sent[0]->GetObjectField(TEXT("values"))->Values.Num(), 7);
-		TestTrue(TEXT("The Lighting reset is accepted"), Serve(Sent[0])->AsObject()->GetBoolField(TEXT("ok")));
+		(R->GetStringField(TEXT("operation")) == TEXT("set") ? ResetSet : ResetRun) = R;
+	}
+	if (TestTrue(TEXT("Lighting reset sends one set and one command"), Sent.Num() == 2 && ResetSet.IsValid() && ResetRun.IsValid()))
+	{
+		const TSharedPtr<FJsonObject> ResetValues = ResetSet->GetObjectField(TEXT("values"));
+		TestEqual(TEXT("The set has the eight variables that are not in the file"), ResetValues->Values.Num(), 8);
+		TestTrue(TEXT("Far Lights is one of them, Light Strength is not"), ResetValues->HasField(TEXT("personal.FarLights.Draw")) && !ResetValues->HasField(TEXT("personal.FarLights.Strength")));
+		TestEqual(TEXT("The command is Reload"), ResetRun->GetStringField(TEXT("text")), FString(TEXT("personal.FarLights.Reload")));
+		TestTrue(TEXT("The Lighting reset is accepted"), Serve(ResetSet)->AsObject()->GetBoolField(TEXT("ok")));
 		TestEqual(TEXT("Smooth back to 1"), LightVariable(TEXT("personal.LightDir.Smooth"))->GetInt(), 1);
 		TestEqual(TEXT("Horizon fade back to 20"), LightVariable(TEXT("personal.LightDir.HorizonFade"))->GetFloat(), 20.f, 1e-6f);
 		TestEqual(TEXT("Night turn back to 0.1"), LightVariable(TEXT("personal.LightDir.NightTurn"))->GetFloat(), .1f, 1e-6f);
+		// The command's reply as the client gives it in a game world (the test has none).
+		TSharedPtr<FJsonObject> Reloaded = MakeShared<FJsonObject>();
+		Reloaded->SetStringField(TEXT("type"), TEXT("result"));
+		Reloaded->SetStringField(TEXT("id"), ResetRun->GetStringField(TEXT("id")));
+		Reloaded->SetBoolField(TEXT("ok"), true);
+		Reloaded->SetStringField(TEXT("output"), TEXT("The far lights' values are the file's again.\n"));
+		if (!Step({MakeShared<FJsonValueObject>(Reloaded)}))
+		{
+			return false;
+		}
+		ReadUI();
+		TestEqual(TEXT("The status line shows the reply"), Controls[TEXT("status")]->GetStringField(TEXT("text")), FString(TEXT("The far lights' values are the file's again.")));
+		Sent = Requests();
+		if (TestTrue(TEXT("Then the kept values are read again"), Sent.Num() == 1 && Sent[0]->GetStringField(TEXT("operation")) == TEXT("get")))
+		{
+			// The tuned kind's eight, its line, the 29 global values and the list of kinds.
+			TestEqual(TEXT("All 39 of them"), Sent[0]->GetArrayField(TEXT("names")).Num(), 39);
+			if (!Step({Serve(Sent[0])}))
+			{
+				return false;
+			}
+		}
 	}
+
+	// Far lights tuning. No kind is tuned: its values and Go are disabled; Select Nearest and Save are not.
+	ReadUI();
+	TestEqual(TEXT("The tuned kind's line"), Controls[TEXT("fl_tuned")]->GetStringField(TEXT("text")), FString(TEXT("Tuned kind: None. Choose a kind, or use Select Nearest.")));
+	for (const TCHAR* Id : {TEXT("fl_nearest"), TEXT("fl_save")})
+	{
+		TestTrue(*FString::Printf(TEXT("%s is a button and enabled"), Id), Controls[Id]->GetStringField(TEXT("type")) == TEXT("button") && Enabled(Id));
+	}
+	for (const TCHAR* Id : {TEXT("fl_go"), TEXT("fl_kind_strength"), TEXT("fl_kind_size"), TEXT("fl_kind_core_strength"), TEXT("fl_kind_core_size"), TEXT("fl_kind_halo_strength"), TEXT("fl_kind_halo_size"), TEXT("fl_kind_height"), TEXT("fl_kind_twinkle")})
+	{
+		TestFalse(*FString::Printf(TEXT("%s waits for a tuned kind"), Id), Enabled(Id));
+	}
+	TestEqual(TEXT("Kind Twinkle is a check box"), Controls[TEXT("fl_kind_twinkle")]->GetStringField(TEXT("type")), FString(TEXT("checkbox")));
+	// The Kind list and Select Nearest are one row with Go and Next Place.
+	const TArray<TSharedPtr<FJsonValue>>& TuningRow = Controls[TEXT("fl_tuning_row")]->GetArrayField(TEXT("children"));
+	TestEqual(TEXT("The Kind list, Select Nearest, Go and Next Place are one row"), TuningRow.Num(), 4);
+	auto Reply = [&](const TSharedPtr<FJsonObject>& Request, const FString& Output) -> TSharedPtr<FJsonValue>
+	{
+		TSharedPtr<FJsonObject> R = MakeShared<FJsonObject>();
+		R->SetStringField(TEXT("type"), TEXT("result"));
+		R->SetStringField(TEXT("id"), Request->GetStringField(TEXT("id")));
+		R->SetBoolField(TEXT("ok"), true);
+		R->SetStringField(TEXT("output"), Output);
+		return MakeShared<FJsonValueObject>(R);
+	};
+	auto KindOptions = [&]()
+	{
+		TArray<FString> Options;
+		for (const TSharedPtr<FJsonValue>& O : Controls[TEXT("fl_kind")]->GetArrayField(TEXT("options"))) Options.Add(O->AsString());
+		return Options;
+	};
+	TestEqual(TEXT("Kind is a drop-down"), Controls[TEXT("fl_kind")]->GetStringField(TEXT("type")), FString(TEXT("select")));
+	TestTrue(TEXT("Before the client has read its lights: empty and disabled"), KindOptions().IsEmpty() && !Enabled(TEXT("fl_kind")));
+	// The client has read them: its kinds as it lists them (143 in the DAT files), from a made-up index in the kind table's order.
+	PersonalFarLights::FIndex Lights;
+	for (int32 I = 0; I < 143; ++I)
+	{
+		PersonalFarLights::FKindInfo& Kind = Lights.Kinds.AddDefaulted_GetRef();
+		Kind.Setup = 0x02000500 + (I / 2);
+		Kind.bRoom = I % 2 == 1;
+		Kind.bFlame = !Kind.bRoom;
+		Kind.Count = 3000 - 20 * I;
+		Kind.Name = Kind.bRoom ? TEXT("Yellow Room Light") : TEXT("Yellow Lamp");
+	}
+	PersonalFarLightsTable::ShowKinds(PersonalFarLights::KindList(Lights, PersonalFarLightsTable::FTable()));
+	{
+		bool bRead = false;
+		for (int32 I = 0; I < 4 && !bRead; ++I)
+		{
+			if (!Step({}))
+			{
+				return false;
+			}
+			for (const TSharedPtr<FJsonObject>& R : AllRequests())
+			{
+				if (IsPoll(R))
+				{
+					bRead = true;
+					if (!Step({Serve(R)}))
+					{
+						return false;
+					}
+					break;
+				}
+			}
+		}
+		TestTrue(TEXT("The list is read with the status lines"), bRead);
+	}
+	TestTrue(TEXT("The UI is valid with the whole list"), ReadUI());
+	const TArray<FString> Listed = KindOptions();
+	if (!TestEqual(TEXT("One drop-down holds all 143 kinds"), Listed.Num(), 143))
+	{
+		return false;
+	}
+	for (int32 I = 0; I < Listed.Num(); ++I)
+	{
+		TestEqual(TEXT("The entries are the kind table's, in order"), Listed[I], PersonalFarLights::KindText(Lights.Kinds[I], PersonalFarLightsTable::FKindValues()));
+	}
+	TestEqual(TEXT("The entry text"), Listed[1], FString(TEXT("Yellow Room Light 02000500 (room, 2,980)")));
+	TestTrue(TEXT("It is enabled, with no kind chosen"), Enabled(TEXT("fl_kind")) && Controls[TEXT("fl_kind")]->GetStringField(TEXT("value")) == TEXT("Choose a kind"));
+	// Choosing the fifth, then Select Nearest: the command, then the tuned kind's line and values are read.
+	struct FChoice { const TCHAR* Id; const TCHAR* Command; int32 Kind; float Strength; };
+	for (const FChoice& Choice : {FChoice{TEXT("fl_kind"), TEXT("personal.FarLights.Select 5"), 4, .25f}, FChoice{TEXT("fl_nearest"), TEXT("personal.FarLights.SelectNearest"), 140, .05f}})
+	{
+		const bool bList = FString(Choice.Id) == TEXT("fl_kind");
+		if (!Step({bList ? Event(TEXT("change"), Choice.Id, MakeShared<FJsonValueString>(Listed[Choice.Kind])) : Event(TEXT("click"), Choice.Id, nullptr)}))
+		{
+			return false;
+		}
+		Sent = Requests();
+		if (!TestTrue(*FString::Printf(TEXT("%s runs its command"), Choice.Id), Sent.Num() == 1 && Sent[0]->GetStringField(TEXT("operation")) == TEXT("run")))
+		{
+			return false;
+		}
+		TestEqual(*FString::Printf(TEXT("%s command"), Choice.Id), Sent[0]->GetStringField(TEXT("text")), FString(Choice.Command));
+		if (bList)
+		{
+			ReadUI();
+			TestEqual(TEXT("The list shows the choice at once"), Controls[TEXT("fl_kind")]->GetStringField(TEXT("value")), Listed[Choice.Kind]);
+		}
+		// Without a game world the client says so; the test answers as the client does in one.
+		TestTrue(TEXT("The command exists and runs"), Serve(Sent[0])->AsObject()->GetBoolField(TEXT("ok")));
+		TunedVariable->Set(*(Listed[Choice.Kind] + TEXT(", flame")), ECVF_SetByCode);
+		LightVariable(TEXT("personal.FarLights.KindStrength"))->Set(*FString::SanitizeFloat(Choice.Strength), ECVF_SetByConsole);
+		const FString Answer = FString::Printf(TEXT("Tuned (%d of 143): %s"), Choice.Kind + 1, *Listed[Choice.Kind]);
+		if (!Step({Reply(Sent[0], Answer + TEXT("\n"))}))
+		{
+			return false;
+		}
+		Sent = Requests();
+		if (!TestTrue(TEXT("Then the tuned kind is read"), Sent.Num() == 1 && Sent[0]->GetStringField(TEXT("operation")) == TEXT("get") && Sent[0]->GetArrayField(TEXT("names")).Num() == 9) || !Step({Serve(Sent[0])}))
+		{
+			return false;
+		}
+		ReadUI();
+		TestEqual(TEXT("The status line shows the reply"), Controls[TEXT("status")]->GetStringField(TEXT("text")), Answer);
+		TestEqual(TEXT("The drop-down shows the kind"), Controls[TEXT("fl_kind")]->GetStringField(TEXT("value")), Listed[Choice.Kind]);
+		TestEqual(TEXT("and so does the line"), Controls[TEXT("fl_tuned")]->GetStringField(TEXT("text")), TEXT("Tuned kind: ") + Listed[Choice.Kind] + TEXT(", flame"));
+		TestEqual(TEXT("Kind Strength shows the kind's value"), Controls[TEXT("fl_kind_strength")]->GetNumberField(TEXT("value")), double(Choice.Strength), 1e-6);
+	}
+	for (const TCHAR* Id : {TEXT("fl_pick"), TEXT("fl_previous"), TEXT("fl_next")})
+	{
+		TestFalse(*FString::Printf(TEXT("%s is gone"), Id), Controls.Contains(Id));
+	}
+	for (const TCHAR* Id : {TEXT("fl_go"), TEXT("fl_kind_strength"), TEXT("fl_kind_size"), TEXT("fl_kind_core_strength"), TEXT("fl_kind_core_size"), TEXT("fl_kind_halo_strength"), TEXT("fl_kind_halo_size"), TEXT("fl_kind_height"), TEXT("fl_kind_twinkle")})
+	{
+		TestTrue(*FString::Printf(TEXT("%s is enabled for a tuned kind with flames"), Id), Enabled(Id));
+	}
+	// A kind slider is a variable like the others: it acts at once.
+	if (!Step({Event(TEXT("change"), TEXT("fl_kind_strength"), MakeShared<FJsonValueNumber>(.4)), Event(TEXT("change"), TEXT("fl_kind_twinkle"), MakeShared<FJsonValueBoolean>(false))}))
+	{
+		return false;
+	}
+	Sent = Requests();
+	if (TestTrue(TEXT("One set for the kind's changes"), Sent.Num() == 1 && Sent[0]->GetStringField(TEXT("operation")) == TEXT("set")))
+	{
+		TestEqual(TEXT("Kind Strength 0.4"), Sent[0]->GetObjectField(TEXT("values"))->GetNumberField(TEXT("personal.FarLights.KindStrength")), .4, 1e-6);
+		TestEqual(TEXT("Kind Twinkle 0"), Sent[0]->GetObjectField(TEXT("values"))->GetNumberField(TEXT("personal.FarLights.KindTwinkle")), 0.);
+		if (!Step({Serve(Sent[0])}))
+		{
+			return false;
+		}
+		TestEqual(TEXT("The client has the kind's strength"), LightVariable(TEXT("personal.FarLights.KindStrength"))->GetFloat(), .4f, 1e-6f);
+	}
+	// A kind not tuned by hand: its line says so, and the drop-down shows its entry. An untuned slider is the client's at once, and
+	// the kind's values are read again after it; after its first kind slider too, when its line no longer says untuned.
+	{
+		const FString Entry = Listed[4] + TEXT(", effect flame");
+		TunedVariable->Set(*(Entry + TEXT(", untuned")), ECVF_SetByCode);
+		if (!Step({Event(TEXT("change"), TEXT("fl_kind"), MakeShared<FJsonValueString>(Listed[4]))}) || !TestEqual(TEXT("An untuned kind"), Requests().Num(), 1) || !Step({Reply(Requests()[0], TEXT("Tuned (5 of 143): ") + Listed[4] + TEXT("\n"))})
+			|| !TestEqual(TEXT("It is read"), Requests().Num(), 1) || !Step({Serve(Requests()[0])}))
+		{
+			return false;
+		}
+		ReadUI();
+		TestTrue(TEXT("The line says effect flame and untuned"), Controls[TEXT("fl_tuned")]->GetStringField(TEXT("text")).StartsWith(TEXT("Tuned kind: ") + Entry + TEXT(", untuned")));
+		TestEqual(TEXT("The drop-down shows its entry"), Controls[TEXT("fl_kind")]->GetStringField(TEXT("value")), Listed[4]);
+		TestTrue(TEXT("It has flames: Kind Height on"), Enabled(TEXT("fl_kind_height")));
+		struct FMove { const TCHAR* Id; const TCHAR* Variable; double Value; float Halo; bool bTunes; };
+		for (const FMove& Move : {FMove{TEXT("fl_untuned_strength"), TEXT("personal.FarLights.UntunedHaloStrength"), .35, .35f, false}, FMove{TEXT("fl_kind_strength"), TEXT("personal.FarLights.KindStrength"), .6, .3f, true}})
+		{
+			if (!Step({Event(TEXT("change"), Move.Id, MakeShared<FJsonValueNumber>(Move.Value))}))
+			{
+				return false;
+			}
+			Sent = Requests();
+			if (!TestTrue(*FString::Printf(TEXT("%s is set"), Move.Id), Sent.Num() == 1 && Sent[0]->GetStringField(TEXT("operation")) == TEXT("set")))
+			{
+				return false;
+			}
+			const TSharedPtr<FJsonValue> Done = Serve(Sent[0]);
+			TestEqual(TEXT("The client has it"), LightVariable(Move.Variable)->GetFloat(), float(Move.Value), 1e-6f);
+			// As the client's next tick does it.
+			LightVariable(TEXT("personal.FarLights.KindHaloStrength"))->Set(*FString::SanitizeFloat(Move.Halo), ECVF_SetByConsole);
+			if (Move.bTunes) TunedVariable->Set(*Entry, ECVF_SetByCode);
+			if (!Step({Done}))
+			{
+				return false;
+			}
+			Sent = Requests();
+			if (!TestTrue(TEXT("Then the kind is read again"), Sent.Num() == 1 && Sent[0]->GetStringField(TEXT("operation")) == TEXT("get") && Sent[0]->GetArrayField(TEXT("names")).Num() == 9) || !Step({Serve(Sent[0])}))
+			{
+				return false;
+			}
+			ReadUI();
+			TestEqual(TEXT("Kind Halo Strength shows the client's"), Controls[TEXT("fl_kind_halo_strength")]->GetNumberField(TEXT("value")), double(Move.Halo), 1e-6);
+			TestEqual(TEXT("The line says untuned until it is tuned"), Controls[TEXT("fl_tuned")]->GetStringField(TEXT("text")).Contains(TEXT(", untuned")), !Move.bTunes);
+		}
+		TestEqual(TEXT("The drop-down still shows its entry"), Controls[TEXT("fl_kind")]->GetStringField(TEXT("value")), Listed[4]);
+		// Tuned now: a kind slider needs no second reading.
+		if (!Step({Event(TEXT("change"), TEXT("fl_kind_strength"), MakeShared<FJsonValueNumber>(.5))}) || !TestEqual(TEXT("Another change"), Requests().Num(), 1) || !Step({Serve(Requests()[0])}))
+		{
+			return false;
+		}
+		TestEqual(TEXT("It is only set"), Requests().Num(), 0);
+	}
+	// A room kind has no flames: Kind Height is disabled.
+	TunedVariable->Set(*Listed[1], ECVF_SetByCode);
+	if (!Step({Event(TEXT("change"), TEXT("fl_kind"), MakeShared<FJsonValueString>(Listed[1]))}) || !TestEqual(TEXT("Another kind"), Requests().Num(), 1) || !Step({Reply(Requests()[0], TEXT("Tuned (2 of 143): ") + Listed[1] + TEXT("\n"))})
+		|| !TestEqual(TEXT("The kind is read"), Requests().Num(), 1) || !Step({Serve(Requests()[0])}))
+	{
+		return false;
+	}
+	ReadUI();
+	TestTrue(TEXT("A kind without flames: Kind Strength on, Kind Height off"), Enabled(TEXT("fl_kind_strength")) && !Enabled(TEXT("fl_kind_height")));
+	// Go: the client's reply is a @teleloc line, sent to the server as chat. Save: the reply is shown.
+	if (!Step({Event(TEXT("click"), TEXT("fl_go"), nullptr), Event(TEXT("click"), TEXT("fl_save"), nullptr)}, 2.))
+	{
+		return false;
+	}
+	Sent = Requests();
+	if (TestTrue(TEXT("Go and Save run their commands"), Sent.Num() == 2 && Sent[0]->GetStringField(TEXT("text")) == TEXT("personal.FarLights.Go") && Sent[1]->GetStringField(TEXT("text")) == TEXT("personal.FarLights.Save")))
+	{
+		const FString Line = TEXT("@teleloc 0x65640025 100.000000 96.000000 1.700000 1.000000 0.000000 0.000000 0.000000");
+		if (!Step({Reply(Sent[0], *(Line + TEXT("\n"))), Reply(Sent[1], TEXT("Saved the far lights' values and 6 kinds to FarLights.json\n"))}, 2.))
+		{
+			return false;
+		}
+		Sent = Requests();
+		if (TestTrue(TEXT("The line goes to the chat service"), Sent.Num() == 1 && Sent[0]->GetStringField(TEXT("service")) == TEXT("chat")))
+		{
+			TestEqual(TEXT("as the client gave it"), Sent[0]->GetStringField(TEXT("text")), Line);
+		}
+	}
+	// Next Place, beside Go: the first line of the reply is sent, the second (the place's number) is shown.
+	if (TestTrue(TEXT("Next Place is there and on while a kind is tuned"), Controls.Contains(TEXT("fl_next_place")) && Enabled(TEXT("fl_next_place"))) && Step({Event(TEXT("click"), TEXT("fl_next_place"), nullptr)}, 2.))
+	{
+		Sent = Requests();
+		if (TestTrue(TEXT("Next Place runs its command"), Sent.Num() == 1 && Sent[0]->GetStringField(TEXT("text")) == TEXT("personal.FarLights.NextPlace")))
+		{
+			const FString Line = TEXT("@teleloc 0x65640025 90.000000 96.000000 1.700000 1.000000 0.000000 0.000000 0.000000");
+			if (!Step({Reply(Sent[0], *(Line + TEXT("\nPlace 3 of 18\n")))}, 2.))
+			{
+				return false;
+			}
+			Sent = Requests();
+			if (TestTrue(TEXT("Its line goes to the chat service"), Sent.Num() == 1 && Sent[0]->GetStringField(TEXT("service")) == TEXT("chat")))
+			{
+				TestEqual(TEXT("without the number"), Sent[0]->GetStringField(TEXT("text")), Line);
+			}
+			ReadUI();
+			TestEqual(TEXT("The status line shows the number"), Controls[TEXT("status")]->GetStringField(TEXT("text")), FString(TEXT("Place 3 of 18")));
+		}
+	}
+	// The Tuned kind line says how the nearest light of the kind is drawn now, once the client says so.
+	{
+		IConsoleVariable* DrawnVariable = IConsoleManager::Get().FindConsoleVariable(*DrawnName);
+		if (TestNotNull(TEXT("Variable personal.FarLights.TunedDrawn"), DrawnVariable))
+		{
+			const FString SavedDrawn = DrawnVariable->GetString();
+			ON_SCOPE_EXIT { PersonalFarLightsTable::ShowDrawn(SavedDrawn); };
+			PersonalFarLightsTable::ShowDrawn(TEXT("both (handoff), 96 m away"));
+			bool bRead = false;
+			for (int32 I = 0; I < 4 && !bRead; ++I)
+			{
+				if (!Step({}))
+				{
+					return false;
+				}
+				for (const TSharedPtr<FJsonObject>& R : AllRequests())
+				{
+					if (IsPoll(R))
+					{
+						bRead = true;
+						if (!Step({Serve(R)}))
+						{
+							return false;
+						}
+						break;
+					}
+				}
+			}
+			ReadUI();
+			TestTrue(TEXT("The line ends with how it is drawn"), bRead && Controls[TEXT("fl_tuned")]->GetStringField(TEXT("text")).EndsWith(TEXT(". Nearest: both (handoff), 96 m away")));
+		}
+	}
+	// Apply to Untuned Kinds, beside Save: runs its command; the reply is shown.
+	if (TestTrue(TEXT("Apply to Untuned Kinds is there and on while a kind is tuned"), Controls.Contains(TEXT("fl_apply")) && Enabled(TEXT("fl_apply"))))
+	{
+		TestEqual(TEXT("Its label"), Controls[TEXT("fl_apply")]->GetStringField(TEXT("text")), FString(TEXT("Apply to Untuned Kinds")));
+		if (!Step({Event(TEXT("click"), TEXT("fl_apply"), nullptr)}))
+		{
+			return false;
+		}
+		Sent = Requests();
+		if (TestTrue(TEXT("It runs its command"), Sent.Num() == 1 && Sent[0]->GetStringField(TEXT("text")) == TEXT("personal.FarLights.ApplyToUntuned")))
+		{
+			if (!Step({Reply(Sent[0], TEXT("The tuned kind's core and halo values are now those of 4 kinds not tuned by hand.\n"))}))
+			{
+				return false;
+			}
+			ReadUI();
+			TestEqual(TEXT("The status line shows its reply"), Controls[TEXT("status")]->GetStringField(TEXT("text")), FString(TEXT("The tuned kind's core and halo values are now those of 4 kinds not tuned by hand.")));
+		}
+	}
+	// Go with no light of the kind: the client's reply is shown, nothing is sent.
+	if (!Step({Event(TEXT("click"), TEXT("fl_go"), nullptr)}, 2.) || !TestEqual(TEXT("Go again"), Requests().Num(), 1) || !Step({Reply(Requests()[0], TEXT("The tuned kind has no light to go to.\n"))}, 2.))
+	{
+		return false;
+	}
+	ReadUI();
+	TestEqual(TEXT("No light: nothing is sent"), Requests().Num(), 0);
+	TestEqual(TEXT("and the status line says why"), Controls[TEXT("status")]->GetStringField(TEXT("text")), FString(TEXT("The tuned kind has no light to go to.")));
+	TunedVariable->Set(TEXT("None. Choose a kind, or use Select Nearest."), ECVF_SetByCode);
 
 	// Admin tab: commands go to the chat service, one per callback, at least one second apart.
 	auto ChatSent = [&]()
@@ -751,6 +1150,8 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestTrue(TEXT("The UI is valid with the Admin tab (256 controls, eight levels)"), ReadUI());
+	UE_LOG(LogTemp, Display, TEXT("DEVDASHBOARD: %d control objects with the Admin tab, %d at most so far, of 256"), Count, Most);
+	TestTrue(TEXT("Never more than 256 controls, with the Fog tab's palettes and tables too"), Most <= 256);
 	AddInfo(FString::Printf(TEXT("Dashboard window: %d controls"), Count));
 	const TArray<TSharedPtr<FJsonValue>>& TabList = Controls[TEXT("tabs")]->GetArrayField(TEXT("children"));
 	if (TestTrue(TEXT("Admin tab exists"), Controls.Contains(TEXT("admin"))))

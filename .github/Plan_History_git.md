@@ -1130,7 +1130,7 @@ The client has a build number of its own, AC++ 1, 2, 3, beside the version of Th
 | Ground | Height of every corner. 1.2 MB compressed |
 | Buildings, Lights | 6,979 buildings and 41,980 lights, with their places |
 
-Buildings and Lights have no user yet.
+Lights is read by Far Lights (section 17). Buildings has no user yet.
 
 ### Terrain Shadows
 
@@ -1266,6 +1266,107 @@ Console variables: `personal.SkyVisibility.Draw` (the option), `.Strength` (0.85
 ### Depends on (Thwargle's code)
 
 `UACETerrainPresenterComponent::NeedsExteriorTerrain` (dungeon or not), the fog values in `MPC_ACEWorldFog_v2`, the player's camera component. In this fork: the world pack and Terrain Shadows (section 15).
+
+## 17. Far Lights
+
+| | |
+|---|---|
+| Merged | 2026-12-20, client v185, in the commit that added this section |
+| Setting | `Far Lights` (`PersonalFarLights`), a check box after `Sky Visibility`, on AC++ Settings' Config page and in the options window. On by default; Defaults includes it |
+| Needs | The world pack (section 15). Off in dungeons and with Classic rendering. The lights go as far as the far terrain is drawn, or as the loaded land with `Far Terrain` off |
+
+### What it does
+
+The client draws an object's flame only to 64 to 392 m from the camera, and lights the ground around 8 lamps within 35 m. With Far Lights, every lamp, fire and lit room past that shows as a point of light, dimmed by fog and distance. Near by, the client's own lamps light the ground out to 200 m, 32 at a time.
+
+Flames show by day and by night, as the client's own do. Room lights, and lights with no flame, show at night only.
+
+### The lights
+
+- The places come from the world pack's `Lights` layer. One pass over the DAT files, once a session on a worker thread, adds what the pack does not have: each object's flame (place, size, color), the way of a room's light to the outside, and the flames of outdoor objects that have a flame script but no light (2,008 flames, 77 kinds). It took 0.59 s before those flames were added.
+- A light is drawn at its flame's brightest point, not at the DAT light's place, which is 2.8 m off at the median. The color is that of the flame's particle pictures.
+- Room lights show at the doors and windows they reach, from the outside only, so none shines through a wall or a roof. 6,921 of 16,939 openings have one.
+- All lights are one mesh with one quad each, made again on a worker thread when the player enters another landblock. The material, `M_PersonalFarLights`, is additive and draws a small bright core and a round halo. It tests the depth at the light's middle, dims the light with the client's fog, and lets a share of the flames twinkle.
+- The material is a file made by the commandlet `-run=PersonalFarLightsMaterial`. A test fails when the file and the code differ.
+
+### The handoff to the client's flame
+
+- A far light and the client's flame share one value. The far light is drawn at one less the share, the flame's particles and its point light at the share. It follows the distance over the last 15 m before the flame's cut, or takes 0.5 s where a flame comes or goes inside that band.
+- A lamp's bright center near by is the client's point light on its model, so the far light's core stays until that light is on.
+- The flame is tied to the client's script component by setup and place, within 0.3 m. That is what the marked lines are for.
+
+### Near lights
+
+Outdoors the feature sets the client's own variables `ace.FXLightMaxDistance`, `ace.FXLightBudget` and, as far as needed, `r.MinScreenRadiusForLights`, and gives them back in dungeons, in rooms with no view outside and when it is off. The doors' lights stay the client's, with their shadows; only their distance can be set.
+
+### The values
+
+`Data/Personal/FarLights.json` in the client's folder holds the global values and a table of 220 kinds of light (68 of them room lights), each with a strength, size, height, and a core and halo of its own. 36 kinds are tuned by hand. The others have values worked out from their near flame, with a weaker and smaller halo. A value that is not in the file has the code's default.
+
+| Value | Shipped |
+|---|---|
+| `NearLightDistance`, `NearLightCount` | 200 m, 32 |
+| `DoorLightDistance` | 40 m, the client's own (code default) |
+| `DayStrength`, `DayHalo` | 1, 0.5 (code defaults): by day a flame's core is as at night, its halo half |
+| `HandoffBand`, `HandoffTime` | 15 m, 0.5 s |
+| `FogDimming`, `FogHalo` | 0.85, 1 |
+| `FarDimming`, from `FarDimmingStart` to `FarDimmingEnd` | 0.65, 2,000 to 20,000 m |
+| `Twinkle`, `TwinkleSpeed`, `TwinkleShare` | 0.25, 1, 0.5 |
+| `RoomLights`, `RoomLightStrength`, `RoomLightHalo` | 2 (a room's own lights and those of the rooms next door), 0.5, 0.5 |
+
+Each is a console variable, `personal.FarLights.<name>`; `personal.FarLights.Draw` is the option. All are on the Development Dashboard's `Lighting` tab, where `Save` writes the file.
+
+### Files
+
+| File | Role |
+|---|---|
+| `Private/Personal/PersonalFarLights.*` | The option, the variables, the rules, the math, the mesh |
+| `Private/Personal/PersonalFarLightsSubsystem.*` | Loading, the work of each frame, the tuning commands |
+| `Private/Personal/PersonalFarLightsReach.*` | The pass over the DAT files: room lights and their openings, flames |
+| `Private/Personal/PersonalFarLightsFlames.*` | A flame's place, size and color from its emitters |
+| `Private/Personal/PersonalFarLightsHandoff.*` | The share between a far light and the client's flame |
+| `Private/Personal/PersonalFarLightsNear.*` | The reach of the client's lamps and door lights |
+| `Private/Personal/PersonalFarLightsTable.*` | The kind table and `FarLights.json` |
+| `Private/Personal/PersonalFarLightsMaterial.*` | The material's code and commandlet |
+| `Unreal/Content/Personal/M_PersonalFarLights.uasset` | The material |
+| T `Private/ACEScriptComponent.cpp` (5 marked lines) | The include, the object makes itself known, the share on the particles, the cut and the point light |
+| T `Public/ACEScriptComponent.h` (1) | The share |
+| T `Public/ACERuntimeOptions.h` (1) | The option |
+| T `Private/UI/ACEVideoSettingsWidget.cpp` (1) | Its check box in the options window |
+
+### Measured
+
+Offscreen at Holtburg, 1920x1080, RTX 5080. Runs differ by about 0.1 ms. Not measured in a packaged client.
+
+| Case | GPU |
+|---|---|
+| Midday, off | 1.74 ms |
+| Midday, on (2,166 sprites out to 43 landblocks) | 1.77 ms |
+| Night, the client's near lights: 8 lamps at 35 m | 1.80 ms |
+| Night, 32 lamps at 200 m, doors at 40 m | 1.93 ms |
+
+- At the place with the most lamps, 64 lit lamps cost no more than the client's 8 that could be measured.
+- In the first version, before the flames without a light were added: 10,977 sprites for the whole world, 6.8 MB of video memory; 2,626 sprites and 1.6 MB at 43 landblocks around Holtburg, made in 0.14 ms on the worker thread.
+- At midday, where the two change over, a far lamp and a far fire match the near flame within 11% in the middle.
+
+### Tests
+
+`ACE.Personal.FarLights`, 19 tests: the rules and the math, rendered lights and flames against the math, the real world's lights, the handoff with a real lamp, the near lights and doors, the day rule, the kind table and its file, the options, and the material (file and code are the same). The drawn ones need a renderer. By name only, for the cost: `ACE.Performance.PersonalNearLights` and `ACE.Performance.PersonalFarLightsByDay`.
+
+### Tried and removed
+
+- A town glow: one soft disk of light over each landblock with many lights. It put an orb of light over every area. It was removed completely, with its options; its old keys in `FarLights.json` (`Glow`, `GlowStrength`, `GlowSize`) are ignored.
+- Door lights without a shadow past a set distance, and weaker by day. Most doors are closed, so the lights without a shadow lit the ground outside.
+
+### Limits
+
+- 485 lights have no flame, and the client draws nothing for them. Their far light fades out at 100 m.
+- A flame the client hides at once, as when the player enters a building, cannot fade; its far light comes back over half a second.
+- Objects that only the server places, such as portals, are not known before they arrive, so they have no far light.
+
+### Depends on (Thwargle's code)
+
+`UACEScriptComponent` (`InitializeFromObject`, `ApplyParticleVisual`, `ShouldDegradeEmitter`, `TickParticleLights`), `UACEEffectLightSubsystem` and its `ace.FXLight*` variables, the door lights of `AACEEnvCellActor`, the fog values in `MPC_ACEWorldFog_v2`. In this fork: the world pack (section 15) and the far terrain's radius (section 2).
 
 ## Abandoned
 
