@@ -3,7 +3,7 @@
 -- saved: the variables live as long as the client runs. The far lights' values are the
 -- exception: Save on the Lighting tab has the client write them to its FarLights.json.
 -- The Admin tab sends server admin commands through the chat service (permission
--- say), one per second. Only its saved locations are kept, with state. It reads the
+-- say), one per second. Only its saved locations and Invert Mouse are kept, with state. It reads the
 -- server's place list from chat (permission chat, one subscribed line) for suggestions.
 
 -- Tabs and controls. min, max, step and default come from each variable's clamp and
@@ -85,7 +85,7 @@ local light_controls={
     {id="fl_handoff_time",text="Handoff Time",name="personal.FarLights.HandoffTime",kind="slider",min=0.1,max=2,step=0.05,default=0.5,file=true},
     {id="fl_near_distance",text="Near Light Distance",name="personal.FarLights.NearLightDistance",kind="slider",min=25,max=200,step=5,default=100,file=true},
     {id="fl_near_count",text="Near Light Count",name="personal.FarLights.NearLightCount",kind="slider",min=8,max=64,step=1,default=32,file=true},
-    {id="fl_door_distance",text="Door Light Distance",name="personal.FarLights.DoorLightDistance",kind="slider",min=40,max=100,step=5,default=40,file=true},
+    {id="fl_door_distance",text="Door Light Distance",name="personal.FarLights.DoorLightDistance",kind="slider",min=40,max=100,step=5,default=80,file=true},
     {id="fl_day_strength",text="Day Strength",name="personal.FarLights.DayStrength",kind="slider",min=0,max=1,step=0.05,default=1,file=true},
     {id="fl_day_halo",text="Day Halo",name="personal.FarLights.DayHalo",kind="slider",min=0,max=1,step=0.05,default=0.5,file=true},
     {id="fl_fog_dimming",text="Fog Dimming",name="personal.FarLights.FogDimming",kind="slider",min=0,max=1,step=0.05,default=0.85,file=true},
@@ -162,12 +162,19 @@ local pages={
         {id="ts_edge",text="Edge Softness",name="personal.TerrainShadow.EdgeSoftness",kind="slider",min=0,max=0.2,step=0.005,default=0.03},
         {id="ts_strength",text="Strength",name="personal.TerrainShadow.Strength",kind="slider",min=0,max=1,step=0.05,default=1},
         {id="ts_tall",text="Tall Objects",name="personal.TerrainShadow.TallObjects",kind="checkbox",default=1},
-        {id="fx_draw",text="Fixed Shadows",name="personal.Shadows.Fixed",kind="checkbox",default=1},
         {id="fx_range",text="Shadow Range",name="personal.Shadows.Range",kind="slider",min=300,max=3000,step=10,default=1050},
         {id="fx_exponent",text="Cascade Exponent",name="personal.Shadows.Exponent",kind="slider",min=1,max=5,step=0.1,default=3},
         {id="fx_trees",text="Trees Always Cast",name="personal.Shadows.TreesAlways",kind="checkbox",default=1}}},
     {id="performance",text="Performance"},
     {id="admin",text="Admin",admin=true}}
+-- On the Admin tab: the free camera. The client switches it off by itself at a portal and at log off, so it is read with the status lines.
+local free_camera={id="free_camera",text="Free camera",name="personal.FreeCamera",kind="checkbox",default=0}
+-- Its mouse turn inverted up and down (kept with state, given to the client when it has answered), and the interface hidden while it flies.
+local invert_mouse={id="free_invert",text="Invert Mouse",name="personal.FreeCamera.InvertMouse",kind="checkbox",default=1}
+local hide_interface={id="free_hide",text="Hide Interface",name="personal.FreeCamera.HideInterface",kind="checkbox",default=0}
+-- Teleport to the Map's destination (World, Map page): on a click on its Coordinates while the switch is on, or with the button.
+local teleport_click={id="map_teleport_click",text="Teleport on Destination Click",name="personal.Admin.TeleportOnDestinationClick",kind="checkbox",default=0}
+local teleport_button={id="map_teleport",text="Teleport to Destination",name="personal.Admin.TeleportToDestination"}
 local frame_rate={id="log_frame_rate",text="Log frame rate",name="personal.FarScenery.LogFrameRate"}
 
 -- Admin tab. The ACE server runs a Talk line as a command only when it starts with @
@@ -181,6 +188,7 @@ for _,b in ipairs(weather_buttons) do fixed[b[1]]=b[3] end
 for _,b in ipairs(time_buttons) do fixed[b[1]]=b[3] end
 local no_locations="No saved locations"
 local admin,locations,state_dirty={},{},false -- locations: {name,cell,x,y,z}, sorted by name
+local saved_invert=nil -- Invert Mouse as kept with state (1 or 0); nil until it is changed once
 local chat_queue,last_chat={},-1e9
 local places,places_asked,shown=nil,false,{} -- names from @telepoi list (this session); suggestions on screen
 
@@ -191,6 +199,11 @@ for _,page in ipairs(pages) do
     if page.controls then resets["reset_"..page.id]=page end
 end
 buttons[frame_rate.id]=frame_rate
+buttons[teleport_button.id]=teleport_button
+controls[free_camera.id]=free_camera
+controls[invert_mouse.id]=invert_mouse
+controls[hide_interface.id]=hide_interface
+controls[teleport_click.id]=teleport_click
 for _,c in ipairs(kind_controls) do controls[c.id]=c end
 for _,b in ipairs(tuning_buttons) do buttons[b.id]=b end
 
@@ -293,6 +306,8 @@ local function start(s)
     enqueue({operation="list"})
     admin={speed=4,place="",place_serial=0,name="",name_serial=0,location=nil,attackable=false,cloaked=false}
     chat_queue={};load_locations(s.state);state_dirty=false;places,places_asked,shown=nil,false,{}
+    saved_invert=nil
+    if type(s.state)=="table" and (s.state.invert_mouse==0 or s.state.invert_mouse==1) then saved_invert=s.state.invert_mouse end
 end
 local function read_kinds(text)
     local list,at={},1;text=tostring(text or "")
@@ -322,6 +337,8 @@ local function on_list(e)
     if info[tuned_name] then light_tuned=tostring(info[tuned_name].value) end
     if info[drawn_name] then light_drawn=tostring(info[drawn_name].value) end
     if info[kinds_name] then read_kinds(info[kinds_name].value) end
+    -- The kept Invert Mouse goes to the client, which starts with it on.
+    if saved_invert~=nil and usable(invert_mouse.name,"variable") and values[invert_mouse.name]~=saved_invert then put(invert_mouse.name,saved_invert) end
     if #missing>0 then
         table.sort(missing);local seen,list={},{}
         for _,n in ipairs(missing) do if not seen[n] then seen[n]=true;list[#list+1]=n end end
@@ -544,7 +561,7 @@ local function thirds(id,children,extra)
     for i=1,3 do list[i]=children[i] or {id=id.."_fill"..i,text=""} end
     return row(id,list,extra)
 end
-local function admin_ui()
+local function admin_ui(control,button)
     local names={}
     for _,l in ipairs(locations) do names[#names+1]=l.name end
     local current=selected_location();local has=current~=nil
@@ -566,6 +583,9 @@ local function admin_ui()
     poi[#poi+1]=line(b("adm_list_places","List places",fixed.adm_list_places))
     return {
         line({id="adm_note",text="Admin commands work only for an admin character (local server)."}),
+        line(control(free_camera)),
+        row("free_options_row",{control(invert_mouse),control(hide_interface)}),
+        row("map_teleport_row",{control(teleport_click),button(teleport_button)}),
         section("adm_sky","Sky",{
             line({id="adm_weather_label",text="Weather"}),
             row("adm_weather_row",weather),
@@ -640,6 +660,7 @@ return function(s)
                 local v
                 if c.kind=="select" then v=select_value(c,e.value) else v=clean(c,e.value) end
                 if v~=nil then put(c.name,v) end
+                if v~=nil and c==invert_mouse then saved_invert=v;state_dirty=true end
             end
         elseif e.type=="change" and e.id=="fl_kind" then
             for i,k in ipairs(light_kinds) do
@@ -664,10 +685,10 @@ return function(s)
     local requests
     local now=s.time or 0
     -- The Fog and Lighting tabs' status lines: personal.FogColor.Current and personal.LightDir.Current
-    -- every two seconds, in one get; with them the list of light kinds until the client has read it.
+    -- every two seconds, in one get; with them the free camera's switch, and the list of light kinds until the client has read it.
     if info and now>=next_poll then
         local names={}
-        for _,n in ipairs({fog_current_name,light_current_name,drawn_name}) do if info[n] then names[#names+1]=n end end
+        for _,n in ipairs({fog_current_name,light_current_name,drawn_name,free_camera.name}) do if info[n] then names[#names+1]=n end end
         if #light_kinds==0 and info[kinds_name] then names[#names+1]=kinds_name end
         if #names>0 then
             next_poll=now+2
@@ -718,7 +739,7 @@ return function(s)
     local tabs={}
     for _,page in ipairs(pages) do
         local children={}
-        if page.admin then children=admin_ui()
+        if page.admin then children=admin_ui(control,button)
         elseif page.controls then
             if page.fog then children=fog_ui(control)
             else
@@ -772,7 +793,7 @@ return function(s)
     if state_dirty then
         local list={}
         for i,l in ipairs(locations) do list[i]={name=l.name,cell=l.cell,x=l.x,y=l.y,z=l.z} end
-        out.state={locations=list};state_dirty=false
+        out.state={locations=list,invert_mouse=saved_invert};state_dirty=false
     end
     return out
 end

@@ -20,7 +20,6 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
-#include "Personal/PersonalShadows.h"
 #include "Personal/PersonalTerrainShadow.h"
 #include "Personal/PersonalTerrainShadowMaterial.h"
 #include "Personal/UI/PersonalUISettingsConfig.h"
@@ -192,14 +191,14 @@ bool FPersonalTerrainShadowOptionsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("It is on by default"), Row->Default, 1.f);
 	TestTrue(TEXT("On with nothing saved"), PersonalTerrainShadow::IsOn());
 
-	// The page: after Far Terrain Horizon, then Fixed Shadows, and Defaults turns both on again.
+	// The page: after Far Terrain Horizon, then Sky Visibility (Fixed Shadows is no option since 2026-12-20), and Defaults turns it on again.
 	{
 		using namespace PersonalUISettingsConfig;
 		const int32 At = Rows().IndexOfByPredicate([](const FRow& R) { return R.Key == TEXT("PersonalSkyHorizon"); });
 		if (TestTrue(TEXT("Config has rows after Far Terrain Horizon"), At != INDEX_NONE && Rows().IsValidIndex(At + 2)))
 		{
 			TestEqual(TEXT("Terrain Shadows is after it"), Rows()[At + 1].Label, FString(TEXT("Terrain Shadows")));
-			TestEqual(TEXT("Then Fixed Shadows"), Rows()[At + 2].Label, FString(TEXT("Fixed Shadows")));
+			TestEqual(TEXT("Then Sky Visibility"), Rows()[At + 2].Label, FString(TEXT("Sky Visibility")));
 		}
 		FEnv Env;
 		Env.SetEngine = [](const FString&, float, const FString&) {};
@@ -207,15 +206,11 @@ bool FPersonalTerrainShadowOptionsTest::RunTest(const FString& Parameters)
 		Env.ResetRetail = [] {};
 		SetEnvForTests(&Env);
 		ON_SCOPE_EXIT { SetEnvForTests(nullptr); };
-		for (const TCHAR* Key : {PersonalTerrainShadow::OptionKey, PersonalShadows::OptionKey})
-		{
-			SetValue(Key, 0.f, true);
-			TestEqual(FString::Printf(TEXT("%s off from the page"), Key), ACERuntimeOptions::Get(Key), 0.f);
-		}
+		SetValue(PersonalTerrainShadow::OptionKey, 0.f, true);
+		TestEqual(TEXT("Off from the page"), ACERuntimeOptions::Get(PersonalTerrainShadow::OptionKey), 0.f);
 		TestFalse(TEXT("Then it is off"), PersonalTerrainShadow::IsOn());
 		Defaults(TEXT("test"));
-		for (const TCHAR* Key : {PersonalTerrainShadow::OptionKey, PersonalShadows::OptionKey})
-			TestEqual(FString::Printf(TEXT("Defaults turns %s on"), Key), ACERuntimeOptions::Get(Key), 1.f);
+		TestEqual(TEXT("Defaults turns it on"), ACERuntimeOptions::Get(PersonalTerrainShadow::OptionKey), 1.f);
 	}
 
 	// The dashboard's switch is the same setting, both ways.

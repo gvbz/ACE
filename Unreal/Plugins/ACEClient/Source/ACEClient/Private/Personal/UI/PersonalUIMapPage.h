@@ -339,6 +339,8 @@ public:
 	TSharedPtr<SWidget> Piece(const FString& What, int32 N) const;
 
 	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
+	/** A click on the destination's Coordinates: taken only by the Development Dashboard's admin teleport (PersonalAdminTeleport). */
+	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 
 private:
 	void Build();

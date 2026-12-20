@@ -1,6 +1,7 @@
 #include "Personal/UI/PersonalUIMapPage.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Mods/ACEWaypoint.h"
+#include "Personal/PersonalAdminTeleport.h"
 #include "Personal/UI/PersonalUIBackpackPage.h"
 #include "Personal/UI/PersonalUICharacterPage.h"
 #include "Personal/UI/PersonalUIControls.h"
@@ -493,4 +494,13 @@ void SPersonalUIMapPage::Tick(const FGeometry& AllottedGeometry, const double In
 		SetExtraPx(FIntPoint(Size.X - Base.X, Size.Y - Base.Y));
 	}
 	Refresh(FPlatformTime::Seconds());
+}
+
+FReply SPersonalUIMapPage::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	// The page has no click there; for admin use the Development Dashboard may take it (its switch, off at the start).
+	if (MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && ValueRows.IsValidIndex(3)
+		&& ValueRows[3]->GetTickSpaceGeometry().IsUnderLocation(MouseEvent.GetScreenSpacePosition()) && PersonalAdminTeleport::TakeDestinationClick())
+		return FReply::Handled();
+	return SCompoundWidget::OnMouseButtonDown(MyGeometry, MouseEvent);
 }

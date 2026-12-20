@@ -1099,7 +1099,7 @@ The client has a build number of its own, AC++ 1, 2, 3, beside the version of Th
 | | |
 |---|---|
 | Merged | 2026-12-18, client v185, in the commit that added this section |
-| Settings | `Terrain Shadows` (`PersonalTerrainShadows`) and `Fixed Shadows` (`PersonalFixedShadows`), check boxes after `Far Terrain Horizon`, on AC++ Settings' Config page and in the options window. Both on by default; Defaults includes them |
+| Settings | `Terrain Shadows` (`PersonalTerrainShadows`) and `Fixed Shadows` (`PersonalFixedShadows`), check boxes after `Far Terrain Horizon`, on AC++ Settings' Config page and in the options window. Both on by default; Defaults includes them. Since section 18, `Fixed Shadows` is no longer an option: it always applies at Shadows High and Cinematic |
 | Needs | `Terrain Shadows`: Shadows at Low or higher. `Fixed Shadows`: Shadows at High or Cinematic. Both are off with Classic rendering. Neither needs `Far Terrain` |
 
 ### What it does
@@ -1306,7 +1306,7 @@ Outdoors the feature sets the client's own variables `ace.FXLightMaxDistance`, `
 | Value | Shipped |
 |---|---|
 | `NearLightDistance`, `NearLightCount` | 200 m, 32 |
-| `DoorLightDistance` | 40 m, the client's own (code default) |
+| `DoorLightDistance` | 80 m (code default since section 18; 40 m, the client's own, before) |
 | `DayStrength`, `DayHalo` | 1, 0.5 (code defaults): by day a flame's core is as at night, its halo half |
 | `HandoffBand`, `HandoffTime` | 15 m, 0.5 s |
 | `FogDimming`, `FogHalo` | 0.85, 1 |
@@ -1367,6 +1367,95 @@ Offscreen at Holtburg, 1920x1080, RTX 5080. Runs differ by about 0.1 ms. Not mea
 ### Depends on (Thwargle's code)
 
 `UACEScriptComponent` (`InitializeFromObject`, `ApplyParticleVisual`, `ShouldDegradeEmitter`, `TickParticleLights`), `UACEEffectLightSubsystem` and its `ace.FXLight*` variables, the door lights of `AACEEnvCellActor`, the fog values in `MPC_ACEWorldFog_v2`. In this fork: the world pack (section 15) and the far terrain's radius (section 2).
+
+## 18. Load from the character
+
+| | |
+|---|---|
+| Merged | 2026-12-20, client v185, in the commit that added this section |
+| Setting | None: always on. `Fixed Shadows` is no longer an option (section 15); its row and saved setting are gone |
+| Needs | Nothing. It does not depend on the Shadows level, `Far Lights` or any other setting |
+
+### What it does
+
+Everything that decides what is loaded, lit, heard or casts a shadow is measured from the character, not the camera. Zooming out or turning the camera no longer makes lamps, flames, grass, sounds or shadows come and go. How things are drawn stays with the camera: detail by size on the screen, the fog, the sky, fades by size, picking and markers.
+
+Landblock loading, scenery, the far terrain, far scenery and far rooms were already measured from the character and are unchanged.
+
+### The load center
+
+- `PersonalLoadCenter::Location` gives the place every check below measures from: the pawn of the first player controller, or, without a pawn, the point the caller passes, which is the camera. So tests with no pawn, the login screen and first person behave as before.
+- `CameraDistance` is how far the camera is from the character; 0 without a pawn and in the portal tunnel.
+- `Added` is that distance in steps of 10 m, so the engine limits below are not set anew in every frame of a zoom.
+
+### Measured from the character
+
+| What | Where |
+|---|---|
+| The client's lamps: which are near enough, which win the count, and their fade, outdoors as in dungeons | T `ACEEffectLightSubsystem.cpp` |
+| Flames and particle effects: the cut at each emitter's own distance, and the 42 m start of aura scripts | T `ACEScriptComponent.cpp` |
+| Grass: made within 190 m, dropped past 210 m, its fade with it | T `ACETerrainPresenterComponent.cpp` |
+| Far lights: the share between a far light and the client's flame, and the far core (section 17) | own |
+| Door lights: strength by the character's distance, faded over the last 20 m, with `Far Lights` on or off; the engine's draw distance opened. `Door Light Distance`, 40 to 100 m, is 80 m by default | own |
+| Shadow casters: buildings 800 m, creatures and props 1,200 m, trees and rocks 200 m, at every Shadows level | own |
+| World sounds: started within 48 m; the listener is at the character, facing as the camera does, once the camera is 3 m away, and back at the camera under 2 m | T `ACEScriptComponent.cpp`, own |
+| Plugin icons and plates: shown within 240 m | T `ACEPluginWorldPlate.cpp` |
+| Far rings tied to the fog's end (far scenery, far rooms, room lights): from the weather's fog end, kept for this | T `ACESkyDomeActor.cpp`, own |
+
+### Engine limits that grow with the camera's distance
+
+The engine measures some limits from the view. With the camera far from the character, they cut things near the character. The camera's distance from the character is added to each:
+
+- Lights small on the screen (`r.MinScreenRadiusForLights`): the limit is worked out for the lamps' and doors' reach plus the camera's distance, in every case, outdoors and in dungeons.
+- The sun's shadow range: Low and Medium 100 and 300 m, High and Cinematic 1,050 m at cascade exponent 3, each plus the camera's distance. At High and Cinematic all loaded trees and rocks cast, as `Fixed Shadows` did when on. Classic rendering is unchanged.
+- Trees and rocks drawn or not (576 to 960 m): plus the camera's distance.
+
+Rooms only the camera sees still load on top of the character's rooms. That loads more, not less, and without it a room in view would be empty.
+
+### Effect lights of cut emitters
+
+A lit emitter that the client cuts by its own draw distance gave no light. Where an effect's steady lit emitters had a short distance and only short bursts remained, the ground light flickered on and off; portals showed it most. This was in Thwargle's client as well, within its 35 m lamp reach. Now a lit emitter cut by its distance keeps its light while another emitter of the same effect is drawn, at the emitter's place. An effect cut as a whole has no light, as before.
+
+### Development Dashboard
+
+- Free camera on the `Admin` tab (`personal.FreeCamera`): an own camera actor becomes the view target of the client's controller and flies with WASD and the mouse, E and Q or the mouse thumb buttons to rise and lower. The character stays put, and loading, lights, sounds and casters stay with it, so it shows this change. `Invert Mouse` (on) and `Hide Interface` switches; the Hide UI key works while flying. It turns off at a portal and at log off.
+- Teleport to the Map's destination: a switch `Teleport on Destination Click` (a click on the destination's coordinates) and a button `Teleport to Destination`. They send `@tele <lat> <lon>`, only with the dashboard and for an outdoor destination.
+
+### Files
+
+| File | Role |
+|---|---|
+| `Private/Personal/PersonalLoadCenter.*` | The load center, the steps, the listener |
+| `Private/Personal/PersonalFarLightsNear.*` | Lamps small on the screen, the doors' lights |
+| `Private/Personal/PersonalShadows.*`, `PersonalShadowsSubsystem.*` | Casters and the sun's range |
+| `Private/Personal/PersonalFog.*` | The weather's fog end for the far rings |
+| `Private/Personal/PersonalFreeCamera.*`, `PersonalAdminTeleport.*` | Free camera, Map teleport |
+| T `Private/ACEScriptComponent.cpp` (7 marked lines) | The include, sounds, the flame cut (4); the effect light of a cut emitter (3) |
+| T `Public/ACEScriptComponent.h` (1) | A test reaches the emitters |
+| T `Private/ACETerrainPresenterComponent.cpp` (3) | The include, grass, trees and rocks |
+| T `Private/Mods/ACEPluginWorldPlate.cpp` (3) | The include, icons and plates |
+| T `Private/ACEEffectLightSubsystem.cpp` (2) | The include, the lamps |
+| T `Private/ACESkyDomeActor.cpp` (1) | Keeps the weather's fog end |
+| T `Public/ACERuntimeOptions.h`, `Private/UI/ACEVideoSettingsWidget.cpp` | `Fixed Shadows` removed (1 marked line each) |
+
+Marked lines in Thwargle's files: 160 before, 175 after (17 added, 2 removed). At his next releases, the three effect light lines sit inside `TickParticleLights`; if that loop changes they are carried over by hand. The others are single calls at places that read the camera.
+
+### Measured
+
+No numbers. In the client: the frame rate is unchanged at normal zoom and lower at far zoom, because things near the character no longer unload there.
+
+### Tests
+
+`ACE.Personal.LoadCenter`: `Limits` (the fallback, the steps, the sun's range, the tree distance, lamps small on the screen, doors, the listener), `Lamps` (a pawn far from the camera outdoors with lamps and flames), `EffectLight`, `Rings`, `FreeCamera`, `AdminTeleport`. `ACE.Personal.Shadows.Rules` pins the casters from the character at every level. `ACE.Personal.FarLights` is unchanged but for the door light default.
+
+### Limits
+
+- Thwargle's test `ACE.Graphics.LegionsArtwork.Yaraq` counts grass around a camera 20 m from the pawn and fails when run with the AC2 files; his test is unchanged.
+- More stays loaded at far zoom, which costs frame rate there.
+
+### Depends on (Thwargle's code)
+
+`UACEEffectLightSubsystem` (lamp selection and fade), `UACEScriptComponent` (`ShouldDegradeEmitter`, `TickParticleLights`, sound start), `UACETerrainPresenterComponent` (grass, trees and rocks, casters), `UACEPluginWorldPlate`, `AACESkyDomeActor` (fog end), the door lights of `AACEEnvCellActor`. In this fork: Far Lights (section 17), Fixed Shadows (section 15), the far rings (sections 5 and 6).
 
 ## Abandoned
 

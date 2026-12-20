@@ -255,7 +255,6 @@ TSharedRef<SWidget> UACEVideoSettingsWidget::RebuildWidget()
  AddFarTerrainCheck(TEXT("PersonalFarTerrainTextures"), TEXT("Far Terrain Textures"), TEXT("Draw the far terrain within about 2.7 km with the terrain textures. Off leaves it at flat colors. Needs Far Terrain."));
  AddFarTerrainCheck(TEXT("PersonalSkyHorizon"), TEXT("Far Terrain Horizon"), TEXT("Continue the night sky below eye level, down to the far terrain. Removes the bright strip at the horizon from sunset to dawn. Needs Far Terrain."));
  AddFarTerrainCheck(TEXT("PersonalTerrainShadows"), TEXT("Terrain Shadows"), TEXT("Hills and mountains shade the land and the objects behind them. Needs Shadows at Low or higher.")); // personal: terrain shadows
- AddFarTerrainCheck(TEXT("PersonalFixedShadows"), TEXT("Fixed Shadows"), TEXT("Shadows around the player stay the same while the camera moves and zooms, and all loaded trees cast them. Needs Shadows at High or Cinematic.")); // personal: shadows
  AddFarTerrainCheck(TEXT("PersonalSkyVisibility"), TEXT("Sky Visibility"), TEXT("Valley floors, the feet of cliffs and other places that see little open sky are darker. Off in dungeons and with Classic rendering.")); // personal: sky visibility
  AddFarTerrainCheck(TEXT("PersonalFarLights"), TEXT("Far Lights"), TEXT("Show distant lamps, fires and lit rooms as points of light, and light the ground around lamps from farther away.")); // personal: far lights
  Resolution=Combo(TEXT("Resolution")); Resolution->Rename(TEXT("DisplayResolution"));

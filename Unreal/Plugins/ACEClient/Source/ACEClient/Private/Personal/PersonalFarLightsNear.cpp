@@ -4,19 +4,15 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
+#include "Personal/PersonalLoadCenter.h"
 #include "UObject/UObjectIterator.h"
 
 namespace PersonalFarLightsNear
 {
 namespace
 {
-	/** The doors are looked at this often, in seconds: their lights do not move. */
+	/** New doors are looked for this often, in seconds. */
 	constexpr double DoorSeconds = .25;
-	void SetDoor(USpotLightComponent& Light, float Distance)
-	{
-		Light.SetMaxDrawDistance(Distance);
-		Light.SetMaxDistanceFadeRange(Distance * DoorFade / DoorDistance);
-	}
 }
 
 float PointEnd()
@@ -64,27 +60,53 @@ void FReach::Apply(const UWorld& World, float Distance, int32 Count, float DoorL
 	if (Option >= 0 && Option != Limit) Budget.Client = float(Limit);
 	Option = Limit;
 	Distances.Hold(TEXT("ace.FXLightMaxDistance"), [&](float) { return Distance * WorldScale; });
-	Small.Hold(TEXT("r.MinScreenRadiusForLights"), [&](float Client) { return FMath::Min(Client, ScreenRadius(FMath::Max(Distance, DoorLightDistance))); });
+	HoldSmall(World, FMath::Max(Distance, DoorLightDistance), WorldScale);
 	ApplyDoors(World, DoorLightDistance * WorldScale);
+}
+
+void FReach::ApplyClient(const UWorld& World, float DoorLightDistance, float WorldScale)
+{
+	ReleaseVariables();
+	// Outdoors as in a dungeon and a room with no view outside: no lamp near the character goes out by zoom.
+	HoldSmall(World, FMath::Max(PointEnd() / FMath::Max(WorldScale, 1.f), DoorLightDistance), WorldScale);
+	ApplyDoors(World, DoorLightDistance * WorldScale);
+}
+
+void FReach::HoldSmall(const UWorld& World, float Distance, float WorldScale)
+{
+	const float Away = PersonalLoadCenter::Added(&World) / FMath::Max(WorldScale, 1.f);
+	Small.Hold(TEXT("r.MinScreenRadiusForLights"), [&](float Client) { return FMath::Min(Client, ScreenRadius(Distance + Away)); });
 }
 
 void FReach::ApplyDoors(const UWorld& World, float Distance)
 {
-	const double Now = FPlatformTime::Seconds();
-	if (Now < NextDoors && DoorsAt == Distance) return;
-	NextDoors = Now + DoorSeconds;
-	DoorsAt = Distance;
-	Held.Reset();
-	for (TObjectIterator<USpotLightComponent> It; It; ++It)
+	Held.RemoveAllSwap([](const FDoor& Door) { return !Door.Light.IsValid(); }, EAllowShrinking::No);
+	if (const double Now = FPlatformTime::Seconds(); Now >= NextDoors)
 	{
-		const AActor* Owner = It->GetOwner();
-		if (It->GetWorld() != &World || !It->IsRegistered() || !Owner || !Owner->ActorHasTag(TEXT("ACEDoorwaySpill"))) continue;
-		SetDoor(**It, Distance);
-		Held.Add(*It);
+		NextDoors = Now + DoorSeconds;
+		for (TObjectIterator<USpotLightComponent> It; It; ++It)
+		{
+			const AActor* Owner = It->GetOwner();
+			if (It->GetWorld() != &World || !It->IsRegistered() || !Owner || !Owner->ActorHasTag(TEXT("ACEDoorwaySpill"))
+				|| Held.ContainsByPredicate([&](const FDoor& Door) { return Door.Light == *It; })) continue;
+			// Once: the engine makes the light anew with another draw distance, but not with another strength.
+			It->SetMaxDrawDistance(0.f);
+			Held.Add({*It, It->Intensity, It->Intensity});
+		}
+	}
+	const FVector From = PersonalLoadCenter::Location(&World);
+	for (FDoor& Door : Held)
+	{
+		USpotLightComponent& Light = *Door.Light;
+		// Another strength than the one written last is the client's new one.
+		if (Light.Intensity != Door.Written) Door.Client = Light.Intensity;
+		// The middle of its bounds, as the engine measures it.
+		Light.SetIntensity(Door.Client * DoorShare(float(FVector::Dist(From, Light.GetBoundingSphere().Center)), Distance));
+		Door.Written = Light.Intensity;
 	}
 }
 
-void FReach::Release()
+void FReach::ReleaseVariables()
 {
 	if (!bApplied) return;
 	bApplied = false;
@@ -92,12 +114,20 @@ void FReach::Release()
 	if (ACERuntimeOptions::ClassicRendering()) Budget.Client = float(ACERuntimeOptions::ClassicDynamicLightLimit);
 	Budget.Release();
 	Distances.Release();
-	Small.Release();
 	Option = -1;
+}
+
+void FReach::Release()
+{
+	ReleaseVariables();
+	Small.Release();
 	NextDoors = 0.;
-	for (const TWeakObjectPtr<USpotLightComponent>& Weak : Held)
-		if (USpotLightComponent* Light = Weak.Get())
-			SetDoor(*Light, DoorDistance);
+	for (const FDoor& Door : Held)
+		if (USpotLightComponent* Light = Door.Light.Get())
+		{
+			Light->SetIntensity(Light->Intensity == Door.Written ? Door.Client : Light->Intensity);
+			Light->SetMaxDrawDistance(DoorDistance);
+		}
 	Held.Reset();
 }
 }

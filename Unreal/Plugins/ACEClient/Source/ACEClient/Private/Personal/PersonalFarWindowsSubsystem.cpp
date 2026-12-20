@@ -7,6 +7,7 @@
 #include "Personal/PersonalFarRoomComponent.h"
 #include "Personal/PersonalFarSceneryMeshes.h"
 #include "Personal/PersonalFarScenery.h"
+#include "Personal/PersonalFog.h"
 #include "Async/Async.h"
 #include "ACEClientSubsystem.h"
 #include "ACEDatSubsystem.h"
@@ -225,7 +226,7 @@ void UPersonalFarWindowsSubsystem::Update()
 	}
 	bAllHidden = false;
 	const FIntPoint Here(int32(Cell >> 24), int32((Cell >> 16) & 0xFFu));
-	const int32 OuterRing = PersonalFarWindows::OuterRing(Dat->GetWorldFogEndCm(), Terrain->WorldScale, Dat->IsWorldDistanceFogEnabled());
+	const int32 OuterRing = PersonalFarWindows::OuterRing(PersonalFog::RingEndCm(*World, *Dat, Terrain->WorldScale), Terrain->WorldScale, Dat->IsWorldDistanceFogEnabled());
 	if (bPanels)
 	{
 		Stream(*Dat, Here, Terrain->WorldScale, OuterRing);
@@ -981,7 +982,7 @@ void UPersonalFarWindowsSubsystem::Mark(const FString& What)
 	const FVector Forward = Controller->PlayerCameraManager->GetCameraRotation().Vector();
 	const uint32 Cell = uint32(Client->GetPlayerPosition().CellId);
 	const FIntPoint Here(int32(Cell >> 24), int32((Cell >> 16) & 0xFFu));
-	const int32 Rings = PersonalFarWindows::OuterRing(Dat->GetWorldFogEndCm(), WorldScale, Dat->IsWorldDistanceFogEnabled());
+	const int32 Rings = PersonalFarWindows::OuterRing(PersonalFog::RingEndCm(*World, *Dat, WorldScale), WorldScale, Dat->IsWorldDistanceFogEnabled());
 
 	// Every opening of every building around, in world space.
 	struct FPolygon

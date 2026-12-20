@@ -430,6 +430,19 @@ bool FPersonalNewInterface::IsRetailWindowAt(const UACEUIGameplayBinder* Binder,
 	return Manager->ViewportToCanvas(Geometry.AbsoluteToLocal(Absolute), Geometry.GetLocalSize(), X, Y) && Manager->IsCanvasOverUI(X, Y);
 }
 
+bool FPersonalNewInterface::IsMouseOverUI(const AACEPlayerController* Controller)
+{
+	return Controller && Controller->IsMouseOverBlockingUI();
+}
+
+void FPersonalNewInterface::StopAutoRun(AACEPlayerController* Controller)
+{
+	if (Controller)
+	{
+		Controller->bAutoRun = false;
+	}
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // Stage D3: the retail inventory's steps for the Backpack page
 

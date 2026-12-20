@@ -249,13 +249,17 @@ bool FPersonalFarLightsNearTest::RunTest(const FString& Parameters)
 	F.Look(FVector::ZeroVector);
 	TArray<USpotLightComponent*> Doors;
 	for (int32 I = 0; I < 12; ++I) Doors.Add(Door(*F.World, FVector(1000. * (I + 1), 0., 0.)));
+	const float DoorStrength = Doors[0]->Intensity;
+	// The client's 40 m: the first door whole, the last dark.
+	auto DoorsAreClients = [&]() { return FMath::IsNearlyEqual(Doors[0]->Intensity, DoorStrength) && Doors[11]->Intensity == 0.f && Doors[11]->MaxDrawDistance == 0.f; };
+	auto DoorsAreReleased = [&]() { return Doors[0]->Intensity == DoorStrength && Doors[11]->Intensity == DoorStrength && Doors[11]->MaxDrawDistance == DoorDistance && Doors[11]->MaxDistanceFadeRange == DoorFade; };
 	const TCHAR* Limit = TEXT("EffectLightLimit");
 	ACERuntimeOptions::Set(Limit, 64.f);
 	FReach Reach;
 	Reach.Apply(*F.World, 100.f, 32, 40.f, 100.f);
 	TestTrue(TEXT("Outdoors the client's variables have them"), Client.Are(32, 10000.f));
 	TestTrue(TEXT("and the engine keeps lights that small on the screen"), Client.Small->GetFloat() <= .03f && Client.Small->GetFloat() > .02f);
-	TestTrue(TEXT("The doors' lights are the client's: Near Light Distance and Count are the lamps' alone"), Reach.Doors() == 12 && Doors[0]->MaxDrawDistance == DoorDistance && Doors[11]->MaxDrawDistance == DoorDistance && Doors[11]->MaxDistanceFadeRange == DoorFade);
+	TestTrue(TEXT("The doors' lights are the client's: Near Light Distance and Count are the lamps' alone"), Reach.Doors() == 12 && DoorsAreClients());
 	// What the client and the console do meanwhile.
 	ACERuntimeOptions::Set(Limit, 20.f);
 	Client.Budget->Set(20, ECVF_SetByGameSetting);
@@ -271,21 +275,21 @@ bool FPersonalFarLightsNearTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("At 200 m a smaller light is kept"), Client.Are(32, 20000.f) && Client.Small->GetFloat() < .015f);
 	Reach.Release();
 	TestTrue(TEXT("Given back: the option's count, though it was the very count held, and the client's 35 m"), Client.Are(32, 3500.f) && FMath::IsNearlyEqual(Client.Small->GetFloat(), .03f, 1e-5f));
-	TestTrue(TEXT("The doors have the client's 40 m again"), Doors[0]->MaxDrawDistance == DoorDistance && Doors[11]->MaxDrawDistance == DoorDistance && Doors[11]->MaxDistanceFadeRange == DoorFade);
+	TestTrue(TEXT("The doors are as the client made them"), DoorsAreReleased());
 	// The count is the lamps' alone.
 	ACERuntimeOptions::Set(Limit, 8.f);
 	Client.Budget->SetWithCurrentPriority(8);
 	Reach.Apply(*F.World, 100.f, 32, 40.f, 100.f);
 	TestTrue(TEXT("With the option at its 8: still 32 lamps"), Client.Are(32, 10000.f));
 	Reach.Apply(*F.World, 100.f, 8, 40.f, 100.f);
-	TestTrue(TEXT("Near Light Count 8: eight lamps, and the doors as they were"), Client.Are(8, 10000.f) && Doors[0]->MaxDrawDistance == DoorDistance && Doors[11]->MaxDrawDistance == DoorDistance);
+	TestTrue(TEXT("Near Light Count 8: eight lamps, and the doors as they were"), Client.Are(8, 10000.f) && DoorsAreClients());
 	Reach.Apply(*F.World, 25.f, 32, 40.f, 100.f);
-	TestTrue(TEXT("Near Light Distance 25: the doors still the client's"), Client.Are(32, 2500.f) && Doors[0]->MaxDrawDistance == DoorDistance);
+	TestTrue(TEXT("Near Light Distance 25: the doors still the client's"), Client.Are(32, 2500.f) && DoorsAreClients());
 	ACERuntimeOptions::Set(Limit, 0.f);
 	Reach.Apply(*F.World, 100.f, 32, 40.f, 100.f);
 	TestTrue(TEXT("The option at 0: outdoors Near Light Count still decides"), Client.Budget->GetInt() == 32);
 	Reach.Release();
-	TestTrue(TEXT("All given back: the option's 0 where the client's values apply"), Doors[11]->MaxDrawDistance == DoorDistance && FMath::IsNearlyEqual(Client.Distance->GetFloat(), 3500.f) && Client.Budget->GetInt() == 0);
+	TestTrue(TEXT("All given back: the option's 0 where the client's values apply"), DoorsAreReleased() && FMath::IsNearlyEqual(Client.Distance->GetFloat(), 3500.f) && Client.Budget->GetInt() == 0);
 
 	// The client's own choice under them: forty lights in a row, 3 m apart from 4 m on.
 	{
@@ -584,9 +588,9 @@ bool FPersonalFarLightsColorsTest::RunTest(const FString& Parameters)
 }
 
 /**
- * Door Light Distance: read, kept within its range and in the file; put into the doors' lights with the client's fade, full to half
- * of it; given back. All else of a door's light is the client's at every distance: its shadow, cone, strength and radius. Door
- * Shadow Distance and Door Light by Day are gone; a file that has them still reads, and is written without them.
+ * Door Light Distance: read, kept within its range and in the file; each door's light has its strength by it with the client's fade,
+ * the last 20 m; given back. All else of a door's light is the client's at every distance: its shadow, cone and radius. There is no
+ * character here, so the distance is the camera's (ACE.Personal.LoadCenter.Limits has one). Door Shadow Distance and Door Light by Day are gone; a file that has them still reads, and is written without them.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalFarLightsDoorsTest, "ACE.Personal.FarLights.Doors", PersonalFarLightsNearTests::Flags)
 bool FPersonalFarLightsDoorsTest::RunTest(const FString& Parameters)
@@ -596,7 +600,7 @@ bool FPersonalFarLightsDoorsTest::RunTest(const FString& Parameters)
 	{
 		IConsoleVariable* Far = IConsoleManager::Get().FindConsoleVariable(TEXT("personal.FarLights.DoorLightDistance"));
 		if (!TestNotNull(TEXT("The variable"), Far)) return false;
-		TestTrue(TEXT("It starts at the client's own 40 m"), FCString::Atof(*Far->GetDefaultValue()) == 40.f && FSettings().DoorDistance == 40.f && DoorDistance == 40.f * 100.f);
+		TestTrue(TEXT("It starts at 80 m; the client's own is 40 m"), FCString::Atof(*Far->GetDefaultValue()) == 80.f && FSettings().DoorDistance == 80.f && DoorLightDefault == 80.f && DoorDistance == 40.f * 100.f);
 		// As the dashboard sets it; put back with the priority it had.
 		const FString Before = Far->GetString();
 		const uint32 SetBy = uint32(Far->GetFlags()) & ECVF_SetByMask;
@@ -641,33 +645,39 @@ bool FPersonalFarLightsDoorsTest::RunTest(const FString& Parameters)
 		Light->SetIntensity(Strength);
 		Doors.Add(Light);
 	}
-	auto Are = [&](float Far, float Fade)
+	auto Have = [&](float Draw, TFunctionRef<float(const USpotLightComponent&)> Share)
 	{
 		for (const USpotLightComponent* Light : Doors)
 			if (!(Light->CastShadows && Light->CastsDynamicShadow() && Light->IsVisible() && Light->InnerConeAngle == Inner && Light->OuterConeAngle == Outer && Light->AttenuationRadius == Radius
-				&& Light->Intensity == Strength && FMath::IsNearlyEqual(Light->MaxDrawDistance, Far, .01f) && FMath::IsNearlyEqual(Light->MaxDistanceFadeRange, Fade, .01f))) return false;
+				&& FMath::IsNearlyEqual(Light->Intensity, Strength * Share(*Light), 1e-3f) && Light->MaxDrawDistance == Draw && Light->MaxDistanceFadeRange == 2000.f)) return false;
 		return true;
 	};
-	TestTrue(TEXT("As the client makes them: 40 m, full to 20"), Are(4000.f, 2000.f));
+	// Full to 20 m before its end, seen from the camera's place; the engine's own limit open.
+	auto Are = [&](float End) { return Have(0.f, [&](const USpotLightComponent& Light) { return FMath::Clamp((End - float(FVector::Dist(F.Eye(), Light.GetBoundingSphere().Center))) / 2000.f, 0.f, 1.f); }); };
+	auto AreClients = [&]() { return Have(4000.f, [](const USpotLightComponent&) { return 1.f; }); };
+	TestTrue(TEXT("As the client makes them: 40 m, full to 20, cut by the engine"), AreClients());
 	FReach Reach;
 	Reach.Apply(*F.World, 200.f, 8, 40.f, 100.f);
-	TestTrue(TEXT("Door Light Distance 40: the client's own light, whatever the lamps have"), Are(4000.f, 2000.f) && Reach.Doors() == 12);
+	TestTrue(TEXT("Door Light Distance 40: the client's own light, whatever the lamps have"), Are(4000.f) && Reach.Doors() == 12);
 	Reach.Apply(*F.World, 200.f, 8, 70.f, 100.f);
-	TestTrue(TEXT("At 70 m: full to 35, with the shadow of every door"), Are(7000.f, 3500.f));
+	TestTrue(TEXT("At 70 m: full to 50, with the shadow of every door"), Are(7000.f));
 	Reach.Apply(*F.World, 200.f, 8, 100.f, 100.f);
-	TestTrue(TEXT("At 100 m: full to 50, with the shadow of every door, near and far, and no count"), Are(10000.f, 5000.f));
+	TestTrue(TEXT("At 100 m: full to 80, with the shadow of every door, near and far, and no count"), Are(10000.f));
 	F.Look(FVector(6000., 0., 0.));
 	Reach.Apply(*F.World, 200.f, 8, 100.f, 100.f);
-	TestTrue(TEXT("From another place: nothing is switched by distance"), Are(10000.f, 5000.f));
+	TestTrue(TEXT("From another place: their strength by the distance from there, nothing else changed"), Are(10000.f));
 	Reach.Apply(*F.World, 25.f, 8, 100.f, 100.f);
-	TestTrue(TEXT("The engine keeps a light 100 m away, also with the lamps at 25 m"), Client.Small->GetFloat() <= ScreenRadius(100.f) && Are(10000.f, 5000.f));
-	// What the subsystem does in a dungeon, in a room with no view outside, with the far lights off and at its end.
-	Reach.Release();
-	TestTrue(TEXT("Given back, as in a dungeon: the client's 40 m"), Are(4000.f, 2000.f) && Reach.Doors() == 0 && !Reach.IsApplied());
+	TestTrue(TEXT("The engine keeps a light 100 m away, also with the lamps at 25 m"), Client.Small->GetFloat() <= ScreenRadius(100.f) && Are(10000.f));
+	// What the subsystem does in a dungeon, in a room with no view outside and with the far lights off.
+	Reach.ApplyClient(*F.World, DoorLightDefault, 100.f);
+	TestTrue(TEXT("As in a dungeon: Door Light Distance, 80 m by default"), Are(8000.f) && Reach.Doors() == 12 && !Reach.IsApplied());
 	TestTrue(TEXT("and the client's variables"), Client.Are(FMath::RoundToInt32(ACERuntimeOptions::Get(TEXT("EffectLightLimit"))), 3500.f) && FMath::IsNearlyEqual(Client.Small->GetFloat(), .03f, 1.e-5f));
+	Reach.ApplyClient(*F.World, 40.f, 100.f);
+	TestTrue(TEXT("Door Light Distance 40 there too: the client's own"), Are(4000.f));
 	Reach.Apply(*F.World, 200.f, 8, 100.f, 100.f);
-	TestTrue(TEXT("Outdoors again: 100 m again"), Are(10000.f, 5000.f));
+	TestTrue(TEXT("Outdoors again: 100 m again"), Are(10000.f));
 	Reach.Release();
+	TestTrue(TEXT("At its end: as the client made them"), AreClients() && Reach.Doors() == 0 && !Reach.IsApplied());
 	return !HasAnyErrors();
 }
 
@@ -1013,7 +1023,7 @@ bool FPersonalFarLightsNearCostTest::RunTest(const FString& Parameters)
 				Case.Lamps = F.Points().Num();
 				Case.Doors = 0;
 				for (const USpotLightComponent* Light : DoorLights)
-					Case.Doors += Light->IsVisible() && Light->CastsDynamicShadow() && FVector::Dist(Light->GetComponentLocation(), Eye) < Light->MaxDrawDistance;
+					Case.Doors += Light->IsVisible() && Light->CastsDynamicShadow() && Light->Intensity > 0.f && (Light->MaxDrawDistance == 0.f || FVector::Dist(Light->GetComponentLocation(), Eye) < Light->MaxDrawDistance);
 				Case.Light = 0.;
 				const TArray<FFloat16Color> Pixels = Pictures();
 				for (const FFloat16Color& Pixel : Pixels) Case.Light += Level(Pixel) / FMath::Max(Pixels.Num(), 1);

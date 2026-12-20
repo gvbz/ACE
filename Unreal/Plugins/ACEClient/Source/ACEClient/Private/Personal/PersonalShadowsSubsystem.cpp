@@ -3,6 +3,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Personal/PersonalLoadCenter.h"
 #include "TimerManager.h"
 
 bool UPersonalShadowsSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -41,8 +42,13 @@ void UPersonalShadowsSubsystem::Update()
 {
 	UDirectionalLightComponent* Light = FindSun();
 	if (!Light) return;
+	// Another shadow level: the client has written its values anew, even where its new range is by chance the one written here (300 m
+	// and 300 m more at Medium are its 600 m at High).
+	if (Cascades != Light->DynamicShadowCascades) Keeper.Reset();
+	Cascades = Light->DynamicShadowCascades;
 	const PersonalShadows::FLayout Current{Light->DynamicShadowDistanceMovableLight, Light->CascadeDistributionExponent};
-	const PersonalShadows::FLayout Next = Keeper.Next(Current, PersonalShadows::IsActive(), {PersonalShadows::RangeCm(), PersonalShadows::Exponent()});
+	const PersonalShadows::FLayout Next = Keeper.Next(Current, PersonalShadows::IsActive(), {PersonalShadows::RangeCm(), PersonalShadows::Exponent()},
+		PersonalLoadCenter::Added(GetWorld()));
 	// Each does nothing when the value is the same.
 	Light->SetDynamicShadowDistanceMovableLight(Next.RangeCm);
 	Light->SetCascadeDistributionExponent(Next.Exponent);

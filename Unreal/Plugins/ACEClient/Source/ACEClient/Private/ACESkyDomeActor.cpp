@@ -1485,6 +1485,7 @@ void AACESkyDomeActor::UpdateFog(const FACEDatSkyTimeOfDay& A, const FACEDatSkyT
 		// including its boom offset, rather than the requested player radius.
 		const float Extent = Shell->FogCoverageDistanceCm(GetActorLocation()) / FMath::Max(WorldScale,1.f);
 		End = FMath::Min(Extent,MaxFog * (1.f + 3.f * FairVisibility));
+		PersonalFog::KeepWeatherEnd(MaxFog * (1.f + 3.f * FairVisibility)); // personal: load center
 	}
 	else if (!Classic && Terrain && Terrain->LoadRadius > 0)
 		End = FMath::Min(End,Terrain->LoadRadius * 192.f);

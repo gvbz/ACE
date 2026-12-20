@@ -2,8 +2,10 @@
 #include "Personal/PersonalFarTerrainDetail.h"
 #include "Personal/PersonalFarTerrainSubsystem.h"
 #include "Personal/PersonalFarWindows.h"
+#include "Personal/PersonalLoadCenter.h"
 #include "Personal/PersonalSkyHorizon.h"
 #include "ACEClientSubsystem.h"
+#include "ACEDatSubsystem.h"
 #include "ACERuntimeOptions.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -24,6 +26,15 @@ namespace
 		const UACEClientSubsystem* Client = Game ? Game->GetSubsystem<UACEClientSubsystem>() : nullptr;
 		return PersonalFarWindows::NightAmount(Client ? Client->GetGameDayFraction(0.5f) : 0.5f);
 	}
+
+	/** The last limit of UpdateFog: the weather's end in meters, the limited end in cm, and the camera it was worked out for. */
+	struct FPersonalKeptFogEnd
+	{
+		TWeakObjectPtr<const UWorld> World;
+		float Weather = -1.f, DrawnCm = -1.f;
+		FVector Camera = FVector::ZeroVector;
+	};
+	FPersonalKeptFogEnd KeptFogEnd;
 }
 
 int32 PersonalFog::MaxLandblocks()
@@ -46,11 +57,32 @@ float PersonalFog::LimitFogEnd(float EndMeters, int32 FarRadius, const UPersonal
 {
 	if (FarRadius <= 0 || !Shell)
 	{
+		KeptFogEnd = FPersonalKeptFogEnd();
 		return EndMeters;
 	}
 	// The same coverage as UpdateFog's far terrain branch.
 	const float Coverage = Shell->FogCoverageDistanceCm(CameraLocation) / FMath::Max(WorldScale, 1.f);
-	return LimitEnd(EndMeters, Coverage, MaxLandblocks());
+	const float End = LimitEnd(EndMeters, Coverage, MaxLandblocks());
+	KeptFogEnd.World = Shell->GetWorld();
+	KeptFogEnd.DrawnCm = End * WorldScale;
+	KeptFogEnd.Camera = CameraLocation;
+	return End;
+}
+
+void PersonalFog::KeepWeatherEnd(float EndMeters)
+{
+	KeptFogEnd.Weather = EndMeters;
+}
+
+float PersonalFog::RingEndCm(const UWorld& World, const UACEDatSubsystem& Dat, float WorldScale)
+{
+	const float Drawn = Dat.GetWorldFogEndCm();
+	const auto* Shell = World.GetSubsystem<UPersonalFarTerrainSubsystem>();
+	// Another end than the one limited last (indoors, a fixed clamp, no far terrain): it does not come from the coverage. The client
+	// leaves changes under 8 cm out.
+	if (!Shell || Shell->VisibleRadius() <= 0 || KeptFogEnd.World != &World || KeptFogEnd.Weather < 0.f || !FMath::IsNearlyEqual(KeptFogEnd.DrawnCm, Drawn, 10.f)) return Drawn;
+	const float Scale = FMath::Max(WorldScale, 1.f);
+	return LimitEnd(KeptFogEnd.Weather, Shell->FogCoverageDistanceCm(PersonalLoadCenter::Location(&World, KeptFogEnd.Camera)) / Scale, MaxLandblocks()) * Scale;
 }
 
 float PersonalFog::StartCm(float ClientStartCm, float EndCm, bool bClearForecast, float NightAmount, float StartClearLandblocks, float WorldScale)

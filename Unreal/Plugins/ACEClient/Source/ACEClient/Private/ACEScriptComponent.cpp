@@ -13,6 +13,7 @@
 #include "ACEEnvCellActor.h"
 #include "ACEEffectLightSubsystem.h"
 #include "Personal/PersonalFarLightsHandoff.h" // personal: far lights crossfade
+#include "Personal/PersonalLoadCenter.h" // personal: load center
 #include "ACEPlayerController.h"
 #include "ACELandblockActor.h"
 #include "ACETypes.h"
@@ -679,7 +680,7 @@ void UACEScriptComponent::PlayEffect(int32 ScriptType, float Intensity)
 					FRotator IgnoredRot;
 					PC->GetPlayerViewPoint(ListenerLoc, IgnoredRot);
 					const float MaxDist = 42.f * FMath::Max(1.f, WorldScale);
-					if (FVector::DistSquared(ListenerLoc, Owner->GetActorLocation()) > MaxDist * MaxDist)
+					if (FVector::DistSquared(PersonalLoadCenter::Location(World, ListenerLoc), Owner->GetActorLocation()) > MaxDist * MaxDist) // personal: load center
 					{
 						return;
 					}
@@ -946,7 +947,7 @@ void UACEScriptComponent::ExecuteSound(
 				FRotator ListenerRot = FRotator::ZeroRotator;
 				PC->GetPlayerViewPoint(ListenerLoc, ListenerRot);
 				const float MaxDist = MaxHearAcUnits * FMath::Max(1.f, WorldScale);
-				if (FVector::DistSquared(ListenerLoc, SpatialEmitLocation) > MaxDist * MaxDist)
+				if (FVector::DistSquared(PersonalLoadCenter::Location(World, ListenerLoc), SpatialEmitLocation) > MaxDist * MaxDist) // personal: load center
 				{
 					return;
 				}
@@ -2828,6 +2829,7 @@ bool UACEScriptComponent::GetParticleViewLocation(FVector& OutLocation) const
 	if (!PC || !PC->PlayerCameraManager) return false;
 	FRotator Rotation;
 	PC->GetPlayerViewPoint(OutLocation, Rotation);
+	OutLocation = PersonalLoadCenter::Location(World, OutLocation); // personal: load center
 	return true;
 }
 
@@ -3161,9 +3163,10 @@ void UACEScriptComponent::TickParticleLights(bool bPresentationOnly)
 	const bool bWielded = IsWieldedItemFx();
 	const auto* Entity = Cast<AACEWorldEntityActor>(GetOwner());
 	const bool bMissile = Entity && (Entity->PhysicsState & ACEPhysicsState::Missile) != 0;
+	const bool bPersonalDrawn = ActiveEmitters.ContainsByPredicate([](const FActiveEmitter& E) { return !E.bDegraded; }); // personal: effect light while drawn
 	for (const FActiveEmitter& Emitter : ActiveEmitters)
 	{
-		if (Emitter.bDegraded || IsBloodSplatter(Emitter.SourcePlayScript)
+		if ((Emitter.bDegraded && !bPersonalDrawn) || IsBloodSplatter(Emitter.SourcePlayScript) // personal: effect light while drawn
 			|| Emitter.LightLum < .05f || Emitter.Particles.IsEmpty()) continue;
 		const bool bSelected = Lights->IsParticleSelected(this, Emitter.InstanceId);
 		// Rejected effects retain their authored particle rendering. Only the
@@ -3199,6 +3202,7 @@ void UACEScriptComponent::TickParticleLights(bool bPresentationOnly)
 		// on both simulation and presentation ticks (also during turns).
 		if (bWielded) Position = GetEmitterTransform(Emitter).GetLocation();
 		else if (bMissile) Position = Entity->GetActorLocation();
+		else if (Emitter.bDegraded) Position = GetEmitterTransform(Emitter).GetLocation(); // personal: effect light while drawn
 		if (bPresentationOnly)
 		{
 			Lights->UpdateParticlePosition(this, Emitter.InstanceId, Position);

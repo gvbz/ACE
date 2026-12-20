@@ -147,6 +147,10 @@ public:
 	static bool IsRangeRuleLookingForTests(UACEUIGameplayBinder* Binder, int32 Selected);
 	/** A retail (DAT) window is at the point (desktop pixels): the same test as the DAT part of AACEPlayerController::IsMouseOverBlockingUI. */
 	static bool IsRetailWindowAt(const UACEUIGameplayBinder* Binder, FVector2D Absolute);
+	/** AACEPlayerController::IsMouseOverBlockingUI, for the free camera. */
+	static bool IsMouseOverUI(const AACEPlayerController* Controller);
+	/** Ends autorun, for the free camera: the character stays put. */
+	static void StopAutoRun(AACEPlayerController* Controller);
 
 	/** The notice name of the first open window, in the order vendor, trade, loot, salvage, keyboard layout. */
 	static FString BlockingWindowName(bool bVendor, bool bTrade, bool bLoot, bool bSalvage, bool bKeyboard);

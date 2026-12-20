@@ -1,6 +1,7 @@
 #include "Mods/ACEPluginWorldPlate.h"
 #include "Mods/ACEPluginColor.h"
 #include "Mods/ACEPluginSubsystem.h"
+#include "Personal/PersonalLoadCenter.h" // personal: load center
 #include "ACEPluginStyle.h"
 #include "ACEClientSubsystem.h"
 #include "ACESession.h"
@@ -266,7 +267,7 @@ void UACEPluginWorldPlateComponent::TickComponent(float DeltaTime,ELevelTick Tic
             FVector View;FRotator Rotation;PC->GetPlayerViewPoint(View,Rotation);
             const double Angle=Plate.OrbitPeriod>0?(FPlatformTime::Seconds()+Plate.Phase)*2*PI/Plate.OrbitPeriod:0;
             const FVector Center=Fixed?Plate.AnchorOffset:Actor->GetActorLocation()+Plate.AnchorOffset+Plate.OrbitRadius*100*FVector(FMath::Cos(Angle),FMath::Sin(Angle),0);
-            if(FVector::DistSquared(View,Center)<FMath::Square(24000.))
+            if(FVector::DistSquared(PersonalLoadCenter::Location(GetWorld(),View),Center)<FMath::Square(24000.)) // personal: load center
             {SetWorldLocationAndRotation(Center,(Fixed||Plate.FaceCamera)?(View-Center).Rotation():Actor->GetActorRotation());SetWorldScale3D(Plate.IconScale*100.f/64.f);Visible=true;}
         }
         if(IsVisible()!=Visible)SetVisibility(Visible);
@@ -293,7 +294,7 @@ void UACEPluginWorldPlateComponent::TickComponent(float DeltaTime,ELevelTick Tic
                 ObjectBounds=FBox(Actor->GetActorLocation()-FVector(Radius,Radius,0),Actor->GetActorLocation()+FVector(Radius,Radius,Height));
             }
             const FVector Center=ObjectBounds.GetCenter();const FVector ToCamera=View-Center;
-            if(ToCamera.SizeSquared()<=FMath::Square(24000.) && ToCamera.SizeSquared()>25)
+            if(FVector::DistSquared(PersonalLoadCenter::Location(GetWorld(),View),Center)<=FMath::Square(24000.) && ToCamera.SizeSquared()>25) // personal: load center
             {
                 const FRotator Facing=ToCamera.Rotation();
                 const FVector Right=Facing.RotateVector(FVector::RightVector),Up=Facing.RotateVector(FVector::UpVector);

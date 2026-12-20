@@ -23,7 +23,8 @@ class UProceduralMeshComponent;
  * nearest light of the tuned kind is drawn now (personal.FarLights.TunedDrawn). For the lit objects near the
  * player it works out each frame the share by which the far light and the client's own flame change over, and the core's by the
  * client's point light (PersonalFarLightsHandoff), gives the flame's to the client's script component and puts what is left into
- * the sprites. Outdoors it gives the client's near lights their reach and count and its door lights their distance (PersonalFarLightsNear).
+ * the sprites. Outdoors it gives the client's near lights their reach and count and its door lights their distance; with the far lights off
+ * too it keeps the engine's limits for them measured from the character (PersonalFarLightsNear).
  */
 UCLASS()
 class UPersonalFarLightsSubsystem : public UTickableWorldSubsystem
@@ -56,13 +57,14 @@ private:
 	friend class FPersonalFarLightsCoreTest;
 	friend class FPersonalFarLightsDoorsTest;
 	friend class FPersonalFarLightsEffectsTest;
+	friend class FPersonalLoadCenterLampsTest;
 	/** A lit object near the player with a flame: its share, and the client's script component once it is found. */
 	struct FNearObject
 	{
-		/** The object's own place and where its flame is, in Unreal units. The distance to the camera is measured to the flame. */
+		/** The object's own place and where its flame is, in Unreal units. The distance to the character is measured to the flame. */
 		FVector PlaceUnits = FVector::ZeroVector, FlameUnits = FVector::ZeroVector;
 		uint32 Setup = 0;
-		/** Meters from the camera where its share reaches 0. */
+		/** Meters from the character where its share reaches 0. */
 		float Cut = 0.f;
 		/** The client makes a point light of its flame. */
 		bool bPoint = false;
@@ -72,8 +74,8 @@ private:
 		/** What is left for the far light's halo and for its core, as the mesh has it. */
 		uint8 Drawn = 255, DrawnCore = 255;
 	};
-	/** The shares after DeltaTime, into the components and, where one changed, into the sprites. Eye: the camera, in Unreal units. */
-	void UpdateShares(float DeltaTime, const PersonalFarLights::FSettings& With, const FVector& Eye, float WorldScale);
+	/** The shares after DeltaTime, into the components and, where one changed, into the sprites. From: the character (PersonalLoadCenter), in Unreal units. */
+	void UpdateShares(float DeltaTime, const PersonalFarLights::FSettings& With, const FVector& From, float WorldScale);
 	/** Every flame back to the client, and every far light whole again. */
 	void ReleaseShares();
 	/** What is left of each near sprite, into copies of its core's and its halo's brightness. */

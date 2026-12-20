@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Personal/PersonalFarLightsFlames.h"
+#include "Personal/PersonalFarLightsNear.h"
 #include "Personal/PersonalFarLightsReach.h"
 #include "Personal/PersonalFarLightsTable.h"
 #include "Personal/PersonalWorldIndex.h"
@@ -104,11 +105,11 @@ namespace PersonalFarLights
 		float Handoff = 0.f, HandoffBand = 10.f;
 		/** A flame that comes in or goes out inside the band changes over with its far light in this many seconds. */
 		float HandoffTime = .5f;
-		/** How far from the camera the client's own near lights reach outdoors, in meters, and how many lamps it lights (PersonalFarLightsNear). */
+		/** How far from the character the client's own near lights reach outdoors, in meters, and how many lamps it lights (PersonalFarLightsNear). */
 		float NearDistance = 100.f;
 		int32 NearCount = 32;
-		/** How far from the camera the doors' lights are drawn, in meters; 40 is the client's own. */
-		float DoorDistance = 40.f;
+		/** How far from the character the doors' lights are drawn, in meters: 80 by default, 40 is the client's own. */
+		float DoorDistance = PersonalFarLightsNear::DoorLightDefault;
 		/** By day a flame's far light is at DayStrength of its night level, and its halo at DayStrength times DayHalo (DayGain). */
 		float DayStrength = 1.f, DayHalo = .5f;
 		/** Past FarDimmingStart a light dims further, down to 1 - FarDimming at FarDimmingEnd and beyond. */

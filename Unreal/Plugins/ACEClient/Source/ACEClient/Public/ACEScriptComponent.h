@@ -63,6 +63,7 @@ class ACECLIENT_API UACEScriptComponent : public UActorComponent
 	friend class FACERetailWeatherTest;
 	friend class FACEVRRenderReplicationTest;
 	friend class FACEPluginCosmeticEffectsTest;
+	friend class FPersonalEffectLightWhileDrawnTest; // personal: effect light while drawn
 
 public:
 	UACEScriptComponent();

@@ -387,7 +387,6 @@ const TArray<FRow>& Rows()
 		L.Add(Option(EKind::Check, TEXT("PersonalFarTerrainTextures"), 1));
 		L.Add(Option(EKind::Check, TEXT("PersonalSkyHorizon"), 1));
 		L.Add(Option(EKind::Check, TEXT("PersonalTerrainShadows"), 1));
-		L.Add(Option(EKind::Check, TEXT("PersonalFixedShadows"), 1));
 		L.Add(Option(EKind::Check, TEXT("PersonalSkyVisibility"), 1));
 		L.Add(Option(EKind::Check, TEXT("PersonalFarLights"), 1));
 		L.Add(Choice(TEXT("Resolution"), 1, TEXT("Resolution"), {}));
@@ -794,7 +793,7 @@ void Defaults(const TCHAR* Source)
 	TArray<TPair<FString, float>> Values;
 	static const TSet<FString> FarChecks = {TEXT("PersonalFogColor"), TEXT("PersonalFarTerrain"), TEXT("PersonalFarScenery"), TEXT("PersonalFarSceneryFog"),
 		TEXT("PersonalFarWindows"), TEXT("PersonalFarTerrainTextures"), TEXT("PersonalSkyHorizon"),
-		TEXT("PersonalTerrainShadows"), TEXT("PersonalFixedShadows"), TEXT("PersonalSkyVisibility"), TEXT("PersonalFarLights")};
+		TEXT("PersonalTerrainShadows"), TEXT("PersonalSkyVisibility"), TEXT("PersonalFarLights")};
 	for (const ACERuntimeOptions::FOption& O : ACERuntimeOptions::Values)
 	{
 		const FRow* R = FindRow(O.Key);

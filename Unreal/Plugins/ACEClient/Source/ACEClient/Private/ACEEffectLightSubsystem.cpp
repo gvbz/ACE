@@ -7,6 +7,7 @@
 #include "ACEClientSubsystem.h"
 #include "ACEPlayerController.h"
 #include "ACEDatSubsystem.h"
+#include "Personal/PersonalLoadCenter.h" // personal: load center
 #include "Engine/GameInstance.h"
 #include "Camera/PlayerCameraManager.h"
 #include "CollisionQueryParams.h"
@@ -630,6 +631,7 @@ void UACEEffectLightSubsystem::RefreshLights(float DeltaSeconds)
 		PC->GetPlayerViewPoint(ViewPosition, ViewRotation);
 		View = &ViewPosition;
 	}
+	if (View) ViewPosition = PersonalLoadCenter::Location(GetWorld(), ViewPosition); // personal: load center
 	if (bSelectionDirty || ClockSeconds >= NextSelectionAt)
 	{
 		bSelectionDirty = false;

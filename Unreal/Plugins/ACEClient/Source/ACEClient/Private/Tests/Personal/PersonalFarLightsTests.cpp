@@ -1772,7 +1772,7 @@ bool FPersonalFarLightsOptionsTest::RunTest(const FString& Parameters)
 		FDefault{TEXT("FarDimming"), 1.f}, FDefault{TEXT("FarDimmingStart"), 2000.f}, FDefault{TEXT("FarDimmingEnd"), 8000.f}, FDefault{TEXT("Twinkle"), .2f}, FDefault{TEXT("TwinkleSpeed"), .8f},
 		FDefault{TEXT("TwinkleShare"), .4f}, FDefault{TEXT("FlameHeight"), .85f}, FDefault{TEXT("RoomLights"), 2.f}, FDefault{TEXT("RoomLightStrength"), .5f}, FDefault{TEXT("RoomLightHalo"), 1.f},
 		FDefault{TEXT("KindStrength"), 1.f}, FDefault{TEXT("KindSize"), 1.f}, FDefault{TEXT("KindHeight"), 1.f}, FDefault{TEXT("KindTwinkle"), 1.f},
-		FDefault{TEXT("Handoff"), 0.f}, FDefault{TEXT("HandoffBand"), 10.f}, FDefault{TEXT("HandoffTime"), .5f}, FDefault{TEXT("NearLightDistance"), 100.f}, FDefault{TEXT("NearLightCount"), 32.f}, FDefault{TEXT("DoorLightDistance"), 40.f}, FDefault{TEXT("DayStrength"), 1.f}, FDefault{TEXT("DayHalo"), .5f}, FDefault{TEXT("Pass"), 0.f}})
+		FDefault{TEXT("Handoff"), 0.f}, FDefault{TEXT("HandoffBand"), 10.f}, FDefault{TEXT("HandoffTime"), .5f}, FDefault{TEXT("NearLightDistance"), 100.f}, FDefault{TEXT("NearLightCount"), 32.f}, FDefault{TEXT("DoorLightDistance"), 80.f}, FDefault{TEXT("DayStrength"), 1.f}, FDefault{TEXT("DayHalo"), .5f}, FDefault{TEXT("Pass"), 0.f}})
 	{
 		IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(*(FString(TEXT("personal.FarLights.")) + D.Name));
 		if (TestNotNull(FString::Printf(TEXT("personal.FarLights.%s"), D.Name), Variable)) TestEqual(FString::Printf(TEXT("%s starts at its default"), D.Name), FCString::Atof(*Variable->GetDefaultValue()), D.Value, 1e-6f);
@@ -1781,7 +1781,7 @@ bool FPersonalFarLightsOptionsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The same defaults in the code"), Fresh.Strength == .6f && Fresh.Size == 1.f && Fresh.LowestPixels == .5f && Fresh.FogDimming == .85f && Fresh.FogHalo == .25f
 		&& Fresh.RoomLights == 2 && Fresh.FarDimming == 1.f && Fresh.FarDimmingStart == 2000.f && Fresh.FarDimmingEnd == 8000.f && Fresh.Twinkle == .2f && Fresh.TwinkleSpeed == .8f
 		&& Fresh.TwinkleShare == .4f && Fresh.RoomStrength == .5f && Fresh.RoomHalo == 1.f && Fresh.FlameHeight == .85f
-		&& Fresh.CoreStrength == 1.f && Fresh.CoreSize == 1.f && Fresh.HaloStrength == 1.f && Fresh.HaloSize == 1.f && Fresh.Handoff == 0.f && Fresh.HandoffBand == 10.f && Fresh.DoorDistance == 40.f && Fresh.DayStrength == 1.f && Fresh.DayHalo == .5f);
+		&& Fresh.CoreStrength == 1.f && Fresh.CoreSize == 1.f && Fresh.HaloStrength == 1.f && Fresh.HaloSize == 1.f && Fresh.Handoff == 0.f && Fresh.HandoffBand == 10.f && Fresh.DoorDistance == 80.f && Fresh.DayStrength == 1.f && Fresh.DayHalo == .5f);
 	for (const TCHAR* Gone : {TEXT("Kind1"), TEXT("Kind2"), TEXT("Kind3"), TEXT("Kind4"), TEXT("Kind5"), TEXT("Pick"), TEXT("DoorShadowDistance"), TEXT("DoorLightByDay"),
 		TEXT("Glow"), TEXT("GlowStrength"), TEXT("GlowSize"), TEXT("GlowLowest"), TEXT("GlowHeight")})
 		TestNull(FString::Printf(TEXT("personal.FarLights.%s is gone"), Gone), IConsoleManager::Get().FindConsoleObject(*(FString(TEXT("personal.FarLights.")) + Gone), false));

@@ -2,7 +2,9 @@
 
 #include "CoreMinimal.h"
 
+class UACEDatSubsystem;
 class UPersonalFarTerrainSubsystem;
+class UWorld;
 
 /**
  * Personal fog distance: the Max Fog Distance option and the fog values used while it limits the fog.
@@ -39,6 +41,14 @@ namespace PersonalFog
 	 * the far terrain is not drawn (FarRadius 0); otherwise LimitEnd with the option and the shell's coverage.
 	 */
 	float LimitFogEnd(float EndMeters, int32 FarRadius, const UPersonalFarTerrainSubsystem* Shell, const FVector& CameraLocation, float WorldScale);
+
+	/** Called by AACESkyDomeActor::UpdateFog, with the far terrain drawn, before LimitFogEnd: the fog end the weather gives, in meters, before the coverage from the camera limits it. */
+	void KeepWeatherEnd(float EndMeters);
+	/**
+	 * The fog end the far rings go by, in cm: the one drawn, but with the far terrain's coverage as seen from the character, not from
+	 * the camera, so that zooming adds and drops no ring. The drawn end itself where it does not depend on the camera.
+	 */
+	float RingEndCm(const UWorld& World, const UACEDatSubsystem& Dat, float WorldScale);
 
 	/**
 	 * The fog start in cm. No state, for tests. In a Clear or Sunny forecast with StartClearLandblocks above 0 the

@@ -15,11 +15,12 @@ Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
 - AC++ release channel: the client installs as AC++, beside AC:Unreal, and updates itself from this fork's releases, on a test or stable channel. Its build number shows on the login screen. Builds: [Releases](https://github.com/gvbz/ACE/releases)
 - A target picked on the Compass or in Find Target stays selected up to 192 m, also when out of view.
 - Terrain Shadows: hills shade the land, buildings and trees behind them at any distance, at sunrise, sunset and by moonlight, with no shadow maps. On by default (Settings, Config).
-- Fixed Shadows: object shadows are measured from the character, not the camera, so they no longer come and go when the camera zooms out or turns. On by default at Shadows High and Cinematic.
+- Fixed Shadows: object shadows are measured from the character, not the camera, so they no longer come and go when the camera zooms out or turns. Always on at Shadows High and Cinematic; no longer an option.
 - World pack: on first start the client reads the DAT files once (about 15 seconds, in the background) and keeps a file that describes the whole world. Caches no longer rebuild when a DAT file's date changes, and the terrain texture cache holds 4 GB.
 - AC++: brighter hovered rows in lists and drop-down lists, and brighter hovered and selected rows in the tables of the Quests and Community pages.
 - Sky Visibility: valleys, gullies and the feet of cliffs get less ambient light than open ground, which gives low ground depth at dusk and at night. On by default (Settings, Config).
 - Far Lights: distant lamps, fires and lit rooms show as points of light out to the horizon, by night and, for flames, by day. Lamps light the ground from farther away. On by default (Settings, Config).
+- Loading from the character: what is loaded, lit, heard and casts a shadow is measured from the character, not the camera, so nothing comes or goes when the camera zooms or turns. Always on.
 
 ## Changes in v179
 

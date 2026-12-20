@@ -193,6 +193,8 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 	const FString KindsName = TEXT("personal.FarLights.Kinds");
 	// With them, how the nearest light of the tuned kind is drawn now.
 	const FString DrawnName = TEXT("personal.FarLights.TunedDrawn");
+	// And the free camera's switch, which the client sets back by itself.
+	const FString FreeCameraName = TEXT("personal.FreeCamera");
 	auto IsPoll = [&](const TSharedPtr<FJsonObject>& R)
 	{
 		const TArray<TSharedPtr<FJsonValue>>* PollNames = nullptr;
@@ -202,7 +204,8 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 		}
 		for (const TSharedPtr<FJsonValue>& PollName : *PollNames)
 		{
-			if (PollName->AsString() != CurrentName && PollName->AsString() != LightCurrentName && PollName->AsString() != KindsName && PollName->AsString() != DrawnName)
+			if (PollName->AsString() != CurrentName && PollName->AsString() != LightCurrentName && PollName->AsString() != KindsName && PollName->AsString() != DrawnName
+				&& PollName->AsString() != FreeCameraName)
 			{
 				return false;
 			}
@@ -435,7 +438,7 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 			{
 				PollNames.Add(PollName->AsString());
 			}
-			TestEqual(TEXT("One get for both status lines, and the kinds while there are none"), PollNames, TArray<FString>{CurrentName, LightCurrentName, DrawnName, KindsName});
+			TestEqual(TEXT("One get for both status lines, the free camera's switch, and the kinds while there are none"), PollNames, TArray<FString>{CurrentName, LightCurrentName, DrawnName, FreeCameraName, KindsName});
 			if (!Step({Serve(Poll)}))
 			{
 				return false;
@@ -721,7 +724,7 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 		FSliderCheck{TEXT("fl_handoff"), TEXT("Handoff"), 0., 30., 1., 0.}, FSliderCheck{TEXT("fl_handoff_band"), TEXT("Handoff Band"), 2., 50., 1., 10.},
 		FSliderCheck{TEXT("fl_handoff_time"), TEXT("Handoff Time"), .1, 2., .05, .5},
 		FSliderCheck{TEXT("fl_near_distance"), TEXT("Near Light Distance"), 25., 200., 5., 100.}, FSliderCheck{TEXT("fl_near_count"), TEXT("Near Light Count"), 8., 64., 1., 32.},
-		FSliderCheck{TEXT("fl_door_distance"), TEXT("Door Light Distance"), 40., 100., 5., 40.}, FSliderCheck{TEXT("fl_day_strength"), TEXT("Day Strength"), 0., 1., .05, 1.}, FSliderCheck{TEXT("fl_day_halo"), TEXT("Day Halo"), 0., 1., .05, .5},
+		FSliderCheck{TEXT("fl_door_distance"), TEXT("Door Light Distance"), 40., 100., 5., 80.}, FSliderCheck{TEXT("fl_day_strength"), TEXT("Day Strength"), 0., 1., .05, 1.}, FSliderCheck{TEXT("fl_day_halo"), TEXT("Day Halo"), 0., 1., .05, .5},
 		FSliderCheck{TEXT("fl_kind_core_strength"), TEXT("Kind Core Strength"), 0., 10., .05, 1.}, FSliderCheck{TEXT("fl_kind_core_size"), TEXT("Kind Core Size"), .1, 4., .05, 1.},
 		FSliderCheck{TEXT("fl_kind_halo_strength"), TEXT("Kind Halo Strength"), 0., 4., .05, 1.}, FSliderCheck{TEXT("fl_kind_halo_size"), TEXT("Kind Halo Size"), .1, 4., .05, 1.},
 		FSliderCheck{TEXT("fl_lowest"), TEXT("Lowest Size"), .5, 4., .1, .5}, FSliderCheck{TEXT("fl_fog_dimming"), TEXT("Fog Dimming"), 0., 1., .05, .85},
@@ -1159,6 +1162,31 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Admin is the last tab"), TabList.Last()->AsObject()->GetStringField(TEXT("id")), FString(TEXT("admin")));
 		TestEqual(TEXT("Admin tab title"), Controls[TEXT("admin")]->GetStringField(TEXT("text")), FString(TEXT("Admin")));
 		TestEqual(TEXT("Admin note"), Controls[TEXT("adm_note")]->GetStringField(TEXT("text")), FString(TEXT("Admin commands work only for an admin character (local server).")));
+	}
+	// The free camera: a switch of the client's variable, and back off by itself when the client has switched it off.
+	if (IConsoleVariable* FreeCamera = IConsoleManager::Get().FindConsoleVariable(*FreeCameraName); TestNotNull(TEXT("Variable personal.FreeCamera"), FreeCamera) && TestTrue(TEXT("The free camera's switch"), Controls.Contains(TEXT("free_camera"))))
+	{
+		ON_SCOPE_EXIT { FreeCamera->SetWithCurrentPriority(0); };
+		auto IsOn = [&]() { return Controls[TEXT("free_camera")]->GetBoolField(TEXT("value")); };
+		TestTrue(TEXT("It is a check box on the Admin tab, off"), Controls[TEXT("free_camera")]->GetStringField(TEXT("type")) == TEXT("checkbox") && Enabled(TEXT("free_camera")) && !IsOn()
+			&& Controls[TEXT("admin")]->GetArrayField(TEXT("children")).ContainsByPredicate([](const TSharedPtr<FJsonValue>& V) { return V->AsObject()->GetStringField(TEXT("id")) == TEXT("free_camera"); }));
+		if (!Step({Event(TEXT("change"), TEXT("free_camera"), MakeShared<FJsonValueBoolean>(true))}, 1.)) return false;
+		const TArray<TSharedPtr<FJsonObject>> Switch = Requests();
+		if (!TestTrue(TEXT("It sets the variable"), Switch.Num() == 1 && Switch[0]->GetStringField(TEXT("operation")) == TEXT("set"))) return false;
+		TArray<TSharedPtr<FJsonValue>> Replies{Serve(Switch[0])};
+		TestEqual(TEXT("The client has it on"), FreeCamera->GetInt(), 1);
+		if (!Step(Replies)) return false;
+		ReadUI();
+		TestTrue(TEXT("and the switch shows it"), IsOn());
+		FreeCamera->SetWithCurrentPriority(0);
+		for (int32 I = 0; I < 4; ++I)
+		{
+			Replies.Reset();
+			for (const TSharedPtr<FJsonObject>& R : AllRequests()) Replies.Add(Serve(R));
+			if (!Step(Replies)) return false;
+		}
+		ReadUI();
+		TestFalse(TEXT("Switched off by the client: the switch follows"), IsOn());
 	}
 	// Reset tab: no wrap=false (it clips the border); a third of the row, like Log frame rate.
 	TestFalse(TEXT("Reset tab is not clipped"), Controls[TEXT("reset_far_scenery")]->HasField(TEXT("wrap")));

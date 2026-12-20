@@ -34,6 +34,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Personal/PersonalDatKey.h"
+#include "Personal/PersonalFreeCamera.h"
 #include "Personal/PersonalSkyVisibility.h"
 #include "Personal/PersonalSkyVisibilityMaterial.h"
 #include "Personal/PersonalTerrainGround.h"
@@ -576,11 +577,11 @@ bool FPersonalSkyVisibilityOptionsTest::RunTest(const FString& Parameters)
 	const FSettings With = Settings();
 	TestTrue(TEXT("Strength 0.85, Strength in Sun 1, Contrast 1"), With.Strength == .85f && With.StrengthInSun == 1.f && With.Contrast == 1.f);
 
-	// AC++ Settings, Config: right after Fixed Shadows, at once, and Defaults turns it on again.
+	// AC++ Settings, Config: right after Terrain Shadows (Fixed Shadows is no option since 2026-12-20), at once, and Defaults turns it on again.
 	{
 		using namespace PersonalUISettingsConfig;
-		const int32 At = Rows().IndexOfByPredicate([](const FRow& R) { return R.Key == TEXT("PersonalFixedShadows"); });
-		if (TestTrue(TEXT("Config has a row after Fixed Shadows"), At != INDEX_NONE && Rows().IsValidIndex(At + 1)))
+		const int32 At = Rows().IndexOfByPredicate([](const FRow& R) { return R.Key == TEXT("PersonalTerrainShadows"); });
+		if (TestTrue(TEXT("Config has a row after Terrain Shadows"), At != INDEX_NONE && Rows().IsValidIndex(At + 1)))
 			TestEqual(TEXT("It is Sky Visibility"), Rows()[At + 1].Label, FString(TEXT("Sky Visibility")));
 		FEnv Env;
 		Env.SetEngine = [](const FString&, float, const FString&) {};
@@ -593,21 +594,21 @@ bool FPersonalSkyVisibilityOptionsTest::RunTest(const FString& Parameters)
 		Defaults(TEXT("test"));
 		TestTrue(TEXT("Defaults turns it on"), IsOn());
 	}
-	// The old options window: its check box, after Fixed Shadows.
+	// The old options window: its check box, after Terrain Shadows.
 	{
 		FGameWorld F;
 		auto* Window = CreateWidget<UACEVideoSettingsWidget>(F.Game);
 		Window->TakeWidget();
 		const auto* Check = Cast<UCheckBox>(Window->WidgetTree->FindWidget(OptionKey));
-		const auto* Fixed = Cast<UCheckBox>(Window->WidgetTree->FindWidget(TEXT("PersonalFixedShadows")));
-		if (TestTrue(TEXT("The options window has both check boxes"), Check && Fixed))
+		const auto* Before = Cast<UCheckBox>(Window->WidgetTree->FindWidget(TEXT("PersonalTerrainShadows")));
+		if (TestTrue(TEXT("The options window has both check boxes"), Check && Before))
 		{
 			TestTrue(TEXT("Ticked"), Check->IsChecked());
 			TArray<UWidget*> All;
 			Window->WidgetTree->GetAllWidgets(All);
 			TArray<FName> Checks;
 			for (const UWidget* Widget : All) if (Widget->IsA<UCheckBox>()) Checks.Add(Widget->GetFName());
-			TestEqual(TEXT("Right after Fixed Shadows"), Checks.IndexOfByKey(Check->GetFName()), Checks.IndexOfByKey(Fixed->GetFName()) + 1);
+			TestEqual(TEXT("Right after Terrain Shadows"), Checks.IndexOfByKey(Check->GetFName()), Checks.IndexOfByKey(Before->GetFName()) + 1);
 		}
 	}
 	// The dashboard's switch is the same setting, both ways.
@@ -783,6 +784,17 @@ bool FPersonalSkyVisibilityPassTest::RunTest(const FString& Parameters)
 	ACERuntimeOptions::Set(OptionKey, 1.f);
 	Pass->Tick(0.f);
 	TestTrue(TEXT("The option on puts it back at once"), IsDrawn());
+
+	// The free camera takes the pass with it, and gives it back.
+	{
+		auto* Free = F.World->GetSubsystem<UPersonalFreeCameraSubsystem>();
+		if (!TestTrue(TEXT("The free camera starts"), Free && Free->Start())) return false;
+		Pass->Tick(0.f);
+		TestTrue(TEXT("The pass is on the free camera"), !IsDrawn() && Pass->AttachedTo == PersonalFreeCamera::Camera(F.World));
+		Free->Stop();
+		Pass->Tick(0.f);
+		TestTrue(TEXT("and on the character's again"), IsDrawn() && Pass->AttachedTo == Camera);
+	}
 
 	// With Terrain Shadows on: the same ground, and the shadow's own direction textures.
 	ACERuntimeOptions::Set(PersonalTerrainShadow::OptionKey, 1.f);

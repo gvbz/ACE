@@ -2,6 +2,7 @@
 #include "ACEGameEngine.h"
 #include "ACEProfiling.h"
 #include "Personal/PersonalShadows.h" // personal: shadows
+#include "Personal/PersonalLoadCenter.h" // personal: load center
 #include "Sky/ACELegionsGroundCover.h"
 #include "Sky/ACELegionsEnvironment.h"
 #include "ACEClientSubsystem.h"
@@ -1296,7 +1297,7 @@ void UACETerrainPresenterComponent::TickComponent(
 									Height = Capsule->GetScaledCapsuleHalfHeight()*2.f;
 									Feet = Capsule->GetComponentLocation()-FVector(0,0,Height*.5f);
 								}
-							Viewer = PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Feet;
+							Viewer = PersonalLoadCenter::Location(World, PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Feet); // personal: load center
 						}
 						LegionsGrass->Update(*Dat,*GetOwner(),Feet,Radius,Height,Viewer,WorldScale,GrassTickTime);
 					}
@@ -2942,7 +2943,7 @@ void UACETerrainPresenterComponent::TickDegradeController(float DeltaTime)
 
 	// Map deg_mul to HISM end-cull: 3 landblocks (worst) → 5 (best, full 11×11 flora).
 	const float DistAc = FMath::Lerp(192.f * 3.f, 192.f * 5.f, (DegradeMul + 1.f) * 0.5f);
-	const float EndCm = DistAc * WorldScale;
+	const float EndCm = DistAc * WorldScale + PersonalLoadCenter::Added(GetWorld()); // personal: load center
 	const uint32 PlayerLb = LastKnownCellId & 0xFFFF0000u;
 	for (const auto& Pair : Spawned)
 	{

@@ -3,6 +3,7 @@
 #include "Sky/ACELegionsEnvironment.h"
 #include "Personal/PersonalFarTerrain.h"
 #include "Personal/PersonalFarTerrainSubsystem.h"
+#include "Personal/PersonalFog.h"
 #include "ACEClientSubsystem.h"
 #include "ACEDatSubsystem.h"
 #include "ACELandblockActor.h"
@@ -1122,7 +1123,7 @@ void UPersonalFarScenerySubsystem::Update()
 			NearShown.Add(Block);
 		}
 	}
-	Stream(*Dat, Bake, Center, Terrain->WorldScale, Dat->GetWorldFogEndCm(), [&NearShown](FIntPoint Block) { return NearShown.Contains(Block); });
+	Stream(*Dat, Bake, Center, Terrain->WorldScale, PersonalFog::RingEndCm(*World, *Dat, Terrain->WorldScale), [&NearShown](FIntPoint Block) { return NearShown.Contains(Block); });
 	ScheduleBuildFrame();
 }
 

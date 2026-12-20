@@ -13,6 +13,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Personal/PersonalFreeCamera.h"
 #include "Personal/PersonalOptionVariable.h"
 #include "Personal/PersonalTerrainGround.h"
 #include "Personal/PersonalWorldPackSubsystem.h"
@@ -164,7 +165,9 @@ UCameraComponent* UPersonalSkyVisibilitySubsystem::WantedCamera()
 	const UWorld* World = GetWorld();
 	const APlayerController* Player = World->GetFirstPlayerController();
 	const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
-	if (!Pawn || Player->GetViewTarget() != Pawn) return nullptr;
+	// The free camera is a view of the world as the character's is.
+	UCameraComponent* Free = PersonalFreeCamera::Camera(World);
+	if (!Pawn || (Player->GetViewTarget() != Pawn && !Free)) return nullptr;
 	if (!Presenter.IsValid())
 	{
 		for (TObjectIterator<UACETerrainPresenterComponent> It; It; ++It)
@@ -181,6 +184,7 @@ UCameraComponent* UPersonalSkyVisibilitySubsystem::WantedCamera()
 	const auto* Dat = Game ? Game->GetSubsystem<UACEDatSubsystem>() : nullptr;
 	if (!Presenter.IsValid() || !Client || !Dat || Dat->IsInPortalSpace()
 		|| !PersonalSkyVisibility::IsShownAt(*Presenter, uint32(Client->GetPlayerPosition().CellId))) return nullptr;
+	if (Free) return Free;
 	// The one AActor::CalcCamera uses.
 	TInlineComponentArray<UCameraComponent*> Cameras(Pawn);
 	for (UCameraComponent* Camera : Cameras) if (Camera->IsActive()) return Camera;

@@ -20,6 +20,8 @@
 #include "Personal/PersonalFarScenery.h"
 #include "Personal/PersonalFarTerrain.h"
 #include "Personal/PersonalFarTerrainSubsystem.h"
+#include "Personal/PersonalFog.h"
+#include "Personal/PersonalLoadCenter.h"
 #include "Personal/PersonalSkyVisibility.h"
 #include "Personal/PersonalWorldPackSubsystem.h"
 #include "ProceduralMeshComponent.h"
@@ -256,7 +258,7 @@ bool UPersonalFarLightsSubsystem::SeesOutside(const UACEDatSubsystem& Dat, uint3
 {
 	if ((Cell & 0xFFFFu) == 0) return false;
 	if ((Cell & 0xFFFFu) < 0x100u) return true;
-	// As UACEEffectLightSubsystem chooses between the camera and the player: a room with no view outside keeps the client's values.
+	// As UACEEffectLightSubsystem decides by the player's room: one with no view outside keeps the client's values.
 	const FACEBuiltEnvCellMesh* Room = Dat.FindEnvCellMesh(Cell, Presenter->WorldScale);
 	return Room && Room->CanSeeOutside();
 }
@@ -277,7 +279,7 @@ void UPersonalFarLightsSubsystem::ReleaseShares()
 	if (bChanged) SendShares();
 }
 
-void UPersonalFarLightsSubsystem::UpdateShares(float DeltaTime, const PersonalFarLights::FSettings& With, const FVector& Eye, float WorldScale)
+void UPersonalFarLightsSubsystem::UpdateShares(float DeltaTime, const PersonalFarLights::FSettings& With, const FVector& From, float WorldScale)
 {
 	using namespace PersonalFarLightsHandoff;
 	bReleased = false;
@@ -299,7 +301,7 @@ void UPersonalFarLightsSubsystem::UpdateShares(float DeltaTime, const PersonalFa
 		}
 		bool bDrawable = false, bDrawing = false;
 		if (Component) State(*Component, bDrawable, bDrawing);
-		const float Units = float(FVector::Dist(Eye, Object.FlameUnits)), Distance = Units / FMath::Max(WorldScale, 1.e-3f);
+		const float Units = float(FVector::Dist(From, Object.FlameUnits)), Distance = Units / FMath::Max(WorldScale, 1.e-3f);
 		Object.Share = Advance(Object.Share, bDrawable, bDrawing, Distance, Object.Cut, With.HandoffBand, DeltaTime, With.HandoffTime);
 		if (Component) SetShare(*Component, Object.Share);
 		// The point light the client has for it, chosen in the last frame.
@@ -524,23 +526,6 @@ void UPersonalFarLightsSubsystem::Tick(float DeltaTime)
 		bListening = true;
 		PersonalFarLightsHandoff::Listen(this, [this](UACEScriptComponent& Component, const FVector& PlaceUnits) { Hear(Component, PlaceUnits); });
 	}
-	if (!IsOn() || !Current || !Client || !Dat)
-	{
-		Show(false);
-		ReleaseShares();
-		NearReach.Release();
-		return;
-	}
-	if (Current != Pack)
-	{
-		Pack = Current;
-		Index.Reset();
-		Built = FBuilt();
-		Sequence.Reset();
-		SequenceKind = INDEX_NONE;
-		ReleaseShares();
-		StartIndex(Dat->GetDatDirectory());
-	}
 	if (!Presenter.IsValid())
 	{
 		for (TObjectIterator<UACETerrainPresenterComponent> It; It; ++It)
@@ -553,17 +538,34 @@ void UPersonalFarLightsSubsystem::Tick(float DeltaTime)
 		}
 	}
 	// As sky visibility: outdoors and inside buildings, not in a dungeon, in portal space or at the login screen.
-	const uint32 Cell = uint32(Client->GetPlayerPosition().CellId);
-	const bool bShown = Presenter.IsValid() && !Dat->IsInPortalSpace() && PersonalSkyVisibility::IsShownAt(*Presenter, Cell);
-	const FSettings With = Settings();
+	const uint32 Cell = Client ? uint32(Client->GetPlayerPosition().CellId) : 0;
+	const bool bShown = Dat && Presenter.IsValid() && !Dat->IsInPortalSpace() && PersonalSkyVisibility::IsShownAt(*Presenter, Cell);
 	const APlayerController* Player = World->GetFirstPlayerController();
-	FVector Eye = FVector::ZeroVector;
-	if (FRotator Turn; Player) Player->GetPlayerViewPoint(Eye, Turn);
+	const bool bOutdoors = bShown && Player && SeesOutside(*Dat, Cell);
+	const float Scale = Presenter.IsValid() ? Presenter->WorldScale : 100.f;
+	if (!IsOn() || !Current || !Client || !Dat)
+	{
+		Show(false);
+		ReleaseShares();
+		NearReach.ApplyClient(*World, Settings().DoorDistance, Scale);
+		return;
+	}
+	if (Current != Pack)
+	{
+		Pack = Current;
+		Index.Reset();
+		Built = FBuilt();
+		Sequence.Reset();
+		SequenceKind = INDEX_NONE;
+		ReleaseShares();
+		StartIndex(Dat->GetDatDirectory());
+	}
+	const FSettings With = Settings();
 	const float Night = Darkness(Client->GetGameDayFraction(0.5f));
 	LastNight = Night;
 	// The client's own near lights, which it works out after this tick.
-	if (bShown && Player && SeesOutside(*Dat, Cell)) NearReach.Apply(*World, With.NearDistance, With.NearCount, With.DoorDistance, Presenter->WorldScale);
-	else NearReach.Release();
+	if (bOutdoors) NearReach.Apply(*World, With.NearDistance, With.NearCount, With.DoorDistance, Scale);
+	else NearReach.ApplyClient(*World, With.DoorDistance, Scale);
 	if (!Index || !bShown)
 	{
 		Show(false);
@@ -580,11 +582,11 @@ void UPersonalFarLightsSubsystem::Tick(float DeltaTime)
 	Wanted.Rules.Reach = FMath::Max(Far ? Far->VisibleRadius() : 0, Presenter->LoadRadius);
 	// Where the far rooms end; without them, where the client's own rooms do.
 	const int32 RoomRing = PersonalFarRooms::IsOn()
-		? PersonalFarWindows::OuterRing(Dat->GetWorldFogEndCm(), Presenter->WorldScale, Dat->IsWorldDistanceFogEnabled()) : PersonalFarRooms::ClientRoomRing;
+		? PersonalFarWindows::OuterRing(PersonalFog::RingEndCm(*World, *Dat, Presenter->WorldScale), Presenter->WorldScale, Dat->IsWorldDistanceFogEnabled()) : PersonalFarRooms::ClientRoomRing;
 	Wanted.Rules.RoomsEnd = PersonalFarScenery::FadeRadius(FMath::Min(RoomRing, PersonalFarScenery::InteriorRings), BlockMeters);
 	if (!bBuilding && Wanted != Built) StartMesh(Wanted);
 	// By day too, also with Day Strength 0: the client's flame comes in over the band whether or not a far light goes out with it.
-	if (Player && Built.Center.X >= 0) UpdateShares(DeltaTime, With, Eye, Presenter->WorldScale);
+	if (Player && Built.Center.X >= 0) UpdateShares(DeltaTime, With, PersonalLoadCenter::Location(World), Presenter->WorldScale);
 	// The dashboard's line for the tuned kind, twice a second.
 	if (const double Now = FPlatformTime::Seconds(); Now >= NextDrawn)
 	{

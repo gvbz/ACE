@@ -43,6 +43,7 @@ public:
 
 private:
 	friend class FACELegionsSkyTest;
+	friend class FPersonalLoadCenterRingsTest;
 	void Update();
 	void ReleaseTerrain();
 	/** True when the bake is loaded. Starts the load on first use. */
