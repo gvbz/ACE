@@ -1102,7 +1102,6 @@ local function meta_work(s,p)
   elseif s.time>meta.turn.deadline then return failed('Unable to face route heading')
   else return {action='face',heading=meta.turn.heading,status='Facing route heading'} end
  end
- if (s.health or 0)<=0 then meta.pending=nil;return result(nil,'Waiting for resurrection') end
  -- A NAV use/portal can wait for confirmation before it can complete.
  -- Respond to its immediately following confirmation command, then skip only
  -- that already executed command when the original server action completes.
@@ -2011,6 +2010,16 @@ local function tick(s,p)
    local leader=follow.visible
    local corners=option('follow_corners',false)
    local aim=corners and follow.path[1] or leader
+   -- The host offers the departure portal only until Use starts. Retain
+   -- earlier bends, then let the normal use approach handle contact.
+   local portal=option('follow_portals',false) and s.follow_portal
+   if portal and not leader and not s.portal_space
+    and (portal.leader_id==follow.key or portal.leader_name==follow.key)
+    and (not follow.id or portal.leader_id==follow.id)
+    and (not aim or (#follow.path==1 and distance(aim,portal)<=1.5)) then
+    local door=route_door(portal);if door then return door end
+    return {action='use_world',item=portal.id,follow_portal=true,status='Following leader through '..portal.name}
+   end
    if not aim then return result(nil,'Waiting for follow target to enter range') end
    -- Being close through a wall is not the same as reaching the next footstep.
    if leader and (not corners or (#follow.path<=1 and leader.line_of_sight~=false)) and leader.distance<=option('follow_distance',3) then return result(nil,'Following '..leader.name) end
@@ -3036,22 +3045,42 @@ local function tick(s,p)
   end
  else inventory_salvage_scan={} end
  if not loot_full and option('looting',false) and (#(p.loot_rules or {})>0 or option('read_unknown_scrolls',false) or need_mana_source) then
-  for _,c in ipairs(s.corpses or {}) do if not c.looted and c.line_of_sight~=false and c.distance<=option('loot_range',15) and s.time>=(corpses[c.id] or 0) then
-   if (c.ownership_available or option('loot_only_rare',false)) and not c.identified then return assess(c) end
-   local permitted=true
-   if c.ownership_available then
-    local name=corpse_owner_name((s.char_strings or {})['1']);local killer=corpse_owner_name(c.killer)
-    permitted=killer==name and name~=''
-    if not permitted and not c.rare then
-     local fellow
-     for _,m in ipairs((s.fellowship or {}).members or {}) do if killer~='' and corpse_owner_name(m.name)==killer then fellow=m;break end end
-     if fellow then permitted=option('loot_fellow_corpses',false) and (fellow.share_loot or (c.observed_age or 0)>=100)
-     else permitted=option('loot_all_corpses',false) and (c.observed_age or 0)>=100 end
+  -- vTank fo.a ranks eligible rare corpses first, then distance. An ID
+  -- request in flight must not block another corpse that is ready to open.
+  local best,unknown
+  local rare_only=option('loot_only_rare',false)
+  local range=option('loot_range',15)
+  local name=corpse_owner_name((s.char_strings or {})['1'])
+  local function permitted(c)
+   if rare_only and not c.rare then return false end
+   if not c.ownership_available then return true end
+   local killer=corpse_owner_name(c.killer)
+   if killer==name and name~='' then return true end
+   if c.rare then return false end
+   local expired=(c.observed_age or 0)>=100
+   for _,m in ipairs((s.fellowship or {}).members or {}) do
+    if killer~='' and corpse_owner_name(m.name)==killer then
+     return option('loot_fellow_corpses',false) and (m.share_loot or expired)
     end
    end
-   if permitted and (not option('loot_only_rare',false) or c.rare) then
-   item_attempts['corpse'..c.id]=(item_attempts['corpse'..c.id] or 0)+1
-   corpse_pending={id=c.id,started=s.time,deadline=s.time+20,serial=s.action_serial or 0};return {action='open_corpse',item=c.id,status='Opening '..c.name} end end end
+   return option('loot_all_corpses',false) and expired
+  end
+  for _,c in ipairs(s.corpses or {}) do
+   if not c.looted and c.line_of_sight~=false and c.distance<=range and s.time>=(corpses[c.id] or 0) then
+    if (c.ownership_available or rare_only) and not c.identified then
+     local key='id'..c.id
+     if s.time>=(until_time[key] or 0) and (item_attempts[key] or 0)<3 and (not unknown or c.distance<unknown.distance) then unknown=c end
+    elseif permitted(c) and (not best or (c.rare and not best.rare)
+       or ((not c.rare)==(not best.rare) and c.distance<best.distance)) then best=c end
+   end
+  end
+  if best then
+   local key='corpse'..best.id
+   item_attempts[key]=(item_attempts[key] or 0)+1
+   corpse_pending={id=best.id,started=s.time,deadline=s.time+20,serial=s.action_serial or 0}
+   return {action='open_corpse',item=best.id,status='Opening '..best.name}
+  end
+  if unknown then return assess(unknown) end
  end
  end
  -- VT cLogic puts corpse approach and loot actions before attack only with
@@ -3778,6 +3807,16 @@ local function pause_activity(s,name,reason)
 end
 
 local function run(s,p)
+ -- A death rule can change state or prepare a new route. Leave any commands
+ -- it queues for the first living tick, even if force buff or crafting was busy.
+ if s.health and s.health<=0 then
+  local err=meta_tick(s,p)
+  if err=='Stopped on death' or err=='Stopped by UCM command' then return result('stop',err) end
+  if err then return failed(err) end
+  local waiting=result(nil,'Waiting for resurrection')
+  if p.vt_meta then waiting.meta_state=meta.name;waiting.meta_status=meta_status(s,meta_profile(s,p)) end
+  return waiting
+ end
  if p.ucm_activity_failure then
   local failure=p.ucm_activity_failure
   if failure.inventory_full and failure.activity=='loot' then
@@ -3986,6 +4025,7 @@ local function run(s,p)
  if not intent and meta.route_changed then intent=result(nil,'Navigation route updated') end
  if intent then
   intent.services_profile={}
+  intent.services_profile.stop_on_death=meta.options.stop_on_death
   for _,key in ipairs({'craft_confirm','craft_ammo_minimum','assist_items','buff_items','craft_targets','craft_health_kits','craft_health_food','craft_stamina_kits','craft_stamina_food','craft_mana_kits','craft_mana_food'}) do
    if effective.auto_craft or effective.auto_craft_ammo then intent.services_profile[key]=effective[key] end
   end
@@ -4031,7 +4071,8 @@ return function(s,p)
  confirmed_loot_notice=nil
  targeting_status=nil
  activity_time=s.time;activity='meta'
- if p.ucm_resume then
+ local dead=s.health and s.health<=0
+ if p.ucm_resume or (dead and not meta.dead) then
   fellow_manager=nil;fellow_last_serial=0
   -- VT resets the ordinary state timer on Start, retaining the persistent timer,
   -- variables, fired rules, call stack and selected route. In-flight requests
@@ -4041,8 +4082,14 @@ return function(s,p)
   route_join_pending=true;route_join_scan=nil
   route_trail={};route_returning=false;route_walking=false;route_shortcut=nil
   local loads={}
-  if meta.profile_load and (p.vt_revision or 0)==meta.profile_revision then loads[#loads+1]=meta.profile_load end
-  for _,command in ipairs(meta.queue) do if command.op=='load' then loads[#loads+1]=command end end
+  if dead then
+   -- Do not replay a pre-death command, delayed turn or half-finished action
+   -- list at the lifestone. Keep variables, fired rules and the call stack.
+   meta.actions=nil;meta.turn=nil;meta.notice=nil;meta.watchdog=nil
+  else
+   if meta.profile_load and (p.vt_revision or 0)==meta.profile_revision then loads[#loads+1]=meta.profile_load end
+   for _,command in ipairs(meta.queue) do if command.op=='load' then loads[#loads+1]=command end end
+  end
   meta.pending=nil;meta.queue=loads;meta.loading=false;meta.awaiting_load=#loads>0;meta.profile_load=nil;meta.forcebuff=false
   if meta.route then meta.route_changed=true end
   route_pending=nil;loot_pending=nil;loot_full=nil;recovery_pending=nil;buff_item_pending=nil
@@ -4065,6 +4112,7 @@ return function(s,p)
  end
  buff_plan=nil
  local intent=run(s,p)
+ meta.dead=dead
  if intent then
   intent.activity=intent.activity or activity
   -- Host rejections arrive already formatted; ordinary policy failures are

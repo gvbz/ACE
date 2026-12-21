@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "Tickable.h"
 #include "ACETypes.h"
 #include "ACEOpcodes.h"
 #include "ACEFrameDiagnostics.h"
@@ -218,8 +219,10 @@ public:
 	FACEAppraisalDyn OnAppraisal;
 	/** All appraisal responses, including background plugin requests. */
 	UPROPERTY() FACEAppraisalDyn OnAppraisalObserved;
+	FACEOnObjectStringQuality OnObjectStringQuality;
 	void RequestBackgroundAppraisal(int32 Guid);
-	TSet<int32> BackgroundAppraisals;
+	// Multiple plugins can identify the same item before the first reply.
+	TMap<int32, int32> BackgroundAppraisals;
 
 	UPROPERTY(BlueprintAssignable, Category = "ACE")
 	FACESelectionChangedDyn OnSelectionChanged;

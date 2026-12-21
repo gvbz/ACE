@@ -99,6 +99,8 @@ struct FACEClientPlugin
     bool WaitingAttackCancel = false, CombatTransitionRequested = false;
     bool Enabled = false;
     bool Running = false;
+    bool bWaitingForResurrection = false;
+    bool StopsOnDeath() const;
     bool LocalService = false, LocalServiceStopped = false;
     bool Companion = false, CompanionStopped = false, StateDirty = false;
     int32 Api = 1;
@@ -595,6 +597,23 @@ private:
     TArray<FACEPosition> RouteMovementSamples;
     uint32 RouteMovementTeleport=0;
     void ObserveFollowPosition(int32 Guid,const FACEPosition& Position);
+    void ObserveFollowState(int32 Guid,int32 PhysicsState);
+    void ObserveFollowDeparture(int32 Guid,const FACEPosition& Departure);
+    bool FollowsThroughPortals(int32 Guid,const FString& Name) const;
+    const FACEWorldObject* PendingFollowPortal();
+    void ResetFollowPortal();
+    struct FFollowPortal
+    {
+        int32 ApproachLeader=0, Approach=0;
+        double ApproachExpires=0;
+        int32 Leader=0, Id=0;
+        FString LeaderName;
+        FVector Origin=FVector::ZeroVector;
+        uint32 Teleport=0;
+        double Expires=0;
+        bool Submitted=false;
+    } FollowPortal;
+    FDelegateHandle FollowStateHandle, FollowDepartureHandle;
     TArray<FACEPosition> FollowMovementSamples;
     int32 FollowMovementTarget=0;
     uint32 FollowMovementTeleport=0;
@@ -614,6 +633,8 @@ private:
     TSharedPtr<class STextBlock> HiddenWorldLabel;
     uint32 HiddenBindingRevision=0;
     bool Tick(float DeltaTime);
+    void ClearAutomationActions(FACEClientPlugin& Plugin, bool OwnsPolicy);
+    void TickDeadAutomation(FACEClientPlugin& Plugin);
     void TickIdleEquipmentMana();
     void Execute(FACEClientPlugin& Plugin, const TSharedPtr<FJsonObject>& Intent);
     void ReportActivityFailure(FACEClientPlugin& Plugin, const TSharedPtr<FJsonObject>& Intent, const FString& Reason, bool NotifyPolicy = true);
