@@ -466,10 +466,11 @@ bool FPersonalFarWindowsRulesTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalFarWindows;
 	// The show rule of a door panel.
-	TestTrue(TEXT("A door far away: shown"), ShowPanel(false, false, false));
-	TestFalse(TEXT("The door has taken over (in reach, room drawn): hidden"), ShowPanel(false, true, false));
-	TestFalse(TEXT("The player is inside that building: hidden"), ShowPanel(false, false, true));
-	TestTrue(TEXT("Test colors: shown whatever the rules"), ShowPanel(true, true, true));
+	TestTrue(TEXT("A door far away: shown"), ShowPanel(false, false, false, true));
+	TestFalse(TEXT("The door has taken over (in reach, room drawn): hidden"), ShowPanel(false, true, false, true));
+	TestFalse(TEXT("The player is inside that building: hidden"), ShowPanel(false, false, true, true));
+	TestTrue(TEXT("Test colors: shown whatever the rules"), ShowPanel(true, true, true, false));
+	TestFalse(TEXT("The building's shell is not drawn yet: hidden"), ShowPanel(false, false, false, false));
 	TestFalse(TEXT("A door 120 m away is out of reach at 96 m"), DoorInReach(120.f, 96.f, false));
 	TestTrue(TEXT("At 96 m it is in reach"), DoorInReach(96.f, 96.f, false));
 	TestTrue(TEXT("Once in reach it stays so at 100 m"), DoorInReach(100.f, 96.f, true));
@@ -721,7 +722,7 @@ bool FPersonalFarWindowsDrawTest::RunTest(const FString& Parameters)
 				{
 					const auto& Data = Component->GetCustomPrimitiveData().Data;
 					const int32 Index = PersonalFarScenery::SizeFadePrimitiveDataIndex;
-					TestTrue(TEXT("Panel size-fade opt-out is initialized before its first draw"), Data.IsValidIndex(Index) && Data[Index] == 0.f);
+					TestTrue(TEXT("A panel has its building's size fade and the rooms' end before its first draw"), Data.IsValidIndex(Index) && Data[Index] < -PersonalFarScenery::RoomMark);
 				}
 				if (Component) Mine.FindOrAdd(Panel.Room, FBox(ForceInit)) += Component->Bounds.GetBox();
 			}
@@ -1574,7 +1575,7 @@ bool FPersonalFarWindowsRoomsMatchTest::RunTest(const FString& Parameters)
 				if (Polygon.Vertices.Num() < 3) continue;
 				const PersonalFarWindows::EKind Kind = Kinds[At++];
 				if (!PersonalFarRooms::GetsRooms(Kind) || !Building.Portals.IsValidIndex(Polygon.PortalIndex)) continue;
-				PersonalFarRooms::AddRooms(Key, Building.Portals[Polygon.PortalIndex].OtherCellId, Building.Portals[Polygon.PortalIndex].StabCells, RoomIds);
+				PersonalFarRooms::AddRooms(Key, Building.Portals[Polygon.PortalIndex].OtherCellId, Building.Portals[Polygon.PortalIndex].StabCells, RoomIds, PersonalFarRooms::RoomsDepth() == 0);
 			}
 		}
 		if (RoomIds.Num() == 0) continue;
@@ -1800,6 +1801,11 @@ bool FPersonalFarWindowsRoomsRulesTest::RunTest(const FString& Parameters)
 	PersonalFarRooms::AddRooms(0xA9B40000u, 0xFFFF, Stab, Rooms);
 	PersonalFarRooms::AddRooms(0xA9B40000u, 0x0020, Stab, Rooms);
 	TestEqual(TEXT("An opening to the outside adds none"), Rooms.Num(), 3);
+	TestEqual(TEXT("The first room only is the default"), PersonalFarRooms::RoomsDepth(), 1);
+	TArray<uint32> First;
+	PersonalFarRooms::AddRooms(0xA9B40000u, 0x0100, Stab, First, false);
+	PersonalFarRooms::AddRooms(0xA9B40000u, 0x0102, Stab, First, false);
+	TestTrue(TEXT("The first room only: the one behind each opening"), First == TArray<uint32>({0xA9B40100u, 0xA9B40102u}));
 
 	// Where far rooms are made.
 	const FIntPoint Center(0xA9, 0xB4);
@@ -1810,21 +1816,35 @@ bool FPersonalFarWindowsRoomsRulesTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Not off the map"), PersonalFarRooms::IsWanted(FIntPoint(-1, 3), FIntPoint(0, 3), 4));
 
 	// The show rule.
-	TestTrue(TEXT("Past the client's rooms: shown"), PersonalFarRooms::ShowRooms(2, false, false));
-	TestTrue(TEXT("Far away: shown"), PersonalFarRooms::ShowRooms(8, false, false));
-	TestFalse(TEXT("Within the client's rooms, all drawn: hidden"), PersonalFarRooms::ShowRooms(1, false, false));
-	TestTrue(TEXT("Within the client's rooms, one not drawn yet: shown"), PersonalFarRooms::ShowRooms(1, true, false));
-	TestTrue(TEXT("The player's landblock, one not drawn: shown"), PersonalFarRooms::ShowRooms(0, true, false));
-	TestFalse(TEXT("The building the player is in: hidden"), PersonalFarRooms::ShowRooms(0, true, true));
+	TestTrue(TEXT("Past the client's rooms: shown"), PersonalFarRooms::ShowRooms(2, false, false, true));
+	TestTrue(TEXT("Far away: shown"), PersonalFarRooms::ShowRooms(8, false, false, true));
+	TestFalse(TEXT("Within the client's rooms, all drawn: hidden"), PersonalFarRooms::ShowRooms(1, false, false, true));
+	TestTrue(TEXT("Within the client's rooms, one not drawn yet: shown"), PersonalFarRooms::ShowRooms(1, true, false, true));
+	TestTrue(TEXT("The player's landblock, one not drawn: shown"), PersonalFarRooms::ShowRooms(0, true, false, true));
+	TestFalse(TEXT("The building the player is in: hidden"), PersonalFarRooms::ShowRooms(0, true, true, true));
+	TestFalse(TEXT("Far away, its shell not drawn yet: hidden"), PersonalFarRooms::ShowRooms(8, true, false, false));
+	TestFalse(TEXT("In the player's landblock, its shell not drawn yet: hidden"), PersonalFarRooms::ShowRooms(0, true, false, false));
 
 	// Day fog.
-	TestEqual(TEXT("Night: no fog far away"), PersonalFarRooms::RoomFog(1.f, 2000.f, 200.f, 600.f), 0.f);
-	TestEqual(TEXT("Day, 150 m: no fog"), PersonalFarRooms::RoomFog(0.f, 150.f, 200.f, 600.f), 0.f);
-	TestEqual(TEXT("Day, 200 m: no fog"), PersonalFarRooms::RoomFog(0.f, 200.f, 200.f, 600.f), 0.f);
-	TestEqual(TEXT("Day, 400 m: half"), PersonalFarRooms::RoomFog(0.f, 400.f, 200.f, 600.f), 0.5f, 0.001f);
-	TestEqual(TEXT("Day, 600 m and on: all"), PersonalFarRooms::RoomFog(0.f, 900.f, 200.f, 600.f), 1.f);
-	TestEqual(TEXT("Dusk, half night, 900 m: half"), PersonalFarRooms::RoomFog(0.5f, 900.f, 200.f, 600.f), 0.5f, 0.001f);
-	TestTrue(TEXT("It rises smoothly: slow at the start"), PersonalFarRooms::RoomFog(0.f, 240.f, 200.f, 600.f) < 0.05f);
+	TestEqual(TEXT("Night: no fog far away"), PersonalFarRooms::RoomFog(1.f, 2000.f, 200.f, 600.f, 3000.f), 0.f);
+	TestEqual(TEXT("Day, 150 m: no fog"), PersonalFarRooms::RoomFog(0.f, 150.f, 200.f, 600.f, 3000.f), 0.f);
+	TestEqual(TEXT("Day, 200 m: no fog"), PersonalFarRooms::RoomFog(0.f, 200.f, 200.f, 600.f, 3000.f), 0.f);
+	TestEqual(TEXT("Day, 400 m: half"), PersonalFarRooms::RoomFog(0.f, 400.f, 200.f, 600.f, 3000.f), 0.5f, 0.001f);
+	TestEqual(TEXT("Day, 600 m and on: all"), PersonalFarRooms::RoomFog(0.f, 900.f, 200.f, 600.f, 3000.f), 1.f);
+	TestEqual(TEXT("Dusk, half night, 900 m: half"), PersonalFarRooms::RoomFog(0.5f, 900.f, 200.f, 600.f, 3000.f), 0.5f, 0.001f);
+	TestTrue(TEXT("It rises smoothly: slow at the start"), PersonalFarRooms::RoomFog(0.f, 240.f, 200.f, 600.f, 3000.f) < 0.05f);
+	// While the world loads the fog is much closer: from where it starts on a room has all of it by day, as its walls.
+	for (const float FogStart : {0.f, 60.f, 150.f, 250.f, 576.f, 3000.f})
+	{
+		int32 Less = 0;
+		for (float Meters = 5.f; Meters < 4000.f; Meters += 5.f)
+		{
+			const int32 Step = PersonalFarRooms::FogStep(PersonalFarRooms::RoomFog(0.f, Meters, 200.f, 600.f, FogStart));
+			Less += Meters >= FogStart && Step * PersonalFarRooms::FogStepSize < .999f ? 1 : 0;
+		}
+		TestEqual(*FString::Printf(TEXT("Fog from %.0f m: a room is nowhere less fogged than its walls"), FogStart), Less, 0);
+	}
+	TestEqual(TEXT("At night none, however close the fog"), PersonalFarRooms::RoomFog(1.f, 2000.f, 200.f, 600.f, 0.f), 0.f);
 	TestEqual(TEXT("Steps: 0"), PersonalFarRooms::FogStep(0.f), 0);
 	TestEqual(TEXT("Steps: all"), PersonalFarRooms::FogStep(1.f), FMath::RoundToInt32(1.f / PersonalFarRooms::FogStepSize));
 	TestEqual(TEXT("A change under half a step is no change"), PersonalFarRooms::FogStep(0.5f), PersonalFarRooms::FogStep(0.5f + PersonalFarRooms::FogStepSize * 0.4f));
@@ -1902,7 +1922,7 @@ bool FPersonalFarWindowsRoomsDrawTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Every landblock gets its far rooms"), Windows->bRoomsLogged);
 	const UPersonalFarWindowsSubsystem::FRoomStats Stats = Windows->GetRoomStats();
-	TestTrue(TEXT("Holtburg has far rooms"), Stats.Buildings >= 12 && Stats.Rooms >= Stats.Buildings && Stats.Triangles > 1000);
+	TestTrue(TEXT("Holtburg has far rooms"), Stats.Buildings >= 12 && Stats.Rooms >= Stats.Buildings && Stats.Triangles > 100);
 	TestEqual(TEXT("One component per building"), Stats.Components, Stats.Buildings);
 	TestTrue(TEXT("Buildings with the same rooms share a mesh"), Stats.Meshes > 0 && Stats.Meshes <= Stats.Buildings);
 	TestEqual(TEXT("Nothing is shown before the per-frame check says so"), Stats.Shown, 0);
@@ -1915,6 +1935,30 @@ bool FPersonalFarWindowsRoomsDrawTest::RunTest(const FString& Parameters)
 	}
 	AddInfo(FString::Printf(TEXT("Holtburg, rings 0 to %d: %d buildings in %d landblocks, %d rooms, %d triangles, %d components, %d meshes; %d updates in %.1f s, longest %.2f ms"),
 		Ring, Stats.Buildings, Blocks, Stats.Rooms, Stats.Triangles, Stats.Components, Stats.Meshes, Updates, FPlatformTime::Seconds() - Start, Longest * 1000.));
+
+	// The full list on request: built again when the console variable changes, with more rooms, and back.
+	{
+		IConsoleVariable* Depth = IConsoleManager::Get().FindConsoleVariable(TEXT("personal.FarWindows.RoomsDepth"));
+		if (!TestNotNull(TEXT("RoomsDepth console variable"), Depth)) return false;
+		auto Rebuild = [&](int32 Value)
+		{
+			Depth->Set(Value, ECVF_SetByCode);
+			Windows->bRoomsLogged = false;
+			const double From = FPlatformTime::Seconds();
+			while (!Windows->bRoomsLogged && FPlatformTime::Seconds() - From < 60.)
+			{
+				Windows->StreamRooms(*Dat, Center, WorldScale, Rings);
+				FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread);
+				FPlatformProcess::Sleep(0.001f);
+			}
+			return Windows->GetRoomStats();
+		};
+		const auto All = Rebuild(0);
+		const auto Again = Rebuild(1);
+		TestTrue(TEXT("With depth 0 the same buildings have every room"), All.Buildings == Stats.Buildings && All.Rooms > 2 * Stats.Rooms && All.Triangles > 4 * Stats.Triangles);
+		TestTrue(TEXT("Back to the first room"), Again.Buildings == Stats.Buildings && Again.Rooms == Stats.Rooms && Again.Triangles == Stats.Triangles);
+		AddInfo(FString::Printf(TEXT("Holtburg, every room: %d rooms, %d triangles; the first only: %d and %d"), All.Rooms, All.Triangles, Stats.Rooms, Stats.Triangles));
+	}
 
 	// Each component, and its place against the client's own list of openings: an opening to one of the
 	// building's entry rooms lies on that room's wall, so inside the far rooms' box.
@@ -1936,7 +1980,7 @@ bool FPersonalFarWindowsRoomsDrawTest::RunTest(const FString& Parameters)
 			{
 				const auto& Data = Component->GetCustomPrimitiveData().Data;
 				const int32 Index = PersonalFarScenery::SizeFadePrimitiveDataIndex;
-				TestTrue(TEXT("Room size-fade opt-out is initialized before its first draw"), Data.IsValidIndex(Index) && Data[Index] == 0.f);
+				TestTrue(TEXT("A room has its building's size fade and the rooms' end before its first draw"), Data.IsValidIndex(Index) && Data[Index] < -PersonalFarScenery::RoomMark);
 			}
 			if (!Component || !Apertures)
 			{
@@ -1969,9 +2013,14 @@ bool FPersonalFarWindowsRoomsDrawTest::RunTest(const FString& Parameters)
 	// Day fog, with the camera over the middle of Holtburg's landblock.
 	{
 		const FVector Camera = FACEPosition::AceVectorToUnreal(FVector(Center.X * 192. + 96., Center.Y * 192. + 96., 20.), WorldScale);
+		float FogStart = 576.f;
 		auto Check = [&](float Night, int32& OutNear, int32& OutFar, int32& OutWrong)
 		{
-			Windows->UpdateRoomFog(Camera, Night, WorldScale);
+			UPersonalFarWindowsSubsystem::FRoomLook Look;
+			Look.Camera = Camera;
+			Look.Night = Night;
+			Look.FogStart = FogStart;
+			Windows->UpdateRoomFog(Look, WorldScale);
 			OutNear = OutFar = OutWrong = 0;
 			for (const auto& Pair : Windows->RoomBlocks)
 			{
@@ -1980,7 +2029,9 @@ bool FPersonalFarWindowsRoomsDrawTest::RunTest(const FString& Parameters)
 					const UStaticMeshComponent* Component = Building.Component.Get();
 					if (!Component) continue;
 					const float Meters = float(FVector::Dist(Component->Bounds.Origin, Camera) / WorldScale);
-					const bool bNear = Meters < PersonalFarRooms::RoomFogNear(), bFar = Meters > PersonalFarRooms::RoomFogFar();
+					// To its furthest part.
+					const float Reach = Meters + float(Component->Bounds.SphereRadius) / WorldScale;
+					const bool bFar = Reach > FMath::Min(FogStart, PersonalFarRooms::RoomFogFar()) + 1.f, bNear = !bFar && Reach < PersonalFarRooms::RoomFogNear() - 1.f;
 					OutNear += bNear ? 1 : 0;
 					OutFar += bFar ? 1 : 0;
 					const float Want = (Night >= 1.f || bNear) ? 0.f : (bFar ? 1.f : -1.f);
@@ -2000,7 +2051,12 @@ bool FPersonalFarWindowsRoomsDrawTest::RunTest(const FString& Parameters)
 		int32 Near = 0, Far = 0, FogWrong = 0;
 		Check(0.f, Near, Far, FogWrong);
 		TestTrue(TEXT("By day there are far rooms near and far"), Near > 0 && Far > 0);
-		TestEqual(TEXT("By day: no fog within 200 m, all of it past 600 m"), FogWrong, 0);
+		TestEqual(TEXT("By day: no fog within 200 m, all of it from where the fog starts"), FogWrong, 0);
+		FogStart = 50.f;
+		Check(0.f, Near, Far, FogWrong);
+		TestEqual(TEXT("With the fog from 50 m on, all of it past that"), FogWrong, 0);
+		FogStart = 576.f;
+		Check(0.f, Near, Far, FogWrong);
 		const int32 Instances = Windows->GetRoomStats().FogInstances;
 		TestTrue(TEXT("By day the far buildings have own instances for the fog"), Instances > 0);
 		Check(1.f, Near, Far, FogWrong);

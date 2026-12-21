@@ -175,7 +175,7 @@ FString UPersonalFarLightsSubsystem::DrawnNow(const FVector& From) const
 	const TCHAR* How = TEXT("far light");
 	// Where a far light with no flame of the client's fades in, and what the client has nearer than that.
 	auto ByDistance = [&](float Start, float End, const TCHAR* Near) { How = Away >= End ? TEXT("far light") : Away <= Start ? Near : TEXT("both (handoff)"); };
-	if (Info.bRoom) ByDistance(Built.Rules.RoomsEnd * .8f, Built.Rules.RoomsEnd, TEXT("client's room"));
+	if (Info.bRoom) ByDistance(Built.Rules.RoomsEnd * PersonalFarScenery::RoomsFadeStartFraction, Built.Rules.RoomsEnd, TEXT("client's room"));
 	else if (Index->FlameOf[Light] == INDEX_NONE)
 	{
 		const float End = FMath::Max(PersonalFarLightsFlames::DefaultReach - Built.Rules.Handoff, 0.f);
@@ -601,9 +601,9 @@ void UPersonalFarLightsSubsystem::Tick(float DeltaTime)
 		Show(false);
 		return;
 	}
-	// Objects, and so walls, are drawn out to the client's own rings and the far scenery's past them.
-	const int32 ObjectRing = FMath::Max(Presenter->LoadRadius + 2, PersonalFarScenery::IsOn() ? PersonalFarScenery::NativeTerrainRing(PersonalFarScenery::Radius(), PersonalFarTerrain::Radius()) : 0);
-	SetParameters(*Material, With, Night, Presenter->WorldScale, WallsEnd(ObjectRing));
+	// Objects, and so walls, are drawn out to the client's own rings, and buildings as far as the far terrain's ground is exact.
+	const float BuildingsEnd = Far && PersonalFarScenery::IsOn() ? Far->NativeReachCm(PersonalLoadCenter::Location(World)) / Scale : 0.f;
+	SetParameters(*Material, With, Night, Scale, WallsEnd(Presenter->LoadRadius + 2, BuildingsEnd, PersonalLoadCenter::CameraDistance(World) / Scale));
 	for (int32 Section = 0; Section < 2; ++Section)
 		if (Mesh->GetMaterial(Section) != Material) Mesh->SetMaterial(Section, Material);
 	Show(true);

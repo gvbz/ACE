@@ -7,7 +7,7 @@
 struct FPersonalFarTerrainBake;
 
 /**
- * Personal far scenery: where the RegionDesc scenery, the stabs and the buildings of a landblock go,
+ * Personal far scenery: where the RegionDesc scenery and the stabs of a landblock go,
  * computed from the world bake and the DAT files without loading the landblock.
  * An own copy of the rules in UACEDatSubsystem::CollectRegionScenery; a test compares the two.
  */
@@ -57,9 +57,12 @@ namespace PersonalFarSceneryPlacement
 	FSourcePtr Open(const FString& DatDirectory);
 
 	/**
-	 * The RegionDesc scenery of one landblock, in the order CollectRegionScenery gives it,
-	 * then the stabs and the buildings of its info file, in the file's order.
+	 * The RegionDesc scenery of one landblock, in the order CollectRegionScenery gives it, then the stabs of its info
+	 * file, in the file's order. Its buildings come from the world pack (PersonalFarBuildings.h).
 	 * False when the landblock is not in the world or not in the DAT. Safe on any thread.
 	 */
 	bool Place(const FPersonalFarTerrainBake& Bake, const FSource& Source, uint32 LandblockId, TArray<FItem>& OutItems);
+
+	/** The buildings of one landblock's info file, all of them and in its order: for as long as there is no world pack. */
+	void PlaceBuildings(const FSource& Source, uint32 LandblockId, TArray<FItem>& OutItems);
 }

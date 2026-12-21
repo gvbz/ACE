@@ -4838,8 +4838,7 @@ UMaterialInterface* UACEDatSubsystem::EnsureFarSceneryMaterialBase(uint8 Kind)
 		"clip(A - Cutoff);\n"
 		"if (Limits.y < 0.5) return 1.0;\n"
 		"float3 delta = W - C;\n"
-		"float radiusFade = Limits.x > 0.0 ? 1.0 - smoothstep(Start * Limits.x, Limits.x, length(W.xy - Limits.zw)) : 1.0;\n"
-		"float sizeFade = S > 0.0 ? 1.0 - smoothstep(Start * S, S, length(delta)) : 1.0;\n"
+		PERSONAL_FAR_SCENERY_FADES // personal: far-buildings
 		"float coverage = min(radiusFade, sizeFade);\n"
 		"if (coverage <= 0.001) return 0.0;\n"
 		"if (coverage >= 0.999) return 1.0;\n"

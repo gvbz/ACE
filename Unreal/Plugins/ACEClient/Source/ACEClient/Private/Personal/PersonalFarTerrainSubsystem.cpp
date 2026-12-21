@@ -16,7 +16,6 @@
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "ProceduralMeshComponent.h"
 #include "RHI.h"
 #include "TextureResource.h"
 #include "TimerManager.h"
@@ -47,6 +46,7 @@ void UPersonalFarTerrainSubsystem::Deinitialize()
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(UpdateTimer);
+		World->GetTimerManager().ClearTimer(StepTimer);
 	}
 	ReleaseTerrain();
 	Super::Deinitialize();
@@ -54,25 +54,41 @@ void UPersonalFarTerrainSubsystem::Deinitialize()
 
 int32 UPersonalFarTerrainSubsystem::VisibleRadius() const
 {
-	return ShellMesh && ShellMesh->IsVisible() ? BuiltRadius : 0;
+	return ShellMesh && bShown ? Built.Radius : 0;
 }
 
 float UPersonalFarTerrainSubsystem::FogCoverageDistanceCm(const FVector& CameraLocation) const
 {
 	return VisibleRadius() > 0
-		? PersonalFarTerrainMesh::CoverageDistanceCm(BuiltCoverageCells, CameraLocation, BuiltWorldScale) : 0.f;
+		? PersonalFarTerrainMesh::CoverageDistanceCm(BuiltCoverageCells, CameraLocation, Built.WorldScale) : 0.f;
 }
 
-void UPersonalFarTerrainSubsystem::SetShown(bool bShown)
+int32 UPersonalFarTerrainSubsystem::NativeRing() const
 {
-	if (ShellMesh && ShellMesh->IsVisible() != bShown)
+	if (Built.Radius > 0) return PersonalFarTerrainMesh::NativeRingOf(Built.Native);
+	const UACETerrainPresenterComponent* Terrain = Presenter.Get();
+	return PersonalFarTerrainMesh::NativeRing(PersonalFarTerrain::Radius(), Terrain ? Terrain->LoadRadius + 2 : 0, PersonalFarTerrain::DetailRing());
+}
+
+float UPersonalFarTerrainSubsystem::NativeReachCm(const FVector& Place) const
+{
+	return Built.Radius > 0 ? PersonalFarTerrainMesh::NativeReachCm(Built.Native, Place, Built.WorldScale) : 0.f;
+}
+
+void UPersonalFarTerrainSubsystem::SetShown(bool bInShown)
+{
+	if (bShown == bInShown)
 	{
-		ShellMesh->SetVisibility(bShown);
+		return;
 	}
+	bShown = bInShown;
+	if (ShellMesh) ShellMesh->SetDrawn(bShown);
+	for (const auto& Pair : Pieces) Pair.Value->SetDrawn(bShown);
 }
 
 void UPersonalFarTerrainSubsystem::ReleaseTerrain()
 {
+	ClearPieces();
 	if (ShellActor) ShellActor->Destroy();
 	ShellActor = nullptr;
 	ShellMesh = nullptr;
@@ -83,11 +99,27 @@ void UPersonalFarTerrainSubsystem::ReleaseTerrain()
 	Detail.Reset();
 	DetailTiles = {};
 	DetailCenter.Reset();
-	BuiltDetailCenter.Reset();
-	BuiltRadius = 0;
 	Bake.Reset();
 	PendingBake = {};
-	bDetailBusy = bBuilding = bBakeRequested = false;
+	bDetailBusy = bBakeRequested = false;
+}
+
+void UPersonalFarTerrainSubsystem::ClearPieces()
+{
+	for (const auto& Pair : Pieces) Pair.Value->DestroyComponent();
+	for (UPersonalFarGroundComponent* Piece : Retired) Piece->DestroyComponent();
+	Pieces.Reset();
+	Retired.Reset();
+	Making.Reset();
+	MadePieces.Reset();
+	PendingShell = {};
+	NextShell.Reset();
+	Built = Wanted = FKey();
+	Coming.Reset();
+	BuiltHoles.Reset();
+	DetailCenterNow.Reset();
+	bShown = false;
+	if (ShellMesh) ShellMesh->SetDrawn(false);
 }
 
 bool UPersonalFarTerrainSubsystem::EnsureBake(const FString& DatDirectory)
@@ -143,6 +175,9 @@ bool UPersonalFarTerrainSubsystem::EnsureMesh(UACEDatSubsystem& Dat)
 	}
 	Dat.RegisterLandSky(ShellMaterial);
 	ShellMaterial->SetTextureParameterValue(TEXT("ACETexture"), ColorTexture);
+	// Its texture comes later (EnsureDetailTexture); the components have both materials from the start.
+	DetailMaterial = UMaterialInstanceDynamic::Create(Base, this);
+	Dat.RegisterLandSky(DetailMaterial);
 
 	FActorSpawnParameters Params;
 	Params.ObjectFlags |= RF_Transient;
@@ -151,61 +186,268 @@ bool UPersonalFarTerrainSubsystem::EnsureMesh(UACEDatSubsystem& Dat)
 	{
 		return false;
 	}
-	ShellMesh = NewObject<UProceduralMeshComponent>(ShellActor);
-	ShellMesh->SetMobility(EComponentMobility::Movable);
+	ShellMesh = NewObject<UPersonalFarGroundComponent>(ShellActor);
+	ShellMesh->SetMaterial(0, ShellMaterial);
+	ShellMesh->SetMaterial(1, DetailMaterial);
+	ShellMesh->SetDrawn(false);
 	ShellActor->SetRootComponent(ShellMesh);
 	ShellMesh->RegisterComponent();
-	ShellMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	ShellMesh->SetCanEverAffectNavigation(false);
-	ShellMesh->SetCastShadow(false);
-	ShellMesh->bCastDynamicShadow = false;
-	ShellMesh->bUseAsOccluder = false;
-	ShellMesh->bNeverDistanceCull = true;
-	ShellMesh->SetReceivesDecals(false);
-	ShellMesh->SetVisibility(false);
-	BuiltRadius = 0;
+	bWireframe = false;
+	Built = FKey();
 	return true;
+}
+
+UPersonalFarTerrainSubsystem::FShellRef UPersonalFarTerrainSubsystem::MakeShell(const FPersonalFarTerrainMesh& Mesh, const FKey& Key, ERHIFeatureLevel::Type FeatureLevel)
+{
+	FShellRef Shell = MakeShared<FShell, ESPMode::ThreadSafe>();
+	Shell->Key = Key;
+	Shell->bPieces = Mesh.bShellOnly;
+	if (!Mesh.Levels.IsEmpty()) Shell->Coverage = FIntRect(Mesh.Levels.Last().Min, Mesh.Levels.Last().Max);
+	Shell->Parts = PersonalFarGround::MakeParts(Mesh, FeatureLevel);
+	return Shell;
 }
 
 void UPersonalFarTerrainSubsystem::ApplyMesh(const TSharedRef<FPersonalFarTerrainMesh, ESPMode::ThreadSafe>& Mesh,
 	int32 Radius, TSet<FIntPoint>&& Holes, float WorldScale, TOptional<FIntPoint> InDetailCenter)
 {
-	bBuilding = false;
 	if (!ShellActor || !ShellMesh || !ShellMaterial)
 	{
 		return;
 	}
-	ShellActor->SetActorLocation(PersonalFarTerrainMesh::Origin(Mesh->Center, WorldScale) - FVector(0,0,WorldScale * .01f));
-	// Section 0: flat colors from the color map. Section 1: the part with the detail texture.
-	if (Mesh->Triangles.Num() > 0)
-	{
-		ShellMesh->CreateMeshSection_LinearColor(0, Mesh->Vertices, Mesh->Triangles, Mesh->Normals, Mesh->UVs,
-			TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
-		ShellMesh->SetMaterial(0, ShellMaterial);
-	}
-	else
-	{
-		ShellMesh->ClearMeshSection(0);
-	}
-	if (DetailMaterial && Mesh->DetailTriangles.Num() > 0)
-	{
-		ShellMesh->CreateMeshSection_LinearColor(1, Mesh->Vertices, Mesh->DetailTriangles, Mesh->Normals, Mesh->DetailUVs,
-			TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
-		ShellMesh->SetMaterial(1, DetailMaterial);
-	}
-	else
-	{
-		ShellMesh->ClearMeshSection(1);
-	}
-	BuiltDetailCenter = InDetailCenter;
-	bWireframe = false;
-	BuiltCenter = Mesh->Center;
-	BuiltRadius = Radius;
-	BuiltCoverageCells = Mesh->Levels.IsEmpty() ? FIntRect() : FIntRect(Mesh->Levels.Last().Min, Mesh->Levels.Last().Max);
-	BuiltWorldScale = WorldScale;
+	FKey Key;
+	Key.Center = Mesh->Center;
+	Key.Radius = Radius;
+	Key.WorldScale = WorldScale;
+	Key.Native = Mesh->NativeCells;
+	const FShellRef Shell = MakeShell(*Mesh, Key, GetWorld()->GetFeatureLevel());
+	for (const FPersonalFarGroundPartRef& Part : Shell->Parts) PersonalFarGround::Submit(Part);
 	BuiltHoles = MoveTemp(Holes);
-	// The loaded terrain may have changed while the worker ran.
-	Update();
+	Show(*Shell);
+}
+
+void UPersonalFarTerrainSubsystem::Show(FShell& Shell)
+{
+	const auto Place = [&Shell](FIntPoint Block) { return PersonalFarTerrainMesh::Origin(Block, Shell.Key.WorldScale) - FVector(0, 0, Shell.Key.WorldScale * .01f); };
+	ShellMesh->SetWorldLocation(Place(Shell.Key.Center));
+	TArray<FPersonalFarGroundRun> Runs;
+	for (int32 I = 0; I < Shell.Parts.Num(); ++I)
+	{
+		const FPersonalFarGroundPart& Part = *Shell.Parts[I];
+		Runs.Add({I, 0, PersonalFarGround::IndexCount(Part), PersonalFarGround::HasDetail(Part) ? 1 : 0});
+	}
+	ShellMesh->SetParts(MoveTemp(Shell.Parts));
+	ShellMesh->SetRuns(MoveTemp(Runs));
+	Built = Shell.Key;
+	BuiltCoverageCells = Shell.Coverage;
+	bBuiltPieces = Shell.bPieces;
+	Coming.Reset();
+	RefreshPieces();
+	for (auto It = Pieces.CreateIterator(); It; ++It)
+	{
+		if (IsNeeded(It.Key())) continue;
+		It.Value()->SetDrawn(false);
+		Retired.Add(It.Value());
+		It.RemoveCurrent();
+	}
+}
+
+void UPersonalFarTerrainSubsystem::RefreshPieces()
+{
+	using namespace PersonalFarTerrainMesh;
+	constexpr int32 Cells = FPersonalFarTerrainBake::CellsPerLandblock;
+	const FIntRect Ground = Built.Radius > 0 && bBuiltPieces ? Built.Native : FIntRect();
+	const FIntRect Textured = DetailCenterNow.IsSet() && DetailTexture ? PersonalFog::TextureCells(*DetailCenterNow, FogRingsNow) : FIntRect(); // personal: fog-distance
+	for (const auto& Pair : Pieces)
+	{
+		TArray<FPersonalFarGroundRun> Runs;
+		for (int32 B = 0; B < PieceBlocks * PieceBlocks; ++B)
+		{
+			const FIntPoint Block = Pair.Key * PieceBlocks + FIntPoint(B / PieceBlocks, B % PieceBlocks);
+			const FIntPoint Cell = Block * Cells;
+			if (!Ground.Contains(Cell) || BuiltHoles.Contains(Block)) continue;
+			const int32 Material = Textured.Contains(Cell) ? 1 : 0;
+			const int32 First = B * PieceBlockIndices;
+			if (!Runs.IsEmpty() && Runs.Last().Material == Material && Runs.Last().FirstIndex + Runs.Last().Indices == First) Runs.Last().Indices += PieceBlockIndices;
+			else Runs.Add({0, First, PieceBlockIndices, Material});
+		}
+		Pair.Value->SetRuns(MoveTemp(Runs));
+	}
+}
+
+bool UPersonalFarTerrainSubsystem::HasPieces(const FIntRect& Cells) const
+{
+	const FIntRect Around = PersonalFarTerrainMesh::PiecesOf(Cells);
+	for (int32 X = Around.Min.X; X < Around.Max.X; ++X)
+		for (int32 Y = Around.Min.Y; Y < Around.Max.Y; ++Y)
+			if (!Pieces.Contains(FIntPoint(X, Y))) return false;
+	return true;
+}
+
+bool UPersonalFarTerrainSubsystem::IsNeeded(FIntPoint Piece) const
+{
+	using PersonalFarTerrainMesh::PiecesOf;
+	return (Built.Radius > 0 && PiecesOf(Built.Native).Contains(Piece)) || (Coming.IsSet() && PiecesOf(Coming->Native).Contains(Piece))
+		|| (Wanted.Radius > 0 && PiecesOf(Wanted.Native).Contains(Piece));
+}
+
+void UPersonalFarTerrainSubsystem::AddPiece(FMadePiece&& Made)
+{
+	const float WorldScale = Wanted.WorldScale;
+	UPersonalFarGroundComponent* Piece = NewObject<UPersonalFarGroundComponent>(ShellActor);
+	UMaterialInterface* Wire = bWireframe && GEngine ? GEngine->WireframeMaterial.Get() : nullptr;
+	Piece->SetMaterial(0, Wire ? Wire : ShellMaterial.Get());
+	Piece->SetMaterial(1, Wire ? Wire : DetailMaterial.Get());
+	Piece->SetWorldLocation(PersonalFarTerrainMesh::Origin(Made.Piece * PersonalFarTerrainMesh::PieceBlocks, WorldScale) - FVector(0, 0, WorldScale * .01f));
+	PersonalFarGround::Submit(Made.Part);
+	Piece->SetParts({MoveTemp(Made.Part)});
+	Piece->SetDrawn(bShown);
+	Piece->RegisterComponent();
+	Pieces.Add(Made.Piece, Piece);
+}
+
+void UPersonalFarTerrainSubsystem::Follow(FIntPoint Center, int32 Radius, int32 SceneryRadius, int32 HoleRadius, TSet<FIntPoint>&& Holes, float WorldScale, int32 FogRings)
+{
+	if (Wanted.Radius > 0 && Wanted.WorldScale != WorldScale) ClearPieces();
+	FKey Key;
+	Key.Center = Center;
+	Key.Radius = Radius;
+	Key.HoleRadius = HoleRadius;
+	Key.WorldScale = WorldScale;
+	TArray<FPersonalFarTerrainMesh::FLevel> Levels;
+	PersonalFarTerrainMesh::Layout(Center, Radius, HoleRadius, SceneryRadius, Levels, Key.Native);
+	// Around the player's landblock, not the texture's: the texture has two rings more than are drawn with it, so one that is a
+	// landblock behind or ahead does as well, and the shell is not made again when it follows.
+	if (DetailCenter.IsSet() && PersonalFarTerrainDetail::Covers(*DetailCenter, Center))
+	{
+		const FIntRect Cells = PersonalFog::TextureCells(Center, FogRings); // personal: fog-distance
+		if (Cells.Min.X < Key.Native.Min.X || Cells.Min.Y < Key.Native.Min.Y || Cells.Max.X > Key.Native.Max.X || Cells.Max.Y > Key.Native.Max.Y) Key.Detail = Cells;
+	}
+	Wanted = Key;
+	if (FogRings != FogRingsNow || DetailCenter != DetailCenterNow || Holes.Num() != BuiltHoles.Num() || !Holes.Includes(BuiltHoles))
+	{
+		FogRingsNow = FogRings;
+		DetailCenterNow = DetailCenter;
+		BuiltHoles = MoveTemp(Holes);
+		RefreshPieces();
+	}
+	StartMissing();
+}
+
+void UPersonalFarTerrainSubsystem::StartMissing()
+{
+	using namespace PersonalFarTerrainMesh;
+	if (Wanted.Radius <= 0 || !Bake || !ShellMesh || (Wanted == Built && !Coming.IsSet()))
+	{
+		return;
+	}
+	const ERHIFeatureLevel::Type FeatureLevel = GetWorld()->GetFeatureLevel();
+	if (!Coming.IsSet() && Wanted != Built)
+	{
+		Coming = Wanted;
+		PendingShell = Async(EAsyncExecution::ThreadPool, [Data = Bake, Key = Wanted, Scenery = NativeRingOf(Wanted.Native), FeatureLevel]()
+		{
+			const double Start = FPlatformTime::Seconds();
+			FPersonalFarTerrainMesh Mesh;
+			Build(*Data, Key.Center, Key.Radius, {}, Key.HoleRadius, Key.WorldScale, Mesh, Key.Detail.Area() > 0 ? &Key.Detail : nullptr, Scenery, true);
+			FShellRef Shell = MakeShell(Mesh, Key, FeatureLevel);
+			Shell->WorkerSeconds = FPlatformTime::Seconds() - Start;
+			return Shell;
+		});
+	}
+	TArray<FIntPoint> Missing;
+	const FIntRect Around = PiecesOf(Wanted.Native);
+	for (int32 X = Around.Min.X; X < Around.Max.X; ++X)
+	{
+		for (int32 Y = Around.Min.Y; Y < Around.Max.Y; ++Y)
+		{
+			const FIntPoint Piece(X, Y);
+			if (!Pieces.Contains(Piece) && !Making.Contains(Piece)) Missing.Add(Piece);
+		}
+	}
+	if (!Missing.IsEmpty())
+	{
+		// The nearest first: the workers take them in this order.
+		auto Away = [Center = Wanted.Center](FIntPoint Piece) { return (Piece * PieceBlocks * 2 + FIntPoint(PieceBlocks - 1, PieceBlocks - 1) - Center * 2).SizeSquared(); };
+		Missing.Sort([&Away](FIntPoint A, FIntPoint B) { return Away(A) < Away(B); });
+		Making.Append(Missing);
+		if (!MadePieces) MadePieces = MakeShared<FMadePieces, ESPMode::ThreadSafe>();
+		constexpr int32 PerTask = 4;
+		for (int32 First = 0; First < Missing.Num(); First += PerTask)
+		{
+			Async(EAsyncExecution::ThreadPool, [Data = Bake, Into = MadePieces, WorldScale = Wanted.WorldScale, FeatureLevel,
+				Mine = TArray<FIntPoint, TInlineAllocator<PerTask>>(MakeArrayView(Missing).Mid(First, PerTask))]()
+			{
+				for (const FIntPoint Piece : Mine)
+				{
+					const double Start = FPlatformTime::Seconds();
+					FPersonalFarTerrainMesh Mesh;
+					BuildPiece(*Data, Piece, WorldScale, Mesh);
+					FMadePiece Made;
+					Made.Piece = Piece;
+					Made.Part = PersonalFarGround::MakePiece(Mesh, FeatureLevel);
+					Made.WorkerSeconds = FPlatformTime::Seconds() - Start;
+					Into->Enqueue(MoveTemp(Made));
+				}
+			});
+		}
+	}
+	ScheduleStep();
+}
+
+void UPersonalFarTerrainSubsystem::ScheduleStep()
+{
+	FTimerManager& Timers = GetWorld()->GetTimerManager();
+	if (IsMaking() && !Timers.TimerExists(StepTimer))
+	{
+		StepTimer = Timers.SetTimerForNextTick(this, &UPersonalFarTerrainSubsystem::Step);
+	}
+}
+
+void UPersonalFarTerrainSubsystem::Step()
+{
+	// The timer that is running this counts as one that exists.
+	GetWorld()->GetTimerManager().ClearTimer(StepTimer);
+	if (!ShellActor || !ShellMesh || Wanted.Radius <= 0)
+	{
+		return;
+	}
+	const bool bGroundHere = Built.Radius > 0 && Built.Native.Contains(Wanted.Center * FPersonalFarTerrainBake::CellsPerLandblock);
+	const double End = FPlatformTime::Seconds() + (bGroundHere ? StepSeconds : FirstStepSeconds);
+	int64 Left = bGroundHere ? StepBytes : FirstStepBytes;
+	auto HasBudget = [&]() { return Left > 0 && FPlatformTime::Seconds() < End; };
+	FMadePiece Made;
+	while (HasBudget() && MadePieces && MadePieces->Dequeue(Made))
+	{
+		Making.Remove(Made.Piece);
+		++PiecesMade;
+		WorkerSeconds += Made.WorkerSeconds;
+		// The player may have gone elsewhere meanwhile.
+		if (!IsNeeded(Made.Piece)) continue;
+		Left -= PersonalFarGround::Bytes(*Made.Part);
+		AddPiece(MoveTemp(Made));
+	}
+	if (PendingShell.IsValid() && PendingShell.IsReady())
+	{
+		NextShell = PendingShell.Get();
+		PendingShell = {};
+		++ShellsMade;
+		WorkerSeconds += NextShell->WorkerSeconds;
+	}
+	while (NextShell && NextShell->Submitted < NextShell->Parts.Num() && HasBudget())
+	{
+		const FPersonalFarGroundPartRef& Part = NextShell->Parts[NextShell->Submitted++];
+		Left -= PersonalFarGround::Bytes(*Part);
+		PersonalFarGround::Submit(Part);
+	}
+	if (NextShell && NextShell->Submitted == NextShell->Parts.Num() && HasPieces(NextShell->Key.Native))
+	{
+		Show(*NextShell);
+		NextShell.Reset();
+		// The player may be in the next landblock already.
+		StartMissing();
+	}
+	while (!Retired.IsEmpty() && HasBudget()) Retired.Pop()->DestroyComponent();
+	ScheduleStep();
 }
 
 bool UPersonalFarTerrainSubsystem::EnsureDetailTexture()
@@ -221,6 +463,11 @@ bool UPersonalFarTerrainSubsystem::EnsureDetailTexture()
 	if (!Base)
 	{
 		return false;
+	}
+	if (!DetailMaterial)
+	{
+		DetailMaterial = UMaterialInstanceDynamic::Create(Base, this);
+		Dat->RegisterLandSky(DetailMaterial);
 	}
 	if (!DetailTexture)
 	{
@@ -255,12 +502,6 @@ bool UPersonalFarTerrainSubsystem::EnsureDetailTexture()
 		Texture->UpdateResource();
 		DetailTexture = Texture;
 	}
-	DetailMaterial = UMaterialInstanceDynamic::Create(Base, this);
-	if (!DetailMaterial)
-	{
-		return false;
-	}
-	Dat->RegisterLandSky(DetailMaterial);
 	DetailMaterial->SetTextureParameterValue(TEXT("ACETexture"), DetailTexture);
 	return true;
 }
@@ -269,7 +510,7 @@ void UPersonalFarTerrainSubsystem::UpdateDetail(FIntPoint Center, const FString&
 {
 	if (!PersonalFarTerrainDetail::Enabled())
 	{
-		// The mesh goes back to flat colors. The texture keeps what it has.
+		// The ground goes back to flat colors. The texture keeps what it has.
 		DetailCenter.Reset();
 		return;
 	}
@@ -403,48 +644,11 @@ void UPersonalFarTerrainSubsystem::Update()
 		}
 	}
 	UpdateDetail(Center, Dat->GetDatDirectory());
-	// The mesh uses the detail texture only while the texture has everything the mesh would draw with it.
-	TOptional<FIntPoint> WantDetail;
-	if (DetailCenter.IsSet() && PersonalFarTerrainDetail::Covers(*DetailCenter, Center))
+	Follow(Center, Radius, PersonalFarTerrain::DetailRing(), HoleRadius, MoveTemp(Holes), Terrain->WorldScale,
+		PersonalFog::TextureRings(Dat->IsWorldDistanceFogEnabled() ? PersonalFog::MaxLandblocks() : PersonalFog::NoLimit)); // personal: fog-distance
+	if (Built.Radius <= 0)
 	{
-		WantDetail = DetailCenter;
-	}
-	// The prefetched outer ring can become visible before this shell finishes
-	// recentering. Keep its ground native too, rather than starting the morph at R.
-	const int32 SceneryRadius = PersonalFarScenery::IsOn()
-		? PersonalFarScenery::NativeTerrainRing(PersonalFarScenery::Radius(), Radius) : 0;
-	const int32 FogRings = PersonalFog::TextureRings(Dat->IsWorldDistanceFogEnabled() ? PersonalFog::MaxLandblocks() : PersonalFog::NoLimit);
-	const bool bChanged = SceneryRadius != RequestedSceneryRadius || Center != BuiltCenter || Radius != BuiltRadius || Holes.Num() != BuiltHoles.Num() || !Holes.Includes(BuiltHoles)
-		|| WantDetail != BuiltDetailCenter || FogRings != RequestedFogRings; // personal: fog-distance
-	if (bChanged && !bBuilding)
-	{
-		// The mesh has about 100,000 triangles: build it on a worker, apply it here.
-		bBuilding = true;
-		RequestedSceneryRadius = SceneryRadius;
-		RequestedFogRings = FogRings; // personal: fog-distance
-		const float WorldScale = Terrain->WorldScale;
-		Async(EAsyncExecution::ThreadPool,
-			[Weak = TWeakObjectPtr<UPersonalFarTerrainSubsystem>(this), Data = Bake, Center, Radius, HoleRadius, SceneryRadius, WorldScale, WantDetail, FogRings, Holes = MoveTemp(Holes)]() mutable // personal: fog-distance
-		{
-			auto Mesh = MakeShared<FPersonalFarTerrainMesh, ESPMode::ThreadSafe>();
-			FIntRect DetailCells;
-			if (WantDetail.IsSet())
-			{
-				DetailCells = PersonalFog::TextureCells(*WantDetail, FogRings); // personal: fog-distance
-			}
-			PersonalFarTerrainMesh::Build(*Data, Center, Radius, Holes, HoleRadius, WorldScale, *Mesh, WantDetail.IsSet() ? &DetailCells : nullptr, SceneryRadius);
-			AsyncTask(ENamedThreads::GameThread, [Weak, Data, Mesh, Radius, WorldScale, WantDetail, Holes = MoveTemp(Holes)]() mutable
-			{
-				if (UPersonalFarTerrainSubsystem* Self = Weak.Get())
-				{
-					if (Self->Bake == Data) Self->ApplyMesh(Mesh, Radius, MoveTemp(Holes), WorldScale, WantDetail);
-				}
-			});
-		});
-	}
-	if (BuiltRadius <= 0)
-	{
-		// Nothing to show until the first mesh arrives.
+		// Nothing to show until the first ground is complete.
 		return;
 	}
 
@@ -452,11 +656,14 @@ void UPersonalFarTerrainSubsystem::Update()
 	if (bWantWireframe != bWireframe)
 	{
 		bWireframe = bWantWireframe;
-		ShellMesh->SetMaterial(0, bWireframe ? static_cast<UMaterialInterface*>(GEngine->WireframeMaterial) : ShellMaterial);
-		if (DetailMaterial)
+		auto Use = [&](UPersonalFarGroundComponent& Component)
 		{
-			ShellMesh->SetMaterial(1, bWireframe ? static_cast<UMaterialInterface*>(GEngine->WireframeMaterial) : DetailMaterial);
-		}
+			UMaterialInterface* Wire = bWireframe ? GEngine->WireframeMaterial.Get() : nullptr;
+			Component.SetMaterial(0, Wire ? Wire : ShellMaterial.Get());
+			Component.SetMaterial(1, Wire ? Wire : DetailMaterial.Get());
+		};
+		Use(*ShellMesh);
+		for (const auto& Pair : Pieces) Use(*Pair.Value);
 	}
 	SetShown(true);
 }

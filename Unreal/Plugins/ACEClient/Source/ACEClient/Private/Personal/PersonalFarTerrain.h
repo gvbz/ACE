@@ -20,4 +20,12 @@ namespace PersonalFarTerrain
 
 	/** The radius in landblocks, a whole number within the slider's range. */
 	int32 Radius();
+
+	/**
+	 * The rings of landblocks the shell is asked to draw at full detail, with the true heights: what the far objects need at their
+	 * radius, or the console variable personal.FarTerrain.DetailRings when that is more; never past the far terrain's radius.
+	 */
+	int32 DetailRing();
+	/** The rule: Objects and Own rings, within Outer. */
+	inline int32 DetailRing(int32 Outer, int32 Objects, int32 Own) { return FMath::Max(FMath::Min(Objects, Outer), FMath::Clamp(Own, 0, Outer)); }
 }

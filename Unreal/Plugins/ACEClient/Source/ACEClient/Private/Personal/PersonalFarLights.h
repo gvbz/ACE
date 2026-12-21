@@ -200,6 +200,14 @@ namespace PersonalFarLights
 	}
 	/** How far from the camera an object can be drawn when the furthest ring of landblocks with objects is Ring, in meters. */
 	inline float WallsEnd(int32 Ring) { return (Ring + 1) * BlockMeters * UE_SQRT_2; }
+	/**
+	 * The same with the far scenery's buildings: they reach BuildingsEnd meters from the player, the camera is Camera meters from the
+	 * player, and a cell more is for what stands higher or lower. No further, because the far terrain's coarser ground is past it.
+	 */
+	inline float WallsEnd(int32 ClientRing, float BuildingsEnd, float Camera)
+	{
+		return FMath::Max(WallsEnd(ClientRing), BuildingsEnd > 0.f ? BuildingsEnd + Camera + BlockMeters / 8.f : 0.f);
+	}
 	float Brightness(float Intensity, float Falloff);
 	/** A flame's: from the light's intensity, more for a larger flame. */
 	float FlameBrightness(float Intensity, float Height, float Width);
@@ -252,7 +260,7 @@ namespace PersonalFarLights
 		 * it. A flame's cut is this much nearer than the client's own; its band and time are the subsystem's (PersonalFarLightsHandoff).
 		 */
 		float Handoff = 0.f, HandoffBand = 10.f;
-		/** Where the far rooms end: room lights fade in over the last fifth before it. */
+		/** Where the far rooms end: room lights fade in as the rooms fade out (PersonalFarScenery::RoomsFadeStartFraction). */
 		float RoomsEnd = 8.f * BlockMeters;
 		/** The far terrain's reach in landblocks. */
 		int32 Reach = 8;

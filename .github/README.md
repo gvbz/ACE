@@ -21,6 +21,8 @@ Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
 - Sky Visibility: valleys, gullies and the feet of cliffs get less ambient light than open ground, which gives low ground depth at dusk and at night. On by default (Settings, Config).
 - Far Lights: distant lamps, fires and lit rooms show as points of light out to the horizon, by night and, for flames, by day. Lamps light the ground from farther away. On by default (Settings, Config).
 - Loading from the character: what is loaded, lit, heard and casts a shadow is measured from the character, not the camera, so nothing comes or goes when the camera zooms or turns. Always on.
+- Far buildings: far buildings come from the world pack's building index, so towns are there with the far terrain and no longer wait for their landblock. Buildings are drawn out to 24 landblocks, as far as their size shows, and a building's rooms never appear before the building.
+- Far terrain in pieces: the full-detail ground reaches 24 landblocks and is kept in pieces between landblock crossings, so a crossing no longer rebuilds it. Running across landblocks hitches less than before.
 
 ## Changes in v179
 

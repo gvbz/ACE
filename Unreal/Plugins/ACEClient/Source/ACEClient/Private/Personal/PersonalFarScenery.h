@@ -2,6 +2,9 @@
 
 #include "CoreMinimal.h"
 
+class UACEDatSubsystem;
+class UWorld;
+
 /** Personal far scenery: the rules for which landblocks and objects are drawn. No state; lengths in any one unit. */
 namespace PersonalFarScenery
 {
@@ -15,6 +18,22 @@ namespace PersonalFarScenery
 	/** CPD 0/1 are already used for depth bias/selection by the ordinary object graph. */
 	inline constexpr int32 SizeFadePrimitiveDataIndex = 2;
 	inline constexpr float FadeStartFraction = 0.8f;
+	/**
+	 * What a component carries in SizeFadePrimitiveDataIndex: above 0 the distance its size is drawn to, within the objects radius
+	 * (0: the radius alone); below 0 the same distance for a building, within the far terrain's exact ground; past -RoomMark
+	 * for what stands in its openings (far rooms, door panels), which also ends at RoomsEnd.
+	 */
+	inline float SizeFadeBuilding(float Distance) { return -FMath::Max(Distance, 1.f); }
+#define PERSONAL_FAR_ROOM_MARK 100000000.0
+#define PERSONAL_FAR_ROOMS_END 151200.0
+#define PERSONAL_FAR_ROOMS_START 134400.0
+	inline constexpr float RoomMark = float(PERSONAL_FAR_ROOM_MARK);
+	inline float SizeFadeRoom(float Distance) { return SizeFadeBuilding(Distance) - RoomMark; }
+	/** Far rooms are full through ring InteriorRings - 1 and gone a cell before the end of ring InteriorRings, in Unreal units from the player. */
+	inline constexpr float RoomsEnd = float(PERSONAL_FAR_ROOMS_END), RoomsStart = float(PERSONAL_FAR_ROOMS_START);
+	static_assert(RoomsEnd == (InteriorRings - .125f) * 19200.f && RoomsStart == (InteriorRings - 1) * 19200.f);
+	/** The share of its distance from which an end of far rooms fades: RoomsStart of RoomsEnd. */
+	inline constexpr float RoomsFadeStartFraction = RoomsStart / RoomsEnd;
 
 	/** Prepare an invisible outer ring before the player crosses a landblock boundary. */
 	inline int32 PlacementRing(int32 VisibleRing)
@@ -59,6 +78,11 @@ namespace PersonalFarScenery
 	 * Console variable personal.FarScenery.Draw: -1 the check box, 0 off, 1 on. The far terrain is needed either way.
 	 */
 	bool IsOn();
+	/**
+	 * The far scenery materials' limits: how far from Anchor (the player) objects reach, and buildings, in Unreal units; 0 for no
+	 * limit. Off: nothing fades. Written as FarSceneryLimits: X the objects', Y 0 when off, else 1 + the buildings', ZW the anchor.
+	 */
+	void SetFades(UWorld& World, const UACEDatSubsystem& Dat, float Objects, float Buildings, bool bOn, const FVector& Anchor);
 	/** Outermost ring with far objects. Console variable personal.FarScenery.Radius: 0 the slider, else that ring. */
 	int32 Radius();
 	/** No far objects past the fog end. Console variable personal.FarScenery.FogRule: -1 the check box, 0 no, 1 yes. */
@@ -91,11 +115,11 @@ namespace PersonalFarScenery
 		return Distance >= NearEdge(InRing, BlockSize);
 	}
 
-	/** The outermost ring whose near edge is inside the fog end, at most LastRing. Past the fog end everything is the fog color. */
-	inline int32 FogRing(float FogEnd, float BlockSize, bool bDistanceFogEnabled = true)
+	/** The outermost ring whose near edge is inside the fog end, at most Last. Past the fog end everything is the fog color. */
+	inline int32 FogRing(float FogEnd, float BlockSize, bool bDistanceFogEnabled = true, int32 Last = LastRing)
 	{
-		if (!bDistanceFogEnabled) return LastRing;
-		return FMath::Clamp(1 + FMath::FloorToInt32(FMath::Max(FogEnd, 0.f) / BlockSize), 0, LastRing);
+		if (!bDistanceFogEnabled) return Last;
+		return FMath::Clamp(1 + FMath::FloorToInt32(FMath::Max(FogEnd, 0.f) / BlockSize), 0, Last);
 	}
 
 	/** Retain existing blocks one ring beyond the build limit; this does not request new placement. */
@@ -121,3 +145,13 @@ namespace PersonalFarScenery
 		return InRing > NearRing || !bNearShown;
 	}
 }
+
+/** The two fades of UACEDatSubsystem::EnsureFarSceneryMaterialBase, by SizeFadePrimitiveDataIndex (S) and FarSceneryLimits. */
+#define PERSONAL_FAR_SCENERY_FADES \
+	"bool room = S < -0.5 * " PREPROCESSOR_TO_STRING(PERSONAL_FAR_ROOM_MARK) ";\n" \
+	"float size = room ? -S - " PREPROCESSOR_TO_STRING(PERSONAL_FAR_ROOM_MARK) " : abs(S);\n" \
+	"float reach = S < 0.0 ? Limits.y - 1.0 : Limits.x;\n" \
+	"float away = length(W.xy - Limits.zw);\n" \
+	"float radiusFade = reach > 0.0 ? 1.0 - smoothstep(Start * reach, reach, away) : 1.0;\n" \
+	"if (room) radiusFade = min(radiusFade, 1.0 - smoothstep(" PREPROCESSOR_TO_STRING(PERSONAL_FAR_ROOMS_START) ", " PREPROCESSOR_TO_STRING(PERSONAL_FAR_ROOMS_END) ", away));\n" \
+	"float sizeFade = size > 0.0 ? 1.0 - smoothstep(Start * size, size, length(delta)) : 1.0;\n"

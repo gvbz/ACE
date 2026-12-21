@@ -42,6 +42,7 @@ class UPersonalFarWindowsSubsystem : public UWorldSubsystem
 	GENERATED_BODY()
 	friend class FPersonalFarWindowsDrawTest;
 	friend class FPersonalFarWindowsRoomsDrawTest;
+	friend class FPersonalFarBuildingsDrawTest;
 public:
 	static constexpr float UpdateSeconds = 0.1f;
 
@@ -60,7 +61,7 @@ public:
 	FStats GetStats() const;
 	/** Per frame: show or hide every panel by the show rule. */
 	void ApplyShown();
-	/** Per frame: show or hide the far rooms of every building by the show rule (PersonalFarRooms::ShowRooms). */
+	/** Per frame: fog, show or hide the far rooms of every building by the show rule (PersonalFarRooms::ShowRooms). */
 	void ApplyRoomsShown();
 	struct FRoomStats
 	{
@@ -181,6 +182,16 @@ private:
 		TArray<TWeakObjectPtr<UMaterialInterface>> BaseMaterials;
 		/** Per slot: its own instance, whose fog amount is set; null while it draws its base material. */
 		TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> FogMaterials;
+		/** Its bounds in the world. */
+		FBoxSphereBounds Bounds = FBoxSphereBounds(ForceInit);
+	};
+	/** What the day fog of the far rooms goes by. */
+	struct FRoomLook
+	{
+		FVector Camera = FVector::ZeroVector;
+		float Night = 0.f;
+		/** The start of the fog as drawn, in meters. */
+		float FogStart = MAX_flt;
 	};
 	struct FRoomJob
 	{
@@ -206,8 +217,15 @@ private:
 	void ClearRooms();
 	/** Drop the far-room meshes no building draws any more, and the materials only they used. */
 	void PruneRoomMeshes();
-	/** Timer: the day fog of every far-room building, by the time of day and its distance from the camera. */
-	void UpdateRoomFog(const FVector& Camera, float Night, float WorldScale);
+	/** The camera, the time of day and the fog now. False until the game time is known: no far room is shown before that. */
+	bool TakeRoomLook(float WorldScale);
+	/** Per frame: the day fog of every far-room building, by RoomLook and its distance from the camera. */
+	void UpdateRoomFog(const FRoomLook& Look, float WorldScale);
+	static void SetRoomFog(FRoomBuilding& Building, UStaticMeshComponent& Component, const FRoomLook& Look, float WorldScale);
+	FRoomLook RoomLook;
+	bool bRoomLookKnown = false;
+	/** personal.FarWindows.RoomsDepth as the rooms were built. */
+	int32 BuiltRoomsDepth = 1;
 	/** Timer: move every far-room component to its building's place plus the lift (personal.FarWindows.RoomLift) when the lift changed. */
 	void UpdateRoomLift(float WorldScale);
 	FVector AppliedLift = FVector::ZeroVector;

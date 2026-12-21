@@ -270,6 +270,45 @@ bool FPersonalFarSceneryFadeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Compiled size coverage fades gradually"), SizeMid > LastReference.R * .2f && SizeMid < LastReference.R * .8f);
 	Card->SetCustomPrimitiveDataFloat(SizeFadePrimitiveDataIndex, 800.f);
 	TestTrue(TEXT("Compiled size coverage vanishes before culling"), Read(TEXT("SizeGone")) < .001f);
+	// A building: its size alone, whatever the objects radius.
+	Card->SetCustomPrimitiveDataFloat(SizeFadePrimitiveDataIndex, SizeFadeBuilding(800.f));
+	TestTrue(TEXT("A building too small for its distance vanishes too"), Read(TEXT("BuildingGone")) < .001f);
+	Card->SetCustomPrimitiveDataFloat(SizeFadePrimitiveDataIndex, SizeFadeBuilding(1000.f));
+	const float BuildingMid = Read(TEXT("BuildingMid"));
+	TestTrue(TEXT("and fades gradually before that"), BuildingMid > LastReference.R * .2f && BuildingMid < LastReference.R * .8f);
+	Card->SetCustomPrimitiveDataFloat(SizeFadePrimitiveDataIndex, SizeFadeBuilding(5000.f));
+	Dat->SetFarSceneryFadeRadius(World, 300.f, true);
+	CheckFullCoverage(TEXT("BuildingPastRadius"), TEXT("A tall building past the objects radius is drawn in full"));
+	Card->SetCustomPrimitiveDataFloat(SizeFadePrimitiveDataIndex, 5000.f);
+	TestTrue(TEXT("where a tree as tall is gone"), Read(TEXT("TreePastRadius")) < .001f);
+	// The buildings' own end, where the ground stops being exact: it is not the trees'.
+	SetFades(*World, *Dat, 1600.f, 800.f, true, FVector::ZeroVector);
+	CheckFullCoverage(TEXT("TreePastGround"), TEXT("The end of the exact ground is not for trees"));
+	Card->SetCustomPrimitiveDataFloat(SizeFadePrimitiveDataIndex, SizeFadeBuilding(5000.f));
+	TestTrue(TEXT("A tall building past the exact ground is gone"), Read(TEXT("BuildingPastGround")) < .001f);
+	SetFades(*World, *Dat, 300.f, 1000.f, true, FVector::ZeroVector);
+	const float GroundMid = Read(TEXT("BuildingGroundMid"));
+	TestTrue(TEXT("and fades over the last part before that"), GroundMid > LastReference.R * .2f && GroundMid < LastReference.R * .8f);
+	SetFades(*World, *Dat, 300.f, 1600.f, true, FVector::ZeroVector);
+	CheckFullCoverage(TEXT("BuildingInGround"), TEXT("Nearer it is drawn in full"));
+	// Rooms and door panels: with their building, and at the end of ring 8.
+	Card->SetCustomPrimitiveDataFloat(SizeFadePrimitiveDataIndex, SizeFadeRoom(5000.f));
+	CheckFullCoverage(TEXT("RoomInGround"), TEXT("A room is drawn in full where its building is"));
+	SetFades(*World, *Dat, 300.f, 800.f, true, FVector::ZeroVector);
+	TestTrue(TEXT("and gone where the ground's end takes its building"), Read(TEXT("RoomPastGround")) < .001f);
+	SetFades(*World, *Dat, 300.f, 0.f, true, FVector::ZeroVector);
+	Card->SetCustomPrimitiveDataFloat(SizeFadePrimitiveDataIndex, SizeFadeRoom(800.f));
+	TestTrue(TEXT("or its building's size"), Read(TEXT("RoomTooSmall")) < .001f);
+	Card->SetCustomPrimitiveDataFloat(SizeFadePrimitiveDataIndex, SizeFadeRoom(5000.f));
+	SetFades(*World, *Dat, 300.f, 0.f, true, FVector(900., RoomsStart - 200.f, 0.));
+	CheckFullCoverage(TEXT("RoomThroughRing7"), TEXT("Through ring 7 a room is full"));
+	SetFades(*World, *Dat, 300.f, 0.f, true, FVector(900., .5f * (RoomsStart + RoomsEnd), 0.));
+	const float RoomMid = Read(TEXT("RoomInRing8"));
+	TestTrue(TEXT("in ring 8 it fades"), RoomMid > LastReference.R * .2f && RoomMid < LastReference.R * .8f);
+	SetFades(*World, *Dat, 300.f, 0.f, true, FVector(900., RoomsEnd + 200.f, 0.));
+	TestTrue(TEXT("and past it, it is gone"), Read(TEXT("RoomPastRing8")) < .001f);
+	Card->SetCustomPrimitiveDataFloat(SizeFadePrimitiveDataIndex, SizeFadeBuilding(5000.f));
+	CheckFullCoverage(TEXT("BuildingPastRing8"), TEXT("where its building stays"));
 	Card->SetCustomPrimitiveDataFloat(SizeFadePrimitiveDataIndex, 0.f);
 	Dat->SetFarSceneryFadeRadius(World, 1000.f, true);
 	const float RadiusMid = Read(TEXT("RadiusMid"));

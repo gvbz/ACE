@@ -178,7 +178,11 @@ bool FPersonalFarSceneryPlacementTest::RunTest(const FString& Parameters)
 		{
 			continue;
 		}
-		// RegionDesc scenery first, then the stabs, then the buildings.
+		// RegionDesc scenery first, then the stabs. The buildings come on their own.
+		TestFalse(TEXT("The placement gives no building"), All.ContainsByPredicate([](const FItem& Item) { return Item.Kind == EKind::Building; }));
+		TArray<FItem> OwnBuildings;
+		PlaceBuildings(*Source, Id, OwnBuildings);
+		All.Append(OwnBuildings);
 		TArray<FItem> Mine, MyStabs, MyBuildings;
 		bool bOrdered = true;
 		for (const FItem& Item : All)
@@ -186,7 +190,7 @@ bool FPersonalFarSceneryPlacementTest::RunTest(const FString& Parameters)
 			bOrdered = bOrdered && (Item.Kind == EKind::Region ? MyStabs.Num() + MyBuildings.Num() == 0 : (Item.Kind == EKind::Stab ? MyBuildings.Num() == 0 : true));
 			(Item.Kind == EKind::Region ? Mine : (Item.Kind == EKind::Stab ? MyStabs : MyBuildings)).Add(Item);
 		}
-		TestTrue(FString::Printf(TEXT("Landblock %08X: scenery, then stabs, then buildings"), Id), bOrdered);
+		TestTrue(FString::Printf(TEXT("Landblock %08X: scenery, then stabs"), Id), bOrdered);
 		FACEDatLandblockInfo Info;
 		Dat->LoadLandblockInfo(Id, Info);
 		if (Info.Buildings.Num() > 0)
@@ -330,6 +334,21 @@ bool FPersonalFarSceneryRulesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Clear day: the radius is the limit"), FogRing(9000.f, Block), LastRing);
 	TestEqual(TEXT("No fog distance at all"), FogRing(0.f, Block), 1);
 	TestEqual(TEXT("A negative fog end is read as 0"), FogRing(-50.f, Block), 1);
+	// Buildings: past the objects' last ring, by the same rules.
+	constexpr int32 BuildingLast = PersonalFarBuildings::LastRing;
+	TestEqual(TEXT("Buildings, fog end 1,050 m: ring 6 as the rest"), FogRing(1050.f, Block, true, BuildingLast), 6);
+	TestEqual(TEXT("Buildings, clear day: past ring 24"), FogRing(9000.f, Block, true, BuildingLast), 47);
+	TestEqual(TEXT("Buildings, distance fog off: to the last ring"), FogRing(400.f, Block, false, BuildingLast), 96);
+	TestTrue(TEXT("A building in ring 43 of 43"), PersonalFarBuildings::IsWanted(Center + FIntPoint(-43, 20), Center, 43));
+	TestFalse(TEXT("None in ring 44 of 43"), PersonalFarBuildings::IsWanted(Center + FIntPoint(-44, 20), Center, 43));
+	TestFalse(TEXT("None in ring 1"), PersonalFarBuildings::IsWanted(Center + FIntPoint(1, 0), Center, 43));
+	TestFalse(TEXT("None off the map"), PersonalFarBuildings::IsWanted(FIntPoint(255, 100), FIntPoint(250, 100), 43));
+	TestTrue(TEXT("On 24 rings of exact ground: straight ahead to ring 24"), PersonalFarBuildings::InGround(Center + FIntPoint(24, 5), Center, 24));
+	TestFalse(TEXT("not in ring 25"), PersonalFarBuildings::InGround(Center + FIntPoint(0, -25), Center, 24));
+	TestFalse(TEXT("nor in the corner of ring 20, further away than that"), PersonalFarBuildings::InGround(Center + FIntPoint(20, 20), Center, 24));
+	TestTrue(TEXT("An 11 m building is in reach in ring 23"), InReach(DrawDistance(11.f, 1.f, 400.f), 23, Block));
+	TestFalse(TEXT("but not in ring 24"), InReach(DrawDistance(11.f, 1.f, 400.f), 24, Block));
+	TestTrue(TEXT("A 46 m building is in reach in ring 96"), InReach(DrawDistance(46.f, 1.f, 400.f), 96, Block));
 	TestTrue(TEXT("Ring 3 near edge is inside a 400 m fog end"), NearEdge(FogRing(400.f, Block), Block) <= 400.f);
 	TestTrue(TEXT("The next ring's near edge is past it"), NearEdge(FogRing(400.f, Block) + 1, Block) > 400.f);
 	TestEqual(TEXT("Clear-weather radius retains an existing extra ring"), RetentionRing(8), 9);
@@ -626,7 +645,8 @@ bool FPersonalFarSceneryDrawTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Nothing is hidden without near scenery"), First.Hidden, 0);
 	TestTrue(TEXT("Sawato has far objects"), First.Instances > 10000 && First.Components > 300 && First.Triangles > 1000000);
 	{
-		int32 Components = 0, Instances = 0, WithPhysics = 0, WithShadow = 0, Culled = 0, Shells = 0, ShellsWithoutMaterial = 0, Panels = 0;
+		int32 Components = 0, Instances = 0, WithPhysics = 0, WithShadow = 0, Culled = 0, Shells = 0, ShellsWithoutMaterial = 0, Panels = 0, BuildingItems = 0;
+		FIntPoint BuildingBlock(-1, -1);
 		for (const auto& Pair : Far->Units)
 		{
 			if (const AActor* Actor = Pair.Value.Actor.Get())
@@ -643,16 +663,31 @@ bool FPersonalFarSceneryDrawTest::RunTest(const FString& Parameters)
 						++Panels;
 					}
 					Instances += AsInstances ? AsInstances->GetInstanceCount() : 1;
-					if (!AsInstances && !Component->ComponentHasTag(TEXT("PersonalFarPanel")))
-					{
-						++Shells;
-						ShellsWithoutMaterial += (Component->GetStaticMesh() && Component->GetNumMaterials() > 0 && Component->GetMaterial(0)) ? 0 : 1;
-					}
 					WithPhysics += (Component->IsPhysicsStateCreated() || Component->IsCollisionEnabled()) ? 1 : 0;
 					WithShadow += Component->CastShadow ? 1 : 0;
 					Culled += Component->bNeverDistanceCull ? 0 : 1;
 				}
 			}
+		}
+		for (const auto& Pair : Far->BuildingBlocks)
+		{
+			for (const auto& Building : Pair.Value.Buildings)
+			{
+				BuildingItems += Building.Key != 0 ? 1 : 0;
+				const UStaticMeshComponent* Component = Building.Component.Get();
+				if (!Component) continue;
+				++Components;
+				++Instances;
+				++Shells;
+				ShellsWithoutMaterial += (Component->GetStaticMesh() && Component->GetNumMaterials() > 0 && Component->GetMaterial(0)) ? 0 : 1;
+				WithPhysics += (Component->IsPhysicsStateCreated() || Component->IsCollisionEnabled()) ? 1 : 0;
+				WithShadow += Component->CastShadow ? 1 : 0;
+				Culled += Component->bNeverDistanceCull ? 0 : 1;
+			}
+			const int32 Ring = PersonalFarScenery::Ring(Pair.Key, Sawato);
+			// Past InteriorRings several landblocks intentionally share an actor.
+			// This comparison inspects a single native landblock's transforms.
+			if (Ring >= 3 && Ring <= PersonalFarScenery::InteriorRings) BuildingBlock = Pair.Key;
 		}
 		TestEqual(TEXT("Components counted"), Components, First.Components);
 		TestEqual(TEXT("Instances counted"), Instances, First.Instances);
@@ -661,22 +696,13 @@ bool FPersonalFarSceneryDrawTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("With a huge factor nothing has a cull distance"), Culled, 0);
 
 		// Stabs and buildings: what the set holds by kind against what is drawn.
-		int32 StabTypes = 0, BuildingItems = 0;
-		FIntPoint BuildingBlock(-1, -1);
+		int32 StabTypes = 0;
 		for (const auto& Pair : Far->Blocks)
 		{
 			for (const auto& Type : Pair.Value.Types)
 			{
 				const PersonalFarSceneryPlacement::EKind Kind = PersonalFarSceneryPlacement::TypeKind(Type.Key);
 				StabTypes += Kind == PersonalFarSceneryPlacement::EKind::Stab ? 1 : 0;
-				if (Kind == PersonalFarSceneryPlacement::EKind::Building)
-				{
-					BuildingItems += Type.Value.Transforms.Num();
-					const int32 Ring = PersonalFarScenery::Ring(Pair.Key, Sawato);
-					// Past InteriorRings several landblocks intentionally share an actor.
-					// This comparison inspects a single native landblock's transforms.
-					if (Ring >= 3 && Ring <= PersonalFarScenery::InteriorRings) BuildingBlock = Pair.Key;
-				}
 			}
 		}
 		TestTrue(TEXT("The landblocks around Sawato have stabs and buildings"), StabTypes > 0 && BuildingItems > 0);
@@ -709,6 +735,10 @@ bool FPersonalFarSceneryDrawTest::RunTest(const FString& Parameters)
 				Item.Scale = 1.f;
 			}
 			TInlineComponentArray<UStaticMeshComponent*> Found(Far->ActorOf(Block));
+			if (const auto* Buildings = Far->BuildingBlocks.Find(Block))
+			{
+				for (const auto& Building : Buildings->Buildings) if (Building.Component.IsValid()) Found.Add(Building.Component.Get());
+			}
 			TArray<FTransform> Drawn;
 			for (const UStaticMeshComponent* Component : Found)
 			{

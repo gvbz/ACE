@@ -9,6 +9,7 @@
 #include "ACELandblockActor.h"
 #include "ACETerrainPresenterComponent.h"
 #include "ACETypes.h"
+#include "Algo/Sort.h"
 #include "Async/Async.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Dat/ACESetupMeshBuilder.h"
@@ -91,7 +92,7 @@ namespace
 	TAutoConsoleVariable<int32> CVarFarScenerySimplestRing(TEXT("personal.FarScenery.SimplestRing"), 5,
 		TEXT("First ring of landblocks drawn with the simplest detail level."));
 	TAutoConsoleVariable<FString> CVarFarSceneryTestSetup(TEXT("personal.FarScenery.TestSetup"), TEXT(""),
-		TEXT("For measuring only: a Setup id in hex. Every far object is drawn with that Setup's mesh, at its own place. Empty for the normal meshes."));
+		TEXT("For measuring only: a Setup id in hex. Every far object but the buildings is drawn with that Setup's mesh, at its own place. Empty for the normal meshes."));
 
 	/** Squared distance in landblocks from Center to the nearest landblock of a unit (X, Y: low corner; Z: size). */
 	int32 UnitDistanceSquared(const FIntVector& Unit, FIntPoint Center)
@@ -157,6 +158,7 @@ void UPersonalFarScenerySubsystem::ClearAll()
 	Retiring.Reset();
 	Releasing.Reset();
 	Pool.Reset();
+	ClearBuildings();
 	bPlanDirty = true;
 	bComplete = false;
 }
@@ -181,7 +183,7 @@ bool UPersonalFarScenerySubsystem::EnsureSource(const FString& DatDirectory)
 	return Source.IsValid();
 }
 
-void UPersonalFarScenerySubsystem::SetUnitHidden(FUnit& Unit, bool bHide)
+void UPersonalFarScenerySubsystem::SetUnitHidden(FShown& Unit, bool bHide)
 {
 	if (Unit.bHidden != bHide)
 	{
@@ -195,25 +197,30 @@ void UPersonalFarScenerySubsystem::SetUnitHidden(FUnit& Unit, bool bHide)
 
 bool UPersonalFarScenerySubsystem::ApplyVisibility(FIntPoint Center)
 {
-	TArray<FIntVector> Changing;
-	for (const auto& Pair : Units)
+	// Buildings before the units, so a town is there before its trees.
+	TArray<TPair<FIntVector, FShown*>> Changing;
+	for (auto& Pair : BuildingBlocks)
 	{
-		if (Pair.Value.bHidden != Pair.Value.bWantHidden)
-		{
-			Changing.Add(Pair.Key);
-		}
+		if (Pair.Value.bHidden != Pair.Value.bWantHidden) Changing.Emplace(FIntVector(Pair.Key.X, Pair.Key.Y, 1), &Pair.Value);
+	}
+	const int32 Buildings = Changing.Num();
+	for (auto& Pair : Units)
+	{
+		if (Pair.Value.bHidden != Pair.Value.bWantHidden) Changing.Emplace(Pair.Key, &Pair.Value);
 	}
 	if (Changing.Num() == 0)
 	{
 		return false;
 	}
-	Changing.Sort([Center](const FIntVector& A, const FIntVector& B) { return UnitDistanceSquared(A, Center) < UnitDistanceSquared(B, Center); });
+	auto Nearer = [Center](const TPair<FIntVector, FShown*>& A, const TPair<FIntVector, FShown*>& B) { return UnitDistanceSquared(A.Key, Center) < UnitDistanceSquared(B.Key, Center); };
+	Algo::Sort(MakeArrayView(Changing.GetData(), Buildings), Nearer);
+	Algo::Sort(MakeArrayView(Changing.GetData() + Buildings, Changing.Num() - Buildings), Nearer);
 	// About 25 microseconds per component, so the default budget of 1 ms allows 40.
 	const int32 MaxComponents = FMath::Max(1, FMath::RoundToInt32(FMath::Clamp(CVarFarSceneryBudgetMs.GetValueOnGameThread(), 0.1f, 100.f) * 40.f));
 	int32 Components = 0;
-	for (const FIntVector& Key : Changing)
+	for (const TPair<FIntVector, FShown*>& Entry : Changing)
 	{
-		FUnit& Unit = Units.FindChecked(Key);
+		FShown& Unit = *Entry.Value;
 		// At least one unit per update, however many components it has.
 		if (Components > 0 && Components + Unit.Components > MaxComponents)
 		{
@@ -229,7 +236,12 @@ void UPersonalFarScenerySubsystem::HideAll()
 {
 	if (UWorld* World = GetWorld()) World->GetTimerManager().ClearTimer(BuildTimer);
 	bAllHidden = true;
+	NearShownNow.Reset();
 	for (auto& Pair : Units)
+	{
+		Pair.Value.bWantHidden = true;
+	}
+	for (auto& Pair : BuildingBlocks)
 	{
 		Pair.Value.bWantHidden = true;
 	}
@@ -277,7 +289,7 @@ void UPersonalFarScenerySubsystem::StartPlacement(const PersonalFarTerrainBake::
 	}
 	bPlacing = true;
 	Async(EAsyncExecution::ThreadPool,
-		[Weak = TWeakObjectPtr<UPersonalFarScenerySubsystem>(this), Data = Bake, Scenes = Source, Generation = PlacementGeneration, WorldScale, Missing = MoveTemp(Missing)]()
+		[Weak = TWeakObjectPtr<UPersonalFarScenerySubsystem>(this), Data = Bake, Scenes = Source, Generation = PlacementGeneration, WorldScale, bBuildings = !BuildingIndex, Missing = MoveTemp(Missing)]()
 	{
 		TArray<FPlaced> Placed;
 		Placed.Reserve(Missing.Num());
@@ -287,6 +299,7 @@ void UPersonalFarScenerySubsystem::StartPlacement(const PersonalFarTerrainBake::
 			FPlaced& Out = Placed.AddDefaulted_GetRef();
 			Out.Block = Block;
 			PersonalFarSceneryPlacement::Place(*Data, *Scenes, (uint32(Block.X) << 24) | (uint32(Block.Y) << 16), Items);
+			if (bBuildings) PersonalFarSceneryPlacement::PlaceBuildings(*Scenes, (uint32(Block.X) << 24) | (uint32(Block.Y) << 16), Out.Buildings);
 			for (const PersonalFarSceneryPlacement::FItem& Item : Items)
 			{
 				// The same steps, through the same float types, as the client's own scenery
@@ -322,6 +335,7 @@ void UPersonalFarScenerySubsystem::ApplyPlaced(TArray<FPlaced>&& Placed)
 		{
 			Block->bPlaced = true;
 			Block->Types = MoveTemp(Result.Instances);
+			AddPlacedBuildings(Result.Block, Result.Buildings, BuiltWorldScale);
 			bPlanDirty = true;
 		}
 	}
@@ -403,7 +417,6 @@ void UPersonalFarScenerySubsystem::AddComponent(UACEDatSubsystem& Dat, FUnit& Un
 	constexpr bool bCollisionKey = true;
 	uint32 DatId = PersonalFarSceneryPlacement::TypeId(SetupId);
 	int32 PlacementId = PersonalFarSceneryPlacement::TypePlacement(SetupId);
-	bool bBuilding = PersonalFarSceneryPlacement::TypeKind(SetupId) == PersonalFarSceneryPlacement::EKind::Building;
 	// Measuring: one small mesh for every type shows what the triangles cost and what the instances cost.
 	const uint32 TestSetup = FParse::HexNumber(*CVarFarSceneryTestSetup.GetValueOnGameThread());
 	const FPersonalFarSceneryLevelMesh* LevelMesh = Level > 0 ? LevelMeshes.Find(uint64(SetupId) * 4u + uint64(Level)) : nullptr;
@@ -411,10 +424,9 @@ void UPersonalFarScenerySubsystem::AddComponent(UACEDatSubsystem& Dat, FUnit& Un
 	{
 		DatId = TestSetup;
 		PlacementId = 0;
-		bBuilding = false;
 	}
 	UStaticMesh* Mesh = LevelMesh ? LevelMesh->Mesh.Get() : Dat.GetOrCreateSetupStaticMesh(DatId, WorldScale, bCollisionKey, PlacementId,
-		/*bParticleGfx*/ false, /*bStencilHoleClip*/ bBuilding, /*bOutdoorLit*/ !bBuilding);
+		/*bParticleGfx*/ false, /*bStencilHoleClip*/ false, /*bOutdoorLit*/ true);
 	AActor* Actor = Unit.Actor.Get();
 	if (!Mesh || !Actor || Transforms.Num() == 0)
 	{
@@ -430,40 +442,6 @@ void UPersonalFarScenerySubsystem::AddComponent(UACEDatSubsystem& Dat, FUnit& Un
 				Component->SetMaterial(Slot, Material);
 		Component->SetCustomPrimitiveDataFloat(PersonalFarScenery::SizeFadePrimitiveDataIndex, Distance < Reach ? Distance : 0.f);
 	};
-	if (bBuilding)
-	{
-		// A building is a plain component with the client's shell material, as in the client
-		// (AACELandblockActor::TrySpawnOneScenery): that material is not made for instances.
-		// Its openings stay open, as in the client; far windows (Far Terrain Rooms) fills them.
-		for (const FTransform& Transform : Transforms)
-		{
-			UStaticMeshComponent* Shell = NewObject<UStaticMeshComponent>(Actor);
-			Shell->SetupAttachment(Actor->GetRootComponent());
-			Shell->SetStaticMesh(Mesh);
-			Dat.BindSetupStaticMeshMaterials(Shell, DatId, WorldScale, bCollisionKey, PlacementId, /*bParticleGfx*/ false, /*bStencilHoleClip*/ true);
-			BindFarCoverage(Shell);
-			Shell->SetMobility(EComponentMobility::Movable);
-			Shell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Shell->SetGenerateOverlapEvents(false);
-			Shell->SetCanEverAffectNavigation(false);
-			Shell->SetCastShadow(false);
-			Shell->bCastDynamicShadow = false;
-			Shell->bUseAsOccluder = false;
-			Shell->SetReceivesDecals(false);
-			Shell->SetRelativeTransform(Transform);
-			Shell->bNeverDistanceCull = Distance >= Reach;
-			if (Distance < Reach)
-			{
-				const float BoundsExtent = Mesh->GetBounds().Origin.Size() + Mesh->GetBounds().SphereRadius;
-				Shell->SetCullDistance(PersonalFarScenery::CullDistance(Distance, BoundsExtent * Transform.GetScale3D().GetAbsMax()));
-			}
-			Shell->RegisterComponent();
-			++Unit.Components;
-			++Unit.Instances;
-			Unit.Triangles += Shell->GetStaticMesh()->GetNumTriangles(0);
-		}
-		return;
-	}
 	UInstancedStaticMeshComponent* Instances = NewObject<UInstancedStaticMeshComponent>(Actor);
 	Instances->SetupAttachment(Actor->GetRootComponent());
 	Instances->SetStaticMesh(Mesh);
@@ -613,11 +591,6 @@ void UPersonalFarScenerySubsystem::PlanUnits(UACEDatSubsystem& Dat, FIntPoint Ce
 			// The simpler models come from a worker; the unit waits until every type has them.
 			for (FIncluded& Entry : Unit.Included)
 			{
-				if (PersonalFarSceneryPlacement::TypeKind(Entry.SetupId) == PersonalFarSceneryPlacement::EKind::Building)
-				{
-					// Buildings keep the client's mesh and shell material at every distance.
-					continue;
-				}
 				// The imported tree already carries its own reduced geometry and material slots.
 				const uint32 Id = PersonalFarSceneryPlacement::TypeId(Entry.SetupId);
 				if (const auto* Tree = Art->FindTree(Id))
@@ -742,10 +715,9 @@ bool UPersonalFarScenerySubsystem::MakeMesh(UACEDatSubsystem& Dat, uint32 SetupI
 	}
 	else
 	{
-		// The client's own mesh, by the client's cache key for that kind (AACELandblockActor::GetOrCreateSceneryHism, TrySpawnOneScenery).
-		const bool bBuilding = PersonalFarSceneryPlacement::TypeKind(SetupId) == PersonalFarSceneryPlacement::EKind::Building;
+		// The client's own mesh, by the client's cache key (AACELandblockActor::GetOrCreateSceneryHism).
 		Mesh = Dat.GetOrCreateSetupStaticMesh(DatId, WorldScale, /*bEnableCollision*/ true,
-			PersonalFarSceneryPlacement::TypePlacement(SetupId), /*bParticleGfx*/ false, /*bStencilHoleClip*/ bBuilding, /*bOutdoorLit*/ !bBuilding);
+			PersonalFarSceneryPlacement::TypePlacement(SetupId), /*bParticleGfx*/ false, /*bStencilHoleClip*/ false, /*bOutdoorLit*/ true);
 	}
 	const double Seconds = FPlatformTime::Seconds() - Start;
 	if (Seconds > 0.005)
@@ -758,11 +730,13 @@ bool UPersonalFarScenerySubsystem::MakeMesh(UACEDatSubsystem& Dat, uint32 SetupI
 
 bool UPersonalFarScenerySubsystem::BuildUnits(UACEDatSubsystem& Dat, float WorldScale, double Start, double Budget)
 {
-	if (BuildOrder.IsEmpty() || LastBuildFrame == GFrameCounter) return !BuildOrder.IsEmpty();
+	if ((BuildOrder.IsEmpty() && BuildingOrder.IsEmpty()) || LastBuildFrame == GFrameCounter) return !BuildOrder.IsEmpty() || !BuildingOrder.IsEmpty();
 	LastBuildFrame = GFrameCounter;
 	++BuildSlices;
 	const double BuildStart = FPlatformTime::Seconds();
 	ON_SCOPE_EXIT { BuildSeconds += FPlatformTime::Seconds() - BuildStart; };
+	// Buildings first. One whose model is still on a worker does not hold up the units.
+	if (BuildBuildings(Dat, WorldScale, Start, Budget)) return true;
 	const float Factor = PersonalFarScenery::SizeFactor();
 	while (!BuildOrder.IsEmpty())
 	{
@@ -852,7 +826,7 @@ bool UPersonalFarScenerySubsystem::BuildUnits(UACEDatSubsystem& Dat, float World
 		Unit.BuiltMembers = Unit.Members;
 		BuildOrder.Pop(EAllowShrinking::No);
 	}
-	return false;
+	return !BuildingOrder.IsEmpty();
 }
 
 void UPersonalFarScenerySubsystem::UpdateRetiring()
@@ -951,6 +925,14 @@ UPersonalFarScenerySubsystem::FStats UPersonalFarScenerySubsystem::GetStats() co
 		Stats.Triangles += Unit.Triangles;
 		Stats.TooSmall += Unit.TooSmall;
 	}
+	for (const auto& Pair : BuildingBlocks)
+	{
+		Stats.Buildings += Pair.Value.Components;
+		Stats.BuildingTriangles += Pair.Value.Triangles;
+	}
+	Stats.Components += Stats.Buildings;
+	Stats.Instances += Stats.Buildings;
+	Stats.Triangles += Stats.BuildingTriangles;
 	return Stats;
 }
 
@@ -958,8 +940,8 @@ void UPersonalFarScenerySubsystem::LogStats(double FillSeconds) const
 {
 	const FStats Stats = GetStats();
 	UE_LOG(LogTemp, Log,
-		TEXT("PersonalFarScenery: %d landblocks in the set, %d with objects, %d hidden, %d components, %d instances, %lld triangles, %d instances too small to draw, %d units. Filled in %.1f s; game thread %.1f ms in all, longest update %.2f ms. Planning %.1f ms, building %.1f ms over %d frames"),
-		Stats.InSet, Stats.Landblocks, Stats.Hidden, Stats.Components, Stats.Instances, Stats.Triangles, Stats.TooSmall, Stats.Units,
+		TEXT("PersonalFarScenery: %d landblocks in the set, %d with objects, %d hidden, %d components, %d instances, %lld triangles, %d instances too small to draw, %d units, %d buildings with %lld triangles. Filled in %.1f s; game thread %.1f ms in all, longest update %.2f ms. Planning %.1f ms, building %.1f ms over %d frames"),
+		Stats.InSet, Stats.Landblocks, Stats.Hidden, Stats.Components, Stats.Instances, Stats.Triangles, Stats.TooSmall, Stats.Units, Stats.Buildings, Stats.BuildingTriangles,
 		FillSeconds, WorkSeconds * 1000., LongestUpdate * 1000., PlanningSeconds * 1000., BuildSeconds * 1000., BuildSlices);
 }
 
@@ -1059,12 +1041,14 @@ void UPersonalFarScenerySubsystem::Update()
 		if (bOff)
 		{
 			ClearAll();
+			NearShownNow.Reset();
 			if (bHiddenView)
 			{
 				Types.Empty();
 				MeshMade.Empty();
 				Levels.Empty();
 				LevelMeshes.Empty();
+				BuildingModels.Empty();
 			}
 			bBusy = false;
 		}
@@ -1104,11 +1088,11 @@ void UPersonalFarScenerySubsystem::Update()
 		|| Dat->IsInPortalSpace() || !Terrain->IsLandblockSpawned(Cell))
 	{
 		HideAll();
-		return;
-	}
-	const PersonalFarTerrainBake::FBakePtr Bake = FarTerrain->GetBake();
-	if (!Bake)
-	{
+		// The loading screen or the portal tunnel: the place ahead is known, so its building models are made now.
+		if (Terrain && Terrain->LoadRadius > 0 && CellIndex != 0 && Terrain->NeedsExteriorTerrain(Cell))
+		{
+			PrepareArrival(*Dat, FIntPoint(int32(Cell >> 24), int32((Cell >> 16) & 0xFFu)), Terrain->WorldScale);
+		}
 		return;
 	}
 	// Handoff: the landblocks next to the far ones where the client's own scenery is complete and shown.
@@ -1123,13 +1107,21 @@ void UPersonalFarScenerySubsystem::Update()
 			NearShown.Add(Block);
 		}
 	}
+	const PersonalFarTerrainBake::FBakePtr Bake = FarTerrain->GetBake();
+	// No far terrain, or not any more (other artwork is loading): nothing may stand where it was.
+	if (!Bake) HideAll();
+	NearShownNow = NearShown;
+	if (!Bake)
+	{
+		return;
+	}
 	Stream(*Dat, Bake, Center, Terrain->WorldScale, PersonalFog::RingEndCm(*World, *Dat, Terrain->WorldScale), [&NearShown](FIntPoint Block) { return NearShown.Contains(Block); });
 	ScheduleBuildFrame();
 }
 
 void UPersonalFarScenerySubsystem::ScheduleBuildFrame()
 {
-	if (!BuildOrder.IsEmpty() && !BuildTimer.IsValid())
+	if ((!BuildOrder.IsEmpty() || !BuildingOrder.IsEmpty()) && !BuildTimer.IsValid())
 		BuildTimer = GetWorld()->GetTimerManager().SetTimerForNextTick(this, &UPersonalFarScenerySubsystem::ContinueBuilding);
 }
 
@@ -1156,10 +1148,9 @@ void UPersonalFarScenerySubsystem::ContinueBuilding()
 void UPersonalFarScenerySubsystem::Stream(UACEDatSubsystem& Dat, const PersonalFarTerrainBake::FBakePtr& Bake, FIntPoint Center, float WorldScale,
 	float FogEnd, TFunctionRef<bool(FIntPoint)> NearShown)
 {
-	if (!EnsureSource(Dat.GetDatDirectory()))
-	{
-		return;
-	}
+	// The scene files are for the trees, rocks and stabs: the buildings do not wait for them.
+	const bool bPlacementReady = EnsureSource(Dat.GetDatDirectory());
+	TakeBuildingIndex();
 	// Fog rule: nothing is created past the fog end. What exists is kept one ring further,
 	// so objects do not come and go while the fog end moves.
 	const int32 FogRing = PersonalFarScenery::FogRing(FogEnd, BlockLength * WorldScale, Dat.IsWorldDistanceFogEnabled());
@@ -1174,7 +1165,11 @@ void UPersonalFarScenerySubsystem::Stream(UACEDatSubsystem& Dat, const PersonalF
 			if (uint32(Position.CellId) >> 16 == (uint32(Center.X) << 8 | uint32(Center.Y)))
 				FadeAnchor = Position.ToUnrealLocation(WorldScale);
 		}
-	Dat.SetFarSceneryFadeRadius(GetWorld(), PersonalFarScenery::FadeRadius(VisibleRadius, BlockLength * WorldScale),
+	const float ObjectsEnd = PersonalFarScenery::FadeRadius(VisibleRadius, BlockLength * WorldScale);
+	// Buildings end where the ground they stand on stops being exact. Without an index they come with the other objects.
+	const UPersonalFarTerrainSubsystem* Ground = GetWorld()->GetSubsystem<UPersonalFarTerrainSubsystem>();
+	const float GroundEnd = FMath::Max(Ground ? Ground->NativeReachCm(FadeAnchor) : 0.f, 1.f);
+	PersonalFarScenery::SetFades(*GetWorld(), Dat, ObjectsEnd, BuildingIndex ? GroundEnd : FMath::Min(GroundEnd, ObjectsEnd),
 		CVarFarSceneryFade.GetValueOnGameThread() != 0, FadeAnchor);
 	const int32 PreparedRadius = PersonalFarScenery::PlacementRing(VisibleRadius);
 	const int32 BuildRing = PersonalFarScenery::HideWithFog() ? FMath::Min(FogRing, PreparedRadius) : PreparedRadius;
@@ -1191,6 +1186,7 @@ void UPersonalFarScenerySubsystem::Stream(UACEDatSubsystem& Dat, const PersonalF
 		MeshMade.Reset();
 		Levels.Reset();
 		LevelMeshes.Reset();
+		BuildingModels.Reset();
 	}
 	for (auto It = Blocks.CreateIterator(); It; ++It)
 	{
@@ -1201,9 +1197,10 @@ void UPersonalFarScenerySubsystem::Stream(UACEDatSubsystem& Dat, const PersonalF
 			bPlanDirty = true;
 		}
 	}
-	StartPlacement(Bake, Center, WorldScale, BuildRing);
-
 	const double Start = FPlatformTime::Seconds();
+	// Before the units, whose types fill the client's queue of models.
+	StreamBuildings(Dat, Center, WorldScale, FogEnd, BuildRing);
+	if (bPlacementReady) StartPlacement(Bake, Center, WorldScale, BuildRing);
 	FogRingNow = FogRing;
 	uint32 Settings = HashCombine(GetTypeHash(CVarFarSceneryGroup.GetValueOnGameThread()), GetTypeHash(PersonalFarScenery::SizeFactor()));
 	Settings = HashCombine(Settings, GetTypeHash(CVarFarSceneryDetail.GetValueOnGameThread()));
@@ -1245,6 +1242,12 @@ void UPersonalFarScenerySubsystem::Stream(UACEDatSubsystem& Dat, const PersonalF
 			SetUnitHidden(Unit, Unit.bWantHidden);
 		}
 	}
+	for (auto& Pair : BuildingBlocks)
+	{
+		const int32 Ring = PersonalFarScenery::Ring(Pair.Key, Center);
+		Pair.Value.bWantHidden = !PersonalFarScenery::ShowFar(Ring, NearShown(Pair.Key));
+		if (Ring <= PersonalFarScenery::NearRing) SetUnitHidden(Pair.Value, Pair.Value.bWantHidden);
+	}
 	const bool bVisibilityLeft = ApplyVisibility(Center);
 
 	const double Budget = FMath::Clamp(CVarFarSceneryBudgetMs.GetValueOnGameThread(), 0.1f, 100.f) * 0.001;
@@ -1253,7 +1256,7 @@ void UPersonalFarScenerySubsystem::Stream(UACEDatSubsystem& Dat, const PersonalF
 	ReleaseActors(Start, Budget);
 	const double Used = FPlatformTime::Seconds() - Start;
 
-	bWork = bWork || bPlanDirty || bLevelsBusy || bVisibilityLeft || bPlacing || Retiring.Num() > 0 || Releasing.Num() > 0;
+	bWork = bWork || !bPlacementReady || bBuildingsDirty || bPlanDirty || bLevelsBusy || bVisibilityLeft || bPlacing || Retiring.Num() > 0 || Releasing.Num() > 0;
 	for (auto It = Blocks.CreateConstIterator(); It && !bWork; ++It)
 	{
 		bWork = !It.Value().bPlaced;

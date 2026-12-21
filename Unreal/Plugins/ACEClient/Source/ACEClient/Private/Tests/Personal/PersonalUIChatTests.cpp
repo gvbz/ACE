@@ -25,6 +25,9 @@
 #include "RenderingThread.h"
 #include "Slate/WidgetRenderer.h"
 #include "Styling/CoreStyle.h"
+#if PLATFORM_WINDOWS
+#include "Windows/WindowsHWrapper.h"
+#endif
 #include "Widgets/Colors/SColorBlock.h"
 #include "Widgets/Layout/SDPIScaler.h"
 #include "Widgets/SLeafWidget.h"
@@ -861,8 +864,38 @@ namespace PersonalUIChatTests
 	}
 
 	/**
+	 * False while another program holds the Windows clipboard, for a tenth of a second at least; Error is what Windows says then. The
+	 * engine's own clipboard calls give up at once and only log it.
+	 */
+	bool CanOpenClipboard(uint32& Error)
+	{
+#if PLATFORM_WINDOWS
+		for (int32 Try = 0; Try < 20; ++Try)
+		{
+			if (Try)
+			{
+				FPlatformProcess::Sleep(.005f);
+			}
+			if (::OpenClipboard(nullptr))
+			{
+				::CloseClipboard();
+				return true;
+			}
+			Error = FPlatformMisc::GetLastError();
+		}
+		return false;
+#else
+		return true;
+#endif
+	}
+
+	/** Set when the clipboard could not be opened in a test: Windows' error. */
+	uint32 ClipboardHeld = 0;
+
+	/**
 	 * A drag with the left button from one point to another over his rows, then his Ctrl+C: what the clipboard holds. His row takes the
-	 * mouse (the capture his press asks for is given to it, as Slate does with its reply).
+	 * mouse (the capture his press asks for is given to it, as Slate does with its reply). Nothing copied is tried again a few times;
+	 * when the clipboard cannot be opened, ClipboardHeld is set.
 	 */
 	FString DragAndCopy(FChatScene& Scene, FIntPoint From, FIntPoint To)
 	{
@@ -886,10 +919,24 @@ namespace PersonalUIChatTests
 		Row->OnMouseButtonUp(Handler.Geometry, FChatScene::Event(To, EKeys::LeftMouseButton, false));
 		Scene.Handler.Reset();
 		User->ReleaseCapture(FSlateApplication::CursorPointerIndex);
-		FPlatformApplicationMisc::ClipboardCopy(TEXT("<nothing copied>"));
-		Row->OnKeyDown(Handler.Geometry, FKeyEvent(EKeys::C, FModifierKeysState(false, false, true, false, false, false, false, false, false), 0, false, 0, 0));
+		const FString Nothing(TEXT("<nothing copied>"));
 		FString Copied;
-		FPlatformApplicationMisc::ClipboardPaste(Copied);
+		for (int32 Try = 0; Try < 5; ++Try)
+		{
+			if (!CanOpenClipboard(ClipboardHeld))
+			{
+				return TEXT("<the clipboard is held>");
+			}
+			ClipboardHeld = 0;
+			FPlatformApplicationMisc::ClipboardCopy(*Nothing);
+			Row->OnKeyDown(Handler.Geometry, FKeyEvent(EKeys::C, FModifierKeysState(false, false, true, false, false, false, false, false, false), 0, false, 0, 0));
+			Copied.Reset();
+			FPlatformApplicationMisc::ClipboardPaste(Copied);
+			if (!Copied.IsEmpty() && Copied != Nothing)
+			{
+				break;
+			}
+		}
 		return Copied;
 	}
 }
@@ -907,6 +954,24 @@ bool FPersonalUIChatSelectTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	// Another program can hold the clipboard: then there is nothing to compare, and the test is skipped. A wrong copy still fails.
+	auto Skipped = [this]()
+	{
+		if (ClipboardHeld == 0)
+		{
+			return false;
+		}
+		const FString Text = FString::Printf(TEXT("ACE.Personal.UI.Chat.Select skipped: another program holds the Windows clipboard (OpenClipboard error %u)"), ClipboardHeld);
+		AddInfo(Text);
+		UE_LOG(LogTemp, Display, TEXT("%s"), *Text);
+		return true;
+	};
+	ClipboardHeld = 0;
+	if (!CanOpenClipboard(ClipboardHeld) && Skipped())
+	{
+		return true;
+	}
+	ClipboardHeld = 0;
 	FString ClipboardBefore;
 	FPlatformApplicationMisc::ClipboardPaste(ClipboardBefore);
 	ON_SCOPE_EXIT
@@ -979,11 +1044,15 @@ bool FPersonalUIChatSelectTest::RunTest(const FString& Parameters)
 			}
 			// OneRow.
 			const FString Line = Rows.Last().Block->GetText().ToString();
-			TestEqual(At + TEXT("OneRow: a drag from character 5 to character 15 of the last row copies those 10 characters"), DragAndCopy(Scene, A, B), Line.Mid(5, 10));
+			const FString Copied = DragAndCopy(Scene, A, B);
+			if (Skipped()) return true;
+			TestEqual(At + TEXT("OneRow: a drag from character 5 to character 15 of the last row copies those 10 characters"), Copied, Line.Mid(5, 10));
 		}
 		FString Expected, ExpectedOff;
 		const FString Off = AcrossRows(false, ExpectedOff);
+		if (Skipped()) return true;
 		const FString On = AcrossRows(true, Expected);
+		if (Skipped()) return true;
 		const int32 OffRows = 1 + Off.Len() - Off.Replace(TEXT("\n"), TEXT("")).Len();
 		AddInfo(FString::Printf(TEXT("%sAcrossRows with the paint of every row off (the log before the fix): %d rows copied, %s"), *At, OffRows,
 			Off == ExpectedOff ? TEXT("right") : TEXT("wrong (the fault)")));

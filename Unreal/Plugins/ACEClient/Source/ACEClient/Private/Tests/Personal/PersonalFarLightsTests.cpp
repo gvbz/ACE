@@ -35,6 +35,7 @@
 #include "Personal/PersonalFarLights.h"
 #include "Personal/PersonalFarLightsMaterial.h"
 #include "Personal/PersonalFarLightsReach.h"
+#include "Personal/PersonalFarScenery.h"
 #include "Personal/PersonalFarLightsTable.h"
 #include "Personal/PersonalFarTerrainBake.h"
 #include "Personal/PersonalSkyVisibility.h"
@@ -332,7 +333,7 @@ bool FPersonalFarLightsRulesTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("An opening inside the far rooms' reach has none"), At(102, 100, {50, 48, 2}));
 	if (const FSprite* Window = At(109, 100, {58, 60, 4}); TestNotNull(TEXT("The window past it has one, at the opening"), Window))
 	{
-		TestEqual(TEXT("It fades in over the far rooms' last fifth"), Window->FadeStart, 1200.f);
+		TestEqual(TEXT("It fades in as the far rooms fade out"), Window->FadeStart, 1500.f * PersonalFarScenery::RoomsFadeStartFraction, .1f);
 		TestEqual(TEXT("to their end"), Window->FadeEnd, 1500.f);
 		TestTrue(TEXT("It is an opening's room light"), Window->bRoom && Window->Kind == EKind::Opening);
 		TestTrue(TEXT("with the opening's way out"), Window->Normal.Equals(FVector3f(1.f, 0.f, 0.f)));

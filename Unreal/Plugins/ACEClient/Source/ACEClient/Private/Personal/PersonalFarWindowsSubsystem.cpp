@@ -7,6 +7,7 @@
 #include "Personal/PersonalFarRoomComponent.h"
 #include "Personal/PersonalFarSceneryMeshes.h"
 #include "Personal/PersonalFarScenery.h"
+#include "Personal/PersonalFarScenerySubsystem.h"
 #include "Personal/PersonalFog.h"
 #include "Async/Async.h"
 #include "ACEClientSubsystem.h"
@@ -28,6 +29,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "ProceduralMeshComponent.h"
 #include "TimerManager.h"
 #include "UObject/UObjectIterator.h"
@@ -75,14 +77,19 @@ namespace
 		return PersonalFarScenery::DrawDistance(High > Low ? float(High - Low) : 0.f, 1.f, PersonalFarScenery::SizeFactor());
 	}
 
-	/** The same cull distance as the far building (UPersonalFarScenerySubsystem::AddComponent), so nothing stands where the building is gone. */
-	void SetBuildingCull(UPrimitiveComponent& Component, float Distance, float WorldScale)
+	/**
+	 * It fades with its building by the building's size, and ends with the rooms' ring. Culled once all of it has faded. Before the
+	 * component is registered: the shader's slot has to be there for its first scene proxy.
+	 */
+	void SetBuildingFade(UStaticMeshComponent& Component, float Distance, float WorldScale)
 	{
+		Component.SetCustomPrimitiveDataFloat(PersonalFarScenery::SizeFadePrimitiveDataIndex, PersonalFarScenery::SizeFadeRoom(Distance));
 		const float Reach = (PersonalFarScenery::LastRing + 2) * 192.f * WorldScale;
 		Component.bNeverDistanceCull = Distance >= Reach;
 		if (Distance < Reach)
 		{
-			Component.SetCullDistance(Distance);
+			const FBoxSphereBounds Bounds = Component.GetStaticMesh()->GetBounds();
+			Component.SetCullDistance(PersonalFarScenery::CullDistance(Distance, Bounds.Origin.Size() + Bounds.SphereRadius));
 		}
 	}
 }
@@ -233,14 +240,8 @@ void UPersonalFarWindowsSubsystem::Update()
 	}
 	if (bRooms)
 	{
+		bRoomLookKnown = TakeRoomLook(Terrain->WorldScale);
 		StreamRooms(*Dat, Here, Terrain->WorldScale, OuterRing);
-		if (const APlayerController* Controller = World->GetFirstPlayerController())
-		{
-			if (Controller->PlayerCameraManager)
-			{
-				UpdateRoomFog(Controller->PlayerCameraManager->GetCameraLocation(), PersonalFarWindows::NightAmount(Client->GetGameDayFraction(0.5f)), Terrain->WorldScale);
-			}
-		}
 		UpdateRoomLift(Terrain->WorldScale);
 	}
 }
@@ -400,9 +401,6 @@ bool UPersonalFarWindowsSubsystem::BuildBlock(UACEDatSubsystem& Dat, FIntPoint B
 			UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(Actor);
 			Component->SetupAttachment(Actor->GetRootComponent());
 			Component->SetStaticMesh(Mesh);
-			// These fills follow the shared building radius, without a size fade.
-			// Initialize the shader's CPD slot before its first scene proxy upload.
-			Component->SetCustomPrimitiveDataFloat(PersonalFarScenery::SizeFadePrimitiveDataIndex, 0.f);
 			Component->ComponentTags.Add(TEXT("PersonalFarWindowsPanel"));
 			Component->SetMobility(EComponentMobility::Movable);
 			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -414,7 +412,7 @@ bool UPersonalFarWindowsSubsystem::BuildBlock(UACEDatSubsystem& Dat, FIntPoint B
 			Component->SetReceivesDecals(false);
 			Component->SetRelativeTransform(Frame);
 			// Drawn as far as far scenery draws the building.
-			SetBuildingCull(*Component, Cull, WorldScale);
+			SetBuildingFade(*Component, Cull, WorldScale);
 			// Hidden until the per-frame check shows it.
 			Component->SetVisibility(false);
 			Component->RegisterComponent();
@@ -545,10 +543,12 @@ UPersonalFarWindowsSubsystem::FRoomStats UPersonalFarWindowsSubsystem::GetRoomSt
 
 void UPersonalFarWindowsSubsystem::StreamRooms(UACEDatSubsystem& Dat, FIntPoint InCenter, float WorldScale, int32 OuterRing)
 {
-	if (WorldScale != RoomsWorldScale)
+	const int32 Depth = PersonalFarRooms::RoomsDepth();
+	if (WorldScale != RoomsWorldScale || Depth != BuiltRoomsDepth)
 	{
 		ClearRooms();
 		RoomsWorldScale = WorldScale;
+		BuiltRoomsDepth = Depth;
 	}
 	// Own DAT handles and room builder, opened on a worker on first use.
 	if (!RoomSource)
@@ -667,7 +667,7 @@ void UPersonalFarWindowsSubsystem::StreamRooms(UACEDatSubsystem& Dat, FIntPoint 
 							continue;
 						}
 						const FACEDatBuildingPortal& Portal = Building.Portals[Opening.PortalIndex];
-						PersonalFarRooms::AddRooms(Key, Portal.OtherCellId, Portal.StabCells, Job.Rooms);
+						PersonalFarRooms::AddRooms(Key, Portal.OtherCellId, Portal.StabCells, Job.Rooms, /*bAll*/ Depth == 0);
 						if (PersonalFarRooms::IsRoom(Portal.OtherCellId)) Job.Entries.AddUnique(int32(Key | Portal.OtherCellId));
 					}
 				}
@@ -756,7 +756,6 @@ void UPersonalFarWindowsSubsystem::StreamRooms(UACEDatSubsystem& Dat, FIntPoint 
 				UStaticMeshComponent* Component = NewObject<UPersonalFarRoomComponent>(Actor);
 				Component->SetupAttachment(Actor->GetRootComponent());
 				Component->SetStaticMesh(Mesh);
-				Component->SetCustomPrimitiveDataFloat(PersonalFarScenery::SizeFadePrimitiveDataIndex, 0.f);
 				Component->ComponentTags.Add(TEXT("PersonalFarRooms"));
 				Component->SetMobility(EComponentMobility::Movable);
 				Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -767,14 +766,13 @@ void UPersonalFarWindowsSubsystem::StreamRooms(UACEDatSubsystem& Dat, FIntPoint 
 				Component->bUseAsOccluder = false;
 				Component->SetReceivesDecals(false);
 				// Drawn as far as far scenery draws the building.
-				SetBuildingCull(*Component, Job.CullDistance, WorldScale);
+				SetBuildingFade(*Component, Job.CullDistance, WorldScale);
 				// As the client's rooms (AACEEnvCellActor): the sun is on channel 0 and does not light rooms.
 				Component->SetLightingChannels(false, true, false);
 				// A little higher than the client's room (personal.FarWindows.RoomLift): its floor must not fight the ground in the same plane.
 				Component->SetRelativeTransform(Job.Frame * FTransform(PersonalFarRooms::LiftOffset(WorldScale)));
 				// Hidden until the per-frame check shows it.
 				Component->SetVisibility(false);
-				Component->RegisterComponent();
 				TArray<UMaterialInstanceDynamic*> Shaded;
 				PersonalFarRoomsMeshes::ApplyDoorShading(*Component, *Job.Built, RoomMeshSlots.FindRef(Job.Built->Key), Job.Frame * BlockToWorld, Shaded);
 				FRoomBuilding& Building = Entry.Buildings.AddDefaulted_GetRef();
@@ -790,6 +788,10 @@ void UPersonalFarWindowsSubsystem::StreamRooms(UACEDatSubsystem& Dat, FIntPoint 
 					Building.BaseMaterials.Add(Component->GetMaterial(Slot));
 				}
 				Building.FogMaterials.SetNum(Building.BaseMaterials.Num());
+				Building.Bounds = Mesh->GetBounds().TransformBy(Component->GetRelativeTransform() * BlockToWorld);
+				// Its fog before the renderer gets it, so it has it in its first frame.
+				SetRoomFog(Building, *Component, RoomLook, WorldScale);
+				Component->RegisterComponent();
 			}
 			if (Entry.Jobs.Num() == 0)
 			{
@@ -803,53 +805,75 @@ void UPersonalFarWindowsSubsystem::StreamRooms(UACEDatSubsystem& Dat, FIntPoint 
 	}
 }
 
-void UPersonalFarWindowsSubsystem::UpdateRoomFog(const FVector& Camera, float Night, float WorldScale)
+bool UPersonalFarWindowsSubsystem::TakeRoomLook(float WorldScale)
 {
+	UWorld* World = GetWorld();
+	UGameInstance* Game = World ? World->GetGameInstance() : nullptr;
+	const UACEDatSubsystem* Dat = Game ? Game->GetSubsystem<UACEDatSubsystem>() : nullptr;
+	const UACEClientSubsystem* Client = Game ? Game->GetSubsystem<UACEClientSubsystem>() : nullptr;
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	if (!Dat || !Client || !Client->HasGameTime() || !Controller || !Controller->PlayerCameraManager)
+	{
+		return false;
+	}
+	RoomLook.Camera = Controller->PlayerCameraManager->GetCameraLocation();
+	RoomLook.Night = PersonalFarWindows::NightAmount(Client->GetGameDayFraction(0.5f));
+	// The values the walls are drawn with. With the distance fog off nothing takes fog, whatever a material asks for.
+	RoomLook.FogStart = MAX_flt;
+	float Start = 0.f;
+	UMaterialParameterCollection* Collection = Dat->IsWorldDistanceFogEnabled() ? Dat->GetRuntimeFogCollection() : nullptr;
+	if (const UMaterialParameterCollectionInstance* Fog = Collection ? World->GetParameterCollectionInstance(Collection) : nullptr)
+	{
+		if (Fog->GetScalarParameterValue(TEXT("FogStart"), Start)) RoomLook.FogStart = Start / FMath::Max(WorldScale, 1.f);
+	}
+	return true;
+}
 
-	const float Near = PersonalFarRooms::RoomFogNear();
-	const float Far = PersonalFarRooms::RoomFogFar();
+void UPersonalFarWindowsSubsystem::SetRoomFog(FRoomBuilding& Building, UStaticMeshComponent& Component, const FRoomLook& Look, float WorldScale)
+{
+	// To its furthest part: none of it may be past the start of the fog without it.
+	const float Meters = float((FVector::Dist(Building.Bounds.Origin, Look.Camera) + Building.Bounds.SphereRadius) / FMath::Max(WorldScale, 1.f));
+	const int32 Step = PersonalFarRooms::FogStep(PersonalFarRooms::RoomFog(Look.Night, Meters, PersonalFarRooms::RoomFogNear(), PersonalFarRooms::RoomFogFar(), Look.FogStart));
+	if (Step == Building.FogStep)
+	{
+		return;
+	}
+	Building.FogStep = Step;
+	const float Amount = Step * PersonalFarRooms::FogStepSize;
+	for (int32 Slot = 0; Slot < Building.BaseMaterials.Num(); ++Slot)
+	{
+		UMaterialInstanceDynamic* Own = Building.FogMaterials[Slot].Get();
+		if (!Own && Step > 0)
+		{
+			// An own copy of the client's instance (or of its doorway-shaded one), made the first time it takes fog.
+			UMaterialInterface* Base = Building.BaseMaterials[Slot].Get();
+			if (!Base || !Base->GetMaterial())
+			{
+				continue;
+			}
+			Own = UMaterialInstanceDynamic::Create(Base->GetMaterial(), &Component);
+			if (!Own)
+			{
+				continue;
+			}
+			Own->CopyMaterialUniformParameters(Base);
+			Component.SetMaterial(Slot, Own);
+			Building.FogMaterials[Slot] = Own;
+		}
+		if (Own)
+		{
+			Own->SetScalarParameterValue(TEXT("FogAmount"), Amount);
+		}
+	}
+}
+
+void UPersonalFarWindowsSubsystem::UpdateRoomFog(const FRoomLook& Look, float WorldScale)
+{
 	for (auto& Pair : RoomBlocks)
 	{
 		for (FRoomBuilding& Building : Pair.Value.Buildings)
 		{
-			UStaticMeshComponent* Component = Building.Component.Get();
-			if (!Component)
-			{
-				continue;
-			}
-			const float Meters = float(FVector::Dist(Component->Bounds.Origin, Camera) / FMath::Max(WorldScale, 1.f));
-			const int32 Step = PersonalFarRooms::FogStep(PersonalFarRooms::RoomFog(Night, Meters, Near, Far));
-			if (Step == Building.FogStep)
-			{
-				continue;
-			}
-			Building.FogStep = Step;
-			const float Amount = Step * PersonalFarRooms::FogStepSize;
-			for (int32 Slot = 0; Slot < Building.BaseMaterials.Num(); ++Slot)
-			{
-				UMaterialInstanceDynamic* Own = Building.FogMaterials[Slot].Get();
-				if (!Own && Step > 0)
-				{
-					// An own copy of the client's instance (or of its doorway-shaded one), made the first time it takes fog.
-					UMaterialInterface* Base = Building.BaseMaterials[Slot].Get();
-					if (!Base || !Base->GetMaterial())
-					{
-						continue;
-					}
-					Own = UMaterialInstanceDynamic::Create(Base->GetMaterial(), Component);
-					if (!Own)
-					{
-						continue;
-					}
-					Own->CopyMaterialUniformParameters(Base);
-					Component->SetMaterial(Slot, Own);
-					Building.FogMaterials[Slot] = Own;
-				}
-				if (Own)
-				{
-					Own->SetScalarParameterValue(TEXT("FogAmount"), Amount);
-				}
-			}
+			if (UStaticMeshComponent* Component = Building.Component.Get()) SetRoomFog(Building, *Component, Look, WorldScale);
 		}
 	}
 }
@@ -895,7 +919,11 @@ void UPersonalFarWindowsSubsystem::ApplyRoomsShown()
 	}
 	// The player's landblock as it is this frame.
 	const FIntPoint Live(int32(Cell >> 24), int32((Cell >> 16) & 0xFFu));
-	const bool bOn = !bAllHidden && Terrain && (Cell & 0xFFFFu) != 0;
+	// The fog first, by this frame's camera and fog. Without the game time there is no telling day from night, so nothing is shown.
+	bRoomLookKnown = Terrain && TakeRoomLook(Terrain->WorldScale);
+	if (bRoomLookKnown) UpdateRoomFog(RoomLook, Terrain->WorldScale);
+	const bool bOn = !bAllHidden && bRoomLookKnown && (Cell & 0xFFFFu) != 0;
+	UPersonalFarScenerySubsystem* Scenery = World ? World->GetSubsystem<UPersonalFarScenerySubsystem>() : nullptr;
 	const bool bAlways = PersonalFarRooms::RoomsAlways();
 	// personal.FarWindows.LogFlicker: every change within 600 m of the camera, with the frame number.
 	const bool bLog = PersonalFarRooms::LogFlicker();
@@ -931,7 +959,8 @@ void UPersonalFarWindowsSubsystem::ApplyRoomsShown()
 					}
 				}
 				// personal.FarWindows.RoomsAlways: shown whatever the client draws.
-				bShow = PersonalFarRooms::ShowRooms(Ring, bNotDrawn || bAlways, bInsideBlock && Building.Building == RoomsOccupiedBuilding);
+				bShow = PersonalFarRooms::ShowRooms(Ring, bNotDrawn || bAlways, bInsideBlock && Building.Building == RoomsOccupiedBuilding,
+					Scenery && Scenery->IsShellDrawn(Pair.Key, Building.Building));
 			}
 			UStaticMeshComponent* Component = Building.Component.Get();
 			if (bLog && Component && (bShow != Building.bShown || Drawn != Building.EntriesDrawn) && FVector::Dist(Component->Bounds.Origin, Camera) <= LogReach)
@@ -1264,6 +1293,7 @@ void UPersonalFarWindowsSubsystem::ApplyShown()
 	const float DoorReach = PersonalFarWindows::DoorDistance() * (Terrain ? Terrain->WorldScale : 100.f);
 	const FVector Player = (Client && Terrain) ? Client->GetPlayerPosition().ToUnrealLocation(Terrain->WorldScale) : FVector::ZeroVector;
 	const bool bOn = !bAllHidden && Terrain;
+	UPersonalFarScenerySubsystem* Scenery = World ? World->GetSubsystem<UPersonalFarScenerySubsystem>() : nullptr;
 	const bool bTest = bKindsWereOn;
 	const bool bLog = PersonalFarWindows::LogRooms();
 	for (auto& Pair : Blocks)
@@ -1291,7 +1321,8 @@ void UPersonalFarWindowsSubsystem::ApplyShown()
 					}
 					bTakenOver = bRoom;
 				}
-				bShow = PersonalFarWindows::ShowPanel(bTest, bTakenOver, bInsideBlock && Panel.Building == OccupiedBuilding);
+				bShow = PersonalFarWindows::ShowPanel(bTest, bTakenOver, bInsideBlock && Panel.Building == OccupiedBuilding,
+					bTest || (Scenery && Scenery->IsShellDrawn(Pair.Key, Panel.Building)));
 			}
 			if (bShow != Panel.bShown)
 			{

@@ -34,16 +34,23 @@ namespace PersonalFarRooms
 	}
 
 	/**
-	 * The rooms an opening shows: the room behind it and every room of its portal's stab list, the list the client
-	 * loads close up (AddLandblockGrabVisible). Added to InOutRooms without repeats, as full cell ids.
+	 * Console variable personal.FarWindows.RoomsDepth: 1 (the default) builds the first room behind an opening only, 0 the
+	 * full list. Read when rooms are built; changing it builds them again.
 	 */
-	inline void AddRooms(uint32 LandblockKey, uint16 OtherCellId, TConstArrayView<uint16> StabCells, TArray<uint32>& InOutRooms)
+	int32 RoomsDepth();
+
+	/**
+	 * The rooms an opening shows: the room behind it, and with bAll every room of its portal's stab list, the list the
+	 * client loads close up (AddLandblockGrabVisible). Added to InOutRooms without repeats, as full cell ids.
+	 */
+	inline void AddRooms(uint32 LandblockKey, uint16 OtherCellId, TConstArrayView<uint16> StabCells, TArray<uint32>& InOutRooms, bool bAll = true)
 	{
 		if (!IsRoom(OtherCellId))
 		{
 			return;
 		}
 		InOutRooms.AddUnique((LandblockKey & 0xFFFF0000u) | OtherCellId);
+		if (!bAll) return;
 		for (const uint16 Stab : StabCells)
 		{
 			if (IsRoom(Stab)) InOutRooms.AddUnique((LandblockKey & 0xFFFF0000u) | Stab);
@@ -60,29 +67,34 @@ namespace PersonalFarRooms
 	/**
 	 * The far rooms of a building are shown past the client's own rooms, and within them for as long as the client
 	 * does not draw a room behind one of the building's far-room openings. A far room is in the same place as the
-	 * client's and looks the same, so both may be drawn. Hidden for the building the player is in.
+	 * client's and looks the same, so both may be drawn. Hidden for the building the player is in, and until the
+	 * building's shell is drawn (UPersonalFarScenerySubsystem::IsShellDrawn): lit walls must not stand on their own.
 	 */
-	inline bool ShowRooms(int32 Ring, bool bARoomIsNotDrawn, bool bPlayerInside)
+	inline bool ShowRooms(int32 Ring, bool bARoomIsNotDrawn, bool bPlayerInside, bool bShellDrawn)
 	{
-		return !bPlayerInside && (Ring > ClientRoomRing || bARoomIsNotDrawn);
+		return bShellDrawn && !bPlayerInside && (Ring > ClientRoomRing || bARoomIsNotDrawn);
 	}
 
 	/**
 	 * Day fog. The client's rooms take no fog (FogAmount 0), their walls do, so far rooms by day are darker than the
 	 * fogged walls around them. A far room takes FogAmount = day x ramp: no fog at night, so lights show from far away;
 	 * by day none out to Near meters, rising smoothly to all of it at Far, so it still equals the client's room
-	 * at the handoff. Night: 0 to 1 (PersonalFarWindows::NightAmount, the stars curve).
+	 * at the handoff. The walls take fog from FogStart on, the start of the fog as it is drawn now, so by then the ramp is
+	 * at its end: no room is less fogged than its walls, however close the fog comes. Distance: to the furthest part of the
+	 * room. Night: 0 to 1 (PersonalFarWindows::NightAmount, the stars curve).
 	 */
-	inline float RoomFog(float Night, float Distance, float Near, float Far)
+	inline float RoomFog(float Night, float Distance, float Near, float Far, float FogStart)
 	{
-		const float Ramp = Far > Near ? FMath::SmoothStep(Near, Far, Distance) : (Distance >= Near ? 1.f : 0.f);
+		const float End = FMath::Min(Far, FogStart);
+		const float Ramp = End > Near ? FMath::SmoothStep(Near, End, Distance) : (Distance >= End ? 1.f : 0.f);
 		return (1.f - FMath::Clamp(Night, 0.f, 1.f)) * Ramp;
 	}
 	/** The fog amount is set in steps of this size, so a material changes only when one can see it. */
 	inline constexpr float FogStepSize = 0.04f;
 	inline int32 FogStep(float Amount)
 	{
-		return FMath::RoundToInt32(FMath::Clamp(Amount, 0.f, 1.f) / FogStepSize);
+		// Up, so that a step is never less fog than the amount.
+		return FMath::CeilToInt32(-1.e-3f + FMath::Clamp(Amount, 0.f, 1.f) / FogStepSize);
 	}
 	/**
 	 * Console variable personal.FarWindows.RoomLift, in centimeters (default 3): far rooms stand this much higher than the
@@ -99,7 +111,7 @@ namespace PersonalFarRooms
 	bool RoomsAlways();
 	/** Console variable personal.FarWindows.LogFlicker: log every change of far-room visibility near the camera. */
 	bool LogFlicker();
-	/** Console variables personal.FarWindows.RoomFogNear and .RoomFogFar (meters). The day fog is always on. */
+	/** Console variables personal.FarWindows.RoomFogNear and .RoomFogFar (meters): the ramp where the fog starts later. The day fog is always on. */
 	float RoomFogNear();
 	float RoomFogFar();
 

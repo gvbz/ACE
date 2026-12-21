@@ -1,7 +1,11 @@
 #include "Personal/PersonalFarScenery.h"
 #include "Personal/PersonalFarTerrain.h"
+#include "ACEDatSubsystem.h"
 #include "ACERuntimeOptions.h"
+#include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 
 namespace
 {
@@ -20,6 +24,16 @@ bool PersonalFarScenery::IsOn()
 {
 	const int32 Draw = CVarFarSceneryDraw.GetValueOnGameThread();
 	return Draw != 0 && (Draw > 0 || ACERuntimeOptions::Get(OptionKey) > 0.5f) && PersonalFarTerrain::IsOn();
+}
+
+void PersonalFarScenery::SetFades(UWorld& World, const UACEDatSubsystem& Dat, float Objects, float Buildings, bool bOn, const FVector& Anchor)
+{
+	UMaterialParameterCollection* Collection = Dat.GetRuntimeFarSceneryCollection();
+	if (UMaterialParameterCollectionInstance* Values = Collection ? World.GetParameterCollectionInstance(Collection) : nullptr)
+	{
+		Values->SetVectorParameterValue(TEXT("FarSceneryLimits"),
+			FLinearColor(FMath::Max(Objects, 0.f), bOn ? 1.f + FMath::Max(Buildings, 0.f) : 0.f, Anchor.X, Anchor.Y));
+	}
 }
 
 int32 PersonalFarScenery::Radius()

@@ -74,6 +74,7 @@ Not measured: nothing drawn changes, so no frame-time or memory cost is expected
 | Changed | 2026-11-12 by far terrain textures (section 3), commit d20621031 |
 | Changed | 2026-11-13, commit f2c7e6e20, client v157: check box `Far Terrain`, radius 43 to 96. See "Settings" below |
 | Changed | 2026-11-14 by far scenery (section 5), commit bd40e8370: off by default; shown inside buildings too (`NeedsExteriorTerrain` in place of "indoor cell"), hidden in dungeons, portal space and at login; a number under the slider |
+| Changed | 2026-12-21 by section 19: the full-detail ground reaches 24 landblocks and is kept in pieces; the mesh below draws what is past it |
 | Settings | Check box `Far Terrain` (`PersonalFarTerrain`), off by default since bd40e8370 (on before), saves and applies at once. Slider `Far Terrain Radius` (`PersonalFarTerrainRadius`), 43 to 96 landblocks, default 43. Until f2c7e6e20: 0 = off, default 48, max 96 |
 
 ### What it does
@@ -346,6 +347,7 @@ Not measured: no frame-time or memory compare with the option on and off was mad
 | | |
 |---|---|
 | Merged | 2026-11-14, client v157, commit bd40e8370 |
+| Changed | 2026-12-21 by section 19: buildings come from the world pack's index, apart from the units below, and reach as far as the ground is exact |
 | Settings | Check box `Far Terrain Objects` (`PersonalFarScenery`), off by default. Slider `Far Terrain Objects Radius` (`PersonalFarSceneryRadius`), 3 to 8 landblocks, default 6, saved with Apply. Check box `Hide Far Terrain with Fog` (`PersonalFarSceneryFog`), off by default |
 | Also changed | Defaults of `Far Terrain`, `Far Terrain Textures` and the horizon check box from on to off; the horizon label to `Far Terrain Horizon`; far terrain and far scenery stay on inside buildings |
 
@@ -464,6 +466,7 @@ Login and portal time: 5.1 to 5.4 s with it, 5.2 to 5.9 s without.
 | | |
 |---|---|
 | Merged | 2026-11-15, client v157, commit 9157eec40. Built in stages from 2026-11-14 to 2026-11-15 |
+| Changed | 2026-12-21 by section 19: 8 landblocks whatever the objects radius is, the first room only, not before the building is drawn, and the fog by day follows the drawn fog |
 | Setting | Check box `Far Terrain Rooms` (option row `PersonalFarWindows`), off by default, under `Hide Far Terrain with Fog`, saves and applies at once. Needs Far Terrain Objects |
 | Also changed | Far scenery no longer draws grey panels in building openings: with the check box off, far buildings have open openings, as in Thwargle's client |
 
@@ -1130,7 +1133,7 @@ The client has a build number of its own, AC++ 1, 2, 3, beside the version of Th
 | Ground | Height of every corner. 1.2 MB compressed |
 | Buildings, Lights | 6,979 buildings and 41,980 lights, with their places |
 
-Lights is read by Far Lights (section 17). Buildings has no user yet.
+Lights is read by Far Lights (section 17), Buildings by far scenery (section 19).
 
 ### Terrain Shadows
 
@@ -1456,6 +1459,128 @@ No numbers. In the client: the frame rate is unchanged at normal zoom and lower 
 ### Depends on (Thwargle's code)
 
 `UACEEffectLightSubsystem` (lamp selection and fade), `UACEScriptComponent` (`ShouldDegradeEmitter`, `TickParticleLights`, sound start), `UACETerrainPresenterComponent` (grass, trees and rocks, casters), `UACEPluginWorldPlate`, `AACESkyDomeActor` (fog end), the door lights of `AACEEnvCellActor`. In this fork: Far Lights (section 17), Fixed Shadows (section 15), the far rings (sections 5 and 6).
+
+## 19. Far buildings and a cheaper far terrain
+
+| | |
+|---|---|
+| Merged | 2026-12-21, client v185, in the commit that added this section |
+| Setting | None of its own. Buildings follow `Far Terrain Objects` and `Hide Far Terrain with Fog`, rooms follow `Far Terrain Rooms`, the ground follows `Far Terrain` |
+| Needs | The world pack (section 15) for buildings from the index. Until it is ready they come with their landblock, as before, out to the objects radius |
+
+### What it does
+
+- Far buildings no longer wait for their landblock, or for the trees and rocks around them. They come from the world pack's building index, so a town is there with the far terrain.
+- Buildings are drawn out to 24 landblocks, each as far as its size shows. Before, they ended at `Far Terrain Objects Radius` (6 by default). Trees and rocks still end there.
+- A building's rooms and door panels show only once the building itself is drawn.
+- The far terrain's full-detail ground reaches 24 landblocks (8 before) and is kept in pieces while the player walks, so a landblock crossing no longer rebuilds all of it.
+
+### The building index
+
+- The pack's `Buildings` layer has all 6,979 buildings of 398 models, each with its place and rotation. `FPersonalFarBuildings` sorts them by landblock. No landblock is read for them.
+- Far scenery (section 5) keeps the buildings of each landblock in a list of their own, apart from its units of trees and rocks. Missing buildings are made nearest first, before any tree. One whose model is still on a worker holds up no other.
+- A building is a plain component with the client's shell mesh and material, as before. The handoff to the client's own buildings within 2 landblocks is unchanged.
+- The size rule is that of far scenery: height x 400, about 4 pixels tall. The height is that of the mesh drawn; the bounds in the pack only decide whether a model is asked for, because they can be up to twice as tall.
+
+### The reach by the exact ground
+
+- Past its full-detail part the far terrain is smoothed, and a building at its true height would float or be buried there: just past the reach by 28 to 60 m at worst. So buildings end where the ground is exact, whatever their height.
+- `UPersonalFarTerrainSubsystem::NativeReachCm` gives that distance from the player, from the ground that is on the screen now, also while the next one is being made. Without ground no far building is shown.
+- At 24 rings buildings end 23.9 landblocks from the player and fade over the last fifth, from 19.1.
+- One value in the far scenery shader tells apart what ends at the objects radius, what ends at the exact ground, and what stands in a building's openings. This is the marked line.
+- The far lights' wall check (section 17) covers every building drawn and ends with them.
+
+### Rooms
+
+- Shell before rooms: `IsShellDrawn` is true once the renderer has the building, or while the client's own is shown. Far rooms and door panels wait for it, so no lit walls stand on their own.
+- First room only: a far building gets the room behind each opening, not every room that opening lists. Around Holtburg, out to 6 landblocks, that is 80 rooms and 835 triangles, against 259 and 4,351.
+- Rooms and panels reach 8 landblocks whatever the objects radius is. They are full for 7 and fade over the last one; room lights come in over the same stretch.
+- Fog on rooms: by day a room has all of the fog from where the drawn fog starts, measured to the room's furthest part, and is updated every frame. It is set before the room is first drawn. At night a room has none, as before. No room is shown before the game time is known.
+
+### Models made during loading
+
+While the loading screen or the portal tunnel is up, the building models of the place ahead are made, nearest first, in slices of 4 ms a frame. A model's materials are made one at a time and its mesh in a later frame. Within 24 landblocks of three places these were 41 to 49 models, made in 1.0 to 1.2 s. What does not fit is made in play, within far scenery's budget of 1 ms.
+
+### The ground in pieces
+
+- The exact ground is cut into pieces of 4 x 4 landblocks on a fixed grid: 1,089 vertices and 51 KB each, 169 of them at 24 rings. A piece's heights and normals come from the world data alone, so it is the same wherever the player is, and it stays until the player is too far away.
+- Past the pieces, one shell draws the blend band and the coarser ground. It is made again once per crossing, on a worker.
+- `UPersonalFarGroundComponent` draws buffers that a worker has already filled. Which landblocks of a piece are drawn, and with which texture, changes with one render command. It is never occlusion culled.
+- The old ground stays whole until all of the new one is there; then both change in one frame.
+- Budget a frame for taking what the workers made: 1 ms and 1 MB, or 2 ms and 8 MB while there is no ground where the player is (login, portals). The change itself comes on top.
+
+| Trigger | What is made |
+|---|---|
+| The player enters another landblock | One shell, and every fourth landblock a side of new pieces (13 at 24 rings) |
+| Landblocks load or unload | Nothing: pieces show or hide them |
+| The detail texture moves, or the fog's texture rings change | Nothing: pieces switch the texture. The shell only when the texture reaches past the exact ground (below 14 rings) |
+| `Far Terrain Radius` | The shell |
+| The reach | The shell, and the pieces that are new |
+
+Before, each of the first three rebuilt the whole far terrain, so a crossing caused at least two rebuilds.
+
+### Console
+
+| Variable | Default |
+|---|---|
+| `personal.FarTerrain.DetailRings` | 24: rings of full-detail ground, and so the reach of buildings. 0: as far as the objects radius needs, 8 at least |
+| `personal.FarWindows.RoomsDepth` | 1: the first room behind each opening. 0: every room it lists |
+
+### Files
+
+| File | Role |
+|---|---|
+| `Private/Personal/PersonalFarBuildings.*` | The index by landblock, the rules for buildings |
+| `Private/Personal/PersonalFarSceneryBuildings.cpp` | The building part of `UPersonalFarScenerySubsystem`: the lists, the models, the loading screen |
+| `Private/Personal/PersonalFarGroundComponent.*` | Draws the pieces and the shell from ready buffers |
+| `Private/Personal/PersonalFarTerrain.*` | Changed: `DetailRing()` and its console variable |
+| `Private/Personal/PersonalFarTerrainMesh.*`, `PersonalFarTerrainSubsystem.*` | Changed: pieces, the shell without them, the budget, the reach |
+| `Private/Personal/PersonalFarScenery.*`, `PersonalFarSceneryPlacement.*`, `PersonalFarScenerySubsystem.*` | Changed: buildings apart from the units, the fades |
+| `Private/Personal/PersonalFarRooms.*`, `PersonalFarWindows.h`, `PersonalFarWindowsSubsystem.*` | Changed: shell first, first room, fog, the reach of rooms |
+| `Private/Personal/PersonalFarLights.*`, `PersonalFarLightsSubsystem.cpp` | Changed: the wall check's end, where room lights come in |
+| T `Private/ACEDatSubsystem.cpp` (1 marked line) | The two fades of the far scenery shader, from `PersonalFarScenery.h` |
+
+Marked lines in Thwargle's files: 175 before, 176 after. It replaces two lines of his shader in `EnsureFarSceneryMaterialBase`, so it conflicts if he changes them.
+
+### Measured
+
+Offscreen, RTX 5080, 1920x1080, Far Terrain Radius 96, objects radius 6, running across a landblock every 0.4 s. "Before" is the commit before this one, with one rebuild a crossing, its best case.
+
+| One crossing | Before | After, 24 rings |
+|---|---|---|
+| Game thread, Holtburg | 8.7 ms | 0.6 ms |
+| Game thread, Shoushi | 8.6 ms | 0.7 ms |
+| Game thread, mountains (`0xD924`) | 8.4 ms | 0.6 ms |
+| Worker thread | 9 ms | 16 to 17 ms |
+| Worst frame of the ground's work at 18 m/s, the fastest character | 14.2 to 14.4 ms | 0.1 to 0.2 ms |
+
+- After a jump the ground is there in 25 to 33 ms, against 28 ms.
+- Memory: 140 to 200 MB system and 44 to 76 MB video more with `DetailRings` 24 than with 0, the ground's reach before. The ground's own buffers are 12 MB of it; the rest was not split up.
+- The ground's GPU time does not show at any reach (0.05 ms or less).
+- Buildings drawn at 24 rings: 294 at Holtburg, 387 at Shoushi, 145 in the mountains, of 41 to 47 models.
+- Buildings within 3 landblocks were there 0.8 to 1.1 s after the far terrain, against 4.2 to 4.5 s, with no model made during loading. Measured on an earlier build of this change, which had a longer reach.
+- No building stands off the ground: 0.00 m over all 6,979, at their place and four corners, at every reach and in every frame while pieces arrive.
+- In a packaged client: running across landblocks hitches noticeably less than before.
+
+### Tests
+
+- `ACE.Personal.FarTerrain`: new `Pieces`, `PieceSeams` and `PiecesPicture` (the pieces against one mesh, no pixel differs).
+- `ACE.Personal.FarScenery`: new `BuildingIndex`, `Buildings` (drawn with the landblock not placed, rooms after the shell), `BuildingGround`, `BuildingsStand` (nothing off the ground) and `BuildingLights`; `Placement`, `Rules`, `Draw` and `Fade` changed.
+- `ACE.Personal.FarWindows`: the room rules changed for the shell, the first room and the fog.
+- By name only, for the cost: `ACE.Performance.PersonalFarBuildings` and `ACE.Performance.PersonalFarGround`.
+
+### Limits
+
+- Nothing far is shown before the player's own landblock and the far terrain's data are there.
+- Past 8 landblocks a building's openings are open, as before.
+- With `Far Terrain Objects Radius` above 7, the ground past the exact part is coarser than it was at the same setting, but never coarser than at the default.
+- A jump made while a crossing is still being built waits for that one first, some tens of ms.
+- The pieces keep their memory when `Far Terrain` is switched off, as the old shell did.
+- The first use of a tree or rock model still costs up to 40 ms once.
+
+### Depends on (Thwargle's code)
+
+`UACEDatSubsystem`: `EnsureFarSceneryMaterialBase` and its `FarSceneryLimits`, `GetFarSceneryMaterial`, `RequestSetupMesh`, `FindSetupMesh`, `GetOrCreateSetupStaticMesh` and its cache key, `BindSetupStaticMeshMaterials`, `GetOrCreateBuildingShellMaterial`, `GetRuntimeFogCollection` (`FogStart`), `EnsureAceLandMaterialBase`, `RegisterLandSky`; the order of a landblock's buildings in its info file. In this fork: the world pack (section 15), the far terrain and its texture (sections 2 and 3), far scenery (section 5), far rooms (section 6), Far Lights (section 17).
 
 ## Abandoned
 

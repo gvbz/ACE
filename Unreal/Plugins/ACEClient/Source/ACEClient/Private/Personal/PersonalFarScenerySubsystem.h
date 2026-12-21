@@ -3,10 +3,12 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Async/Future.h"
+#include "Personal/PersonalFarBuildings.h"
 #include "Personal/PersonalFarScenery.h"
 #include "Personal/PersonalFarSceneryMeshes.h"
 #include "Personal/PersonalFarSceneryPlacement.h"
 #include "Personal/PersonalFarTerrainBake.h"
+#include "Personal/PersonalWorldPack.h"
 #include "PersonalFarScenerySubsystem.generated.h"
 
 class AActor;
@@ -14,6 +16,7 @@ class UACEDatSubsystem;
 class UACETerrainPresenterComponent;
 class UMaterialInterface;
 class UStaticMesh;
+class UStaticMeshComponent;
 
 /** A lower-detail mesh of one object type, built by the far scenery, with its materials by slot. */
 USTRUCT()
@@ -27,6 +30,22 @@ struct FPersonalFarSceneryLevelMesh
 	TArray<TObjectPtr<UMaterialInterface>> Materials;
 };
 
+/** A building model with the far scenery's materials. Held while a building in the set needs it. */
+USTRUCT()
+struct FPersonalFarBuildingModel
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> Mesh;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInterface>> Materials;
+	/** The frame its last material was made in; 0 before that. The mesh is made in a later one. */
+	uint64 MaterialsFrame = 0;
+	/** The mesh was asked for: without one it cannot be made. */
+	bool bMade = false;
+};
+
 /**
  * Personal far scenery: draws the RegionDesc scenery, stabs and buildings of the landblocks past the ones
  * where the client draws its own. Instances, and a plain component per building: no collision, no shadows, no actors per object.
@@ -37,12 +56,23 @@ struct FPersonalFarSceneryLevelMesh
  * Landblocks are placed one by one. They are drawn in units: one actor with one instance component
  * per object type. A unit is one landblock next to the client's own scenery, and a square of
  * landblocks (personal.FarScenery.Group per side) further out.
+ *
+ * Buildings are apart from the units (PersonalFarSceneryBuildings.cpp): they come from the world pack's building index, so
+ * they wait for no landblock and no other object, and are drawn as far as their size allows on the ground the far terrain draws
+ * at its true height (UPersonalFarTerrainSubsystem::NativeRing). They fade out before that ground starts to blend.
+ * Until the pack is there they come with the placement, out to the objects radius.
  */
 UCLASS()
 class UPersonalFarScenerySubsystem : public UWorldSubsystem
 {
 	GENERATED_BODY()
 	friend class FPersonalFarSceneryDrawTest;
+	friend class FPersonalFarBuildingsCostTest;
+	friend class FPersonalFarBuildingsArrivalTest;
+	friend class FPersonalFarBuildingsDrawTest;
+	friend class FPersonalFarGroundMeasureTest;
+	friend class FPersonalFarGroundFillTest;
+	friend class FPersonalFarWindowsRoomsDrawTest;
 	friend class FACELegionsSkyTest;
 	friend class FPersonalTestRunCommandsTest;
 public:
@@ -67,6 +97,8 @@ public:
 	{
 		FIntPoint Block = FIntPoint::ZeroValue;
 		TMap<uint32, FTypeInstances> Instances;
+		/** Its buildings, while there is no index for them. */
+		TArray<PersonalFarSceneryPlacement::FItem> Buildings;
 	};
 
 	/** What is drawn now. */
@@ -81,8 +113,16 @@ public:
 		int64 Triangles = 0;
 		/** Instances of object types too small to be seen from where their landblock is: not created. */
 		int32 TooSmall = 0;
+		/** Of the components, instances and triangles, those of buildings. */
+		int32 Buildings = 0;
+		int64 BuildingTriangles = 0;
 	};
 	FStats GetStats() const;
+	/**
+	 * The shell of a building is on the screen: the far one, or the client's own where its scenery is shown. Building: its index
+	 * in the landblock's info file. What stands behind its openings (far rooms, door panels) waits for this.
+	 */
+	bool IsShellDrawn(FIntPoint Block, int32 Building);
 	/** Write the frame rate and thread times of the last 10 seconds to the log (console command personal.FarScenery.LogFrameRate). */
 	void LogFrameRate(const TCHAR* What) const;
 
@@ -102,13 +142,19 @@ private:
 		/** Detail level it is drawn with: 0 the full mesh of the client, 1 and 2 the simpler models of the DAT. */
 		uint8 Level = 0;
 	};
-	/** What is drawn together. Key: X, Y of the low landblock, Z landblocks per side. */
-	struct FUnit
+	/** What is hidden and shown together: an actor and its components. */
+	struct FShown
 	{
 		TWeakObjectPtr<AActor> Actor;
 		bool bHidden = false;
 		/** What bHidden should become. Changes past the client's rings are spread over updates. */
 		bool bWantHidden = false;
+		int32 Components = 0;
+		int64 Triangles = 0;
+	};
+	/** What is drawn together. Key: X, Y of the low landblock, Z landblocks per side. */
+	struct FUnit : FShown
+	{
 		/** From the last plan: its landblocks, and what it should draw of them. */
 		uint32 PlanSerial = 0;
 		/** Detail level asked for, from the ring of its nearest landblock and the fog. */
@@ -123,10 +169,28 @@ private:
 		bool bBuilt = false;
 		uint32 BuiltSignature = 0;
 		TArray<FIntPoint> BuiltMembers;
-		int32 Components = 0;
 		int32 Instances = 0;
-		int64 Triangles = 0;
 	};
+	/** One building of a landblock. */
+	struct FFarBuilding
+	{
+		/** Its type (PersonalFarSceneryPlacement::TypeKey); 0 for an entry without a model. */
+		uint32 Key = 0;
+		/** Height of its model's bounds in Unreal units, for as long as the height drawn is not known. */
+		float BoundsHeight = MAX_flt;
+		FTransform Transform;
+		TWeakObjectPtr<UStaticMeshComponent> Component;
+		/** It can be seen from the player's landblock. */
+		bool bWanted = false;
+		/** The renderer has had it (IsShellDrawn). */
+		bool bSeen = false;
+	};
+	/** The buildings of one landblock, in the order of its info file. */
+	struct FBuildingBlock : FShown
+	{
+		TArray<FFarBuilding> Buildings;
+	};
+	enum class EModel : uint8 { Waits, Ready, None };
 	/** A unit that no landblock belongs to any more, kept until the units that took its landblocks are built. */
 	struct FRetiring
 	{
@@ -161,7 +225,7 @@ private:
 	 * each change makes the renderer rebuild the unit's components. True when some are left for the next update.
 	 */
 	bool ApplyVisibility(FIntPoint Center);
-	void SetUnitHidden(FUnit& Unit, bool bHide);
+	void SetUnitHidden(FShown& Unit, bool bHide);
 	/** Send the nearest landblocks that have no placement yet to a worker. */
 	void StartPlacement(const PersonalFarTerrainBake::FBakePtr& Bake, FIntPoint Center, float WorldScale, int32 OuterRing);
 	/** Game thread: take what a worker placed. */
@@ -189,12 +253,60 @@ private:
 	/** Remove the components of actors that are no longer used, until the time is used up. */
 	void ReleaseActors(double Start, double Budget);
 	void LogStats(double FillSeconds) const;
+
+	/** Take the building index once the world pack is ready. */
+	void TakeBuildingIndex();
+	void UseBuildingIndex(const FPersonalFarBuildings::FPtr& Index);
+	/** Without an index: the buildings that came with a landblock's placement. */
+	void AddPlacedBuildings(FIntPoint Block, const TArray<PersonalFarSceneryPlacement::FItem>& Items, float WorldScale);
+	/** One update of the buildings: which are wanted from Center. PlacedRing: how far landblocks are placed. */
+	void StreamBuildings(UACEDatSubsystem& Dat, FIntPoint Center, float WorldScale, float FogEnd, int32 PlacedRing);
+	void PlanBuildings(UACEDatSubsystem& Dat, float WorldScale);
+	/** The rings of landblocks whose ground is exact, from the far terrain. */
+	int32 GroundRing() const;
+	/** Make the wanted buildings, nearest first, until the time is used up. True when it was. */
+	bool BuildBuildings(UACEDatSubsystem& Dat, float WorldScale, double Start, double Budget);
+	/** How far a building is drawn, in Unreal units: by the height drawn, or by its bounds until that is known. */
+	float BuildingReach(uint32 Key, float BoundsHeight) const;
+	/** Ready once the client has built the model's setup, so that its height is known. */
+	EModel KnowBuilding(UACEDatSubsystem& Dat, uint32 Key, float WorldScale);
+	/** The model of a building, in steps: its materials one by one, its mesh in a later frame. */
+	EModel MakeBuildingModel(UACEDatSubsystem& Dat, uint32 Key, float WorldScale, double Start, double Budget);
+	void AddBuilding(UACEDatSubsystem& Dat, FIntPoint Block, FBuildingBlock& Entry, FFarBuilding& Building, float WorldScale);
+	static void RemoveBuilding(FBuildingBlock& Entry, FFarBuilding& Building);
+	void ClearBuildings();
+	/** While the world is not shown: the building models of the landblock the player arrives in. */
+	void PrepareArrival(UACEDatSubsystem& Dat, FIntPoint Center, float WorldScale);
+	/** Make some of them. True when some are left. */
+	bool MakeArrival(UACEDatSubsystem& Dat, double Start, double Budget);
+	void ContinueArrival();
 	/** Console commands from a file, so a script can drive the packaged client, which has no console key. */
 	void RunCommandFile();
 
 	TMap<FIntPoint, FBlock> Blocks;
 	TMap<FIntVector, FUnit> Units;
 	TArray<FRetiring> Retiring;
+
+	PersonalWorldPack::FPackPtr BuildingPack;
+	FPersonalFarBuildings::FPtr BuildingIndex;
+	TMap<FIntPoint, FBuildingBlock> BuildingBlocks;
+	/** Landblocks with a wanted building that is not there yet, nearest first. */
+	TArray<FIntPoint> BuildingOrder;
+	UPROPERTY()
+	TMap<uint32, FPersonalFarBuildingModel> BuildingModels;
+	bool bBuildingsDirty = true;
+	FIntPoint BuildingCenter = FIntPoint(MIN_int32, MIN_int32);
+	int32 BuildingRing = 0;
+	/** The rings of exact ground the plan was made with. */
+	int32 BuildingGround = 0;
+	float BuildingFactor = 0.f;
+	/** Landblocks where the client's own scenery is complete and shown, as of the last update. */
+	TSet<FIntPoint> NearShownNow;
+	/** The models still to make for the place ahead, with the ring each is nearest in. */
+	TArray<TPair<int32, uint32>> Arrival;
+	FIntPoint ArrivalCenter = FIntPoint(MIN_int32, MIN_int32);
+	float ArrivalScale = 0.f;
+	FTimerHandle ArrivalTimer;
 	/** Actors with components still to remove. */
 	TArray<TWeakObjectPtr<AActor>> Releasing;
 	/** Empty hidden actors to use again. */

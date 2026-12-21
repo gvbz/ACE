@@ -494,10 +494,11 @@ bool FPersonalLoadCenterRingsTest::RunTest(const FString& Parameters)
 	auto* Shell = F.World->GetSubsystem<UPersonalFarTerrainSubsystem>();
 	// A shell of 21 rings around landblock 80,80, drawn.
 	AActor* Owner = F.World->SpawnActor<AActor>();
-	Shell->ShellMesh = NewObject<UProceduralMeshComponent>(Owner);
+	Shell->ShellMesh = NewObject<UPersonalFarGroundComponent>(Owner);
 	Shell->ShellMesh->RegisterComponent();
-	Shell->BuiltRadius = 21;
-	Shell->BuiltWorldScale = 100.f;
+	Shell->bShown = true;
+	Shell->Built.Radius = 21;
+	Shell->Built.WorldScale = 100.f;
 	Shell->BuiltCoverageCells = FIntRect((0x80 - 21) * 8, (0x80 - 21) * 8, (0x80 + 22) * 8, (0x80 + 22) * 8);
 	const FVector Feet = FACEPosition::AceVectorToUnreal(FVector(0x80 * 192. + 96., 0x80 * 192. + 96., 0.), 100.f);
 	F.Pawn->SetActorLocation(Feet);

@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Personal/PersonalFarScenery.h"
+#include "Personal/PersonalFarTerrain.h"
+#include "Personal/PersonalFarTerrainMesh.h"
 
 /** Personal far windows: the kinds of opening of a building, and the rules for the door panels. No state. */
 namespace PersonalFarWindows
@@ -117,11 +119,13 @@ namespace PersonalFarWindows
 	/** Console variable personal.FarWindows.LogRooms: log when the room behind a door panel is first shown and when its mesh is first drawn. */
 	bool LogRooms();
 
-	/** Door panels and far rooms are made out to this ring: where far scenery draws buildings. */
+	/** Door panels and far rooms are made out to this ring: as far as buildings are drawn (the far terrain's full detail), InteriorRings at most. */
 	inline int32 OuterRing(float FogEndCm, float WorldScale, bool bDistanceFogEnabled = true)
 	{
 		const int32 Fog = PersonalFarScenery::FogRing(FogEndCm, 192.f * WorldScale, bDistanceFogEnabled);
-		const int32 ExteriorRing = FMath::Min(PersonalFarScenery::Radius(), PersonalFarScenery::InteriorRings);
+		// The ground is exact, and so has its buildings, through FineRings at least.
+		static_assert(PersonalFarTerrainMesh::FineRings >= PersonalFarScenery::InteriorRings);
+		const int32 ExteriorRing = FMath::Min(PersonalFarTerrain::Radius(), PersonalFarScenery::InteriorRings);
 		return PersonalFarScenery::HideWithFog() ? FMath::Min(Fog, ExteriorRing) : ExteriorRing;
 	}
 	/** Landblocks with door panels while the player is in Center. */
@@ -133,12 +137,13 @@ namespace PersonalFarWindows
 
 	/**
 	 * A door panel is shown until the door has taken over: the player is within DoorDistance (the server sends the door
-	 * object by distance) and the client draws the room behind it. Hidden for the building the player is in.
+	 * object by distance) and the client draws the room behind it. Hidden for the building the player is in, and until the
+	 * building's shell is drawn (UPersonalFarScenerySubsystem::IsShellDrawn).
 	 * In test mode every panel is shown, so each opening keeps its color while walking up.
 	 */
-	inline bool ShowPanel(bool bTest, bool bDoorTakenOver, bool bPlayerInside)
+	inline bool ShowPanel(bool bTest, bool bDoorTakenOver, bool bPlayerInside, bool bShellDrawn)
 	{
-		return bTest || (!bPlayerInside && !bDoorTakenOver);
+		return bTest || (bShellDrawn && !bPlayerInside && !bDoorTakenOver);
 	}
 	/** Console variable personal.FarWindows.DoorDistance: a door panel stays until the player is within this many meters of it. */
 	float DoorDistance();

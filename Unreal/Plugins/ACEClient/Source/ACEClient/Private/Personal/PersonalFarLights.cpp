@@ -7,6 +7,7 @@
 #include "Personal/PersonalFarLightsReach.h"
 #include "Personal/PersonalFarWindows.h"
 #include "Personal/PersonalOptionVariable.h"
+#include "Personal/PersonalFarScenery.h"
 #include "ProceduralMeshComponent.h"
 
 namespace PersonalFarLights
@@ -491,7 +492,7 @@ void Build(const FIndex& Index, FIntPoint Center, const FRules& Rules, TArray<FS
 				const FVector Corner(X * double(BlockMeters), Y * double(BlockMeters), 0.);
 				// No point of the landblock is further from a player in Center than this.
 				const float Furthest = (FMath::Max(FMath::Abs(X - Center.X), FMath::Abs(Y - Center.Y)) + 1) * BlockMeters * UE_SQRT_2;
-				const bool bRoomsShow = Furthest > Rules.RoomsEnd * .8f;
+				const bool bRoomsShow = Furthest > Rules.RoomsEnd * PersonalFarScenery::RoomsFadeStartFraction;
 				for (int32 I = From; I < To; ++I)
 				{
 					const PersonalWorldIndex::FLight& Light = Index.Lights[I];
@@ -563,7 +564,7 @@ void Build(const FIndex& Index, FIntPoint Center, const FRules& Rules, TArray<FS
 					Sprite.Brightness = FMath::Min(Lit.Brightness, OpeningMost) * Strength;
 					Parts(Sprite, Values[Kind]);
 					Sprite.FadeEnd = Rules.RoomsEnd;
-					Sprite.FadeStart = Rules.RoomsEnd * .8f;
+					Sprite.FadeStart = Rules.RoomsEnd * PersonalFarScenery::RoomsFadeStartFraction;
 					++Made.Room;
 				}
 			}

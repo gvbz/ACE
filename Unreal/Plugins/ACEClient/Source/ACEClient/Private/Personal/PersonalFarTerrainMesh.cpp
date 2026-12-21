@@ -12,13 +12,50 @@ namespace
 
 	constexpr int32 FarCells = FPersonalFarTerrainBake::CellsPerLandblock;
 
+	/** Height(X, Y) gives the heights of the corner and of its neighbors, Step cells away. */
+	template<typename HeightType>
+	int32 AddVertex(FPersonalFarTerrainMesh& Out, FIntPoint OriginCell, float WorldScale, int32 X, int32 Y, int32 Step, const HeightType& Height)
+	{
+		const float VertexHeight = Height(X, Y);
+		const float Run = 2.f * Step * PersonalFarTerrainMesh::CellSizeAc;
+		const float SlopeX = (Height(X + Step, Y) - Height(X - Step, Y)) / Run;
+		const float SlopeY = (Height(X, Y + Step) - Height(X, Y - Step)) / Run;
+		const int32 Index = Out.Vertices.Add(FACEPosition::AceVectorToUnreal(FVector(
+			(X - OriginCell.X) * PersonalFarTerrainMesh::CellSizeAc,
+			(Y - OriginCell.Y) * PersonalFarTerrainMesh::CellSizeAc, VertexHeight), WorldScale));
+		// AC normal (-SlopeX, -SlopeY, 1); AceVectorToUnreal flips X.
+		Out.Normals.Add(FVector(SlopeX, -SlopeY, 1.f).GetSafeNormal());
+		Out.UVs.Add(FVector2D((X + 0.5f) / FPersonalFarTerrainBake::ColorTextureSize, (Y + 0.5f) / FPersonalFarTerrainBake::ColorTextureSize));
+		Out.DetailUVs.Add(PersonalFarTerrainDetail::CornerUV(X, Y));
+		Out.Corners.Add(FIntPoint(X, Y));
+		return Index;
+	}
+
+	void AddQuad(TArray<int32>& Triangles, bool bSplit, int32 LL, int32 LR, int32 TL, int32 TR)
+	{
+		if (bSplit)
+		{
+			Triangles.Append({TL, LL, LR, TL, LR, TR});
+		}
+		else
+		{
+			Triangles.Append({TR, LL, LR, TR, TL, LL});
+		}
+	}
+
+	/** The diagonal the loaded terrain uses in this cell. */
+	bool NativeSplit(FIntPoint Block, int32 X, int32 Y)
+	{
+		return Block.X < 0 || Block.Y < 0 || Block.X >= FPersonalFarTerrainBake::LandblockDim || Block.Y >= FPersonalFarTerrainBake::LandblockDim
+			|| FACELandblockMeshBuilder::GetSplitDir((uint32(Block.X) << 24) | (uint32(Block.Y) << 16), X - Block.X * FarCells, Y - Block.Y * FarCells);
+	}
+
 	/** Builds the levels from the inside out. Vertices on a border between two levels are shared. */
 	struct FFarTerrainShellBuilder
 	{
 		struct FGrid
 		{
 			FPersonalFarTerrainMesh::FLevel Level;
-			bool bLast = false;
 			int32 CountY = 0;
 			TArray<int32> VertexIndex;
 		};
@@ -70,18 +107,10 @@ namespace
 			{
 				return Slot;
 			}
-			const float VertexHeight = Height(K, X, Y);
-			const float Run = 2.f * Step * PersonalFarTerrainMesh::CellSizeAc;
-			const float SlopeX = (Height(K, X + Step, Y) - Height(K, X - Step, Y)) / Run;
-			const float SlopeY = (Height(K, X, Y + Step) - Height(K, X, Y - Step)) / Run;
-			Slot = Out.Vertices.Add(FACEPosition::AceVectorToUnreal(FVector(
-				(X - CenterCell.X) * PersonalFarTerrainMesh::CellSizeAc,
-				(Y - CenterCell.Y) * PersonalFarTerrainMesh::CellSizeAc, VertexHeight), WorldScale));
-			// AC normal (-SlopeX, -SlopeY, 1); AceVectorToUnreal flips X.
-			Out.Normals.Add(FVector(SlopeX, -SlopeY, 1.f).GetSafeNormal());
-			Out.UVs.Add(FVector2D((X + 0.5f) / FPersonalFarTerrainBake::ColorTextureSize, (Y + 0.5f) / FPersonalFarTerrainBake::ColorTextureSize));
-			Out.DetailUVs.Add(PersonalFarTerrainDetail::CornerUV(X, Y));
-			Out.Corners.Add(FIntPoint(X, Y));
+			// The edge of the exact ground has the normals of the pieces next to it, which know nothing of the blend band.
+			const FIntRect& Exact = Out.NativeCells;
+			const bool bExact = K == 0 && X >= Exact.Min.X && X <= Exact.Max.X && Y >= Exact.Min.Y && Y <= Exact.Max.Y;
+			Slot = AddVertex(Out, CenterCell, WorldScale, X, Y, Step, [&](int32 AtX, int32 AtY) { return bExact ? Bake.HeightAt(AtX, AtY) : Height(K, AtX, AtY); });
 			return Slot;
 		}
 	};
@@ -92,6 +121,25 @@ namespace PersonalFarTerrainMesh
 FVector Origin(FIntPoint Center, float WorldScale)
 {
 	return FACEPosition::AceVectorToUnreal(FVector(Center.X * double(LandblockSizeAc), Center.Y * double(LandblockSizeAc), 0.), WorldScale);
+}
+
+namespace
+{
+	/** From a place to the nearest edge of a rectangle of cells, in Unreal units; below 0 outside it. */
+	double EdgeDistance(const FIntRect& Cells, const FVector& Place, double CellSize)
+	{
+		// AceVectorToUnreal reverses X.
+		return FMath::Min(FMath::Min(Place.X + Cells.Max.X * CellSize, -Cells.Min.X * CellSize - Place.X),
+			FMath::Min(Place.Y - Cells.Min.Y * CellSize, Cells.Max.Y * CellSize - Place.Y));
+	}
+}
+
+float NativeReachCm(const FIntRect& NativeCells, const FVector& Place, float WorldScale)
+{
+	if (NativeCells.Width() <= 0 || NativeCells.Height() <= 0 || Place.ContainsNaN() || !(WorldScale > 0.f)) return 0.f;
+	const double CellSize = double(CellSizeAc) * WorldScale;
+	const int32 Rings = NativeRingOf(NativeCells);
+	return float(FMath::Max(0., FMath::Min(EdgeDistance(NativeCells, Place, CellSize), (Rings * FarCells - 1) * CellSize)));
 }
 
 float CoverageDistanceCm(const FIntRect& Cells, const FVector& CameraLocation, float WorldScale)
@@ -112,22 +160,20 @@ float CoverageDistanceCm(const FIntRect& Cells, const FVector& CameraLocation, f
 	return float(FMath::Max(0., Edge - CellSize));
 }
 
-void Build(const FPersonalFarTerrainBake& Bake, FIntPoint Center, int32 Radius,
-	const TSet<FIntPoint>& Holes, int32 HoleRadius, float WorldScale, FPersonalFarTerrainMesh& Out,
-	const FIntRect* DetailCells, int32 SceneryRadius)
+void Layout(FIntPoint Center, int32 Radius, int32 HoleRadius, int32 SceneryRadius, TArray<FPersonalFarTerrainMesh::FLevel>& Levels, FIntRect& NativeCells)
 {
-	Out = FPersonalFarTerrainMesh();
-	Out.Center = Center;
+	Levels.Reset();
+	NativeCells = FIntRect();
 	Radius = FMath::Min(Radius, MaxRadius);
-	if (Radius <= 0 || !Bake.IsValid())
+	if (Radius <= 0)
 	{
 		return;
 	}
-
-	FFarTerrainShellBuilder Builder{Bake, Out, Center * FarCells, WorldScale};
 	// The full-detail level always reaches past the holes, so only it borders loaded terrain.
-	const int32 FineLimit = FMath::Max3(FineRings, HoleRadius + 1, FMath::Min(Radius,SceneryRadius));
-	int32 VertexCount = 0;
+	const int32 FineLimit = NativeRing(Radius, HoleRadius, SceneryRadius);
+	// Each coarser level reaches as far as it does with the exact ground at its smallest: more exact ground takes their place.
+	const int32 LeastLimit = NativeRing(Radius, HoleRadius, 0);
+	int32 Inner = 0;
 	for (int32 K = 0; K < FPersonalFarTerrainBake::LevelCount; ++K)
 	{
 		const int32 Step = 1 << K;
@@ -135,27 +181,97 @@ void Build(const FPersonalFarTerrainBake& Bake, FIntPoint Center, int32 Radius,
 		// outside that protected ring, so recentering spreads height changes
 		// across several landblocks instead of swapping a filtered ridge at once.
 		const int32 TransitionCells = K < 2 ? 32 : 64;
-		const int32 Limit = (FineLimit << K) + TransitionCells / FarCells;
-		FFarTerrainShellBuilder::FGrid Grid;
-		Grid.bLast = Radius <= Limit || K == FPersonalFarTerrainBake::LevelCount - 1;
-		const int32 Half = Grid.bLast ? Radius : Limit;
+		const int32 Limit = (K == 0 ? FineLimit : FMath::Max(LeastLimit << K, Inner)) + TransitionCells / FarCells;
+		Inner = Limit;
+		const bool bLast = Radius <= Limit || K == FPersonalFarTerrainBake::LevelCount - 1;
+		const int32 Half = bLast ? Radius : Limit;
 		// A level that has a coarser one outside it ends on that coarser grid.
-		const int32 Snap = Grid.bLast ? Step : Step * 2;
-		Grid.Level.Step = Step;
-		Grid.Level.TransitionCells = Grid.bLast ? 0 : TransitionCells;
-		Grid.Level.Min = FIntPoint(GridFloor((Center.X - Half) * FarCells, Snap), GridFloor((Center.Y - Half) * FarCells, Snap));
-		Grid.Level.Max = FIntPoint(GridCeil((Center.X + 1 + Half) * FarCells, Snap), GridCeil((Center.Y + 1 + Half) * FarCells, Snap));
-		Grid.CountY = (Grid.Level.Max.Y - Grid.Level.Min.Y) / Step + 1;
-		const int32 Count = ((Grid.Level.Max.X - Grid.Level.Min.X) / Step + 1) * Grid.CountY;
-		Grid.VertexIndex.Init(INDEX_NONE, Count);
-		VertexCount += Count;
-		const bool bLast = Grid.bLast;
-		Builder.Grids.Add(MoveTemp(Grid));
+		const int32 Snap = bLast ? Step : Step * 2;
+		FPersonalFarTerrainMesh::FLevel& Level = Levels.AddDefaulted_GetRef();
+		Level.Step = Step;
+		Level.TransitionCells = bLast ? 0 : TransitionCells;
+		Level.Min = FIntPoint(GridFloor((Center.X - Half) * FarCells, Snap), GridFloor((Center.Y - Half) * FarCells, Snap));
+		Level.Max = FIntPoint(GridCeil((Center.X + 1 + Half) * FarCells, Snap), GridCeil((Center.Y + 1 + Half) * FarCells, Snap));
 		if (bLast)
 		{
 			break;
 		}
 	}
+	const FIntPoint Band(Levels[0].TransitionCells, Levels[0].TransitionCells);
+	NativeCells = FIntRect(Levels[0].Min + Band, Levels[0].Max - Band);
+}
+
+FIntRect PiecesOf(const FIntRect& Cells)
+{
+	if (Cells.Width() <= 0 || Cells.Height() <= 0) return FIntRect();
+	const int32 Side = PieceBlocks * FarCells;
+	return FIntRect(GridFloor(Cells.Min.X, Side) / Side, GridFloor(Cells.Min.Y, Side) / Side, GridCeil(Cells.Max.X, Side) / Side, GridCeil(Cells.Max.Y, Side) / Side);
+}
+
+void BuildPiece(const FPersonalFarTerrainBake& Bake, FIntPoint Piece, float WorldScale, FPersonalFarTerrainMesh& Out)
+{
+	Out = FPersonalFarTerrainMesh();
+	Out.Center = Piece * PieceBlocks;
+	if (!Bake.IsValid())
+	{
+		return;
+	}
+	constexpr int32 Side = PieceBlocks * FarCells, Across = Side + 1;
+	const FIntPoint Low = Out.Center * FarCells;
+	Out.NativeCells = FIntRect(Low, Low + FIntPoint(Side, Side));
+	Out.Vertices.Reserve(Across * Across);
+	Out.Normals.Reserve(Across * Across);
+	Out.UVs.Reserve(Across * Across);
+	Out.DetailUVs.Reserve(Across * Across);
+	Out.Corners.Reserve(Across * Across);
+	Out.Triangles.Reserve(PieceBlocks * PieceBlocks * PieceBlockIndices);
+	for (int32 X = 0; X < Across; ++X)
+	{
+		for (int32 Y = 0; Y < Across; ++Y)
+		{
+			AddVertex(Out, Low, WorldScale, Low.X + X, Low.Y + Y, 1, [&Bake](int32 AtX, int32 AtY) { return Bake.HeightAt(AtX, AtY); });
+		}
+	}
+	for (int32 B = 0; B < PieceBlocks * PieceBlocks; ++B)
+	{
+		const FIntPoint In(B / PieceBlocks, B % PieceBlocks);
+		const FIntPoint Block = Out.Center + In;
+		for (int32 X = In.X * FarCells; X < (In.X + 1) * FarCells; ++X)
+		{
+			for (int32 Y = In.Y * FarCells; Y < (In.Y + 1) * FarCells; ++Y)
+			{
+				const int32 LL = X * Across + Y;
+				AddQuad(Out.Triangles, NativeSplit(Block, Low.X + X, Low.Y + Y), LL, LL + Across, LL + 1, LL + Across + 1);
+			}
+		}
+	}
+}
+
+void Build(const FPersonalFarTerrainBake& Bake, FIntPoint Center, int32 Radius,
+	const TSet<FIntPoint>& Holes, int32 HoleRadius, float WorldScale, FPersonalFarTerrainMesh& Out,
+	const FIntRect* DetailCells, int32 SceneryRadius, bool bShellOnly)
+{
+	Out = FPersonalFarTerrainMesh();
+	Out.Center = Center;
+	Out.bShellOnly = bShellOnly;
+	if (Radius <= 0 || !Bake.IsValid())
+	{
+		return;
+	}
+	Layout(Center, Radius, HoleRadius, SceneryRadius, Out.Levels, Out.NativeCells);
+
+	FFarTerrainShellBuilder Builder{Bake, Out, Center * FarCells, WorldScale};
+	int32 VertexCount = 0;
+	for (const FPersonalFarTerrainMesh::FLevel& Level : Out.Levels)
+	{
+		FFarTerrainShellBuilder::FGrid& Grid = Builder.Grids.AddDefaulted_GetRef();
+		Grid.Level = Level;
+		Grid.CountY = (Level.Max.Y - Level.Min.Y) / Level.Step + 1;
+		const int32 Count = ((Level.Max.X - Level.Min.X) / Level.Step + 1) * Grid.CountY;
+		Grid.VertexIndex.Init(INDEX_NONE, Count);
+		VertexCount += Count;
+	}
+	if (bShellOnly) VertexCount -= Out.NativeCells.Area();
 	Out.Vertices.Reserve(VertexCount);
 	Out.Normals.Reserve(VertexCount);
 	Out.UVs.Reserve(VertexCount);
@@ -166,14 +282,17 @@ void Build(const FPersonalFarTerrainBake& Bake, FIntPoint Center, int32 Radius,
 	for (int32 K = 0; K < Builder.Grids.Num(); ++K)
 	{
 		const FPersonalFarTerrainMesh::FLevel Level = Builder.Grids[K].Level;
-		const FPersonalFarTerrainMesh::FLevel* Inner = K > 0 ? &Builder.Grids[K - 1].Level : nullptr;
+		// What is drawn inside this level: the level before it, or the pieces.
+		const bool bInner = K > 0 || bShellOnly;
+		const FIntRect Inner = K > 0 ? FIntRect(Builder.Grids[K - 1].Level.Min, Builder.Grids[K - 1].Level.Max) : Out.NativeCells;
 		const int32 Step = Level.Step;
 		for (int32 X = Level.Min.X; X < Level.Max.X; X += Step)
 		{
 			for (int32 Y = Level.Min.Y; Y < Level.Max.Y; Y += Step)
 			{
-				if (Inner && X >= Inner->Min.X && X < Inner->Max.X && Y >= Inner->Min.Y && Y < Inner->Max.Y)
+				if (bInner && Inner.Contains(FIntPoint(X, Y)))
 				{
+					Y = Inner.Max.Y - Step;
 					continue;
 				}
 				bool bSplit = true;
@@ -185,11 +304,7 @@ void Build(const FPersonalFarTerrainBake& Bake, FIntPoint Center, int32 Radius,
 						continue;
 					}
 					// Full-detail quads use the diagonal the loaded terrain uses.
-					if (Block.X >= 0 && Block.Y >= 0 && Block.X < FPersonalFarTerrainBake::LandblockDim && Block.Y < FPersonalFarTerrainBake::LandblockDim)
-					{
-						bSplit = FACELandblockMeshBuilder::GetSplitDir((uint32(Block.X) << 24) | (uint32(Block.Y) << 16),
-							X - Block.X * FarCells, Y - Block.Y * FarCells);
-					}
+					bSplit = NativeSplit(Block, X, Y);
 				}
 				const int32 LL = Builder.Vertex(K, X, Y);
 				const int32 LR = Builder.Vertex(K, X + Step, Y);
@@ -197,18 +312,9 @@ void Build(const FPersonalFarTerrainBake& Bake, FIntPoint Center, int32 Radius,
 				const int32 TR = Builder.Vertex(K, X + Step, Y + Step);
 				const bool bDetail = DetailCells && X >= DetailCells->Min.X && X + Step <= DetailCells->Max.X
 					&& Y >= DetailCells->Min.Y && Y + Step <= DetailCells->Max.Y;
-				TArray<int32>& Triangles = bDetail ? Out.DetailTriangles : Out.Triangles;
-				if (bSplit)
-				{
-					Triangles.Append({TL, LL, LR, TL, LR, TR});
-				}
-				else
-				{
-					Triangles.Append({TR, LL, LR, TR, TL, LL});
-				}
+				AddQuad(bDetail ? Out.DetailTriangles : Out.Triangles, bSplit, LL, LR, TL, TR);
 			}
 		}
-		Out.Levels.Add(Level);
 	}
 }
 }

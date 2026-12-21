@@ -7,12 +7,19 @@ namespace
 		TEXT("Far rooms: -1 follows personal.FarWindows.Draw (the Far Terrain Rooms check box), 1 draws the rooms behind every opening of a building that is not a door, 0 off. Needs Far Terrain Objects."));
 	TAutoConsoleVariable<float> CVarFarWindowsRoomsBudgetMs(TEXT("personal.FarWindows.RoomsBudgetMs"), 1.f,
 		TEXT("Game thread time per update (10 per second) for making far room meshes, in ms."));
+	TAutoConsoleVariable<int32> CVarFarWindowsRoomsDepth(TEXT("personal.FarWindows.RoomsDepth"), 1,
+		TEXT("1 builds the first room behind each opening of a far building only, 0 every room its opening lists. Changing it builds the far rooms again."));
 }
 
 bool PersonalFarRooms::IsOn()
 {
 	const int32 Rooms = CVarFarWindowsRooms.GetValueOnGameThread();
 	return Rooms != 0 && (Rooms > 0 || PersonalFarWindows::IsOn()) && PersonalFarScenery::IsOn();
+}
+
+int32 PersonalFarRooms::RoomsDepth()
+{
+	return CVarFarWindowsRoomsDepth.GetValueOnGameThread() != 0 ? 1 : 0;
 }
 
 float PersonalFarRooms::BudgetMs()
@@ -25,7 +32,7 @@ namespace
 	TAutoConsoleVariable<float> CVarFarWindowsRoomFogNear(TEXT("personal.FarWindows.RoomFogNear"), 200.f,
 		TEXT("By day, far rooms take no fog out to this many meters from the camera."));
 	TAutoConsoleVariable<float> CVarFarWindowsRoomFogFar(TEXT("personal.FarWindows.RoomFogFar"), 600.f,
-		TEXT("By day, far rooms take all of the distance fog from this many meters on."));
+		TEXT("By day, far rooms take all of the distance fog from this many meters on, or from where the fog starts when that is closer."));
 }
 
 namespace

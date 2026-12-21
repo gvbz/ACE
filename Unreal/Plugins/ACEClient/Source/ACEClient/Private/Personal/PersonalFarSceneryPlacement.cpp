@@ -320,7 +320,7 @@ bool Place(const FPersonalFarTerrainBake& Bake, const FSource& Source, uint32 La
 		}
 	}
 
-	// The stabs and buildings of the info file, as AACELandblockActor::QueueScenery takes them.
+	// The stabs of the info file, as AACELandblockActor::QueueScenery takes them.
 	for (const FACEDatLandblockStab& Stab : Info.Objects)
 	{
 		if (Stab.Id == 0)
@@ -335,19 +335,30 @@ bool Place(const FPersonalFarTerrainBake& Bake, const FSource& Source, uint32 La
 		Item.Kind = EKind::Stab;
 		OutItems.Add(Item);
 	}
+	return true;
+}
+
+void PlaceBuildings(const FSource& Source, uint32 LandblockId, TArray<FItem>& OutItems)
+{
+	OutItems.Reset();
+	TArray<uint8> Bytes;
+	FACEDatLandblockInfo Info;
+	if (!Source.Cell.ReadFile((LandblockId & 0xFFFF0000u) | 0xFFFEu, Bytes))
+	{
+		return;
+	}
+	FACEDatCursor Cursor(Bytes);
+	if (!ACEDatUnpack::UnpackLandblockInfo(Cursor, Info))
+	{
+		return;
+	}
 	for (const FACEDatLandblockBuilding& Building : Info.Buildings)
 	{
-		if (Building.ModelId == 0)
-		{
-			continue;
-		}
-		FItem Item;
+		FItem& Item = OutItems.AddDefaulted_GetRef();
 		Item.SetupId = Building.ModelId;
 		Item.OriginAc = FVector(Building.Origin);
 		Item.Orientation = FQuat(Building.Orientation);
 		Item.Kind = EKind::Building;
-		OutItems.Add(Item);
 	}
-	return true;
 }
 }
