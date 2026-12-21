@@ -897,7 +897,9 @@ void Tick()
 	WatchStorage(*Session, Now);
 	// The quiet appraisals: the others watched every tick, the store's own looked at four times a second.
 	Listen(Session);
-	WatchOthers(C->BackgroundAppraisals, Now);
+	TSet<int32> Pending; // his map also counts the replies due for each item
+	C->BackgroundAppraisals.GetKeys(Pending);
+	WatchOthers(Pending, Now);
 	if (Now >= St.NextQueueLook)
 	{
 		// Every tick while a storage is open (its four a second keep their pace), else four times a second.

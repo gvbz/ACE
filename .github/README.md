@@ -8,7 +8,11 @@ Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
 ## Branches
 
 - `master` matches Thwargle's repository.
-- `gvbz` has the changes below, on top of client v185 (2026.12.16.185). The v158 changes are part of Thwargle's client since v159 (pull request #1), and Max Fog Distance with the Far Terrain Horizon band since v164 (pull request #2), with his later changes.
+- `gvbz` has the changes below, on top of client v187 (2026.12.21.187). The v158 changes are part of Thwargle's client since v159 (pull request #1), and Max Fog Distance with the Far Terrain Horizon band since v164 (pull request #2), with his later changes.
+
+## Changes in v187
+
+- Thwargle's v186 and v187 are merged. This fork adds nothing of its own in this version.
 
 ## Changes in v185
 
