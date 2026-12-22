@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Dat/ACEDatDatabase.h"
+#include "MeshDescription.h"
 
 class FACEDatTextureResolver;
 class FACEEnvCellMeshBuilder;
@@ -52,6 +53,9 @@ namespace PersonalFarRoomsMeshes
 	{
 		TArray<FSection> Sections;
 		TArray<FDoors> Doors;
+		/** The mesh as the engine takes it, one material slot for each section with triangles, and the section each slot draws. */
+		FMeshDescription Mesh;
+		TArray<int32> SlotSections;
 		/** Equal for buildings whose far rooms are the same: same surfaces, places and baked light. */
 		uint32 Key = 0;
 		int32 Rooms = 0;
@@ -81,12 +85,17 @@ namespace PersonalFarRoomsMeshes
 	FBuiltPtr Build(FSource& Source, TConstArrayView<uint32> RoomIds, const FTransform& BuildingToBlock, float WorldScale);
 
 	/**
-	 * Game thread: a static mesh of a building's far rooms, with the client's own room materials
-	 * (UACEDatSubsystem::GetOrCreateEnvCellMaterial) and the baked light as vertex colors. No collision.
-	 * Null when nothing of it can be drawn.
-	 * OutSlotSections: for each material slot of the mesh, the section of Built it draws.
+	 * Game thread: the material of one section, the client's own room material (UACEDatSubsystem::GetOrCreateEnvCellMaterial)
+	 * with the far fades. The first use of a surface decodes its texture: some ms.
 	 */
-	UStaticMesh* MakeStaticMesh(UACEDatSubsystem& Dat, UObject* Outer, const FBuilt& Built, TArray<UMaterialInterface*>& OutMaterials, TArray<int32>* OutSlotSections = nullptr);
+	UMaterialInterface* MakeMaterial(UACEDatSubsystem& Dat, const FSection& Section);
+
+	/**
+	 * Game thread: a static mesh of a building's far rooms, with the baked light as vertex colors. No collision.
+	 * Null when nothing of it can be drawn.
+	 * SlotMaterials: MakeMaterial of the section of every slot (FBuilt::SlotSections), in its order.
+	 */
+	UStaticMesh* MakeStaticMesh(UObject* Outer, const FBuilt& Built, TConstArrayView<TObjectPtr<UMaterialInterface>> SlotMaterials);
 
 	/**
 	 * Game thread: the client darkens a room near its outside doorways with a material instance of its own per room

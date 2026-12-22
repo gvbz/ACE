@@ -34,8 +34,8 @@ namespace PersonalFarRooms
 	}
 
 	/**
-	 * Console variable personal.FarWindows.RoomsDepth: 1 (the default) builds the first room behind an opening only, 0 the
-	 * full list. Read when rooms are built; changing it builds them again.
+	 * Console variable personal.FarWindows.RoomsDepth: 0 (the default) builds the full list, so no opening shows through the
+	 * building; 1 the first room behind an opening only. Read when rooms are built; changing it builds them again.
 	 */
 	int32 RoomsDepth();
 

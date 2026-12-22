@@ -1614,9 +1614,9 @@ bool FPersonalFarWindowsRoomsMatchTest::RunTest(const FString& Parameters)
 		}
 		// The far rooms: built by the own builder, one static mesh, where the building stands.
 		const PersonalFarRoomsMeshes::FBuiltPtr Built = PersonalFarRoomsMeshes::Build(*Source, RoomIds, Frame, WorldScale);
-		TArray<UMaterialInterface*> Materials;
-		TArray<int32> SlotSections;
-		UStaticMesh* Mesh = PersonalFarRoomsMeshes::MakeStaticMesh(*Dat, Owner, *Built, Materials, &SlotSections);
+		TArray<TObjectPtr<UMaterialInterface>> Materials;
+		for (const int32 Section : Built->SlotSections) Materials.Add(PersonalFarRoomsMeshes::MakeMaterial(*Dat, Built->Sections[Section]));
+		UStaticMesh* Mesh = PersonalFarRoomsMeshes::MakeStaticMesh(Owner, *Built, Materials);
 		if (!TestNotNull(TEXT("A building's far-room mesh is made"), Mesh)) continue;
 		Keys.Add(Built->Key);
 		Triangles += Built->Triangles;
@@ -1643,7 +1643,7 @@ bool FPersonalFarWindowsRoomsMatchTest::RunTest(const FString& Parameters)
 		}
 		// The client's doorway shading, on the far rooms too.
 		TArray<UMaterialInstanceDynamic*> Shaded;
-		PersonalFarRoomsMeshes::ApplyDoorShading(*Pair.Far, *Built, SlotSections, Frame * FTransform(BlockOrigin), Shaded);
+		PersonalFarRoomsMeshes::ApplyDoorShading(*Pair.Far, *Built, Built->SlotSections, Frame * FTransform(BlockOrigin), Shaded);
 		DoorMaterials += Shaded.Num();
 		// Places: the far rooms' box against the client's rooms' box.
 		FBox FarBox(ForceInit);
@@ -1801,7 +1801,7 @@ bool FPersonalFarWindowsRoomsRulesTest::RunTest(const FString& Parameters)
 	PersonalFarRooms::AddRooms(0xA9B40000u, 0xFFFF, Stab, Rooms);
 	PersonalFarRooms::AddRooms(0xA9B40000u, 0x0020, Stab, Rooms);
 	TestEqual(TEXT("An opening to the outside adds none"), Rooms.Num(), 3);
-	TestEqual(TEXT("The first room only is the default"), PersonalFarRooms::RoomsDepth(), 1);
+	TestEqual(TEXT("Every room of the list is the default"), PersonalFarRooms::RoomsDepth(), 0);
 	TArray<uint32> First;
 	PersonalFarRooms::AddRooms(0xA9B40000u, 0x0100, Stab, First, false);
 	PersonalFarRooms::AddRooms(0xA9B40000u, 0x0102, Stab, First, false);
@@ -1908,19 +1908,23 @@ bool FPersonalFarWindowsRoomsDrawTest::RunTest(const FString& Parameters)
 	// Holtburg: every landblock out to where far scenery draws buildings.
 	const FIntPoint Center(0xA9, 0xB4);
 	const double Start = FPlatformTime::Seconds();
-	int32 Updates = 0;
+	int32 Updates = 0, MostSteps = 0;
 	double Longest = 0.;
 	while (!Windows->bRoomsLogged && FPlatformTime::Seconds() - Start < 180.)
 	{
 		++GFrameCounter;
 		++Updates;
+		const int32 MadeBefore = Windows->RoomMeshes.Num() + Windows->RoomSurfaces.Num();
 		const double Before = FPlatformTime::Seconds();
 		Windows->StreamRooms(*Dat, Center, WorldScale, Rings);
 		Longest = FMath::Max(Longest, FPlatformTime::Seconds() - Before);
+		MostSteps = FMath::Max(MostSteps, Windows->RoomMeshes.Num() + Windows->RoomSurfaces.Num() - MadeBefore);
 		FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread);
 		FPlatformProcess::Sleep(0.001f);
 	}
 	TestTrue(TEXT("Every landblock gets its far rooms"), Windows->bRoomsLogged);
+	TestEqual(TEXT("No update makes more than one new material or mesh"), MostSteps, 1);
+	TestEqual(TEXT("No materials are left over from a mesh in the making"), Windows->RoomMakingMaterials.Num(), 0);
 	const UPersonalFarWindowsSubsystem::FRoomStats Stats = Windows->GetRoomStats();
 	TestTrue(TEXT("Holtburg has far rooms"), Stats.Buildings >= 12 && Stats.Rooms >= Stats.Buildings && Stats.Triangles > 100);
 	TestEqual(TEXT("One component per building"), Stats.Components, Stats.Buildings);
@@ -1936,7 +1940,7 @@ bool FPersonalFarWindowsRoomsDrawTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("Holtburg, rings 0 to %d: %d buildings in %d landblocks, %d rooms, %d triangles, %d components, %d meshes; %d updates in %.1f s, longest %.2f ms"),
 		Ring, Stats.Buildings, Blocks, Stats.Rooms, Stats.Triangles, Stats.Components, Stats.Meshes, Updates, FPlatformTime::Seconds() - Start, Longest * 1000.));
 
-	// The full list on request: built again when the console variable changes, with more rooms, and back.
+	// The first room only on request: built again when the console variable changes, with fewer rooms, and back.
 	{
 		IConsoleVariable* Depth = IConsoleManager::Get().FindConsoleVariable(TEXT("personal.FarWindows.RoomsDepth"));
 		if (!TestNotNull(TEXT("RoomsDepth console variable"), Depth)) return false;
@@ -1953,11 +1957,20 @@ bool FPersonalFarWindowsRoomsDrawTest::RunTest(const FString& Parameters)
 			}
 			return Windows->GetRoomStats();
 		};
-		const auto All = Rebuild(0);
-		const auto Again = Rebuild(1);
-		TestTrue(TEXT("With depth 0 the same buildings have every room"), All.Buildings == Stats.Buildings && All.Rooms > 2 * Stats.Rooms && All.Triangles > 4 * Stats.Triangles);
-		TestTrue(TEXT("Back to the first room"), Again.Buildings == Stats.Buildings && Again.Rooms == Stats.Rooms && Again.Triangles == Stats.Triangles);
-		AddInfo(FString::Printf(TEXT("Holtburg, every room: %d rooms, %d triangles; the first only: %d and %d"), All.Rooms, All.Triangles, Stats.Rooms, Stats.Triangles));
+		const auto First = Rebuild(1);
+		const auto Again = Rebuild(0);
+		TestTrue(TEXT("With depth 1 the same buildings have the first rooms only"), First.Buildings == Stats.Buildings && Stats.Rooms > 2 * First.Rooms && Stats.Triangles > 4 * First.Triangles);
+		TestTrue(TEXT("Back to every room"), Again.Buildings == Stats.Buildings && Again.Rooms == Stats.Rooms && Again.Triangles == Stats.Triangles);
+		AddInfo(FString::Printf(TEXT("Holtburg, every room: %d rooms, %d triangles; the first only: %d and %d"), Stats.Rooms, Stats.Triangles, First.Rooms, First.Triangles));
+		// Cleared while the worker builds: what it brings then is not taken for the rooms asked for since.
+		for (int32 Try = 0; Try < 5; ++Try)
+		{
+			Depth->Set(1, ECVF_SetByCode);
+			const double From = FPlatformTime::Seconds();
+			while (!Windows->bRoomsBusy && FPlatformTime::Seconds() - From < 10.) Windows->StreamRooms(*Dat, Center, WorldScale, Rings);
+			TestTrue(TEXT("The worker builds"), Windows->bRoomsBusy);
+			TestEqual(TEXT("Cleared meanwhile, every building still gets every room"), Rebuild(0).Rooms, Stats.Rooms);
+		}
 	}
 
 	// Each component, and its place against the client's own list of openings: an opening to one of the
@@ -2061,6 +2074,33 @@ bool FPersonalFarWindowsRoomsDrawTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("By day the far buildings have own instances for the fog"), Instances > 0);
 		Check(1.f, Near, Far, FogWrong);
 		TestEqual(TEXT("At night: no fog at any distance"), FogWrong, 0);
+		// Dawn: with no time to spare one building gets its own instances per frame, and in the end all have them.
+		{
+			for (auto& Pair : Windows->RoomBlocks)
+			{
+				for (auto& Building : Pair.Value.Buildings)
+				{
+					for (int32 Slot = 0; Slot < Building.BaseMaterials.Num(); ++Slot) if (UStaticMeshComponent* Component = Building.Component.Get()) Component->SetMaterial(Slot, Building.BaseMaterials[Slot].Get());
+					for (auto& Own : Building.FogMaterials) Own.Reset();
+					Building.bFogMade = false;
+				}
+			}
+			UPersonalFarWindowsSubsystem::FRoomLook Look;
+			Look.Camera = Camera;
+			Look.FogStart = FogStart;
+			auto Made = [&]() { int32 Count = 0; for (const auto& Pair : Windows->RoomBlocks) for (const auto& Building : Pair.Value.Buildings) Count += Building.bFogMade ? 1 : 0; return Count; };
+			int32 Frames = 0, MostMade = 0;
+			for (int32 Last = -1; Last != Made() && Frames < 1000; ++Frames)
+			{
+				Last = Made();
+				Windows->UpdateRoomFog(Look, WorldScale, 1.e-9);
+				MostMade = FMath::Max(MostMade, Made() - Last);
+			}
+			TestEqual(TEXT("At dawn, out of time: one building a frame"), MostMade, 1);
+			Check(0.f, Near, Far, FogWrong);
+			TestEqual(TEXT("After the last frame of dawn every room has its fog"), FogWrong, 0);
+			Check(1.f, Near, Far, FogWrong);
+		}
 		AddInfo(FString::Printf(TEXT("Day fog: %d buildings within 200 m, %d past 600 m; %d own material instances"), Near, Far, Instances));
 		// The day fog is always on: there is no switch for it any more.
 		TestNull(TEXT("No switch for the day fog"), IConsoleManager::Get().FindConsoleVariable(TEXT("personal.FarWindows.RoomFog")));
@@ -2165,6 +2205,221 @@ bool FPersonalFarWindowsRoomsDrawTest::RunTest(const FString& Parameters)
 		AddInfo(FString::Printf(TEXT("Shoushi, rings 0 to %d: %d buildings, %d rooms, %d triangles, %d components, %d meshes, %d materials; %d updates in %.1f s, longest %.2f ms"),
 			Rings, Far.Buildings, Far.Rooms, Far.Triangles, Far.Components, Far.Meshes, Windows->RoomMaterials.Num(), ShoushiUpdates, FPlatformTime::Seconds() - ShoushiStart, ShoushiLongest * 1000.));
 		Windows->ClearRooms();
+	}
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalFarWindowsRoomsClosedTest, "ACE.Personal.FarWindows.RoomsClosed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalFarWindowsRoomsClosedTest::RunTest(const FString& Parameters)
+{
+	// No far building may be seen through: with the default settings every opening of a room that is built leads outside or to
+	// another room that is built. Over every building of the world.
+	const FString DatDirectory = TEXT("C:/Turbine/Asheron's Call");
+	if (!FPaths::DirectoryExists(DatDirectory))
+	{
+		AddInfo(TEXT("DAT files not found; skipped"));
+		return true;
+	}
+	UGameInstance* Game = NewObject<UGameInstance>(GEngine);
+	const TStrongObjectPtr<UGameInstance> KeepGame(Game);
+	Game->Init();
+	ON_SCOPE_EXIT { Game->Shutdown(); };
+	UACEDatSubsystem* Dat = Game->GetSubsystem<UACEDatSubsystem>();
+	if (!TestNotNull(TEXT("The DAT subsystem exists"), Dat) || !TestTrue(TEXT("DAT files load"), Dat->LoadDatDirectory(DatDirectory)))
+	{
+		return false;
+	}
+	// The buildings whose own list in the DAT files leaves out a room that one of its rooms opens into: landblock, building.
+	const TSet<FString> Known = {
+		TEXT("0F38 0"), TEXT("1936 0"), TEXT("1A73 0"), TEXT("1A8E 0"), TEXT("200F 0"), TEXT("2172 0"), TEXT("2176 0"), TEXT("23B6 0"),
+		TEXT("24C0 0"), TEXT("2D6B 0"), TEXT("2E6C 0"), TEXT("3150 0"), TEXT("33F4 0"), TEXT("37E4 0"), TEXT("3960 0"), TEXT("3FB1 0"),
+		TEXT("40D8 0"), TEXT("472D 0"), TEXT("76E9 0"), TEXT("7F66 0"), TEXT("8852 10"), TEXT("8954 0"), TEXT("8A63 0"), TEXT("934B 3"),
+		TEXT("9EE5 11"), TEXT("A05B 0"), TEXT("ACB5 0"), TEXT("B070 0"), TEXT("B5F0 0"), TEXT("C4B5 0"), TEXT("C4B5 1"), TEXT("C4B5 2"),
+		TEXT("C4F2 5"), TEXT("C661 1"), TEXT("C7B7 0"), TEXT("CAEC 0"), TEXT("D2D4 0"), TEXT("D756 0"), TEXT("DC58 0"), TEXT("E5D3 1"),
+		TEXT("E6D3 0"), TEXT("E6D3 1"), TEXT("EA6C 0"), TEXT("EB1D 14"), TEXT("F65D 1"), TEXT("F75B 0"), TEXT("F784 0"), TEXT("F81E 1"),
+		TEXT("F83B 0"), TEXT("F85C 0"), TEXT("F92F 11"), TEXT("F930 0"), TEXT("F93B 0"),
+	};
+	constexpr float WorldScale = 100.f;
+	const bool bAll = PersonalFarRooms::RoomsDepth() == 0;
+	TMap<uint32, TArray<PersonalFarWindows::EKind>> KindsByModel;
+	TMap<uint32, TArray<int32>> PortalsByModel;
+	int32 WithRooms = 0, WithFarRooms = 0, Rooms = 0, Openings = 0, Unread = 0;
+	TSet<FString> Gaps;
+	for (int32 X = 0; X < 255; ++X)
+	{
+		for (int32 Y = 0; Y < 255; ++Y)
+		{
+			const uint32 Key = (uint32(X) << 24) | (uint32(Y) << 16);
+			FACEDatLandblockInfo Info;
+			if (!Dat->LoadLandblockInfo(Key, Info)) continue;
+			for (int32 Index = 0; Index < Info.Buildings.Num(); ++Index)
+			{
+				const FACEDatLandblockBuilding& Building = Info.Buildings[Index];
+				if (!Building.Portals.ContainsByPredicate([](const FACEDatBuildingPortal& Portal) { return PersonalFarRooms::IsRoom(Portal.OtherCellId); })) continue;
+				++WithRooms;
+				if (!KindsByModel.Contains(Building.ModelId))
+				{
+					TArray<PersonalFarWindows::EKind>& Kinds = KindsByModel.Add(Building.ModelId);
+					TArray<int32>& Portals = PortalsByModel.Add(Building.ModelId);
+					if (const FACEBuiltSetupMesh* Setup = Dat->GetOrBuildSetupMesh(Building.ModelId, WorldScale))
+					{
+						PersonalFarSceneryMeshes::OpeningKinds(*Setup, WorldScale, Kinds);
+						for (const FACEBuiltSetupPart& Part : Setup->Parts)
+							for (const FACEBuiltSetupPortal& Opening : Part.Portals)
+								if (Opening.Vertices.Num() >= 3) Portals.Add(Opening.PortalIndex);
+					}
+				}
+				// The rooms the far rooms build for it (UPersonalFarWindowsSubsystem::StreamRooms).
+				TArray<PersonalFarWindows::EKind> Kinds = KindsByModel[Building.ModelId];
+				const TArray<int32>& Portals = PortalsByModel[Building.ModelId];
+				PersonalFarWindowsOverrides::Apply(PersonalFarWindowsOverrides::Get(), Building.ModelId, Key, Index, Kinds);
+				TArray<uint32> Built;
+				for (int32 At = 0; At < Portals.Num() && At < Kinds.Num(); ++At)
+				{
+					if (!PersonalFarRooms::GetsRooms(Kinds[At]) || !Building.Portals.IsValidIndex(Portals[At])) continue;
+					PersonalFarRooms::AddRooms(Key, Building.Portals[Portals[At]].OtherCellId, Building.Portals[Portals[At]].StabCells, Built, bAll);
+				}
+				WithFarRooms += Built.Num() > 0 ? 1 : 0;
+				bool bGap = false;
+				for (const uint32 Id : Built)
+				{
+					FACEDatEnvCell Room;
+					if (!Dat->LoadEnvCell(Id, Room))
+					{
+						++Unread;
+						continue;
+					}
+					++Rooms;
+					for (const FACEDatCellPortal& Portal : Room.CellPortals)
+					{
+						++Openings;
+						bGap = bGap || (!Portal.IsOutsidePortal() && !Built.Contains(Key | Portal.OtherCellId));
+					}
+				}
+				if (bGap) Gaps.Add(FString::Printf(TEXT("%04X %d"), Key >> 16, Index));
+			}
+		}
+	}
+	TestEqual(TEXT("Every building with rooms was looked at"), WithRooms, 5464);
+	TestEqual(TEXT("Every room could be read"), Unread, 0);
+	TArray<FString> New = Gaps.Difference(Known).Array(), Closed = Known.Difference(Gaps).Array();
+	New.Sort();
+	Closed.Sort();
+	for (const FString& Name : New) AddError(FString::Printf(TEXT("Building %s (landblock, building) can be seen through: a room that is built opens into one that is not"), *Name));
+	for (const FString& Name : Closed) AddError(FString::Printf(TEXT("Building %s is on the known list but has no gap"), *Name));
+	AddInfo(FString::Printf(TEXT("%d buildings with rooms, %d of them with far rooms: %d rooms with %d openings; %d buildings with a gap, all but %d known"),
+		WithRooms, WithFarRooms, Rooms, Openings, Gaps.Num(), New.Num()));
+	return !HasAnyErrors();
+}
+
+// Run by name only: what making the far rooms costs, the first room only against every room, each time in a new world.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalFarRoomsCostTest, "ACE.Performance.PersonalFarRooms",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::PerfFilter)
+bool FPersonalFarRoomsCostTest::RunTest(const FString& Parameters)
+{
+	const FString DatDirectory = TEXT("C:/Turbine/Asheron's Call");
+	if (!FPaths::DirectoryExists(DatDirectory))
+	{
+		AddInfo(TEXT("DAT files not found; skipped"));
+		return true;
+	}
+	IConsoleVariable* Depth = IConsoleManager::Get().FindConsoleVariable(TEXT("personal.FarWindows.RoomsDepth"));
+	if (!TestNotNull(TEXT("RoomsDepth console variable"), Depth)) return false;
+	const int32 DepthBefore = Depth->GetInt();
+	ON_SCOPE_EXIT { Depth->Set(DepthBefore, ECVF_SetByCode); };
+	constexpr float WorldScale = 100.f;
+	// Opened once: it takes seconds, on a worker, once per session.
+	const PersonalFarRoomsMeshes::FSourcePtr Source = PersonalFarRoomsMeshes::Open(DatDirectory);
+	for (int32 Repeat = 0; Repeat < 3; ++Repeat)
+	{
+		for (const FIntPoint Center : {FIntPoint(0xAA, 0xB6), FIntPoint(0x98, 0x6B)})
+		{
+			for (const int32 Value : {1, 0})
+			{
+				Depth->Set(Value, ECVF_SetByCode);
+				const auto Values = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(true)
+					.CreateNavigation(false).CreateAISystem(false);
+				UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Values);
+				FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+				UGameInstance* Game = NewObject<UGameInstance>(GEngine);
+				World->SetGameInstance(Game);
+				Context.OwningGameInstance = Game;
+				Context.SetCurrentWorld(World);
+				Game->OnWorldChanged(nullptr, World);
+				Game->Init();
+				ON_SCOPE_EXIT { Game->Shutdown(); GEngine->DestroyWorldContext(World); World->DestroyWorld(false); CollectGarbage(RF_NoFlags); };
+				World->Tick(LEVELTICK_TimeOnly, .01f);
+				UACEDatSubsystem* Dat = Game->GetSubsystem<UACEDatSubsystem>();
+				UPersonalFarWindowsSubsystem* Windows = World->GetSubsystem<UPersonalFarWindowsSubsystem>();
+				if (!Dat || !Windows || !TestTrue(TEXT("DAT files load"), Dat->LoadDatDirectory(DatDirectory))) return false;
+				// The buildings' models are there already, as in play, where the shell comes first; and it is night.
+				for (int32 X = -8; X <= 8; ++X)
+				{
+					for (int32 Y = -8; Y <= 8; ++Y)
+					{
+						FACEDatLandblockInfo Info;
+						if (!Dat->LoadLandblockInfo((uint32(Center.X + X) << 24) | (uint32(Center.Y + Y) << 16), Info)) continue;
+						for (const FACEDatLandblockBuilding& Building : Info.Buildings) Dat->GetOrBuildSetupMesh(Building.ModelId, WorldScale);
+					}
+				}
+				Windows->RoomLook.Night = 1.f;
+				Windows->RoomSource = Source;
+				const double Start = FPlatformTime::Seconds();
+				UPersonalFarWindowsSubsystem::FRoomLoad Load;
+				TArray<double> Updates;
+				while (!Windows->bRoomsLogged && FPlatformTime::Seconds() - Start < 120.)
+				{
+					++GFrameCounter;
+					Load = Windows->RoomLoad;
+					const double Before = FPlatformTime::Seconds();
+					Windows->StreamRooms(*Dat, Center, WorldScale, 8);
+					Updates.Add((FPlatformTime::Seconds() - Before) * 1000.);
+					FlushRenderingCommands();
+					// As in play while there is something to make.
+					while (FPlatformTime::Seconds() - Before < UPersonalFarWindowsSubsystem::RoomStepSeconds)
+					{
+						FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread);
+						FPlatformProcess::Sleep(0.002f);
+					}
+				}
+				TestTrue(TEXT("The far rooms are all there"), Windows->bRoomsLogged);
+				Updates.Sort([](double A, double B) { return A > B; });
+				double Sum = 0.;
+				for (const double Update : Updates) Sum += Update;
+				const UPersonalFarWindowsSubsystem::FRoomStats Stats = Windows->GetRoomStats();
+				// Dawn: every room takes fog for the first time, in one frame and within the budget of a frame.
+				UPersonalFarWindowsSubsystem::FRoomLook Dawn;
+				Dawn.Night = .9f;
+				int32 DawnFrames = 0;
+				double DawnLongest = 0.;
+				for (int32 Last = -1; Last != Windows->GetRoomStats().FogInstances && DawnFrames < 1000; ++DawnFrames)
+				{
+					Last = Windows->GetRoomStats().FogInstances;
+					const double Before = FPlatformTime::Seconds();
+					Windows->UpdateRoomFog(Dawn, WorldScale, Repeat == 0 ? MAX_dbl : PersonalFarRooms::BudgetMs() * 0.001);
+					DawnLongest = FMath::Max(DawnLongest, FPlatformTime::Seconds() - Before);
+				}
+				double MeshBytes = 0., TextureBytes = 0.;
+				for (const auto& Pair : Windows->RoomMeshes)
+				{
+					FResourceSizeEx Size(EResourceSizeMode::Exclusive);
+					if (Pair.Value) Pair.Value->GetRenderData()->GetResourceSizeEx(Size);
+					MeshBytes += Size.GetTotalMemoryBytes();
+				}
+				TSet<UTexture*> Textures;
+				for (const TObjectPtr<UMaterialInterface>& Material : Windows->RoomMaterials)
+				{
+					UTexture* Texture = nullptr;
+					if (Material && Material->GetTextureParameterValue(TEXT("ACETexture"), Texture) && Texture) Textures.Add(Texture);
+				}
+				for (UTexture* Texture : Textures) TextureBytes += Texture->CalcTextureMemorySizeEnum(TMC_AllMips);
+				AddInfo(FString::Printf(TEXT("FARROOMS %d,%02X%02X,depth %d: %d updates, longest %.2f %.2f %.2f ms, sum %.0f ms; one material %.2f, one mesh %.2f, one component %.2f; %d buildings, %d rooms, %d triangles, %d meshes %.2f MB, %d materials, %d textures %.2f MB, %d fog instances; dawn%s: %d frames, longest %.2f ms"),
+					Repeat, Center.X, Center.Y, Value, Updates.Num(), Updates[0], Updates.IsValidIndex(1) ? Updates[1] : 0., Updates.IsValidIndex(2) ? Updates[2] : 0., Sum, Load.LongestMaterial * 1000., Load.LongestMesh * 1000., Load.LongestComponent * 1000.,
+					Stats.Buildings, Stats.Rooms, Stats.Triangles, Stats.Meshes, MeshBytes / 1048576., Windows->RoomMaterials.Num(), Textures.Num(), TextureBytes / 1048576., Windows->GetRoomStats().FogInstances, Repeat == 0 ? TEXT(" in one frame") : TEXT(""), DawnFrames - 1, DawnLongest * 1000.));
+				Windows->ClearRooms();
+			}
+		}
 	}
 	return !HasAnyErrors();
 }

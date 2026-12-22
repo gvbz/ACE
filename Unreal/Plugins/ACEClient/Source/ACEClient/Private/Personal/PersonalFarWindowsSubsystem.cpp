@@ -30,6 +30,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
+#include "Misc/ScopeExit.h"
 #include "ProceduralMeshComponent.h"
 #include "TimerManager.h"
 #include "UObject/UObjectIterator.h"
@@ -514,7 +515,13 @@ void UPersonalFarWindowsSubsystem::ClearRooms()
 	RoomMeshes.Reset();
 	RoomMeshSlots.Reset();
 	RoomMaterials.Reset();
+	RoomMakingMaterials.Reset();
+	RoomSurfaces.Reset();
 	bRoomsLogged = false;
+	bRoomsMaking = false;
+	// What the worker is still building was asked for before: it belongs to no landblock any more.
+	RoomsBusyBlock = FIntPoint(MIN_int32, MIN_int32);
+	RoomLoad = FRoomLoad();
 }
 
 UPersonalFarWindowsSubsystem::FRoomStats UPersonalFarWindowsSubsystem::GetRoomStats() const
@@ -541,8 +548,68 @@ UPersonalFarWindowsSubsystem::FRoomStats UPersonalFarWindowsSubsystem::GetRoomSt
 	return Stats;
 }
 
+UStaticMesh* UPersonalFarWindowsSubsystem::MakeRoomMesh(UACEDatSubsystem& Dat, const PersonalFarRoomsMeshes::FBuilt& Built, FRoomSlice& Slice, bool& bOutWaits)
+{
+	bOutWaits = false;
+	if (UStaticMesh* Known = RoomMeshes.FindRef(Built.Key))
+	{
+		return Known;
+	}
+	if (RoomMakingKey != Built.Key)
+	{
+		RoomMakingKey = Built.Key;
+		RoomMakingMaterials.Reset();
+	}
+	// A new material decodes its texture, and a mesh is as long: neither comes on top of another step.
+	while (RoomMakingMaterials.Num() < Built.SlotSections.Num())
+	{
+		const PersonalFarRoomsMeshes::FSection& Section = Built.Sections[Built.SlotSections[RoomMakingMaterials.Num()]];
+		const uint64 Surface = (uint64(Section.SurfaceId) << 1) | (Section.bWrapTexture ? 1u : 0u);
+		if (!RoomSurfaces.FindRef(Surface).IsValid())
+		{
+			if (Slice.Steps > 0)
+			{
+				bOutWaits = true;
+				return nullptr;
+			}
+			++Slice.Steps;
+		}
+		const double Before = FPlatformTime::Seconds();
+		UMaterialInterface* Material = PersonalFarRoomsMeshes::MakeMaterial(Dat, Section);
+		RoomSurfaces.Add(Surface, Material);
+		RoomMakingMaterials.Add(Material);
+		RoomLoad.LongestMaterial = FMath::Max(RoomLoad.LongestMaterial, FPlatformTime::Seconds() - Before);
+	}
+	if (Slice.Steps > 0)
+	{
+		bOutWaits = true;
+		return nullptr;
+	}
+	++Slice.Steps;
+	const double Before = FPlatformTime::Seconds();
+	UStaticMesh* Mesh = PersonalFarRoomsMeshes::MakeStaticMesh(this, Built, RoomMakingMaterials);
+	RoomLoad.LongestMesh = FMath::Max(RoomLoad.LongestMesh, FPlatformTime::Seconds() - Before);
+	if (Mesh)
+	{
+		RoomMeshes.Add(Built.Key, Mesh);
+		RoomMeshSlots.Add(Built.Key, Built.SlotSections);
+		// Hard references: the client's own instances stay in use when its cache lets go of them.
+		for (const FStaticMaterial& Slot : Mesh->GetStaticMaterials()) RoomMaterials.AddUnique(Slot.MaterialInterface);
+	}
+	RoomMakingKey = 0;
+	RoomMakingMaterials.Reset();
+	return Mesh;
+}
+
 void UPersonalFarWindowsSubsystem::StreamRooms(UACEDatSubsystem& Dat, FIntPoint InCenter, float WorldScale, int32 OuterRing)
 {
+	FRoomSlice Slice;
+	Slice.Start = FPlatformTime::Seconds();
+	Slice.Budget = PersonalFarRooms::BudgetMs() * 0.001;
+	RoomsCenter = InCenter;
+	RoomsOuterRing = OuterRing;
+	bRoomsMaking = false;
+	LastRoomUpdate = Slice.Start;
 	const int32 Depth = PersonalFarRooms::RoomsDepth();
 	if (WorldScale != RoomsWorldScale || Depth != BuiltRoomsDepth)
 	{
@@ -618,17 +685,32 @@ void UPersonalFarWindowsSubsystem::StreamRooms(UACEDatSubsystem& Dat, FIntPoint 
 			const FRoomStats Stats = GetRoomStats();
 			UE_LOG(LogTemp, Log, TEXT("PersonalFarWindows: far rooms ready around %02X%02X, rings 0 to %d: %d buildings, %d rooms, %d triangles, %d components, %d meshes, %d materials kept, %d fog instances; %d own components (cannot be occluded), %d of %d shown with the own scene proxy"),
 				InCenter.X, InCenter.Y, OuterRing, Stats.Buildings, Stats.Rooms, Stats.Triangles, Stats.Components, Stats.Meshes, RoomMaterials.Num(), Stats.FogInstances, Stats.OwnComponents, Stats.OwnProxies, Stats.Shown);
+			UE_LOG(LogTemp, Log, TEXT("PersonalFarWindows: far rooms made in %.1f s, %d updates; longest update %.2f ms (one material %.2f, one mesh %.2f, one component %.2f), longest frame meanwhile %.1f ms"),
+				RoomLoad.Start > 0. ? FPlatformTime::Seconds() - RoomLoad.Start : 0., RoomLoad.Updates, RoomLoad.LongestUpdate * 1000., RoomLoad.LongestMaterial * 1000., RoomLoad.LongestMesh * 1000.,
+				RoomLoad.LongestComponent * 1000., RoomLoad.LongestFrame * 1000.);
+			RoomLoad = FRoomLoad();
 		}
 		return;
 	}
 	bRoomsLogged = false;
+	if (RoomLoad.Start <= 0.) RoomLoad.Start = Slice.Start;
+	++RoomLoad.Updates;
+	ON_SCOPE_EXIT
+	{
+		for (const FIntPoint Block : Todo) bRoomsMaking = bRoomsMaking || RoomBlocks.FindChecked(Block).State == 2;
+		bRoomsMaking = bRoomsMaking || bRoomsBusy;
+		RoomLoad.LongestUpdate = FMath::Max(RoomLoad.LongestUpdate, FPlatformTime::Seconds() - Slice.Start);
+	};
 	Todo.Sort([InCenter](const FIntPoint& A, const FIntPoint& B) { return (A - InCenter).SizeSquared() < (B - InCenter).SizeSquared(); });
-	const double Start = FPlatformTime::Seconds();
-	const double Budget = PersonalFarRooms::BudgetMs() * 0.001;
-	int32 MeshesMade = 0;
+	// The nearest landblock whose next mesh is not finished: those after it wait, so its materials are not started over.
+	bool bMaking = false;
 	UWorld* World = GetWorld();
 	for (const FIntPoint Block : Todo)
 	{
+		if (!Slice.HasTime())
+		{
+			break;
+		}
 		FRoomBlock& Entry = RoomBlocks.FindChecked(Block);
 		const uint32 Key = LandblockKey(Block);
 		if (Entry.State == 0)
@@ -687,6 +769,7 @@ void UPersonalFarWindowsSubsystem::StreamRooms(UACEDatSubsystem& Dat, FIntPoint 
 				continue;
 			}
 			Entry.State = Entry.Jobs.Num() > 0 ? 1 : 3;
+			Slice.Steps += Entry.Jobs.Num() > 0 ? 1 : 0;
 		}
 		if (Entry.State == 1 && !bRoomsBusy)
 		{
@@ -705,37 +788,32 @@ void UPersonalFarWindowsSubsystem::StreamRooms(UACEDatSubsystem& Dat, FIntPoint 
 				return Built;
 			});
 		}
-		if (Entry.State == 2)
+		if (Entry.State == 2 && !bMaking)
 		{
 			const FTransform BlockToWorld(FACEPosition::AceVectorToUnreal(FVector(Block.X * 192., Block.Y * 192., 0.), WorldScale));
 			while (Entry.Jobs.Num() > 0)
 			{
-				// At least one building per update.
-				if (MeshesMade > 0 && FPlatformTime::Seconds() - Start >= Budget)
+				if (!Slice.HasTime())
 				{
 					break;
 				}
+				UStaticMesh* Mesh = nullptr;
+				if (const PersonalFarRoomsMeshes::FBuiltPtr& Built = Entry.Jobs.Last().Built; Built && Built->Sections.Num() > 0)
+				{
+					Mesh = MakeRoomMesh(Dat, *Built, Slice, bMaking);
+					if (bMaking || (Mesh && !Slice.HasTime()))
+					{
+						break;
+					}
+				}
 				FRoomJob Job = Entry.Jobs.Pop(EAllowShrinking::No);
-				if (!Job.Built || Job.Built->Sections.Num() == 0)
+				if (!Mesh)
 				{
 					continue;
 				}
-				UStaticMesh* Mesh = RoomMeshes.FindRef(Job.Built->Key);
-				if (!Mesh)
-				{
-					TArray<UMaterialInterface*> Materials;
-					TArray<int32> Slots;
-					Mesh = PersonalFarRoomsMeshes::MakeStaticMesh(Dat, this, *Job.Built, Materials, &Slots);
-					++MeshesMade;
-					if (!Mesh)
-					{
-						continue;
-					}
-					RoomMeshes.Add(Job.Built->Key, Mesh);
-					RoomMeshSlots.Add(Job.Built->Key, MoveTemp(Slots));
-					// Hard references: the client's own instances stay in use when its cache lets go of them.
-					for (UMaterialInterface* Material : Materials) RoomMaterials.AddUnique(Material);
-				}
+				++Slice.Steps;
+				const double Before = FPlatformTime::Seconds();
+				ON_SCOPE_EXIT { RoomLoad.LongestComponent = FMath::Max(RoomLoad.LongestComponent, FPlatformTime::Seconds() - Before); };
 				AActor* Actor = Entry.Actor.Get();
 				if (!Actor)
 				{
@@ -798,10 +876,6 @@ void UPersonalFarWindowsSubsystem::StreamRooms(UACEDatSubsystem& Dat, FIntPoint 
 				Entry.State = 3;
 			}
 		}
-		if (FPlatformTime::Seconds() - Start >= Budget && MeshesMade > 0)
-		{
-			break;
-		}
 	}
 }
 
@@ -829,16 +903,18 @@ bool UPersonalFarWindowsSubsystem::TakeRoomLook(float WorldScale)
 	return true;
 }
 
-void UPersonalFarWindowsSubsystem::SetRoomFog(FRoomBuilding& Building, UStaticMeshComponent& Component, const FRoomLook& Look, float WorldScale)
+bool UPersonalFarWindowsSubsystem::SetRoomFog(FRoomBuilding& Building, UStaticMeshComponent& Component, const FRoomLook& Look, float WorldScale, bool bMayMake)
 {
 	// To its furthest part: none of it may be past the start of the fog without it.
 	const float Meters = float((FVector::Dist(Building.Bounds.Origin, Look.Camera) + Building.Bounds.SphereRadius) / FMath::Max(WorldScale, 1.f));
 	const int32 Step = PersonalFarRooms::FogStep(PersonalFarRooms::RoomFog(Look.Night, Meters, PersonalFarRooms::RoomFogNear(), PersonalFarRooms::RoomFogFar(), Look.FogStart));
-	if (Step == Building.FogStep)
+	const bool bMakes = Step > 0 && !Building.bFogMade;
+	if (Step == Building.FogStep || (bMakes && !bMayMake))
 	{
-		return;
+		return false;
 	}
 	Building.FogStep = Step;
+	Building.bFogMade = Building.bFogMade || bMakes;
 	const float Amount = Step * PersonalFarRooms::FogStepSize;
 	for (int32 Slot = 0; Slot < Building.BaseMaterials.Num(); ++Slot)
 	{
@@ -865,15 +941,20 @@ void UPersonalFarWindowsSubsystem::SetRoomFog(FRoomBuilding& Building, UStaticMe
 			Own->SetScalarParameterValue(TEXT("FogAmount"), Amount);
 		}
 	}
+	return bMakes;
 }
 
-void UPersonalFarWindowsSubsystem::UpdateRoomFog(const FRoomLook& Look, float WorldScale)
+void UPersonalFarWindowsSubsystem::UpdateRoomFog(const FRoomLook& Look, float WorldScale, double Budget)
 {
+	double Spent = 0.;
 	for (auto& Pair : RoomBlocks)
 	{
 		for (FRoomBuilding& Building : Pair.Value.Buildings)
 		{
-			if (UStaticMeshComponent* Component = Building.Component.Get()) SetRoomFog(Building, *Component, Look, WorldScale);
+			UStaticMeshComponent* Component = Building.Component.Get();
+			if (!Component) continue;
+			const double Before = Building.bFogMade ? 0. : FPlatformTime::Seconds();
+			if (SetRoomFog(Building, *Component, Look, WorldScale, Spent < Budget)) Spent += FPlatformTime::Seconds() - Before;
 		}
 	}
 }
@@ -901,6 +982,9 @@ void UPersonalFarWindowsSubsystem::UpdateRoomLift(float WorldScale)
 
 void UPersonalFarWindowsSubsystem::ApplyRoomsShown()
 {
+	const double Now = FPlatformTime::Seconds();
+	if (RoomLoad.Start > 0. && LastRoomFrame >= RoomLoad.Start) RoomLoad.LongestFrame = FMath::Max(RoomLoad.LongestFrame, Now - LastRoomFrame);
+	LastRoomFrame = Now;
 	if (RoomBlocks.Num() == 0)
 	{
 		return;
@@ -917,11 +1001,16 @@ void UPersonalFarWindowsSubsystem::ApplyRoomsShown()
 		RoomsOccupiedBuilding = ((Cell & 0xFFFFu) >= 0x100u && Dat && Terrain)
 			? Dat->FindBuildingInfoIndexForIndoorCell(Cell & 0xFFFF0000u, Cell, Terrain->WorldScale) : INDEX_NONE;
 	}
+	// Between two updates of the timer: one step of what there is to make.
+	if (bRoomsMaking && !bAllHidden && Dat && Terrain && Now - LastRoomUpdate >= RoomStepSeconds)
+	{
+		StreamRooms(*Dat, RoomsCenter, Terrain->WorldScale, RoomsOuterRing);
+	}
 	// The player's landblock as it is this frame.
 	const FIntPoint Live(int32(Cell >> 24), int32((Cell >> 16) & 0xFFu));
 	// The fog first, by this frame's camera and fog. Without the game time there is no telling day from night, so nothing is shown.
 	bRoomLookKnown = Terrain && TakeRoomLook(Terrain->WorldScale);
-	if (bRoomLookKnown) UpdateRoomFog(RoomLook, Terrain->WorldScale);
+	if (bRoomLookKnown) UpdateRoomFog(RoomLook, Terrain->WorldScale, PersonalFarRooms::BudgetMs() * 0.001);
 	const bool bOn = !bAllHidden && bRoomLookKnown && (Cell & 0xFFFFu) != 0;
 	UPersonalFarScenerySubsystem* Scenery = World ? World->GetSubsystem<UPersonalFarScenerySubsystem>() : nullptr;
 	const bool bAlways = PersonalFarRooms::RoomsAlways();

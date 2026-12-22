@@ -6,9 +6,9 @@ namespace
 	TAutoConsoleVariable<int32> CVarFarWindowsRooms(TEXT("personal.FarWindows.Rooms"), -1,
 		TEXT("Far rooms: -1 follows personal.FarWindows.Draw (the Far Terrain Rooms check box), 1 draws the rooms behind every opening of a building that is not a door, 0 off. Needs Far Terrain Objects."));
 	TAutoConsoleVariable<float> CVarFarWindowsRoomsBudgetMs(TEXT("personal.FarWindows.RoomsBudgetMs"), 1.f,
-		TEXT("Game thread time per update (10 per second) for making far room meshes, in ms."));
-	TAutoConsoleVariable<int32> CVarFarWindowsRoomsDepth(TEXT("personal.FarWindows.RoomsDepth"), 1,
-		TEXT("1 builds the first room behind each opening of a far building only, 0 every room its opening lists. Changing it builds the far rooms again."));
+		TEXT("Game thread time per update for making far rooms, in ms. One new material or one mesh can take longer; it is then the only one of its update."));
+	TAutoConsoleVariable<int32> CVarFarWindowsRoomsDepth(TEXT("personal.FarWindows.RoomsDepth"), 0,
+		TEXT("0 builds every room an opening of a far building lists, 1 the first room behind each opening only. Changing it builds the far rooms again."));
 }
 
 bool PersonalFarRooms::IsOn()

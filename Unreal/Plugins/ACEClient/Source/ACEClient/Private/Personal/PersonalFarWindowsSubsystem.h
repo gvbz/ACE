@@ -42,6 +42,7 @@ class UPersonalFarWindowsSubsystem : public UWorldSubsystem
 	GENERATED_BODY()
 	friend class FPersonalFarWindowsDrawTest;
 	friend class FPersonalFarWindowsRoomsDrawTest;
+	friend class FPersonalFarRoomsCostTest;
 	friend class FPersonalFarBuildingsDrawTest;
 public:
 	static constexpr float UpdateSeconds = 0.1f;
@@ -182,6 +183,7 @@ private:
 		TArray<TWeakObjectPtr<UMaterialInterface>> BaseMaterials;
 		/** Per slot: its own instance, whose fog amount is set; null while it draws its base material. */
 		TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> FogMaterials;
+		bool bFogMade = false;
 		/** Its bounds in the world. */
 		FBoxSphereBounds Bounds = FBoxSphereBounds(ForceInit);
 	};
@@ -212,6 +214,41 @@ private:
 		/** 0: rooms to find, 1: waits for the worker, 2: meshes and components to make, 3: done. */
 		int32 State = 0;
 	};
+	/**
+	 * What one update of the far rooms has made. A step is one new material, one mesh or one building's component: at least
+	 * one per update, more only while the budget lasts, and a new material or a mesh only as the first.
+	 */
+	struct FRoomSlice
+	{
+		double Start = 0.;
+		double Budget = 0.;
+		int32 Steps = 0;
+		bool HasTime() const { return Steps == 0 || FPlatformTime::Seconds() - Start < Budget; }
+	};
+	/** From the first update with rooms to make until all are there, for the log. */
+	struct FRoomLoad
+	{
+		double Start = 0.;
+		int32 Updates = 0;
+		double LongestUpdate = 0.;
+		double LongestMaterial = 0.;
+		double LongestMesh = 0.;
+		double LongestComponent = 0.;
+		double LongestFrame = 0.;
+	};
+	FRoomLoad RoomLoad;
+	double LastRoomFrame = 0.;
+	/**
+	 * The mesh of these rooms, made on first use: each new material and then the mesh in an update of its own. Null
+	 * with bOutWaits set while it is not finished, null without when nothing of it can be drawn.
+	 */
+	UStaticMesh* MakeRoomMesh(UACEDatSubsystem& Dat, const PersonalFarRoomsMeshes::FBuilt& Built, FRoomSlice& Slice, bool& bOutWaits);
+	/** While there is something to make, the far rooms are updated this often, with the timer's last values. */
+	static constexpr double RoomStepSeconds = 0.025;
+	FIntPoint RoomsCenter = FIntPoint(MIN_int32, MIN_int32);
+	int32 RoomsOuterRing = 0;
+	bool bRoomsMaking = false;
+	double LastRoomUpdate = 0.;
 	/** One update of the far rooms for a player in landblock Center, out to OuterRing. */
 	void StreamRooms(UACEDatSubsystem& Dat, FIntPoint Center, float WorldScale, int32 OuterRing);
 	void ClearRooms();
@@ -219,13 +256,17 @@ private:
 	void PruneRoomMeshes();
 	/** The camera, the time of day and the fog now. False until the game time is known: no far room is shown before that. */
 	bool TakeRoomLook(float WorldScale);
-	/** Per frame: the day fog of every far-room building, by RoomLook and its distance from the camera. */
-	void UpdateRoomFog(const FRoomLook& Look, float WorldScale);
-	static void SetRoomFog(FRoomBuilding& Building, UStaticMeshComponent& Component, const FRoomLook& Look, float WorldScale);
+	/**
+	 * Per frame: the day fog of every far-room building, by RoomLook and its distance from the camera. At dawn all of them need
+	 * their own instances at once: they are made building by building within Budget (seconds), the rest in the next frames.
+	 */
+	void UpdateRoomFog(const FRoomLook& Look, float WorldScale, double Budget = MAX_dbl);
+	/** True when it made the building's own instances. With bMayMake false one that has none yet stays as it is. */
+	static bool SetRoomFog(FRoomBuilding& Building, UStaticMeshComponent& Component, const FRoomLook& Look, float WorldScale, bool bMayMake = true);
 	FRoomLook RoomLook;
 	bool bRoomLookKnown = false;
 	/** personal.FarWindows.RoomsDepth as the rooms were built. */
-	int32 BuiltRoomsDepth = 1;
+	int32 BuiltRoomsDepth = 0;
 	/** Timer: move every far-room component to its building's place plus the lift (personal.FarWindows.RoomLift) when the lift changed. */
 	void UpdateRoomLift(float WorldScale);
 	FVector AppliedLift = FVector::ZeroVector;
@@ -237,6 +278,12 @@ private:
 	TMap<uint32, TArray<int32>> RoomMeshSlots;
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInterface>> RoomMaterials;
+	/** The material each surface has (id x 2 + wrap): while it lives, asking for it again is no work. */
+	TMap<uint64, TWeakObjectPtr<UMaterialInterface>> RoomSurfaces;
+	/** The mesh being made (FBuilt::Key) and its materials so far, one per slot. */
+	uint32 RoomMakingKey = 0;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInterface>> RoomMakingMaterials;
 	PersonalFarRoomsMeshes::FSourcePtr RoomSource;
 	TFuture<PersonalFarRoomsMeshes::FSourcePtr> PendingRoomSource;
 	bool bRoomSourceRequested = false;

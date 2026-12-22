@@ -29,6 +29,56 @@ FSourcePtr Open(const FString& DatDirectory)
 	return Source;
 }
 
+namespace
+{
+/** The mesh of all sections, as the engine takes it. */
+void Describe(FBuilt& Built)
+{
+	FMeshDescription& MeshDesc = Built.Mesh;
+	FStaticMeshAttributes Attributes(MeshDesc);
+	Attributes.Register();
+	TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
+	TVertexInstanceAttributesRef<FVector3f> Normals = Attributes.GetVertexInstanceNormals();
+	TVertexInstanceAttributesRef<FVector2f> UVs = Attributes.GetVertexInstanceUVs();
+	TVertexInstanceAttributesRef<FVector4f> Colors = Attributes.GetVertexInstanceColors();
+	TPolygonGroupAttributesRef<FName> SlotNames = Attributes.GetPolygonGroupMaterialSlotNames();
+	UVs.SetNumChannels(1);
+	for (int32 Index = 0; Index < Built.Sections.Num(); ++Index)
+	{
+		const FSection& Section = Built.Sections[Index];
+		if (Section.Triangles.Num() < 3)
+		{
+			continue;
+		}
+		const int32 Slot = Built.SlotSections.Add(Index);
+		const FPolygonGroupID Group = MeshDesc.CreatePolygonGroup();
+		SlotNames[Group] = FName(*FString::Printf(TEXT("ACE_%d"), Slot));
+		TArray<FVertexID> Vertices;
+		Vertices.Reserve(Section.Vertices.Num());
+		for (const FVector3f& Vertex : Section.Vertices)
+		{
+			const FVertexID Id = MeshDesc.CreateVertex();
+			Positions[Id] = Vertex;
+			Vertices.Add(Id);
+		}
+		for (int32 T = 0; T + 2 < Section.Triangles.Num(); T += 3)
+		{
+			TArray<FVertexInstanceID, TInlineAllocator<3>> Corners;
+			for (int32 K = 0; K < 3; ++K)
+			{
+				const int32 I = Section.Triangles[T + K];
+				const FVertexInstanceID Corner = MeshDesc.CreateVertexInstance(Vertices[I]);
+				Normals[Corner] = Section.Normals[I];
+				UVs.Set(Corner, 0, Section.UVs[I]);
+				Colors[Corner] = FVector4f(Section.Colors[I]);
+				Corners.Add(Corner);
+			}
+			MeshDesc.CreatePolygon(Group, Corners);
+		}
+	}
+}
+}
+
 FBuiltPtr Build(FSource& Source, TConstArrayView<uint32> RoomIds, const FTransform& BuildingToBlock, float WorldScale)
 {
 	TSharedPtr<FBuilt, ESPMode::ThreadSafe> Result = MakeShared<FBuilt, ESPMode::ThreadSafe>();
@@ -143,65 +193,23 @@ FBuiltPtr Build(FSource& Source, TConstArrayView<uint32> RoomIds, const FTransfo
 		}
 	}
 	Result->Key = Key;
+	Describe(*Result);
 	return Result;
 }
 
-UStaticMesh* MakeStaticMesh(UACEDatSubsystem& Dat, UObject* Outer, const FBuilt& Built, TArray<UMaterialInterface*>& OutMaterials, TArray<int32>* OutSlotSections)
+UMaterialInterface* MakeMaterial(UACEDatSubsystem& Dat, const FSection& Section)
 {
-	OutMaterials.Reset();
-	if (OutSlotSections) OutSlotSections->Reset();
-	FMeshDescription MeshDesc;
-	FStaticMeshAttributes Attributes(MeshDesc);
-	Attributes.Register();
-	TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
-	TVertexInstanceAttributesRef<FVector3f> Normals = Attributes.GetVertexInstanceNormals();
-	TVertexInstanceAttributesRef<FVector2f> UVs = Attributes.GetVertexInstanceUVs();
-	TVertexInstanceAttributesRef<FVector4f> Colors = Attributes.GetVertexInstanceColors();
-	TPolygonGroupAttributesRef<FName> SlotNames = Attributes.GetPolygonGroupMaterialSlotNames();
-	UVs.SetNumChannels(1);
-	for (const FSection& Section : Built.Sections)
-	{
-		// The client's own room material for the surface; its fallback is the vertex color material.
-		UMaterialInterface* Material = Dat.GetOrCreateEnvCellMaterial(Section.SurfaceId, Section.bWrapTexture);
-		// Keep vertex/doorway shading and the room's own fog/light controls;
-		// it fades with its building shell and at the end of the rooms' ring (SizeFadeRoom).
-		Material = Dat.GetFarSceneryMaterial(Material, /*bPreserveLighting*/ true);
-		if (!Material)
-		{
-			Material = Dat.GetVertexColorMaterial();
-		}
-		if (!Material || Section.Triangles.Num() < 3)
-		{
-			continue;
-		}
-		const int32 Slot = OutMaterials.Add(Material);
-		if (OutSlotSections) OutSlotSections->Add(int32(&Section - Built.Sections.GetData()));
-		const FPolygonGroupID Group = MeshDesc.CreatePolygonGroup();
-		SlotNames[Group] = FName(*FString::Printf(TEXT("ACE_%d"), Slot));
-		TArray<FVertexID> Vertices;
-		Vertices.Reserve(Section.Vertices.Num());
-		for (const FVector3f& Vertex : Section.Vertices)
-		{
-			const FVertexID Id = MeshDesc.CreateVertex();
-			Positions[Id] = Vertex;
-			Vertices.Add(Id);
-		}
-		for (int32 T = 0; T + 2 < Section.Triangles.Num(); T += 3)
-		{
-			TArray<FVertexInstanceID, TInlineAllocator<3>> Corners;
-			for (int32 K = 0; K < 3; ++K)
-			{
-				const int32 I = Section.Triangles[T + K];
-				const FVertexInstanceID Corner = MeshDesc.CreateVertexInstance(Vertices[I]);
-				Normals[Corner] = Section.Normals[I];
-				UVs.Set(Corner, 0, Section.UVs[I]);
-				Colors[Corner] = FVector4f(Section.Colors[I]);
-				Corners.Add(Corner);
-			}
-			MeshDesc.CreatePolygon(Group, Corners);
-		}
-	}
-	if (OutMaterials.Num() == 0)
+	// The client's own room material for the surface; its fallback is the vertex color material.
+	UMaterialInterface* Material = Dat.GetOrCreateEnvCellMaterial(Section.SurfaceId, Section.bWrapTexture);
+	// Keep vertex/doorway shading and the room's own fog/light controls;
+	// it fades with its building shell and at the end of the rooms' ring (SizeFadeRoom).
+	Material = Dat.GetFarSceneryMaterial(Material, /*bPreserveLighting*/ true);
+	return Material ? Material : Dat.GetVertexColorMaterial();
+}
+
+UStaticMesh* MakeStaticMesh(UObject* Outer, const FBuilt& Built, TConstArrayView<TObjectPtr<UMaterialInterface>> SlotMaterials)
+{
+	if (Built.SlotSections.Num() == 0 || SlotMaterials.Num() != Built.SlotSections.Num())
 	{
 		return nullptr;
 	}
@@ -212,10 +220,10 @@ UStaticMesh* MakeStaticMesh(UACEDatSubsystem& Dat, UObject* Outer, const FBuilt&
 	}
 	Mesh->bAllowCPUAccess = false;
 	TArray<FStaticMaterial> StaticMaterials;
-	for (int32 Slot = 0; Slot < OutMaterials.Num(); ++Slot)
+	for (int32 Slot = 0; Slot < SlotMaterials.Num(); ++Slot)
 	{
 		const FName SlotName(*FString::Printf(TEXT("ACE_%d"), Slot));
-		StaticMaterials.Add(FStaticMaterial(OutMaterials[Slot], SlotName));
+		StaticMaterials.Add(FStaticMaterial(SlotMaterials[Slot], SlotName));
 		StaticMaterials.Last().UVChannelData.bInitialized = true;
 #if WITH_EDITORONLY_DATA
 		StaticMaterials.Last().ImportedMaterialSlotName = SlotName;
@@ -223,13 +231,14 @@ UStaticMesh* MakeStaticMesh(UACEDatSubsystem& Dat, UObject* Outer, const FBuilt&
 	}
 	Mesh->SetStaticMaterials(StaticMaterials);
 	TArray<const FMeshDescription*> Descriptions;
-	Descriptions.Add(&MeshDesc);
+	Descriptions.Add(&Built.Mesh);
 	UStaticMesh::FBuildMeshDescriptionsParams Params;
 	Params.bBuildSimpleCollision = false;
 	Params.bFastBuild = true;
 	Params.bAllowCpuAccess = false;
 	Params.bMarkPackageDirty = false;
-	Params.bCommitMeshDescription = true;
+	// Only the editor keeps a copy of the description, and nothing here needs one.
+	Params.bCommitMeshDescription = false;
 	Mesh->BuildFromMeshDescriptions(Descriptions, Params);
 	Mesh->CalculateExtendedBounds();
 	return Mesh;
