@@ -868,7 +868,7 @@ void SPersonalUITargetToolbar::ShowTipFor(PersonalUITargetToolbar::EPart Part)
 	// Just past the cursor picture's lower right corner, kept on screen without going back under the pointer; it stays there
 	// while the pointer stays on the part.
 	const int32 Step = PersonalUIScale::Step();
-	const FVector2D Pointer = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetCursorPos() : FVector2D::ZeroVector;
+	const FVector2D Pointer = TestPointer.IsSet() ? TestPointer.GetValue() : FSlateApplication::IsInitialized() ? FVector2D(FSlateApplication::Get().GetCursorPos()) : FVector2D::ZeroVector;
 	const FVector2D At = Pointer + TipOffsetPx(Step);
 	Anchor->Open(SNew(SPersonalUITooltip).bOneLine(true).Title(FText::FromString(Text)), At, false, false);
 	OpenTip = Text;

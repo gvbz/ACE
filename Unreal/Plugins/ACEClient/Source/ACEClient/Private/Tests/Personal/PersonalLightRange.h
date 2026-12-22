@@ -7,7 +7,7 @@
 class FAutomationTestBase;
 
 /**
- * The light range (plan 67, section 3.3): one of each far light kind, built by the client as in the world, seen near (the client's
+ * The light range: one of each far light kind, built by the client as in the world, seen near (the client's
  * own object, flame and point light, inside the flame's cut), just past the cut (the far light alone), at 300 m, 1 km, 3 km and at the
  * far terrain's reach, at night through the game's post-processing, exposure and anti-aliasing; the match view: the client's light
  * alone and the far light alone from one camera at the cut; the handoff sequence: frames through the handoff band with both as the

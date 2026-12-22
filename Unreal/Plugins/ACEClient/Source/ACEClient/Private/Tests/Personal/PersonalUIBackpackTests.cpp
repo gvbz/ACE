@@ -9333,7 +9333,7 @@ bool FPersonalUIBackpackSelectAllProtectedTest::RunTest(const FString& Parameter
 	return true;
 }
 
-// Hide UI prompt, step 5 (standards 5.2: Select All is automation): the items of a protected pack stay unselected too, and the rule is the
+// Select All: the items of a protected pack stay unselected too, and the rule is the
 // same with Show Protected Items on and off.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIBackpackSelectAllProtectedPackTest, "ACE.Personal.UI.Backpack.SelectAllProtectedPack",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)

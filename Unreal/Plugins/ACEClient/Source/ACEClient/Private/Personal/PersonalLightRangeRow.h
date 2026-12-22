@@ -4,7 +4,7 @@
 #include "Personal/PersonalFarLights.h"
 
 /**
- * Light range in the world (plan 69): every outdoor kind of far light once, on the flat sand of the test grounds, placed by the client and
+ * Light range in the world: every outdoor kind of far light once, on the flat sand of the test grounds, placed by the client and
  * by nothing else (personal.LightRange.Place, a development command; the server has no part in it). The kinds are grouped by where they
  * hand off, each group on an arc about a middle, so from the middle every light of it is as far away as its handoff: Inside is a point
  * before the band's near end, where the client's own lights are whole, and Past one just past the cut, where the far lights are. The math; no state.

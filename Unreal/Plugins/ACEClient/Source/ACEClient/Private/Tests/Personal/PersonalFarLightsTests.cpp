@@ -1829,7 +1829,7 @@ bool FPersonalFarLightsOptionsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("It is on by default"), Row->Default, 1.f);
 	TestTrue(TEXT("On with nothing saved"), IsOn());
 
-	// The values gvbz chose in check 104, and the new ones' start values: what the variables have without the client's FarLights.json.
+	// The values gvbz chose in game (2026-12-19), and the new ones' start values: what the variables have without the client's FarLights.json.
 	struct FDefault { const TCHAR* Name; float Value; };
 	for (const FDefault& D : {FDefault{TEXT("Strength"), .6f}, FDefault{TEXT("Size"), 1.f}, FDefault{TEXT("CoreStrength"), 1.f}, FDefault{TEXT("CoreSize"), 1.f}, FDefault{TEXT("HaloStrength"), 1.f}, FDefault{TEXT("HaloSize"), 1.f},
 		FDefault{TEXT("KindCoreStrength"), 1.f}, FDefault{TEXT("KindCoreSize"), 1.f}, FDefault{TEXT("KindHaloStrength"), 1.f}, FDefault{TEXT("KindHaloSize"), 1.f}, FDefault{TEXT("LowestSize"), .5f}, FDefault{TEXT("FogDimming"), .85f}, FDefault{TEXT("FogHalo"), .25f},

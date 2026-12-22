@@ -5,7 +5,7 @@
 class UACEDatSubsystem;
 
 /**
- * New interface, after-merge build 4a (gvbz, 2026-12-02; UI_Remaining.md 5, "Build 4a"): the Shortcut Menu's element changer. A changer
+ * New interface, after-merge build 4a (gvbz, 2026-12-02): the Shortcut Menu's element changer. A changer
  * switches every war magic spell on the page shown to the spell of the same form and level in its element. It does what the Decal plugin
  * Defective does; nothing is taken from Defective: the table is worked out here from the game's own spell data.
  * - Element and form from the spell's category (the DAT's SpellTable): each war form has seven categories, always in the order acid,

@@ -1059,8 +1059,9 @@ bool FPersonalFarLightsNearCostTest::RunTest(const FString& Parameters)
 				FlushRenderingCommands();
 				Case.Lamps = F.Points().Num();
 				Case.Doors = 0;
+				// To the light's bounding sphere, as the engine cuts it and as Door Light Distance measures since what is loaded is measured from the character.
 				for (const USpotLightComponent* Light : DoorLights)
-					Case.Doors += Light->IsVisible() && Light->CastsDynamicShadow() && Light->Intensity > 0.f && (Light->MaxDrawDistance == 0.f || FVector::Dist(Light->GetComponentLocation(), Eye) < Light->MaxDrawDistance);
+					Case.Doors += Light->IsVisible() && Light->CastsDynamicShadow() && Light->Intensity > 0.f && (Light->MaxDrawDistance == 0.f || FVector::Dist(Light->GetBoundingSphere().Center, Eye) < Light->MaxDrawDistance);
 				Case.Light = 0.;
 				const TArray<FFloat16Color> Pixels = Pictures();
 				for (const FFloat16Color& Pixel : Pixels) Case.Light += Level(Pixel) / FMath::Max(Pixels.Num(), 1);

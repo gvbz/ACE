@@ -499,7 +499,7 @@ bool FPersonalUISettingsPagesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Part B: the target bar's health and mana pictures have no padding and are the place's size at every step; the Character gem's
+// The target bar's health and mana pictures have no padding and are the place's size at every step; the Character gem's
 // pictures are there; every question window shows the accepting button at the left and the cancelling one at the right, and each
 // button still answers what it answered.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUISettingsSideChangesTest, "ACE.Personal.UI.Settings.SideChanges",

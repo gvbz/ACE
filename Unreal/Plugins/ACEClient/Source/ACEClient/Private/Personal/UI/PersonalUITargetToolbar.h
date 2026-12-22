@@ -202,6 +202,8 @@ public:
 	/** Tests: the tooltip of a part shown now, as the hover wait does. */
 	void ShowTipFor(PersonalUITargetToolbar::EPart Part);
 	void CloseTip();
+	/** Tests: the pointer (desktop pixels) a tooltip opens for in place of the mouse's (unset: the mouse's). */
+	void SetPointerForTests(TOptional<FVector2D> Absolute) { TestPointer = Absolute; }
 
 	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
@@ -239,4 +241,5 @@ private:
 	double HoverSince = -1.0;
 	FString OpenTip;
 	FVector2D TipPointer = FVector2D::ZeroVector;
+	TOptional<FVector2D> TestPointer;
 };

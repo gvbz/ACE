@@ -3709,7 +3709,7 @@ bool FPersonalUIShortcutBarsNoDragTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// After-merge build 4a (gvbz, 2026-12-02; UI_Remaining.md 5, "Build 4a"): the wand spell, the element changers, Cooldown Timers and
+// After-merge build 4a (gvbz, 2026-12-02): the wand spell, the element changers, Cooldown Timers and
 // stopping a macro. The changers' table here is a small one of the tests' own (PersonalUIShortcutElements::SetSpellsForTests); the real
 // DAT's is checked by ACE.Personal.UI.ShortcutElements.Dat.
 
@@ -9045,7 +9045,7 @@ bool FPersonalUIShortcutBarsCasterRunTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Automation build B: the pictures of the window and the bar (every step; the prompt's run is at 100%): Buff Sequence chosen with two
+// Automation build B: the pictures of the window and the bar (every step): Buff Sequence chosen with two
 // Casting Items, the window titled Edit Macro (an attack slot's), a function slot's menu with Edit Macro... first, a Target Self slot.
 // The game's icons are flat stand-ins here (no game data in the tests); the run on ace-test shows the real ones.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIShortcutBarsAutoBPicturesTest, "ACE.Personal.UI.ShortcutBars.AutoBPictures",

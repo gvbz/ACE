@@ -26,7 +26,7 @@ namespace PersonalLightRangeTests
 }
 
 /**
- * The light range itself (plan 67): every kind near and far, the towns, the table, the header and the crops, into the folder given by
+ * The light range itself: every kind near and far, the towns, the table, the header and the crops, into the folder given by
  * -LightRangeOut=. Run by Personal\Tools\Run-LightRange.ps1, offscreen; without -LightRangeOut it does nothing. Not part of ACE.Personal.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalLightRangeRunTest, "ACE.Measure.LightRange", PersonalLightRangeTests::Flags)

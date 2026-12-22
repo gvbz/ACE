@@ -512,7 +512,7 @@ bool FPersonalFarLightsStartTest::RunTest(const FString& Parameters)
 			Note(FString::Printf(TEXT("Light %08X %s tuned with core and halo: all its light %.3f over a lit area of %.2f m2: %.2f a m2"), Setup, *Kind->Name, Light, Area, Light / FMath::Max(Area, 1.e-3f)));
 		}
 		if (Setup != 0x02000624) continue;
-		// The check of the prompt: the brazier's come out near his (Kind Strength 0.05, Size 0.9, Core 4 and 0.25, Halo 1 and 1.3).
+		// The brazier's come out near his (Kind Strength 0.05, Size 0.9, Core 4 and 0.25, Halo 1 and 1.3).
 		TestEqual(TEXT("The brazier's core: its radius near his 0.58 m"), B.Core, A.Core, .25f * A.Core);
 		TestEqual(TEXT("The brazier's halo: its radius near his 15.2 m"), B.Halo, A.Halo, .25f * A.Halo);
 		TestEqual(TEXT("The brazier's core is 4 times its halo, as his"), Mine.CoreStrength / Mine.HaloStrength, His.CoreStrength / His.HaloStrength);

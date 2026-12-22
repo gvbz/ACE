@@ -1080,7 +1080,7 @@ bool FPersonalUIScaleWholeArtTest::RunTest(const FString& Parameters)
 	}
 	AddInfo(FString::Printf(TEXT("%d drop-down pictures made, %d other looks drawn as Slate does; %d not at their art's height"), Arrows, Others, Stretched));
 	TestTrue(TEXT("the drop-downs' eight looks and the buttons were there"), Arrows > 200 && Others > 500);
-	// Check 78 fixes 2 (2026-12-12): the submenu arrow of a right-click menu's row (no pad, alone on a clear ground): the picture the row
+	// The submenu arrow of a right-click menu's row (no pad, alone on a clear ground): the picture the row
 	// draws is as high as the row, so nothing is stretched, and has every row of the arrow once. The menus' other framed pieces (rows,
 	// frames) have nothing in their stretched middle that a repeated or left out row would show on.
 	int32 Submenu = 0;

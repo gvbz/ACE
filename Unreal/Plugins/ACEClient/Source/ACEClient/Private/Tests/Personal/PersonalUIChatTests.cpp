@@ -624,7 +624,7 @@ bool FPersonalUIChatSendTest::RunTest(const FString& Parameters)
 			}
 			return Took == Row.Slate ? Char : -2;
 		};
-		// Far to the right of the name on its line (gvbz's check C4): the row takes the press, no tell.
+		// Far to the right of the name on its line: the row takes the press, no tell.
 		TestEqual(TEXT("a press far right of the text is on no character"), ClickRowAt(RowAt + FIntPoint(RowSize.X - 4, 3)), int32(INDEX_NONE));
 		TestEqual(TEXT("a click far to the right of the name on its line starts no tell"), Chat::InputText(), FString());
 		// On the message's text, past the name: no tell.

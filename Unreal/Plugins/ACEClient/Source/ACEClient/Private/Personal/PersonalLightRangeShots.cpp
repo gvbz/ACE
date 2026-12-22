@@ -11,7 +11,7 @@
 #include "Personal/PersonalTestRun.h"
 #include "Personal/PersonalTestRunSubsystem.h"
 
-// The light range's pictures in the client (plan 69), a development command: at one spot the client's own lights alone, the far lights alone,
+// The light range's pictures in the client, a development command: at one spot the client's own lights alone, the far lights alone,
 // neither, both as the game shows them, and the far lights off, one after the other, each once the view has settled.
 namespace PersonalLightRangeShots
 {

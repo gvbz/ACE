@@ -11,7 +11,7 @@
 class UMaterialInstanceDynamic;
 
 /**
- * Far lights (plan 62): the world pack's lights as additive sprites in one mesh, past the distance where the client draws its
+ * Far lights: the world pack's lights as additive sprites in one mesh, past the distance where the client draws its
  * own flames. A sprite is a small bright core with a soft round halo around it, both about the same point, each with a strength and a
  * size of its own. For a light whose object has a flame the point is the flame's brightest, and the core is upright with the
  * flame's shape and color; another light's core is round, at its own place. A flame's far light and the client's own flame change

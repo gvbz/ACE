@@ -910,7 +910,7 @@ FIntPoint SPersonalUIMenuRow::ArrowColumnsFromRightPx(int32 Step)
 
 FPersonalUIStyle::FDrawn SPersonalUIMenuRow::ArrowDrawn(int32 RowH)
 {
-	// Check 78 fixes 2 (gvbz, 2026-12-12): as the drop-down's: the arrow is in the art's stretched middle.
+	// As the drop-down's (2026-12-12): the arrow is in the art's stretched middle.
 	return FPersonalUIStyle::Get().DrawnWhole(TEXT("menu_arrow"), RowH);
 }
 

@@ -373,14 +373,17 @@ bool FPersonalUIFixesToolbarTipTest::RunTest(const FString& Parameters)
 		TestEqual(At + TEXT("in the corner"), TipPlace(FVector2D(995.0, 795.0), Size, Screen, Step), FVector2D(920.0, 776.0));
 	}
 	TestEqual(TEXT("A menu still goes to the other side where there is no room"), SPersonalUIPopupAnchor::Place(FVector2D(990.0, 100.0), Size, Screen), FVector2D(910.0, 100.0));
-	// The bar's own tooltip: opened for the pointer where it is now.
+	// The bar's own tooltip: opened for the pointer, here at a place of its own (the mouse may move during the test).
 	PersonalUITargetBar::Host();
 	const TSharedPtr<SPersonalUITargetToolbar> Bar = PersonalUITargetBar::Bar();
 	if (TestTrue(TEXT("The bar"), Bar.IsValid()) && FSlateApplication::IsInitialized())
 	{
+		const FVector2D Pointer(400.0, 300.0);
+		Bar->SetPointerForTests(Pointer);
+		ON_SCOPE_EXIT { Bar->SetPointerForTests({}); };
 		Bar->ShowTipFor(EPart::Gem1);
 		TestEqual(TEXT("A gem's tooltip open"), Bar->GetOpenTip(), FString(TEXT("Spells")));
-		TestEqual(TEXT("Opened for the pointer's hot spot"), Bar->GetTipPointer(), FVector2D(FSlateApplication::Get().GetCursorPos()));
+		TestEqual(TEXT("Opened for the pointer's hot spot"), Bar->GetTipPointer(), Pointer);
 		Bar->CloseTip();
 	}
 	return true;

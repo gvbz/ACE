@@ -377,7 +377,7 @@ void SPersonalUIPluginBarWidget::Build()
 	SAssignNew(Canvas, SPersonalUIPxCanvas);
 	Canvas->SetSizePx(L.Size);
 	// The slots and the gaps between them always take presses (pinned too); the band around them only with the chrome (Blocker below).
-	// Check 78 fixes 2 (gvbz, 2026-12-12): the slots are in their blocker, not over it, as the Shortcut Menu's: the world asks for a blocker
+	// The slots are in their blocker, not over it, as the Shortcut Menu's: the world asks for a blocker
 	// on the path of widgets under the pointer, so pinned, what is behind a slot showed its tooltip.
 	RunBlocker.Reset();
 	const TSharedRef<SPersonalUIPxCanvas> RunCanvas = SNew(SPersonalUIPxCanvas);
@@ -403,8 +403,8 @@ void SPersonalUIPluginBarWidget::Build()
 		.bOn_Lambda([Id] { return PersonalUIWindows::Desk().IsPinned(Id); })
 		.OnClicked(FSimpleDelegate::CreateLambda([Id] { PersonalUIWindows::SetPinned(Id, !PersonalUIWindows::Desk().IsPinned(Id)); }));
 	// Fixes A (gvbz, 2026-12-03): minimized and pinned together, Minimize stays, alone (no frame, no Pin), so the bar comes back without
-	// Quick-show; the button takes its press itself, as a slot does when pinned. It is in a blocker of its own
-	// (Check 78 fixes 2), which takes the pointer only while it shows.
+	// Quick-show; the button takes its press itself, as a slot does when pinned. It is in a blocker of its own,
+	// which takes the pointer only while it shows.
 	MinimizeButton->SetVisibility(TAttribute<EVisibility>::CreateLambda([Weak]
 	{
 		const TSharedPtr<SPersonalUIPluginBarWidget> B = Weak.Pin();

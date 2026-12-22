@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 
 /**
- * New interface, the wiki window (2026-12-05; standards 5.10, UI_Remaining section 4 "Wiki window"): an optional window that shows a
+ * New interface, the wiki window (2026-12-05): an optional window that shows a
  * self-hosted wiki with the engine's own browser.
  *
  * - The option Self Hosted Wiki Page (Settings, Config, User Interface Options; off by default; named Wiki Window before the fixes) and the wiki's address under it. Both act at

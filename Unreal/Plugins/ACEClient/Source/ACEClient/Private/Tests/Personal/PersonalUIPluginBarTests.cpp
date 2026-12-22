@@ -730,7 +730,7 @@ bool FPersonalUIPluginBarPinnedPressesTest::RunTest(const FString& Parameters)
 	Scene.Click(Buttons);
 	TestFalse(TEXT("Pin with Quick-show unpins"), Desk.IsPinned(PB::WindowId));
 	Desk.Options.bQuickShow = false;
-	// Check 78 fixes 2 (gvbz, 2026-12-12): every point of the slots and the gaps, the slots themselves too, both ways round: the world's check
+	// Every point of the slots and the gaps, the slots themselves too, both ways round: the world's check
 	// (IsMouseOverBlockingUI) asks for a blocker on the pointer's own path of widgets. One pixel outside is the world's.
 	PersonalUIWindows::SetPinned(PB::WindowId, true);
 	for (const bool bHorizontal : {true, false})
@@ -925,7 +925,7 @@ bool FPersonalUIPluginBarMinimizedPinnedTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("minimized and pinned: Pin's place is the world's"), Scene.IsOverPiece(OnPin));
 	TestFalse(TEXT("minimized and pinned: the frame's place is the world's"), Scene.IsOverPiece(OnFrame));
 	TestEqual(TEXT("minimized and pinned: the window's rectangle stays"), Desk.Rect(PB::WindowId), Small);
-	// Check 78 fixes 2 (gvbz, 2026-12-12): Minimize, shown alone, keeps the pointer from the world; every other point of the window does not.
+	// Minimize, shown alone, keeps the pointer from the world; every other point of the window does not.
 	int32 Through = 0, Outside = 0;
 	for (int32 Y = 0; Y < Small.Height(); ++Y)
 	{
@@ -1110,7 +1110,7 @@ bool FPersonalUIPluginBarPicturesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Hide UI prompt, step 7: the Development Dashboard (ClientMods\devdash, gvbz's own plugin) has its own icon on the bar: the sliders,
+// The Development Dashboard (ClientMods\devdash, gvbz's own plugin) has its own icon on the bar: the sliders,
 // images\devdash.png (32 by 32), named in its manifest's presentation; the New Interface entry keeps his emblem. A picture at 100%.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPluginBarDevDashIconTest, "ACE.Personal.UI.PluginBar.DevDashIcon",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
