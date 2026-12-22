@@ -1275,14 +1275,17 @@ Console variables: `personal.SkyVisibility.Draw` (the option), `.Strength` (0.85
 | | |
 |---|---|
 | Merged | 2026-12-20, client v185, in the commit that added this section |
+| Changed | 2026-12-22, client v187, commit 8d27a54b1: every far light fitted to the client's own light where the two change over; smaller with distance, then a pinpoint; room lights by day; the lamps v187 lights with a scene light hand over too |
 | Setting | `Far Lights` (`PersonalFarLights`), a check box after `Sky Visibility`, on AC++ Settings' Config page and in the options window. On by default; Defaults includes it |
 | Needs | The world pack (section 15). Off in dungeons and with Classic rendering. The lights go as far as the far terrain is drawn, or as the loaded land with `Far Terrain` off |
 
 ### What it does
 
-The client draws an object's flame only to 64 to 392 m from the camera, and lights the ground around 8 lamps within 35 m. With Far Lights, every lamp, fire and lit room past that shows as a point of light, dimmed by fog and distance. Near by, the client's own lamps light the ground out to 200 m, 32 at a time.
+The client draws an object's flame only to 64 to 392 m from the camera, and lights the ground around 8 lamps within 35 m. With Far Lights, every lamp, fire and lit room past that shows as a point of light, dimmed by fog and distance. Near by, the client's own lamps light the ground out to 320 m, 32 at a time.
 
-Flames show by day and by night, as the client's own do. Room lights, and lights with no flame, show at night only.
+At the distance where the client's own light ends (its cut), the far light is fitted to its size, brightness and color. From there it gets smaller, as a real light does, until it is a pinpoint of one pixel that only gets fainter.
+
+Flames show by day and by night, as the client's own do. Room lights show by day at 0.85 of their night level. Lights with no flame show at night only.
 
 ### The lights
 
@@ -1292,10 +1295,27 @@ Flames show by day and by night, as the client's own do. Room lights, and lights
 - All lights are one mesh with one quad each, made again on a worker thread when the player enters another landblock. The material, `M_PersonalFarLights`, is additive and draws a small bright core and a round halo. It tests the depth at the light's middle, dims the light with the client's fog, and lets a share of the flames twinkle.
 - The material is a file made by the commandlet `-run=PersonalFarLightsMaterial`. A test fails when the file and the code differ.
 
+- A light with no flame that stands within 3 m of a flame has no far light of its own: the two are one lamp made of two objects, and the flame's far light is that of both.
+- A light's own model does not hide it, up to 7.5 m in front of a flame.
+
+### The fit to the near light
+
+- Each kind of light the client draws was drawn twice by one camera at its cut: once with the client's own light, once with the far light. The size and strength of the core and the halo, the color, and how high the light sits were moved until the two were as close as they get.
+- The result is in the kind table: `strength`, `size`, `height` and the core and halo values, with `tint` (a share for each color channel) and `lift` (meters up from where the DAT data puts the flame). A light the client draws nothing for has the look of the fitted kind nearest to it in color and size.
+- A flame's core is upright, slim toward the tip, and has no edge.
+
+### Smaller with distance
+
+- A light has its true size by perspective down to `LowestSize`, 0.5: one pixel across. From there it is a pinpoint that gets fainter with the distance (`PinFade`), down to a least brightness (`PinStrength`) that hardly falls, so it is seen out to the far terrain's end. A room light has 0.7 of that least brightness.
+- A pinpoint never starts brighter than the client's own light at its cut. Only a light the client draws hardly a trace of there keeps the least brightness, or it would not be seen at all.
+- The client's own flames do not twinkle, so a far light does not at its cut: the twinkle comes in from there and is whole at twice the cut (`TwinkleFull`).
+
 ### The handoff to the client's flame
 
 - A far light and the client's flame share one value. The far light is drawn at one less the share, the flame's particles and its point light at the share. It follows the distance over the last 15 m before the flame's cut, or takes 0.5 s where a flame comes or goes inside that band.
-- A lamp's bright center near by is the client's point light on its model, so the far light's core stays until that light is on.
+- The client adds its flames to the finished picture, but a far light is part of the scene, before the tone curve. The far light's share is therefore worked out in what the display shows, in the material, so that the two together stay as bright all the way.
+- Since v187 the client lights placed torches, street lamps and colored sconces with one scene light from the object's setup, in place of a glow card. These lamps hand over at twice their flame's cut: street lamps at 256 m, wall torches at 128 m. The scene light takes the share too.
+- That scene light is such a lamp's bright center near by, so the far light's core stays until it is on. Every other flame's core goes with the flame.
 - The flame is tied to the client's script component by setup and place, within 0.3 m. That is what the marked lines are for.
 
 ### Near lights
@@ -1304,20 +1324,21 @@ Outdoors the feature sets the client's own variables `ace.FXLightMaxDistance`, `
 
 ### The values
 
-`Data/Personal/FarLights.json` in the client's folder holds the global values and a table of 220 kinds of light (68 of them room lights), each with a strength, size, height, and a core and halo of its own. 36 kinds are tuned by hand. The others have values worked out from their near flame, with a weaker and smaller halo. A value that is not in the file has the code's default.
+`Data/Personal/FarLights.json` in the client's folder holds the global values and a table of 220 kinds of light (68 of them room lights), each with a strength, size, height, and a core and halo of its own. Nearly all of them are fitted to the near light. A kind that is not in the file has values worked out from its near flame. A value that is not in the file has the code's default.
 
 | Value | Shipped |
 |---|---|
-| `NearLightDistance`, `NearLightCount` | 200 m, 32 |
+| `NearLightDistance`, `NearLightCount` | 320 m, 32 |
 | `DoorLightDistance` | 80 m (code default since section 18; 40 m, the client's own, before) |
 | `DayStrength`, `DayHalo` | 1, 0.5 (code defaults): by day a flame's core is as at night, its halo half |
 | `HandoffBand`, `HandoffTime` | 15 m, 0.5 s |
 | `FogDimming`, `FogHalo` | 0.85, 1 |
-| `FarDimming`, from `FarDimmingStart` to `FarDimmingEnd` | 0.65, 2,000 to 20,000 m |
-| `Twinkle`, `TwinkleSpeed`, `TwinkleShare` | 0.25, 1, 0.5 |
-| `RoomLights`, `RoomLightStrength`, `RoomLightHalo` | 2 (a room's own lights and those of the rooms next door), 0.5, 0.5 |
+| `FarDimming`, from `FarDimmingStart` to `FarDimmingEnd` | 0.5, 2,000 to 20,000 m |
+| `LowestSize`, `PinFade`, `PinStrength` | 0.5, 1, 0.13 |
+| `Twinkle`, `TwinkleSpeed`, `TwinkleShare`, `TwinkleFull` | 0.25, 1, 0.5, 2 |
+| `RoomLights`, `RoomLightStrength`, `RoomLightHalo`, `RoomLightDay` | 2 (a room's own lights and those of the rooms next door), 0.5, 0.5, 0.85 |
 
-Each is a console variable, `personal.FarLights.<name>`; `personal.FarLights.Draw` is the option. All are on the Development Dashboard's `Lighting` tab, where `Save` writes the file.
+Each is a console variable, `personal.FarLights.<name>`; `personal.FarLights.Draw` is the option. All are on the Development Dashboard's `Lighting` tab, where `Save` writes the file. Its first four sliders (strength, size, halo strength, halo size) act on every kind at once.
 
 ### Files
 
@@ -1332,8 +1353,8 @@ Each is a console variable, `personal.FarLights.<name>`; `personal.FarLights.Dra
 | `Private/Personal/PersonalFarLightsTable.*` | The kind table and `FarLights.json` |
 | `Private/Personal/PersonalFarLightsMaterial.*` | The material's code and commandlet |
 | `Unreal/Content/Personal/M_PersonalFarLights.uasset` | The material |
-| T `Private/ACEScriptComponent.cpp` (5 marked lines) | The include, the object makes itself known, the share on the particles, the cut and the point light |
-| T `Public/ACEScriptComponent.h` (1) | The share |
+| T `Private/ACEScriptComponent.cpp` (6 marked lines) | The include, the object makes itself known, the share on the particles, the cut, the point light and the scene light |
+| T `Public/ACEScriptComponent.h` (2) | The share, and whether a scene light stands in for the glow card |
 | T `Public/ACERuntimeOptions.h` (1) | The option |
 | T `Private/UI/ACEVideoSettingsWidget.cpp` (1) | Its check box in the options window |
 
@@ -1347,10 +1368,11 @@ Offscreen at Holtburg, 1920x1080, RTX 5080. Runs differ by about 0.1 ms. Not mea
 | Midday, on (2,166 sprites out to 43 landblocks) | 1.77 ms |
 | Night, the client's near lights: 8 lamps at 35 m | 1.80 ms |
 | Night, 32 lamps at 200 m, doors at 40 m | 1.93 ms |
+| Midday since 2026-12-22, off | 1.76 ms |
+| Midday since 2026-12-22, on | 1.96 ms |
 
 - At the place with the most lamps, 64 lit lamps cost no more than the client's 8 that could be measured.
 - In the first version, before the flames without a light were added: 10,977 sprites for the whole world, 6.8 MB of video memory; 2,626 sprites and 1.6 MB at 43 landblocks around Holtburg, made in 0.14 ms on the worker thread.
-- At midday, where the two change over, a far lamp and a far fire match the near flame within 11% in the middle.
 
 ### Tests
 
@@ -1365,7 +1387,9 @@ Offscreen at Holtburg, 1920x1080, RTX 5080. Runs differ by about 0.1 ms. Not mea
 
 - 485 lights have no flame, and the client draws nothing for them. Their far light fades out at 100 m.
 - A flame the client hides at once, as when the player enters a building, cannot fade; its far light comes back over half a second.
-- Objects that only the server places, such as portals, are not known before they arrive, so they have no far light.
+- Objects that only the server places, such as portals, campfires and the fires it puts in braziers, are not known before they arrive, so they have no far light.
+- The fit is made for a window of 3440x1440. In a coarser picture, such as 1920x1080, the smallest lamps can be up to twice as bright far as near.
+- When `Far Lights` is switched on while the camera stands still, the anti-aliasing can keep a hole in the middle of a light until the camera moves.
 
 ### Depends on (Thwargle's code)
 

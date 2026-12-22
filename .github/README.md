@@ -12,7 +12,8 @@ Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
 
 ## Changes in v187
 
-- Thwargle's v186 and v187 are merged. This fork adds nothing of its own in this version.
+- Thwargle's v186 and v187 are merged.
+- Far Lights: a distant light now looks close to the lamp, fire or lit room it stands for, so the change to the client's own light is hard to see. It gets smaller with distance down to a pinpoint, lit rooms show by day too, and lamps light the ground out to 320 m.
 
 ## Changes in v185
 
