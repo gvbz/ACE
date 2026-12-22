@@ -466,7 +466,7 @@ Login and portal time: 5.1 to 5.4 s with it, 5.2 to 5.9 s without.
 | | |
 |---|---|
 | Merged | 2026-11-15, client v157, commit 9157eec40. Built in stages from 2026-11-14 to 2026-11-15 |
-| Changed | 2026-12-21 by section 19: 8 landblocks whatever the objects radius is, the first room only, not before the building is drawn, and the fog by day follows the drawn fog |
+| Changed | 2026-12-21 by section 19: 8 landblocks whatever the objects radius is, every room behind an opening, made one piece an update, not before the building is drawn, and the fog by day follows the drawn fog |
 | Setting | Check box `Far Terrain Rooms` (option row `PersonalFarWindows`), off by default, under `Hide Far Terrain with Fog`, saves and applies at once. Needs Far Terrain Objects |
 | Also changed | Far scenery no longer draws grey panels in building openings: with the check box off, far buildings have open openings, as in Thwargle's client |
 
@@ -1493,7 +1493,8 @@ No numbers. In the client: the frame rate is unchanged at normal zoom and lower 
 ### Rooms
 
 - Shell before rooms: `IsShellDrawn` is true once the renderer has the building, or while the client's own is shown. Far rooms and door panels wait for it, so no lit walls stand on their own.
-- First room only: a far building gets the room behind each opening, not every room that opening lists. Around Holtburg, out to 6 landblocks, that is 80 rooms and 835 triangles, against 259 and 4,351.
+- Every room behind an opening: a far building gets every room its openings list, out to 8 landblocks, so nothing shows through it. Around Holtburg, out to 6 landblocks, that is 259 rooms and 4,351 triangles, against 80 and 835 with the first room only.
+- One piece an update: a worker prepares the meshes, and an update takes one new material or one mesh, every 25 ms while there is something to make.
 - Rooms and panels reach 8 landblocks whatever the objects radius is. They are full for 7 and fade over the last one; room lights come in over the same stretch.
 - Fog on rooms: by day a room has all of the fog from where the drawn fog starts, measured to the room's furthest part, and is updated every frame. It is set before the room is first drawn. At night a room has none, as before. No room is shown before the game time is known.
 
@@ -1524,7 +1525,7 @@ Before, each of the first three rebuilt the whole far terrain, so a crossing cau
 | Variable | Default |
 |---|---|
 | `personal.FarTerrain.DetailRings` | 24: rings of full-detail ground, and so the reach of buildings. 0: as far as the objects radius needs, 8 at least |
-| `personal.FarWindows.RoomsDepth` | 1: the first room behind each opening. 0: every room it lists |
+| `personal.FarWindows.RoomsDepth` | 0: every room an opening lists. 1: the first room behind each opening |
 
 ### Files
 
@@ -1536,7 +1537,7 @@ Before, each of the first three rebuilt the whole far terrain, so a crossing cau
 | `Private/Personal/PersonalFarTerrain.*` | Changed: `DetailRing()` and its console variable |
 | `Private/Personal/PersonalFarTerrainMesh.*`, `PersonalFarTerrainSubsystem.*` | Changed: pieces, the shell without them, the budget, the reach |
 | `Private/Personal/PersonalFarScenery.*`, `PersonalFarSceneryPlacement.*`, `PersonalFarScenerySubsystem.*` | Changed: buildings apart from the units, the fades |
-| `Private/Personal/PersonalFarRooms.*`, `PersonalFarWindows.h`, `PersonalFarWindowsSubsystem.*` | Changed: shell first, first room, fog, the reach of rooms |
+| `Private/Personal/PersonalFarRooms.*`, `PersonalFarWindows.h`, `PersonalFarWindowsSubsystem.*` | Changed: shell first, every room behind an opening, one piece an update, fog, the reach of rooms |
 | `Private/Personal/PersonalFarLights.*`, `PersonalFarLightsSubsystem.cpp` | Changed: the wall check's end, where room lights come in |
 | T `Private/ACEDatSubsystem.cpp` (1 marked line) | The two fades of the far scenery shader, from `PersonalFarScenery.h` |
 
@@ -1566,7 +1567,7 @@ Offscreen, RTX 5080, 1920x1080, Far Terrain Radius 96, objects radius 6, running
 
 - `ACE.Personal.FarTerrain`: new `Pieces`, `PieceSeams` and `PiecesPicture` (the pieces against one mesh, no pixel differs).
 - `ACE.Personal.FarScenery`: new `BuildingIndex`, `Buildings` (drawn with the landblock not placed, rooms after the shell), `BuildingGround`, `BuildingsStand` (nothing off the ground) and `BuildingLights`; `Placement`, `Rules`, `Draw` and `Fade` changed.
-- `ACE.Personal.FarWindows`: the room rules changed for the shell, the first room and the fog.
+- `ACE.Personal.FarWindows`: the room rules changed for the shell, the rooms behind an opening and the fog; new `RoomsClosed` (no opening shows through a building, but for a known list).
 - By name only, for the cost: `ACE.Performance.PersonalFarBuildings` and `ACE.Performance.PersonalFarGround`.
 
 ### Limits
