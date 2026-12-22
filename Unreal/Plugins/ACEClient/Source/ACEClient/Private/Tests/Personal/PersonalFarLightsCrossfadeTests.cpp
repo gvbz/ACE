@@ -1,6 +1,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "ACEDatSubsystem.h"
+#include "ACEEffectLightSubsystem.h"
+#include "Components/PointLightComponent.h"
+#include "UObject/UObjectIterator.h"
 #include "ACEParticleBatchComponent.h"
 #include "ACERegionSceneryActor.h"
 #include "ACEScriptComponent.h"
@@ -123,6 +126,17 @@ bool FPersonalFarLightsHandoffTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Half way: half"), Near(123.f, Cut, Band), .5f, 1e-5f);
 	TestTrue(TEXT("Whole nearer, gone further"), Near(20.f, Cut, Band) == 1.f && Near(400.f, Cut, Band) == 0.f);
 	TestEqual(TEXT("What is left for the far light"), Far(.3f), .7f, 1e-6f);
+	TestEqual(TEXT("As much for the mesh, once the client's flame is drawn"), FarLight(.3f), .7f, 1e-6f);
+	TestTrue(TEXT("Whole and gone at the ends"), FarLight(0.f) == 1.f && FarLight(Waking) == 1.f && FarLight(1.f) == 0.f);
+	// A flame's picture is added in the display's values: the far light's share is one of what the display shows.
+	for (const float Light : {.01f, .1f, 1.f, 5.f})
+	{
+		const float Night = DisplayValue(DisplayNight), Whole = DisplayValue(Light + DisplayNight) - Night;
+		float Off = 0.f;
+		for (float Share = 0.f; Share <= 1.f; Share += .1f) Off = FMath::Max(Off, FMath::Abs(DisplayValue(HandoffLight(Light, Share) + DisplayNight) - Night - Share * Whole) / Whole);
+		TestTrue(FString::Printf(TEXT("A light of %.2f shows its share all the way (off by %.4f)"), Light, Off), Off < .01f);
+	}
+	TestTrue(TEXT("A bright one has less than its share as light, a faint one about its share"), HandoffLight(5.f, .5f) < .3f * 5.f && FMath::IsNearlyEqual(HandoffLight(.01f, .5f), .005f, .001f));
 	TestEqual(TEXT("A share moves no more than a step's part of the time"), Toward(0.f, 1.f, .1f, .5f), .2f, 1e-6f);
 	TestEqual(TEXT("and stops at its target"), Toward(.95f, 1.f, .1f, .5f), 1.f);
 
@@ -252,13 +266,63 @@ bool FPersonalFarLightsHandoffTest::RunTest(const FString& Parameters)
 	TickObject(*Actor, 3);
 	State(*Scripts, bDrawable, bDrawing);
 	TestTrue(TEXT("With a share the share decides, not the client's distance: it is drawn"), bDrawing);
-	const float Half = GlowOpacity(*Actor);
+	// Client v187 draws no glow card for a lamp: its light is the scene light from its setup, at the share.
+	auto* Pool = F.World->GetSubsystem<UACEEffectLightSubsystem>();
+	IConsoleVariable* Furthest = IConsoleManager::Get().FindConsoleVariable(TEXT("ace.FXLightMaxDistance"));
+	const float FurthestBefore = Furthest->GetFloat();
+	Furthest->SetWithCurrentPriority(1.e6f);
+	ON_SCOPE_EXIT { Furthest->SetWithCurrentPriority(FurthestBefore); };
+	auto LampLight = [&](const UACEScriptComponent* Of)
+	{
+		Pool->RefreshLights(1.f / 30.f);
+		float Sum = 0.f;
+		for (TObjectIterator<UPointLightComponent> It; It; ++It)
+			if (It->GetWorld() == F.World && It->IsVisible() && Pool->GetVisibleLightCount(Of) > 0) Sum += It->Intensity;
+		return Sum;
+	};
+	TestTrue(TEXT("The lamp is one of those"), Scripts->PersonalUsesFixtureLight());
+	const float Half = LampLight(Scripts);
 	SetShare(*Scripts, 1.f);
 	TickObject(*Actor, 2);
-	const float Whole = GlowOpacity(*Actor);
-	Note(FString::Printf(TEXT("The lamp's glow as the client draws it: opacity %.3f at share 1, %.3f at share 0.5"), Whole, Half));
-	TestTrue(TEXT("The client draws its glow"), Whole > 0.f);
-	TestEqual(TEXT("At share 0.5 the client draws its flame half as strong"), Half, .5f * Whole, .01f);
+	const float Whole = LampLight(Scripts);
+	Note(FString::Printf(TEXT("The lamp's scene light: strength %.3f at share 1, %.3f at share 0.5"), Whole, Half));
+	TestTrue(TEXT("The client lights it"), Whole > 0.f);
+	TestEqual(TEXT("At share 0.5 its light is half as strong"), Half, .5f * Whole, .01f * Whole);
+	// A lamp whose only emitter is the card (Blue Lamp 02000719): drawn all the same, so its far light can go.
+	{
+		const FVector Beside(320., 60., 0.);
+		AACERegionSceneryActor* Card = SpawnObject(*F.World, *Dat, 0x02000719, Beside);
+		if (TestTrue(TEXT("The Blue Lamp is made"), Card && Card->ScriptComponent))
+		{
+			SetShare(*Card->ScriptComponent, 1.f);
+			TickObject(*Card, 5);
+			State(*Card->ScriptComponent, bDrawable, bDrawing);
+			TestTrue(TEXT("A lamp with only the replaced card counts as drawn"), bDrawable && bDrawing && Card->ScriptComponent->PersonalUsesFixtureLight());
+			Card->ScriptComponent->StopAllEffects();
+			Card->Destroy();
+		}
+	}
+	// A flame with a glow of its own (Yellow Fire 020005B2): its picture at the share.
+	{
+		AACERegionSceneryActor* Fire = SpawnObject(*F.World, *Dat, 0x020005B2, FVector(320., 90., 0.));
+		if (TestTrue(TEXT("The Yellow Fire is made"), Fire && Fire->ScriptComponent))
+		{
+			SetShare(*Fire->ScriptComponent, 1.f);
+			TickObject(*Fire, 5);
+			const float FireWhole = GlowOpacity(*Fire);
+			SetShare(*Fire->ScriptComponent, .5f);
+			TickObject(*Fire, 3);
+			const float FireHalf = GlowOpacity(*Fire);
+			Note(FString::Printf(TEXT("The Yellow Fire's glow as the client draws it: opacity %.3f at share 1, %.3f at share 0.5"), FireWhole, FireHalf));
+			TestTrue(TEXT("The client draws its glow"), FireWhole > 0.f);
+			TestEqual(TEXT("At share 0.5 the client draws it half as opaque"), FireHalf, .5f * FireWhole, .01f);
+			TestFalse(TEXT("Its core goes with it: it is no lamp"), Fire->ScriptComponent->PersonalUsesFixtureLight());
+			Fire->ScriptComponent->StopAllEffects();
+			Fire->Destroy();
+		}
+	}
+	SetShare(*Scripts, 1.f);
+	TickObject(*Actor, 2);
 	SetShare(*Scripts, 0.f);
 	TickObject(*Actor, 3);
 	State(*Scripts, bDrawable, bDrawing);
@@ -295,12 +359,12 @@ bool FPersonalFarLightsHandoffTest::RunTest(const FString& Parameters)
 		Lights->UpdateShares(Dt, With, Eye, 100.f);
 		TickObject(*Actor, 1, Dt);
 		const auto& Object = Lights->NearObjects[0];
-		Uneven = FMath::Max(Uneven, FMath::Abs(Scripts->PersonalFlameShare + Object.Drawn / 255.f - 1.f));
+		Uneven = FMath::Max(Uneven, FMath::Abs(FarLight(Scripts->PersonalFlameShare) - Object.Drawn / 255.f));
 	}
 	Note(FString::Printf(TEXT("The subsystem and the client's lamp, by time: whole after %d frames (%.3f s); together off by %.4f at most"), Frames, Frames * Dt, Uneven));
 	TestEqual(TEXT("The lamp's flame is whole after Handoff Time"), Frames * Dt, Time, 3.f * Dt);
 	TestTrue(TEXT("The client's share and the sprite's together stay the same within 2%"), Uneven <= .02f);
-	TestTrue(TEXT("The far light is gone, the client draws its flame whole"), Lights->NearObjects[0].Drawn == 0 && Scripts->PersonalFlameShare == 1.f && FMath::IsNearlyEqual(GlowOpacity(*Actor), Whole, .01f));
+	TestTrue(TEXT("The far light is gone, the client draws its flame whole"), Lights->NearObjects[0].Drawn == 0 && Scripts->PersonalFlameShare == 1.f && FMath::IsNearlyEqual(LampLight(Scripts), Whole, .01f * Whole));
 	// Moving away through the band.
 	Uneven = 0.f;
 	float Apart = 0.f;
@@ -310,7 +374,7 @@ bool FPersonalFarLightsHandoffTest::RunTest(const FString& Parameters)
 		Lights->UpdateShares(Dt, With, Eye, 100.f);
 		TickObject(*Actor, 1, Dt);
 		const auto& Object = Lights->NearObjects[0];
-		Uneven = FMath::Max(Uneven, FMath::Abs(Scripts->PersonalFlameShare + Object.Drawn / 255.f - 1.f));
+		Uneven = FMath::Max(Uneven, FMath::Abs(FarLight(Scripts->PersonalFlameShare) - Object.Drawn / 255.f));
 		Apart = FMath::Max(Apart, FMath::Abs(Object.Share - Near(D, Cut, Band)));
 	}
 	TestTrue(TEXT("Moving away: the share follows the distance"), Apart <= 1.e-3f);

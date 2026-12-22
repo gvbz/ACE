@@ -232,7 +232,7 @@ bool FPersonalFarLightsNearTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("No less than 25 m and 8"), Settings().NearDistance == 25.f && Settings().NearCount == 8);
 		Far->SetWithCurrentPriority(900.f);
 		Count->SetWithCurrentPriority(900);
-		TestTrue(TEXT("No more than 200 m and 64"), Settings().NearDistance == 200.f && Settings().NearCount == 64);
+		TestTrue(TEXT("No more than 320 m and 64"), Settings().NearDistance == 320.f && Settings().NearCount == 64);
 		auto Keeps = [](const TCHAR* Wanted) { return PersonalFarLightsTable::GlobalNames().ContainsByPredicate([&](const TCHAR* Name) { return FCString::Strcmp(Name, Wanted) == 0; }); };
 		TestTrue(TEXT("The file keeps both"), Keeps(TEXT("NearLightDistance")) && Keeps(TEXT("NearLightCount")));
 		const FString Path = FPaths::ProjectSavedDir() / TEXT("Automation/PersonalFarLightsNear.json");
@@ -272,6 +272,12 @@ bool FPersonalFarLightsNearTest::RunTest(const FString& Parameters)
 	ACERuntimeOptions::Set(Limit, 32.f);
 	Client.Budget->SetWithCurrentPriority(32);
 	Reach.Apply(*F.World, 200.f, 32, 40.f, 100.f);
+	{
+		// A lamp's scene light has its setup's radius: a smaller one than a flame's 4.8 m counts, a larger one does not.
+		FReach Lamps;
+		Lamps.SetLeastFixture(2.4f);
+		TestTrue(TEXT("The screen limit is for the smallest lamp there is"), ScreenRadius(300.f, 2.4f) == .5f * ScreenRadius(300.f) && ScreenRadius(300.f, 9.f) == ScreenRadius(300.f));
+	}
 	TestTrue(TEXT("At 200 m a smaller light is kept"), Client.Are(32, 20000.f) && Client.Small->GetFloat() < .015f);
 	Reach.Release();
 	TestTrue(TEXT("Given back: the option's count, though it was the very count held, and the client's 35 m"), Client.Are(32, 3500.f) && FMath::IsNearlyEqual(Client.Small->GetFloat(), .03f, 1e-5f));
@@ -426,8 +432,8 @@ bool FPersonalFarLightsCoreTest::RunTest(const FString& Parameters)
 	for (int32 I = 0; I < 120; ++I) Frame(160.f, Dt);
 	TestTrue(TEXT("Past the cut: the whole far light"), Object.Drawn == 255 && Object.DrawnCore == 255);
 	for (int32 I = 0; I < 120; ++I) Frame(105.f, Dt);
-	TestTrue(TEXT("Nearer than the cut and past the light's 100 m: the halo is the client's flame, the far core stays"),
-		Object.Share == 1.f && Object.Drawn == 0 && Object.DrawnCore == 255 && Strength() == 0.f);
+	TestTrue(TEXT("Nearer than the cut and past the light's 100 m: the client has the lamp and no light for it yet, so all of the far light stays"),
+		Object.Share == 1.f && Object.Drawn == 255 && Object.DrawnCore == 255 && Strength() == 0.f);
 	for (int32 I = 0; I < 120; ++I) Frame(60.f, Dt);
 	const float Full = Strength();
 	Note(FString::Printf(TEXT("Yellow Lamp at 60 m: its point light's strength %.2f, far core %d of 255"), Full, Object.DrawnCore));
@@ -438,11 +444,12 @@ bool FPersonalFarLightsCoreTest::RunTest(const FString& Parameters)
 	for (float Away = 60.f; Away < 106.f; Away += 6.f * Dt)
 	{
 		Frame(Away, Dt);
+		// A lamp's scene light: light and light.
 		Off = FMath::Max(Off, FMath::Abs(Object.DrawnCore / 255.f + Strength() / Full - 1.f));
 	}
 	Note(FString::Printf(TEXT("From 60 to 106 m at 6 m/s: the far core and the point light together are off by %.3f at most"), Off));
 	TestTrue(TEXT("The core comes back as the light goes, within 3%"), Off <= .03f);
-	TestTrue(TEXT("and is whole past the light's end"), Object.DrawnCore == 255 && Object.Drawn == 0);
+	TestTrue(TEXT("and is whole past the light's end, the halo with it"), Object.DrawnCore == 255 && Object.Drawn == 255);
 	// No light for it any more: the client's own 35 m and a count of none.
 	for (int32 I = 0; I < 120; ++I) Frame(40.f, Dt);
 	TestTrue(TEXT("Lit again at 40 m"), Object.DrawnCore == 0 && Strength() > 0.f);
@@ -451,8 +458,8 @@ bool FPersonalFarLightsCoreTest::RunTest(const FString& Parameters)
 	Client.Set(0, 3500.f, .03f);
 	int32 Back = 0;
 	for (; Back < 120 && Object.DrawnCore < 255; ++Back) Frame(40.f, Dt);
-	TestTrue(TEXT("No light left for it: its far core comes back over Handoff Time, the halo stays the client's"),
-		Object.DrawnCore == 255 && Object.Drawn == 0 && FMath::IsNearlyEqual(Back * Dt, Time, 4.f * Dt));
+	TestTrue(TEXT("No light left for it: its far light comes back over Handoff Time"),
+		Object.DrawnCore == 255 && Object.Drawn == 255 && FMath::IsNearlyEqual(Back * Dt, Time, 4.f * Dt));
 	Client.Set(8, 3500.f, .03f);
 	bReach = true;
 	// A flame with no point light of its own.
@@ -461,7 +468,7 @@ bool FPersonalFarLightsCoreTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A flame the client makes no light of: core and halo go together"), Object.Share == 1.f && Object.DrawnCore == 0 && Object.Drawn == 0);
 	Sub->NearObjects[0].bPoint = true;
 
-	// Into the mesh: each part by its own share, the color's alpha left at 255.
+	// Into the mesh: the larger share in the color's alpha, the other part's rest in its brightness.
 	{
 		FSprite Flame;
 		Flame.Kind = EKind::Flame;
@@ -477,10 +484,12 @@ bool FPersonalFarLightsCoreTest::RunTest(const FString& Parameters)
 		Sub->NearHaloWhole = Mesh.Halo;
 		Sub->NearObjects[0].Drawn = 51;
 		Sub->NearObjects[0].DrawnCore = 204;
+		Sub->NearColors = Mesh.Colors;
 		TArray<FVector2D> Core, Halo;
-		Sub->LeftOver(Core, Halo);
-		TestTrue(TEXT("Four fifths of the core, a fifth of the halo, their sizes as they were"), Core.Num() == 4 && FMath::IsNearlyEqual(Core[3].Y, .8 * Mesh.Core[3].Y, 1e-6)
-			&& FMath::IsNearlyEqual(Halo[3].Y, .2 * Mesh.Halo[3].Y, 1e-6) && Core[0].X == Mesh.Core[0].X && Halo[0].X == Mesh.Halo[0].X && Mesh.Colors[0].A == 255 && Mesh.Core[0].Y == 8.);
+		TArray<FColor> Colors;
+		Sub->LeftOver(Core, Halo, Colors);
+		TestTrue(TEXT("Four fifths of the core, a fifth of the halo, their sizes as they were"), Core.Num() == 4 && Colors.Num() == 4 && Colors[3].A == 204 && FMath::IsNearlyEqual(Core[3].Y, Mesh.Core[3].Y, 1e-6)
+			&& FMath::IsNearlyEqual(Halo[3].Y, .25 * Mesh.Halo[3].Y, 1e-6) && Core[0].X == Mesh.Core[0].X && Halo[0].X == Mesh.Halo[0].X && Mesh.Colors[0].A == 255 && Mesh.Core[0].Y == 8.);
 		Sub->NearSpriteObject.Reset();
 	}
 	Sub->ReleaseShares();
@@ -744,6 +753,34 @@ bool FPersonalFarLightsEffectsTest::RunTest(const FString& Parameters)
 	MakeIndex(TArray<PersonalWorldIndex::FLight>(Pack.Lights), &Facts, Plain, TArray<PersonalFarLightsReach::FOpening>(Openings));
 	MakeIndex(TArray<PersonalWorldIndex::FLight>(Pack.Lights), &Facts, Index, TArray<PersonalFarLightsReach::FOpening>(Openings), Ways);
 
+	// A light with no flame that stands with a flame (the lantern on a Yellow or Blue Fire): the flame's far light is the only one there.
+	{
+		int32 Doubled = 0, Wrong = 0, Twice = 0, Blocks_ = 0;
+		FRules Here = Rules(FSettings());
+		Here.Reach = 0;
+		for (int32 X = 0; X < 255; ++X)
+			for (int32 Y = 0; Y < 255; ++Y)
+			{
+				TArray<FVector> Places;
+				for (int32 I = Index.First[X * 255 + Y]; I < Index.First[X * 255 + Y + 1]; ++I)
+				{
+					if (!Index.Beside[I]) continue;
+					++Doubled;
+					Wrong += Index.FlameOf[I] != INDEX_NONE;
+					Places.Add(FVector(X * 192., Y * 192., 0.) + FVector(Index.Lights[I].Place));
+				}
+				if (Places.IsEmpty() || Blocks_ >= 60) continue;
+				++Blocks_;
+				TArray<FSprite> Around;
+				Build(Index, FIntPoint(X, Y), Here, Around);
+				for (const FSprite& Sprite : Around)
+					Twice += Sprite.Kind == EKind::Light && Places.ContainsByPredicate([&](const FVector& Place) { return FVector::Dist(Place, Sprite.Place) < .01; });
+			}
+		Note(FString::Printf(TEXT("Effects: %d lights with no flame stand with one; looked at in %d landblocks"), Doubled, Blocks_));
+		TestTrue(TEXT("There are such lights, none of them a flame"), Doubled > 100 && Wrong == 0);
+		TestEqual(TEXT("None has a far light of its own"), Twice, 0);
+	}
+
 	// Every setup with a flame script and no light, as the landblocks place it outdoors.
 	auto Hex = [](const FLinearColor& Color) { const FColor C = Color.ToFColor(true); return FString::Printf(TEXT("%02X%02X%02X"), C.R, C.G, C.B); };
 	TArray<uint32> Setups;
@@ -953,8 +990,8 @@ bool FPersonalFarLightsNearCostTest::RunTest(const FString& Parameters)
 		Add(TEXT("no near lights"), 0, 35.f, 40.f, false);
 		Add(TEXT("the client's: 8 at 35 m, doors to 40 m"), 8, 35.f, 40.f);
 		// The saved values' lamps, and the doors at both ends of Door Light Distance.
-		Add(TEXT("32 lamps at 200 m, Door Light Distance 40"), 32, 200.f, 40.f);
-		Add(TEXT("32 lamps at 200 m, Door Light Distance 100"), 32, 200.f, 100.f);
+		Add(TEXT("32 lamps at 320 m, Door Light Distance 40"), 32, 320.f, 40.f);
+		Add(TEXT("32 lamps at 320 m, Door Light Distance 100"), 32, 320.f, 100.f);
 		const TArray<USpotLightComponent*> DoorLights = DoorLightsOf(F.World);
 		FReach Reach;
 		// The four directions' pictures.
@@ -1034,7 +1071,7 @@ bool FPersonalFarLightsNearCostTest::RunTest(const FString& Parameters)
 		for (const FCase& Case : Cases)
 			Note(FString::Printf(TEXT("Cost at %s, %s: GPU %.2f ms (middle of %d), light pool %.3f ms on the game thread; %d lamps lit, %d doors in reach, each with its shadow; mean picture level %.5f"),
 				Place, Case.Name, Middle(Case.Gpu), Case.Gpu.Num(), Middle(Case.Cpu), Case.Lamps, Case.Doors, Case.Light));
-		TestTrue(FString::Printf(TEXT("%s: no fewer lamps are lit at 200 m than at 35"), Place), Cases[2].Lamps >= Cases[1].Lamps && Cases[1].Lamps > 0);
+		TestTrue(FString::Printf(TEXT("%s: no fewer lamps are lit at 320 m than at 35"), Place), Cases[2].Lamps >= Cases[1].Lamps && Cases[1].Lamps > 0);
 		TestTrue(FString::Printf(TEXT("%s: the doors at 40 m are the client's, and at 100 m there are no fewer"), Place), Cases[2].Doors == Cases[1].Doors && Cases[3].Doors >= Cases[2].Doors);
 		TestFalse(FString::Printf(TEXT("%s: every case was timed"), Place), Cases.ContainsByPredicate([](const FCase& Case) { return Case.Gpu.Num() < 48; }));
 	};

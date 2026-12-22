@@ -118,12 +118,13 @@ bool FPersonalFarLightsDayTest::RunTest(const FString& Parameters)
 	Capture->bCaptureOnMovement = false;
 	// The client's particles are composited after the tonemapper only in a finished picture.
 	Capture->CaptureSource = SCS_FinalColorLDR;
+	Capture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+	Capture->RegisterComponent();
+	// After it is registered: that sets every show flag back to the class's own.
 	for (auto Off : {&FEngineShowFlags::SetEyeAdaptation, &FEngineShowFlags::SetAtmosphere, &FEngineShowFlags::SetFog, &FEngineShowFlags::SetAmbientOcclusion,
 		&FEngineShowFlags::SetBloom, &FEngineShowFlags::SetAntiAliasing, &FEngineShowFlags::SetTemporalAA, &FEngineShowFlags::SetVignette, &FEngineShowFlags::SetMotionBlur, &FEngineShowFlags::SetDepthOfField})
 		(Capture->ShowFlags.*Off)(false);
 	Capture->ShowFlags.SetSeparateTranslucency(true);
-	Capture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
-	Capture->RegisterComponent();
 	// The background: an unlit card 30 m past the light, across the whole view.
 	auto* Back = NewObject<UProceduralMeshComponent>(Holder);
 	Back->RegisterComponent();
@@ -275,7 +276,9 @@ bool FPersonalFarLightsDayTest::RunTest(const FString& Parameters)
 				Kind.Name, Flame.Reach, Ground.Name, Behind, NearAt[G].Peak, NearAt[G].All, FarAt[G].Peak, FarAt[G].All, FarAt[G].Peak / FMath::Max(NearAt[G].Peak, .01), FarAt[G].All / FMath::Max(NearAt[G].All, .01)));
 		}
 		TestTrue(FString::Printf(TEXT("%s: both are seen at night"), Kind.Name), NearAt[0].Peak > 5. && FarAt[0].Peak > 5.);
-		TestTrue(FString::Printf(TEXT("%s: and its far light at midday"), Kind.Name), FarAt[1].Peak > 2. && FarAt[2].Peak > 2.);
+		// A lamp with the client's fixture light has no more than its lit glass by day, and a pinpoint far off.
+		const double Least = Flame.bFixture ? .5 : 2.;
+		TestTrue(FString::Printf(TEXT("%s: and its far light at midday"), Kind.Name), FarAt[1].Peak > Least && FarAt[2].Peak > Least);
 		TestTrue(FString::Printf(TEXT("%s: the brighter the background, the less it adds"), Kind.Name), FarAt[0].All > FarAt[1].All && FarAt[1].All > FarAt[2].All);
 		Actor->ScriptComponent->StopAllEffects();
 		Actor->Destroy();

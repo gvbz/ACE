@@ -1,5 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "UObject/UObjectIterator.h"
+#include "Components/PointLightComponent.h"
+#include "ACEEffectLightSubsystem.h"
 #include "ACEDatSubsystem.h"
 #include "ACEParticleBatchComponent.h"
 #include "ACERegionSceneryActor.h"
@@ -650,12 +653,48 @@ bool FPersonalFarLightsMathTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Neighbors are not in step: under one pair in a hundred has the same amount and speed"), SameAsNext < Total / 100);
 	}
 
+	// The twinkle comes in from the cut: the client's own flame, which the far light takes over from there, does not twinkle.
+	TestTrue(TEXT("At its cut and nearer a flame does not twinkle"), TwinkleIn(100.f, 128.f, 2.f) == 0.f && TwinkleIn(128.f, 128.f, 2.f) == 0.f);
+	TestTrue(TEXT("From twice the cut all of it; half way half"), TwinkleIn(256.f, 128.f, 2.f) == 1.f && TwinkleIn(5000.f, 128.f, 2.f) == 1.f && FMath::IsNearlyEqual(TwinkleIn(192.f, 128.f, 2.f), .5f, 1e-4f));
+	// A light under Lowest Size is a pinpoint that only gets fainter. 960 pixels at a distance of the same length, half a pixel the least radius.
+	auto Point = [](float Middle, float Across, float Away) { return Pin(Middle, Across, Away, 960.f, .5f, 1.f, .13f); };
+	TestEqual(TEXT("A fire of 0.3 m is larger than that to 576 m: no more than the least"), Point(3.f, .3f, 570.f), Point(0.f, 0.f, 570.f));
+	TestEqual(TEXT("four times as far it has a quarter of its brightness"), Point(3.f, .3f, 4.f * 576.f), .75f, 1e-3f);
+	TestTrue(TEXT("and far out no less than the least"), Point(3.f, .3f, 18432.f) > .09f && Point(3.f, .3f, 18432.f) < .2f);
+	for (const float Middle : {0.f, .02f, 3.f})
+		for (const float Across : {0.f, .3f, 6.f})
+		{
+			bool bFalls = true;
+			// Not before it is a pinpoint: a fire 6 m wide is one from 11.5 km on, as bright as in its middle.
+			for (float D = Middle > .3f && Across > 1.f ? 12000.f : 600.f; D < 18432.f / 1.1f; D *= 1.1f) bFalls &= Point(Middle, Across, D * 1.1f) < Point(Middle, Across, D);
+			TestTrue(FString::Printf(TEXT("A light %.2f bright and %.1f m wide gets fainter all the way to the far terrain's reach, and is not gone there"), Middle, Across), bFalls && Point(Middle, Across, 18432.f) > .09f);
+		}
+	TestTrue(TEXT("A street lamp has its pinpoint at its cut, 256 m"), Point(.02f, .1f, 256.f) > .12f);
+	TestEqual(TEXT("No light counts for less than a lantern's glass"), Point(.02f, .001f, 3000.f), Point(.02f, PinSmall, 3000.f));
+	// A pinpoint never starts brighter than the near light at its cut, and only gets fainter from there.
+	auto From = [](float Middle, float Across, float Away, float Cut) { return Pin(Middle, Across, Away, 960.f, .5f, 1.f, .13f, Cut); };
+	TestTrue(TEXT("A lamp dimmer than the least pinpoint starts at its own brightness at its cut"), From(.05f, .1f, 256.f, 256.f) <= .05f * 1.0001f && From(.05f, .1f, 256.f, 256.f) > .025f);
+	{
+		bool bFalls = true;
+		for (float D = 256.f; D < 18432.f / 1.1f; D *= 1.1f) bFalls &= From(.05f, .1f, D * 1.1f, 256.f) < From(.05f, .1f, D, 256.f);
+		TestTrue(TEXT("and gets fainter all the way, without going out"), bFalls && From(.05f, .1f, 18432.f, 256.f) > .02f);
+	}
+	TestEqual(TEXT("In a window with half the pixels a light under one has a quarter of its brightness at its cut, as the client's own"), Pin(3.f, .08f, 256.f, 720.f, .5f, 1.f, .13f, 256.f) * 4.f, Pin(3.f, .08f, 256.f, 1440.f, .5f, 1.f, .13f, 256.f), .02f);
+	TestEqual(TEXT("A light brighter than that keeps the least far out"), From(3.f, .3f, 18432.f, 256.f), Point(3.f, .3f, 18432.f));
+	TestEqual(TEXT("A wide faint glow is no pinpoint at its cut: it keeps the least too"), From(.05f, 1.4f, 9000.f, 128.f), Point(.05f, 1.4f, 9000.f));
+	TestEqual(TEXT("and a light the client does not draw at its cut, so that it is seen"), From(.001f, .1f, 256.f, 256.f), Point(.001f, .1f, 256.f));
+
 	// A flame's shape.
-	TestEqual(TEXT("A flame's base is its narrowest"), FlameProfile(0.f), FlameEnds, 1e-5f);
-	TestEqual(TEXT("and so is its tip"), FlameProfile(1.f), FlameEnds, 1e-5f);
-	TestTrue(TEXT("Widest low down"), FlameProfile(.36f) > .99f && FlameProfile(.36f) <= 1.001f && FlameProfile(.25f) > FlameProfile(.75f));
+	TestTrue(TEXT("A flame is widest low down and slim at its tip"), FlameSlim(-1.f) == FlameLow && FlameSlim(1.f) == FlameTip && FlameSlim(-.5f) > FlameSlim(.5f));
+	{
+		// No edge: from its middle outward it never falls by more than a smooth hill of its size does.
+		float Steepest = 0.f;
+		for (const float Tall : {.3f, 1.f, 3.f})
+			for (float Y = -4.f * FlameHalf(Tall); Y < 4.f * FlameHalf(Tall); Y += .01f * FlameHalf(Tall)) Steepest = FMath::Max(Steepest, FMath::Abs(FlameShape(.5f, Y + .01f * FlameHalf(Tall), Tall) - FlameShape(.5f, Y, Tall)) / .01f);
+		TestTrue(FString::Printf(TEXT("A flame's core has no edge (%.2f)"), Steepest), Steepest < 1.f);
+	}
 	TestEqual(TEXT("A flame's core is 1 in its middle"), FlameShape(0.f, 0.f, 3.f), 1.f, 1e-6f);
-	TestTrue(TEXT("A flame three times as high as wide: its core is still there two widths up, and gone as far to the side"), FlameShape(0.f, 2.f, 3.f) > .9f && FlameShape(2.f, 0.f, 3.f) < .05f);
+	TestTrue(TEXT("A flame three times as high as wide: its core is still there two widths up, and gone as far to the side"), FlameShape(0.f, 2.f, 3.f) > .5f && FlameShape(2.f, 0.f, 3.f) < .05f);
 	TestEqual(TEXT("A 1 m flame of intensity 100"), FlameBrightness(100.f, 1.f, 1.f), FlameGain, 1e-5f);
 	TestEqual(TEXT("A small flame is dimmer, to a limit"), FlameBrightness(100.f, .1f, .1f), FlameGain * FlameSizeLow, 1e-5f);
 	TestTrue(TEXT("A larger flame is brighter"), FlameBrightness(100.f, 2.f, 1.5f) > FlameBrightness(100.f, 1.f, 1.f));
@@ -733,7 +772,7 @@ bool FPersonalFarLightsMathTest::RunTest(const FString& Parameters)
 	const FString Pixel = PersonalFarLightsMaterial::PixelCode(), Vertex = PersonalFarLightsMaterial::VertexCode();
 	TestTrue(TEXT("The shader has the numbers"), Pixel.Contains(TEXT("0.2000")) && !Pixel.Contains(TEXT("CORESHARE")) && !Vertex.Contains(TEXT("CORESHARE")) && !Pixel.Contains(TEXT("FLAMEENDS")) && !Vertex.Contains(TEXT("TWINKLESIZE")));
 	TestTrue(TEXT("Only flames twinkle, and none of a kind with Kind Twinkle off: a lamp, a window and a room light stay steady"),
-		Pixel.Contains(TEXT("TwinkleShare) * Flame * (1.0 - Steady)")) && Pixel.Contains(TEXT("float Flicker = Twinkle * Much * Picked *")) && Pixel.Contains(TEXT("(1.0 + Flicker)")));
+		Pixel.Contains(TEXT("TwinkleShare) * Flame * (1.0 - Steady)")) && Pixel.Contains(TEXT("float Flicker = Twinkle * TwinkleIn * Much * Picked *")) && Pixel.Contains(TEXT("(1.0 + Flicker)")));
 	TestTrue(TEXT("The twinkle is the material's own, from the time, at each flame's speed"), Pixel.Contains(TEXT("Time * TwinkleSpeed * lerp(0.6000, 1.6000,")) && Vertex.Contains(TEXT("lerp(0.5000, 1.0,")));
 	TestTrue(TEXT("The far dimming is a smooth step to Far Dimming End"), Pixel.Contains(TEXT("smoothstep(FarStart, max(FarEnd, FarStart + 1.0), Dist)")));
 	TestTrue(TEXT("Room Light Halo widens an opening's halo only"), Vertex.Contains(TEXT("float Spread = Width * lerp(1.0, RoomHalo, Opening);")) && Vertex.Contains(TEXT("float HaloDrawn = max(HaloRadius * HaloGrow * Spread, 1.0e-4);")) && Vertex.Contains(TEXT("float CoreDrawn = CoreRadius * CoreGrow;")));
@@ -923,11 +962,12 @@ bool FPersonalFarLightsDrawnTest::RunTest(const FString& Parameters)
 		if (TestTrue(TEXT("The flame is drawn"), Right >= Left && Bottom >= Top))
 		{
 			const int32 Wide = Right - Left + 1, High = Bottom - Top + 1;
-			TestTrue(TEXT("The flame is upright: more than twice as high as wide"), High > 2 * Wide);
+			// It fades evenly toward both ends, with no edge: a third of its brightest is a good way inside them.
+			TestTrue(TEXT("The flame is upright: clearly higher than wide"), High > 1.4 * Wide);
 			// A row is 36 cm here; the soft ends reach under a meter past the base and the tip of this 16 m flame.
 			TestTrue(TEXT("It ends at its base: nothing bright below it"), Bottom <= BaseRow + 2.5);
 			TestTrue(TEXT("and ends at its tip"), Top >= TipRow - 2.5);
-			TestTrue(TEXT("It fills most of its height"), High > .6 * (BaseRow - TipRow));
+			TestTrue(TEXT("It fills the middle of its height"), High > .4 * (BaseRow - TipRow));
 			TestTrue(TEXT("Its middle is over its base"), FMath::Abs(.5 * (Left + Right + 1) - Middle) < 2.);
 		}
 		// The core and the halo, each by its own strength and size. The brightest pixel stays on the flame's brightest point.
@@ -1165,6 +1205,8 @@ bool FPersonalFarLightsDrawnTest::RunTest(const FString& Parameters)
 			Own.Twinkle = 0.f;
 			Own.DayStrength = DayStrength;
 			Own.DayHalo = DayHalo;
+			// A room light has a day level of its own; none in the pictures with no flame by day.
+			Own.RoomDay = DayStrength > 0.f ? .3f : 0.f;
 			Own.CoreStrength = bCore ? 1.f : 0.f;
 			Own.HaloStrength = bHalo ? 1.f : 0.f;
 			SetParameters(*Instance, Own, Night, 100.f, ObjectsEnd);
@@ -1183,7 +1225,7 @@ bool FPersonalFarLightsDrawnTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("At night all three show"), Core > .05f && Halo > .05f && LampNight > .05f && OpeningNight > .05f);
 		TestEqual(TEXT("By day at Day Strength 1 a flame's core is the night's"), Flame(0.f, 1.f, .5f, true, false, &LampDay, &OpeningDay), Core, .01f * Core);
 		TestEqual(TEXT("A light with no flame is off by day"), LampDay, 0.f, .005f);
-		TestEqual(TEXT("and a room light at its opening"), OpeningDay, 0.f, .005f);
+		TestEqual(TEXT("and a room light at its opening is at Room Light Day"), OpeningDay, .3f * OpeningNight, .01f * OpeningNight + .002f);
 		TestEqual(TEXT("Its halo is at Day Halo"), Flame(0.f, 1.f, .5f, false, true), .5f * Halo, .01f * Halo);
 		TestEqual(TEXT("Day Strength 0.6: the core at 0.6"), Flame(0.f, .6f, .5f, true, false), .6f * Core, .01f * Core);
 		TestEqual(TEXT("and the halo at 0.6 times Day Halo"), Flame(0.f, .6f, .5f, false, true), .3f * Halo, .01f * Halo);
@@ -1232,6 +1274,8 @@ bool FPersonalFarLightsFlameTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("The client's DAT subsystem loads"), Dat && Dat->LoadDatDirectory(Directory))) return false;
 
 	TMap<uint32, TPair<bool, TArray<FACEDatLightInfo>>> Setups;
+	auto* Pool = F.World->GetSubsystem<UACEEffectLightSubsystem>();
+	int32 Fixtures = 0, FixturesLit = 0, FixturesMine = 0, FixturesWrong = 0;
 	TSet<uint32> CoreNoted;
 	TArray<float> ToLight, Level, CoreLevel, CoreOver;
 	int32 Objects = 0, Missing = 0, Outside = 0, Near = 0, Inside = 0;
@@ -1265,6 +1309,7 @@ bool FPersonalFarLightsFlameTest::RunTest(const FString& Parameters)
 			auto* Actor = F.World->SpawnActor<AACERegionSceneryActor>(AACERegionSceneryActor::StaticClass(), Frame);
 			if (!Actor) continue;
 			TArray<FVector> Flames;
+			bool bFixture = false;
 			if (Actor->InitializeFromSetup(int32(Stab.Id), 1.f, 100.f, false, false))
 			{
 				Actor->SetActorTransform(Frame);
@@ -1278,6 +1323,20 @@ bool FPersonalFarLightsFlameTest::RunTest(const FString& Parameters)
 					if (!bBatch && !(Mesh->IsVisible() && Mesh->ComponentTags.ContainsByPredicate([](const FName& Tag) { return Tag.ToString().StartsWith(TEXT("ACEParticleGfx")); }))) continue;
 					const FVector At = Mesh->GetComponentLocation();
 					Flames.Add(FVector(-At.X, At.Y, At.Z) / 100.);
+				}
+				// A glow card the client replaces with a scene light (client v187): that light, at the card's place.
+				if (Actor->ScriptComponent && Actor->ScriptComponent->PersonalUsesFixtureLight())
+				{
+					bFixture = true;
+					++Fixtures;
+					Pool->RefreshLights(1.f / 30.f);
+					for (TObjectIterator<UPointLightComponent> It; It; ++It)
+						if (It->GetWorld() == F.World && It->IsVisible() && It->Intensity > 0.f)
+						{
+							const FVector At = It->GetComponentLocation();
+							Flames.Add(FVector(-At.X, At.Y, At.Z) / 100.);
+							++FixturesLit;
+						}
 				}
 				if (Actor->ScriptComponent) Actor->ScriptComponent->StopAllEffects();
 			}
@@ -1298,6 +1357,8 @@ bool FPersonalFarLightsFlameTest::RunTest(const FString& Parameters)
 				}
 				Inside += (*Way)->bInside;
 				const FFlame& Flame = (*Way)->Flame;
+				FixturesWrong += Flame.bFixture != bFixture;
+				FixturesMine += Flame.bFixture;
 				float Beside = MAX_flt;
 				bool bInside = false;
 				for (const FVector& At : Flames)
@@ -1359,6 +1420,9 @@ bool FPersonalFarLightsFlameTest::RunTest(const FString& Parameters)
 	// The rest: all but the objects with a part their default animation turns (the client's emitter moves on a circle).
 	TestTrue(TEXT("At least 97 of 100 sprites stand within 0.1 m of the client's flame"), Near >= .97 * Level.Num());
 	TestEqual(TEXT("The client's flame is between the sprite's base and tip"), Outside, 0);
+	Note(FString::Printf(TEXT("Lamps lit by their setup's light in place of a card: %d objects, %d lights; %d far lights know it, %d wrongly"), Fixtures, FixturesLit, FixturesMine, FixturesWrong));
+	TestTrue(TEXT("The client lights hundreds of lamps and torches with their setup's light"), Fixtures > 500 && FixturesLit == Fixtures);
+	TestEqual(TEXT("The far lights know exactly those"), FixturesWrong, 0);
 
 	// The built sprites: every flame is full at its own cut; the castle's columns are upright, tall and purple.
 	FRules Rules;
@@ -1591,9 +1655,8 @@ bool FPersonalFarLightsWorldTest::RunTest(const FString& Parameters)
 			if (!TestNotNull(FString::Printf(TEXT("%08X has outdoor lights"), Id), Kind)) continue;
 			Note(FString::Printf(TEXT("Own model %08X: %d lights; model up to %.2f m in front, allowed up to %.2f m; its first: east %.2f, west %.2f, north %.2f, south %.2f m; dark from some side before %d, now %d, least left %.2f; %s"),
 				Id, Kind->Lights, Kind->Deepest, Kind->Largest, Kind->Sides.X, Kind->Sides.Y, Kind->Sides.Z, Kind->Sides.W, Kind->DarkBefore, Kind->Dark, Kind->Least, *Kind->Place));
-			// 02000840 is larger than the most that is allowed for: its model stands up to 6 m in front of its light.
-			if (Id == 0x02000840) TestTrue(TEXT("02000840 stands further in front of its light than is allowed for"), Kind->Level > AheadMost);
-			else TestTrue(FString::Printf(TEXT("%08X: no light is dark or dimmed behind its own model from any side"), Id), Kind->Dark == 0 && Kind->Least > .99f);
+			// 02000840's model stands up to 6 m in front of its light.
+			TestTrue(FString::Printf(TEXT("%08X: no light is dark or dimmed behind its own model from any side"), Id), Kind->Dark == 0 && Kind->Least > .99f);
 		}
 	}
 
@@ -1773,7 +1836,7 @@ bool FPersonalFarLightsOptionsTest::RunTest(const FString& Parameters)
 		FDefault{TEXT("FarDimming"), 1.f}, FDefault{TEXT("FarDimmingStart"), 2000.f}, FDefault{TEXT("FarDimmingEnd"), 8000.f}, FDefault{TEXT("Twinkle"), .2f}, FDefault{TEXT("TwinkleSpeed"), .8f},
 		FDefault{TEXT("TwinkleShare"), .4f}, FDefault{TEXT("FlameHeight"), .85f}, FDefault{TEXT("RoomLights"), 2.f}, FDefault{TEXT("RoomLightStrength"), .5f}, FDefault{TEXT("RoomLightHalo"), 1.f},
 		FDefault{TEXT("KindStrength"), 1.f}, FDefault{TEXT("KindSize"), 1.f}, FDefault{TEXT("KindHeight"), 1.f}, FDefault{TEXT("KindTwinkle"), 1.f},
-		FDefault{TEXT("Handoff"), 0.f}, FDefault{TEXT("HandoffBand"), 10.f}, FDefault{TEXT("HandoffTime"), .5f}, FDefault{TEXT("NearLightDistance"), 100.f}, FDefault{TEXT("NearLightCount"), 32.f}, FDefault{TEXT("DoorLightDistance"), 80.f}, FDefault{TEXT("DayStrength"), 1.f}, FDefault{TEXT("DayHalo"), .5f}, FDefault{TEXT("Pass"), 0.f}})
+		FDefault{TEXT("Handoff"), 0.f}, FDefault{TEXT("HandoffBand"), 10.f}, FDefault{TEXT("HandoffTime"), .5f}, FDefault{TEXT("NearLightDistance"), 100.f}, FDefault{TEXT("NearLightCount"), 32.f}, FDefault{TEXT("DoorLightDistance"), 80.f}, FDefault{TEXT("DayStrength"), 1.f}, FDefault{TEXT("DayHalo"), .5f}, FDefault{TEXT("Pass"), 0.f}, FDefault{TEXT("RoomLightDay"), .3f}, FDefault{TEXT("TwinkleFull"), 2.f}, FDefault{TEXT("PinFade"), 1.f}, FDefault{TEXT("PinStrength"), .13f}, FDefault{TEXT("Only"), 0.f}})
 	{
 		IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(*(FString(TEXT("personal.FarLights.")) + D.Name));
 		if (TestNotNull(FString::Printf(TEXT("personal.FarLights.%s"), D.Name), Variable)) TestEqual(FString::Printf(TEXT("%s starts at its default"), D.Name), FCString::Atof(*Variable->GetDefaultValue()), D.Value, 1e-6f);
@@ -1940,7 +2003,7 @@ bool FPersonalFarLightsTableTest::RunTest(const FString& Parameters)
 			// These came after the file was saved: they take the code's defaults until the next Save.
 			if (const FString Value = Name; Value != TEXT("DoorLightDistance") && Value != TEXT("DayStrength") && Value != TEXT("DayHalo"))
 				TestTrue(FString::Printf(TEXT("It has %s"), Name), Ours.Global.Contains(Name));
-	TestEqual(TEXT("Twenty-nine global values"), GlobalNames().Num(), 29);
+	TestEqual(TEXT("Thirty-three global values"), GlobalNames().Num(), 33);
 	TestEqual(TEXT("The client's file has every kind's core and halo: version 2"), Ours.Version, FileVersion);
 
 	// Load and Save with the live values; everything is put back at the end.

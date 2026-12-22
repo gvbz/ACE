@@ -4,7 +4,7 @@
 
 /**
  * Far lights: the kind table and the kept values. A kind is an object's setup, outdoors or in a room; each has a strength, a
- * size, a height (flames), whether it twinkles, and a strength and size for its core and its halo. The table and the far lights' global values are kept in the client's
+ * size, a height (flames), a tint, whether it twinkles, and a strength and size for its core and its halo. The table and the far lights' global values are kept in the client's
  * Data/Personal/FarLights.json: read at start, written by Save on the Development Dashboard. A kind not in the file takes
  * the values worked out from its near light (PersonalFarLights::Fill) once the kinds are known, and 1 for all of them before. A kind is
  * tuned once the dashboard's kind sliders changed it; the file keeps that. A kind not tuned has the untuned values (FUntuned) over its
@@ -19,6 +19,10 @@ namespace PersonalFarLightsTable
 	constexpr float CoreStrengthHigh = 10.f, PartStrengthHigh = 4.f, CoreSizeLow = .1f, CoreSizeHigh = 4.f, HaloSizeLow = .25f, HaloSizeHigh = 4.f;
 	/** A kind's halo goes smaller than the global one: as far as the untuned values take it. */
 	constexpr float KindHaloSizeLow = .1f, UntunedStrengthHigh = 2.f, UntunedSizeLow = .1f, UntunedSizeHigh = 2.f;
+	/** How far a kind's far light is moved up or down from the flame's own middle, at most, in meters. */
+	constexpr float LiftHigh = 12.f;
+	/** A tint's channel, at most. */
+	constexpr float TintHigh = 100.f;
 	/** A file of this version is written; one of version 1 has kinds from before a core and a halo had values of their own. */
 	constexpr int32 FileVersion = 2;
 
@@ -28,6 +32,10 @@ namespace PersonalFarLightsTable
 		float Strength = 1.f, Size = 1.f, Height = 1.f;
 		/** On top of the global values of the same name, with Strength and Size over both parts. */
 		float CoreStrength = 1.f, CoreSize = 1.f, HaloStrength = 1.f, HaloSize = 1.f;
+		/** On the light's own color, a share for each channel, the brightest part kept: what brings the far light's color, as shown, to the near light's. */
+		FLinearColor Tint = FLinearColor::White;
+		/** Meters up from where the flame's data puts its middle to where the client's flame has it, as seen. Flames only. */
+		float Lift = 0.f;
 		bool bTwinkle = true;
 		/** Set by hand on the dashboard; false for values worked out from the near light. */
 		bool bTuned = true;
@@ -36,7 +44,7 @@ namespace PersonalFarLightsTable
 		bool SameValues(const FKindValues& Other) const
 		{
 			return Strength == Other.Strength && Size == Other.Size && Height == Other.Height && bTwinkle == Other.bTwinkle
-				&& CoreStrength == Other.CoreStrength && CoreSize == Other.CoreSize && HaloStrength == Other.HaloStrength && HaloSize == Other.HaloSize;
+				&& CoreStrength == Other.CoreStrength && CoreSize == Other.CoreSize && HaloStrength == Other.HaloStrength && HaloSize == Other.HaloSize && Tint == Other.Tint && Lift == Other.Lift;
 		}
 	};
 	/** On the halo of every kind that is not tuned, on top of the global and the kind's own values. 1 changes nothing. */
@@ -47,6 +55,15 @@ namespace PersonalFarLightsTable
 	};
 	/** A kind's values as it is drawn: a tuned kind's own; another's with the untuned values over its halo, within a kind's range. */
 	FKindValues Drawn(const FKindValues& Values, const FUntuned& With);
+	/** A light's color with a kind's tint: as bright as before. A channel the color hardly has counts as a hundredth of its brightest, so a tint can add it. */
+	inline FLinearColor Tinted(const FLinearColor& Color, const FLinearColor& Tint)
+	{
+		if (Tint.R == 1.f && Tint.G == 1.f && Tint.B == 1.f) return Color;
+		const float Before = FMath::Max3(Color.R, Color.G, Color.B), Least = .01f * Before;
+		const FLinearColor Now(FMath::Max(Color.R, Least) * Tint.R, FMath::Max(Color.G, Least) * Tint.G, FMath::Max(Color.B, Least) * Tint.B, Color.A);
+		const float After = FMath::Max3(Now.R, Now.G, Now.B);
+		return After > 1.e-6f ? FLinearColor(Now.R * Before / After, Now.G * Before / After, Now.B * Before / After, Color.A) : Color;
+	}
 	inline uint64 Key(uint32 Setup, bool bRoom) { return uint64(Setup) | (bRoom ? 1ull << 32 : 0ull); }
 
 	struct FTable

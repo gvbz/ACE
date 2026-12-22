@@ -225,6 +225,14 @@ private:
 		int32 Steps = 0;
 		bool HasTime() const { return Steps == 0 || FPlatformTime::Seconds() - Start < Budget; }
 	};
+	/**
+	 * The first room material of a session loads the room shaders' parents (20 to 38 ms): once, at the login screen or behind the loading
+	 * screen, so the first far room does not pay for it. From one common room (Holtburg's first) and kept.
+	 */
+	void WarmRoomMaterial(UACEDatSubsystem& Dat, float WorldScale);
+	bool bRoomWarmed = false;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInterface>> WarmMaterials;
 	/** From the first update with rooms to make until all are there, for the log. */
 	struct FRoomLoad
 	{

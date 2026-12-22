@@ -226,6 +226,8 @@ void UPersonalFarWindowsSubsystem::Update()
 	}
 	// As the far scenery: not at the login screen, in portal space or in a dungeon.
 	const uint32 Cell = uint32(Client->GetPlayerPosition().CellId);
+	// Before the world shows: with no place yet, in portal space, or with the ground here not there yet.
+	if (!bRoomWarmed && bRooms && ((Cell & 0xFFFFu) == 0 || Dat->IsInPortalSpace() || !Terrain || !Terrain->IsLandblockSpawned(Cell))) WarmRoomMaterial(*Dat, Terrain ? Terrain->WorldScale : 100.f);
 	if (!Terrain || Terrain->LoadRadius <= 0 || (Cell & 0xFFFFu) == 0 || !Terrain->NeedsExteriorTerrain(Cell)
 		|| Dat->IsInPortalSpace() || !Terrain->IsLandblockSpawned(Cell))
 	{
@@ -546,6 +548,28 @@ UPersonalFarWindowsSubsystem::FRoomStats UPersonalFarWindowsSubsystem::GetRoomSt
 	}
 	Stats.Meshes = RoomMeshes.Num();
 	return Stats;
+}
+
+void UPersonalFarWindowsSubsystem::WarmRoomMaterial(UACEDatSubsystem& Dat, float WorldScale)
+{
+	// Holtburg's rooms: the first with a surface.
+	constexpr uint32 FirstRoom = 0xA9B40100u, LastRoom = FirstRoom + 0x40u;
+	// The rooms are read after the first frames of the login screen: not before they are there.
+	if (!Dat.IsDatReady() || !Dat.GetLandblockInfo(FirstRoom & 0xFFFF0000u)) return;
+	bRoomWarmed = true;
+	const double Before = FPlatformTime::Seconds();
+	for (uint32 Id = FirstRoom; Id < LastRoom && WarmMaterials.IsEmpty(); ++Id)
+	{
+		const FACEBuiltEnvCellMesh* Room = Dat.GetOrBuildEnvCellMesh(Id, WorldScale);
+		if (!Room || Room->Sections.IsEmpty()) continue;
+		PersonalFarRoomsMeshes::FSection Section;
+		Section.SurfaceId = Room->Sections[0].SurfaceId;
+		Section.bWrapTexture = Room->Sections[0].bWrapTexture;
+		const double Built = FPlatformTime::Seconds();
+		if (UMaterialInterface* Material = PersonalFarRoomsMeshes::MakeMaterial(Dat, Section)) WarmMaterials.Add(Material);
+		UE_LOG(LogTemp, Log, TEXT("PersonalFarWindows: the first room material was made before the world showed: %.1f ms, its room %08X %.1f ms"), (FPlatformTime::Seconds() - Built) * 1000., Id, (Built - Before) * 1000.);
+	}
+	if (WarmMaterials.IsEmpty()) UE_LOG(LogTemp, Log, TEXT("PersonalFarWindows: no first room material before the world shows: no room with a surface from %08X on"), FirstRoom);
 }
 
 UStaticMesh* UPersonalFarWindowsSubsystem::MakeRoomMesh(UACEDatSubsystem& Dat, const PersonalFarRoomsMeshes::FBuilt& Built, FRoomSlice& Slice, bool& bOutWaits)

@@ -135,6 +135,14 @@ void ReadEmitters(const FACEDatDatabase& Portal, FACEDatTextureResolver& Texture
 	// The client's own reading of a particle model, with its degrade table.
 	FACESetupMeshBuilder Models(const_cast<FACEDatDatabase*>(&Portal), nullptr, &Textures);
 	const TArray<FTransform3f>& Frames = Setup.DefaultPlacementFrames;
+	// UACEDatSubsystem::TryGetSetupFixtureLight: the light such a card is replaced with.
+	const FACEDatLightInfo* Light = nullptr;
+	for (const auto& Pair : Setup.Lights)
+		if (Pair.Value.Intensity > 0.f && Pair.Value.Falloff > 0.f && (Pair.Value.Color & 0xFFFFFFu) != 0)
+		{
+			Light = &Pair.Value;
+			break;
+		}
 	for (const FACEDatPhysicsScriptEntry& Entry : Script.Entries)
 	{
 		const FACEDatAnimationHook& Hook = Entry.Hook;
@@ -167,6 +175,11 @@ void ReadEmitters(const FACEDatDatabase& Portal, FACEDatTextureResolver& Texture
 		FACEDatGfxObj Model;
 		if (Models.LoadGfxObj(Draw, Model))
 		{
+			// IsFixtureHalo: a wall torch's, a lamp's and two colored sconces' card, still, of one size, for ever, a single one that faces the camera.
+			Emitter.bFixture = Light && Hook.Type == EACEAnimationHookType::CreateParticle && Model.DrawMode == 2 && Info.ParticleType == 1 && Info.MaxParticles == 1 && !Info.TotalParticles && Info.TotalSeconds <= 0.
+				&& Info.StartScale >= 1.f && Info.StartScale == Info.FinalScale && Info.StartTrans == Info.FinalTrans && (Draw == 0x0100160Du || Draw == 0x010016FDu || Draw == 0x01001748u || Draw == 0x01001749u);
+			// UACEScriptComponent::CreateEmitter: the light's falloff times 1.3.
+			if (Emitter.bFixture) Emitter.FixtureRadius = Light->Falloff * 1.3f;
 			Emitter.Reach = Model.MaxDegradeDistance > 0.f ? Model.MaxDegradeDistance : DefaultReach;
 			FBox3f Box(ForceInit);
 			for (const auto& Vertex : Model.Vertices) Box += Vertex.Value.Origin;
@@ -285,7 +298,12 @@ bool Place(TConstArrayView<FEmitter> Emitters, const FVector3f& LightOrigin, con
 	TArray<FSpot> Spots;
 	Out = FFlame();
 	Out.Reach = 0.f;
-	for (const FEmitter& Emitter : Emitters) Out.bPoint |= Emitter.bPoint;
+	for (const FEmitter& Emitter : Emitters)
+	{
+		Out.bPoint |= Emitter.bPoint;
+		Out.bFixture |= Emitter.bFixture;
+		Out.FixtureRadius = FMath::Max(Out.FixtureRadius, Emitter.FixtureRadius);
+	}
 	for (const FEmitter* Emitter : Taken)
 	{
 		const FVector3f Start = Born(*Emitter);

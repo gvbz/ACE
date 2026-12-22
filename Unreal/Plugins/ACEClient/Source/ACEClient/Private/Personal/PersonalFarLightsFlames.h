@@ -39,6 +39,9 @@ namespace PersonalFarLightsFlames
 		float Level = 1.f;
 		/** The client makes a point light of it (PointLuminosity). */
 		bool bPoint = false;
+		/** A glow card the client replaces with a scene light from the setup's DAT light, on a placed object that has one (IsFixtureHalo in UACEScriptComponent, client v187). */
+		bool bFixture = false;
+		float FixtureRadius = 0.f;
 		/** Drawn additive or with a luminosity: a flame or a glow, not smoke. */
 		bool bBright = false;
 		/** It keeps emitting. */
@@ -64,6 +67,9 @@ namespace PersonalFarLightsFlames
 		bool bLit = true;
 		/** One of the object's emitters makes a point light. */
 		bool bPoint = false;
+		/** One of them is a card the client replaces with the setup's light: the object's bright center near by is that light. Its radius in meters. */
+		bool bFixture = false;
+		float FixtureRadius = 0.f;
 		float Reach = DefaultReach;
 		/** How many emitters it is made of. */
 		int32 Emitters = 0;

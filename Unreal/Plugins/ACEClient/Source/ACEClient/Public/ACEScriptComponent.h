@@ -110,6 +110,7 @@ public:
 	bool HasStartedDefaultScripts() const { return bDefaultStarted; }
 	uint32 GetSetupId() const { return SetupId; }
 	bool bPersonalFarLight = false; float PersonalFlameShare = 1.f; // personal: far lights crossfade
+	bool PersonalUsesFixtureLight() const { return ActiveEmitters.ContainsByPredicate([](const FActiveEmitter& E) { return E.bUsingFixtureLight && !E.bStopped; }); } // personal: far lights fixtures
 
 	UFUNCTION(BlueprintCallable, Category = "ACE|Effects")
 	void PlaySound(int32 SoundType, float Volume = 1.f);

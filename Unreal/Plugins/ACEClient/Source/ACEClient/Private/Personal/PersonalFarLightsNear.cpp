@@ -75,7 +75,7 @@ void FReach::ApplyClient(const UWorld& World, float DoorLightDistance, float Wor
 void FReach::HoldSmall(const UWorld& World, float Distance, float WorldScale)
 {
 	const float Away = PersonalLoadCenter::Added(&World) / FMath::Max(WorldScale, 1.f);
-	Small.Hold(TEXT("r.MinScreenRadiusForLights"), [&](float Client) { return FMath::Min(Client, ScreenRadius(Distance + Away)); });
+	Small.Hold(TEXT("r.MinScreenRadiusForLights"), [&](float Client) { return FMath::Min(Client, ScreenRadius(Distance + Away, LampRadius)); });
 }
 
 void FReach::ApplyDoors(const UWorld& World, float Distance)

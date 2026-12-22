@@ -33,6 +33,8 @@ namespace PersonalFarLightsCommands
 {
 namespace
 {
+	// Not on the dashboard and not kept: for tests and measurements.
+	TAutoConsoleVariable<int32> CVarOnly(TEXT("personal.FarLights.Only"), 0, TEXT("0 as the game shows them; near the character: 1 the client's own flames and lights alone, 2 the far lights alone, 3 neither. For comparing the two."));
 	// The dashboard's buttons. The line each prints is the reply the dashboard shows.
 	void Run(const TArray<FString>&, UWorld* World, FOutputDevice& Output, TFunctionRef<FString(UPersonalFarLightsSubsystem&)> Do)
 	{
@@ -55,6 +57,9 @@ namespace
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World, FOutputDevice& Output) { Run(Args, World, Output, [](UPersonalFarLightsSubsystem& Lights) { return Lights.Save(); }); }));
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice Reload(TEXT("personal.FarLights.Reload"), TEXT("Sets the far lights' values and the kind table back to the file's."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World, FOutputDevice& Output) { Run(Args, World, Output, [](UPersonalFarLightsSubsystem& Lights) { return Lights.Reload(); }); }));
+	// Not on the dashboard: for tests and measurements.
+	FAutoConsoleCommandWithWorldArgsAndOutputDevice LogHandoff(TEXT("personal.FarLights.LogHandoff"), TEXT("Logs each lit object within this many meters of the character (150): its share, its cut, and what the client draws of it."),
+		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World, FOutputDevice& Output) { Run(Args, World, Output, [&](UPersonalFarLightsSubsystem& Lights) { return Lights.LogHandoff(Args.IsEmpty() ? 150.f : FCString::Atof(*Args[0])); }); }));
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice ApplyToUntuned(TEXT("personal.FarLights.ApplyToUntuned"), TEXT("Copies the tuned kind's core and halo strength and size to every kind of its sort (outdoor or room) that was not tuned by hand."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World, FOutputDevice& Output) { Run(Args, World, Output, [](UPersonalFarLightsSubsystem& Lights) { return Lights.ApplyToUntuned(); }); }));
 }
@@ -189,7 +194,7 @@ FString UPersonalFarLightsSubsystem::DrawnNow(const FVector& From) const
 		if (Object && Object->Drawn == 0 && Object->DrawnCore == 0) How = TEXT("client's flame");
 		else if (Object && (Object->Drawn < 255 || Object->DrawnCore < 255)) How = TEXT("both (handoff)");
 	}
-	return FString::Printf(TEXT("%s, %.0f m away%s"), How, Away, IsDrawn(Info.bFlame, LastNight, Settings()) ? TEXT("") : TEXT(" (by day its far light is not drawn)"));
+	return FString::Printf(TEXT("%s, %.0f m away%s"), How, Away, IsDrawn(Info.bFlame, LastNight, Settings(), Info.bRoom) ? TEXT("") : TEXT(" (by day its far light is not drawn)"));
 }
 
 FString UPersonalFarLightsSubsystem::Save() const
@@ -218,6 +223,31 @@ FString UPersonalFarLightsSubsystem::ApplyToUntuned()
 	return Changed < 0 ? FString(TEXT("No kind is tuned: choose one first.")) : FString::Printf(TEXT("The tuned kind's core and halo values are now those of %d kinds not tuned by hand."), Changed);
 }
 
+FString UPersonalFarLightsSubsystem::LogHandoff(float Meters) const
+{
+	const FVector From = PersonalLoadCenter::Location(GetWorld());
+	const float Scale = FMath::Max(Built.WorldScale, 1.f);
+	const auto* Points = GetWorld()->GetSubsystem<UACEEffectLightSubsystem>();
+	int32 Count = 0;
+	for (const FNearObject& Object : NearObjects)
+	{
+		const float Away = float(FVector::Dist(From, Object.FlameUnits)) / Scale;
+		if (Away > Meters) continue;
+		++Count;
+		const UACEScriptComponent* Component = Object.Component.Get();
+		bool bDrawable = false, bDrawing = false;
+		int32 Emitters = 0, Degraded = 0, Particles = 0, Lights = 0;
+		if (Component)
+		{
+			PersonalFarLightsHandoff::State(*Component, bDrawable, bDrawing);
+			Component->AccumulateParticleAudit(Emitters, Degraded, Particles, Lights);
+		}
+		UE_LOG(LogTemp, Display, TEXT("FARLIGHTSHANDOFF %08X %.1f m, cut %.0f: component %d, drawable %d, drawing %d, emitters %d, not drawn %d, particles %d; scene light expected %d, on %d; share %.3f, core %.3f; far halo %d, far core %d of 255"),
+			Object.Setup, Away, Object.Cut, Component != nullptr, bDrawable, bDrawing, Emitters, Degraded, Particles, Object.bPoint, Component && Points ? Points->GetVisibleLightCount(Component) : 0, Object.Share, Object.Core, Object.Drawn, Object.DrawnCore);
+	}
+	return FString::Printf(TEXT("%d lit objects within %.0f m, %d near ones in all; in the log."), Count, Meters, NearObjects.Num());
+}
+
 void UPersonalFarLightsSubsystem::Hear(UACEScriptComponent& Component, const FVector& PlaceUnits)
 {
 	if (bReleased || Component.GetWorld() != GetWorld()) return;
@@ -234,22 +264,26 @@ void UPersonalFarLightsSubsystem::SendShares()
 {
 	if (!Mesh || NearVertices.IsEmpty() || NearColors.Num() != NearVertices.Num()) return;
 	TArray<FVector2D> Core, Halo;
-	LeftOver(Core, Halo);
-	Mesh->UpdateMeshSection(1, NearVertices, TArray<FVector>(), TArray<FVector2D>(), Core, Halo, TArray<FVector2D>(), NearColors, TArray<FProcMeshTangent>());
+	TArray<FColor> Colors;
+	LeftOver(Core, Halo, Colors);
+	Mesh->UpdateMeshSection(1, NearVertices, TArray<FVector>(), TArray<FVector2D>(), Core, Halo, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
 }
 
-void UPersonalFarLightsSubsystem::LeftOver(TArray<FVector2D>& Core, TArray<FVector2D>& Halo) const
+void UPersonalFarLightsSubsystem::LeftOver(TArray<FVector2D>& Core, TArray<FVector2D>& Halo, TArray<FColor>& Colors) const
 {
-	// The two parts go at their own shares, so not in the color's alpha, which is the whole sprite's: that stays 255.
+	// The sprite's share, which the material takes as the display shows it (HandoffLight), is the larger of its two parts'; the other part has the rest in its brightness.
 	Core = NearCoreWhole;
 	Halo = NearHaloWhole;
+	Colors = NearColors;
 	for (int32 I = 0; I < NearSpriteObject.Num(); ++I)
 	{
 		const FNearObject& Object = NearObjects[NearSpriteObject[I]];
+		const uint8 Most = FMath::Max(Object.DrawnCore, Object.Drawn);
 		for (int32 Corner = 0; Corner < 4; ++Corner)
 		{
-			Core[I * 4 + Corner].Y *= Object.DrawnCore / 255.;
-			Halo[I * 4 + Corner].Y *= Object.Drawn / 255.;
+			Core[I * 4 + Corner].Y *= Object.DrawnCore / FMath::Max(double(Most), 1.);
+			Halo[I * 4 + Corner].Y *= Object.Drawn / FMath::Max(double(Most), 1.);
+			Colors[I * 4 + Corner].A = Most;
 		}
 	}
 }
@@ -288,6 +322,8 @@ void UPersonalFarLightsSubsystem::UpdateShares(float DeltaTime, const PersonalFa
 	if (bSearch) SinceSearch = 0;
 	const auto* Points = GetWorld()->GetSubsystem<UACEEffectLightSubsystem>();
 	const float PointEnd = PersonalFarLightsNear::PointEnd();
+	const int32 Only = PersonalFarLightsCommands::CVarOnly.GetValueOnGameThread();
+	const float Forced = Only <= 0 ? -1.f : Only == 1 ? 1.f : 0.f;
 	bool bChanged = false;
 	for (FNearObject& Object : NearObjects)
 	{
@@ -302,12 +338,16 @@ void UPersonalFarLightsSubsystem::UpdateShares(float DeltaTime, const PersonalFa
 		bool bDrawable = false, bDrawing = false;
 		if (Component) State(*Component, bDrawable, bDrawing);
 		const float Units = float(FVector::Dist(From, Object.FlameUnits)), Distance = Units / FMath::Max(WorldScale, 1.e-3f);
-		Object.Share = Advance(Object.Share, bDrawable, bDrawing, Distance, Object.Cut, With.HandoffBand, DeltaTime, With.HandoffTime);
+		Object.Share = Forced < 0.f ? Advance(Object.Share, bDrawable, bDrawing, Distance, Object.Cut, With.HandoffBand, DeltaTime, With.HandoffTime)
+			: !bDrawable ? 0.f : Forced > 0.f && !bDrawing ? FMath::Max(Object.Share, Waking) : FMath::Min(Forced, 1.f);
 		if (Component) SetShare(*Component, Object.Share);
-		// The point light the client has for it, chosen in the last frame.
-		const bool bLit = Object.bPoint && Component && Object.Share > 0.f && Units < PointEnd && Points && Points->GetVisibleLightCount(Component) > 0;
-		Object.Core = NearCore(Object.Core, Object.Share, Object.bPoint, bLit, PersonalFarLightsNear::Fade(Units, PointEnd), DeltaTime, With.HandoffTime);
-		const uint8 Left = PersonalFarLights::ShareByte(Far(Object.Share)), LeftCore = PersonalFarLights::ShareByte(Far(Object.Core));
+		// The scene light the client has for it in place of its card, chosen in the last frame. Where it draws the card after all (Dynamic
+		// lights off), the core goes with that.
+		const bool bPoint = Object.bPoint && Component && Component->PersonalUsesFixtureLight();
+		const bool bLit = bPoint && Component && Object.Share > 0.f && Units < PointEnd && Points && Points->GetVisibleLightCount(Component) > 0;
+		Object.Core = NearCore(Object.Core, Object.Share, bPoint, bLit, PersonalFarLightsNear::Fade(Units, PointEnd), DeltaTime, With.HandoffTime);
+		// A lamp that has no scene light yet, or none at all (Near Light Count), has no glow of the client's: all of its far light waits.
+		const uint8 Left = PersonalFarLights::ShareByte(FarLight(bPoint ? FMath::Min(Object.Share, Object.Core) : Object.Share)), LeftCore = PersonalFarLights::ShareByte(FarLight(Object.Core));
 		bChanged |= Left != Object.Drawn || LeftCore != Object.DrawnCore;
 		Object.Drawn = Left;
 		Object.DrawnCore = LeftCore;
@@ -333,6 +373,7 @@ void UPersonalFarLightsSubsystem::Deinitialize()
 	ReleaseShares();
 	NearReach.Release();
 	NearObjects.Reset();
+	RowActors.Reset();
 	if (Actor) Actor->Destroy();
 	Actor = nullptr;
 	Mesh = nullptr;
@@ -373,6 +414,7 @@ void UPersonalFarLightsSubsystem::StartIndex(const FString& DatDirectory)
 				return;
 			}
 			Self->Index = Made;
+			Self->NearReach.SetLeastFixture(Made->LeastFixture);
 			const int32 Started = PersonalFarLights::Fill(*Made);
 			Self->ShowKinds();
 			UE_LOG(LogTemp, Log, TEXT("PersonalFarLights: %d lights from the pack; the DAT pass %s: %d lights in reach of an opening, %d lit openings, %d flames, %d of them of objects with no light, %d kinds, %d of them with start values; %.2f s on a worker"),
@@ -384,12 +426,18 @@ void UPersonalFarLightsSubsystem::StartIndex(const FString& DatDirectory)
 void UPersonalFarLightsSubsystem::StartMesh(const FBuilt& Wanted)
 {
 	bBuilding = true;
-	UE::Tasks::Launch(UE_SOURCE_LOCATION, [Weak = TWeakObjectPtr<UPersonalFarLightsSubsystem>(this), Source = Index, Wanted, Run = Serial]()
+	UE::Tasks::Launch(UE_SOURCE_LOCATION, [Weak = TWeakObjectPtr<UPersonalFarLightsSubsystem>(this), Source = Index, Wanted, Row = RowSprites, Run = Serial]()
 	{
 		const double Start = FPlatformTime::Seconds();
 		TArray<PersonalFarLights::FSprite> Sprites;
 		PersonalFarLights::FCounts Counts;
 		PersonalFarLights::Build(*Source, Wanted.Center, Wanted.Rules, Sprites, &Counts);
+		for (PersonalFarLights::FSprite Sprite : Row)
+		{
+			const FIntPoint Block(FMath::FloorToInt32(Sprite.Place.X / PersonalFarLights::BlockMeters), FMath::FloorToInt32(Sprite.Place.Y / PersonalFarLights::BlockMeters));
+			Sprite.bNear = FMath::Max(FMath::Abs(Block.X - Wanted.Center.X), FMath::Abs(Block.Y - Wanted.Center.Y)) <= PersonalFarLights::NearRing;
+			Sprites.Add(Sprite);
+		}
 		// The flames near the player are a section of their own: their shares change from frame to frame.
 		const TSharedRef<TArray<PersonalFarLights::FSprite>, ESPMode::ThreadSafe> Close = MakeShared<TArray<PersonalFarLights::FSprite>, ESPMode::ThreadSafe>();
 		for (int32 I = Sprites.Num() - 1; I >= 0; --I)
@@ -470,9 +518,10 @@ void UPersonalFarLightsSubsystem::StartMesh(const FBuilt& Wanted)
 			Self->NearCoreWhole = MadeClose->Core;
 			Self->NearHaloWhole = MadeClose->Halo;
 			TArray<FVector2D> Core, Halo;
-			Self->LeftOver(Core, Halo);
+			TArray<FColor> Colors;
+			Self->LeftOver(Core, Halo, Colors);
 			if (!MadeClose->Vertices.IsEmpty())
-				Self->Mesh->CreateMeshSection(1, MadeClose->Vertices, MadeClose->Triangles, MadeClose->Normals, MadeClose->Corner, Core, Halo, MadeClose->Fade, Self->NearColors, MadeClose->Tangents, false);
+				Self->Mesh->CreateMeshSection(1, MadeClose->Vertices, MadeClose->Triangles, MadeClose->Normals, MadeClose->Corner, Core, Halo, MadeClose->Fade, Colors, MadeClose->Tangents, false);
 			Self->Built = Wanted;
 			UE_LOG(LogTemp, Log, TEXT("PersonalFarLights: around %02X%02X, %d rings: %d sprites (%d outdoor lights, %d of them flames, %d openings with room light), %d flames of %d objects near enough to hand off, %.1f KB of vertices and indexes, %.3f s on a worker"),
 				Wanted.Center.X, Wanted.Center.Y, Wanted.Rules.Reach, Counts.Sprites(), Counts.Outdoor, Counts.Flames, Counts.Room, Self->NearSpriteObject.Num(), Self->NearObjects.Num(),
@@ -560,7 +609,8 @@ void UPersonalFarLightsSubsystem::Tick(float DeltaTime)
 		ReleaseShares();
 		StartIndex(Dat->GetDatDirectory());
 	}
-	const FSettings With = Settings();
+	FSettings With = Settings();
+	if (const int32 Only = PersonalFarLightsCommands::CVarOnly.GetValueOnGameThread(); Only == 1 || Only >= 3) With.Strength = 0.f;
 	const float Night = Darkness(Client->GetGameDayFraction(0.5f));
 	LastNight = Night;
 	// The client's own near lights, which it works out after this tick.
@@ -576,6 +626,7 @@ void UPersonalFarLightsSubsystem::Tick(float DeltaTime)
 	FBuilt Wanted;
 	Wanted.Center = FIntPoint(int32(Cell >> 24), int32((Cell >> 16) & 0xFFu));
 	Wanted.WorldScale = Presenter->WorldScale;
+	Wanted.Row = RowSerial;
 	Wanted.Rules = Rules(With);
 	// To the far terrain's reach, or the loaded land's without it.
 	const auto* Far = World->GetSubsystem<UPersonalFarTerrainSubsystem>();
@@ -595,7 +646,7 @@ void UPersonalFarLightsSubsystem::Tick(float DeltaTime)
 		PersonalFarLightsTable::ShowDrawn(PlayerPlace(From) ? DrawnNow(From) : FString());
 	}
 
-	UMaterialInstanceDynamic* Material = IsDrawn(true, Night, With) && Built.Center.X >= 0 ? Prepare() : nullptr;
+	UMaterialInstanceDynamic* Material = IsDrawn(true, Night, With, true) && Built.Center.X >= 0 ? Prepare() : nullptr;
 	if (!Material || !Mesh)
 	{
 		Show(false);

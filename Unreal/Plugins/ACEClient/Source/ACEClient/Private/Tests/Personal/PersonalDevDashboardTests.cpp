@@ -73,14 +73,14 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 			FogNames.Add(FString::Printf(TEXT("personal.FogColor.%s.%s"), Weather, Field));
 		}
 	}
-	// The Lighting tab's 45 variables (personal.LightDir.*, personal.SkyVisibility.*, personal.FarLights.*): 8 the client keeps
-	// only while it runs, 29 far lights values it keeps in its FarLights.json, and the tuned kind's 8.
+	// The Lighting tab's 49 variables (personal.LightDir.*, personal.SkyVisibility.*, personal.FarLights.*): 8 the client keeps
+	// only while it runs, 33 far lights values it keeps in its FarLights.json, and the tuned kind's 8.
 	const TArray<FString> LightNames = {TEXT("personal.LightDir.Smooth"), TEXT("personal.LightDir.HorizonFade"), TEXT("personal.LightDir.NightTurn"),
 		TEXT("personal.SkyVisibility.Draw"), TEXT("personal.SkyVisibility.Strength"), TEXT("personal.SkyVisibility.StrengthInSun"), TEXT("personal.SkyVisibility.Contrast"),
 		TEXT("personal.FarLights.Draw"), TEXT("personal.FarLights.Strength"), TEXT("personal.FarLights.Size"), TEXT("personal.FarLights.CoreStrength"), TEXT("personal.FarLights.CoreSize"),
 		TEXT("personal.FarLights.HaloStrength"), TEXT("personal.FarLights.HaloSize"), TEXT("personal.FarLights.UntunedHaloStrength"), TEXT("personal.FarLights.UntunedHaloSize"), TEXT("personal.FarLights.LowestSize"), TEXT("personal.FarLights.Handoff"), TEXT("personal.FarLights.HandoffBand"), TEXT("personal.FarLights.HandoffTime"), TEXT("personal.FarLights.NearLightDistance"), TEXT("personal.FarLights.NearLightCount"), TEXT("personal.FarLights.DoorLightDistance"), TEXT("personal.FarLights.DayStrength"), TEXT("personal.FarLights.DayHalo"), TEXT("personal.FarLights.FogDimming"),
 		TEXT("personal.FarLights.FogHalo"), TEXT("personal.FarLights.FarDimming"), TEXT("personal.FarLights.FarDimmingStart"), TEXT("personal.FarLights.FarDimmingEnd"), TEXT("personal.FarLights.Twinkle"),
-		TEXT("personal.FarLights.TwinkleSpeed"), TEXT("personal.FarLights.TwinkleShare"), TEXT("personal.FarLights.FlameHeight"), TEXT("personal.FarLights.RoomLights"), TEXT("personal.FarLights.RoomLightStrength"), TEXT("personal.FarLights.RoomLightHalo"),
+		TEXT("personal.FarLights.TwinkleSpeed"), TEXT("personal.FarLights.TwinkleShare"), TEXT("personal.FarLights.FlameHeight"), TEXT("personal.FarLights.RoomLights"), TEXT("personal.FarLights.RoomLightStrength"), TEXT("personal.FarLights.RoomLightHalo"), TEXT("personal.FarLights.RoomLightDay"), TEXT("personal.FarLights.TwinkleFull"), TEXT("personal.FarLights.PinFade"), TEXT("personal.FarLights.PinStrength"),
 		TEXT("personal.FarLights.KindStrength"), TEXT("personal.FarLights.KindSize"), TEXT("personal.FarLights.KindCoreStrength"), TEXT("personal.FarLights.KindCoreSize"),
 		TEXT("personal.FarLights.KindHaloStrength"), TEXT("personal.FarLights.KindHaloSize"), TEXT("personal.FarLights.KindHeight"), TEXT("personal.FarLights.KindTwinkle")};
 	TArray<FString> Names = FarNames;
@@ -678,7 +678,7 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("After Reset tab, Saturation shows the option's value again"), Controls[TEXT("fc_saturation")]->GetNumberField(TEXT("value")), .65, 1e-6);
 
 	// Lighting tab: the status line, Smooth light direction (on), Horizon fade (5 to 45, step 1, 20), Night turn
-	// (0.01 to 0.25, step 0.01, 0.1), sky visibility's four, the far lights' global values, then the tuning (the tuned kind's
+	// (0.01 to 0.25, step 0.01, 0.1), sky visibility's four, the far lights' global values (the four base sliders above all of it), then the tuning (the tuned kind's
 	// line, the list with Select Nearest and Go in one row, its values), in this order, then Save and Reset tab.
 	{
 		TArray<FString> LightIds;
@@ -697,11 +697,11 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 				LightIds.Add(Child->AsObject()->GetStringField(TEXT("id")));
 			}
 		}
-		TestEqual(TEXT("Lighting tab controls in order"), LightIds, TArray<FString>{TEXT("ld_current"), TEXT("ld_smooth"), TEXT("ld_horizon_fade"),
-			TEXT("ld_night_turn"), TEXT("sv_draw"), TEXT("sv_strength"), TEXT("sv_sun"), TEXT("sv_contrast"), TEXT("fl_draw"), TEXT("fl_strength"), TEXT("fl_size"), TEXT("fl_core_strength"), TEXT("fl_core_size"), TEXT("fl_halo_strength"),
-			TEXT("fl_halo_size"), TEXT("fl_untuned_strength"), TEXT("fl_untuned_size"), TEXT("fl_lowest"), TEXT("fl_handoff"), TEXT("fl_handoff_band"), TEXT("fl_handoff_time"), TEXT("fl_near_distance"), TEXT("fl_near_count"), TEXT("fl_door_distance"), TEXT("fl_day_strength"), TEXT("fl_day_halo"), TEXT("fl_fog_dimming"), TEXT("fl_fog_halo"),
-			TEXT("fl_far_dimming"), TEXT("fl_far_start"), TEXT("fl_far_end"), TEXT("fl_twinkle"), TEXT("fl_twinkle_speed"), TEXT("fl_twinkle_share"), TEXT("fl_flame_height"), TEXT("fl_room_lights"),
-			TEXT("fl_room_strength"), TEXT("fl_room_halo"), TEXT("fl_tuned"), TEXT("fl_kind"), TEXT("fl_nearest"), TEXT("fl_go"), TEXT("fl_next_place"),
+		TestEqual(TEXT("Lighting tab controls in order"), LightIds, TArray<FString>{TEXT("ld_current"), TEXT("fl_strength"), TEXT("fl_size"), TEXT("fl_halo_strength"), TEXT("fl_halo_size"), TEXT("ld_smooth"), TEXT("ld_horizon_fade"),
+			TEXT("ld_night_turn"), TEXT("sv_draw"), TEXT("sv_strength"), TEXT("sv_sun"), TEXT("sv_contrast"), TEXT("fl_draw"), TEXT("fl_core_strength"), TEXT("fl_core_size"),
+			TEXT("fl_untuned_strength"), TEXT("fl_untuned_size"), TEXT("fl_lowest"), TEXT("fl_pin_fade"), TEXT("fl_pin_strength"), TEXT("fl_handoff"), TEXT("fl_handoff_band"), TEXT("fl_handoff_time"), TEXT("fl_near_distance"), TEXT("fl_near_count"), TEXT("fl_door_distance"), TEXT("fl_day_strength"), TEXT("fl_day_halo"), TEXT("fl_fog_dimming"), TEXT("fl_fog_halo"),
+			TEXT("fl_far_dimming"), TEXT("fl_far_start"), TEXT("fl_far_end"), TEXT("fl_twinkle"), TEXT("fl_twinkle_speed"), TEXT("fl_twinkle_share"), TEXT("fl_twinkle_full"), TEXT("fl_flame_height"), TEXT("fl_room_lights"),
+			TEXT("fl_room_strength"), TEXT("fl_room_day"), TEXT("fl_room_halo"), TEXT("fl_tuned"), TEXT("fl_kind"), TEXT("fl_nearest"), TEXT("fl_go"), TEXT("fl_next_place"),
 			TEXT("fl_kind_strength"), TEXT("fl_kind_size"), TEXT("fl_kind_core_strength"), TEXT("fl_kind_core_size"), TEXT("fl_kind_halo_strength"), TEXT("fl_kind_halo_size"),
 			TEXT("fl_kind_height"), TEXT("fl_kind_twinkle"), TEXT("fl_save"), TEXT("fl_apply"), TEXT("reset_lighting")});
 	}
@@ -717,13 +717,13 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 		FSliderCheck{TEXT("ld_night_turn"), TEXT("Night turn"), .01, .25, .01, .1},
 		FSliderCheck{TEXT("sv_strength"), TEXT("Strength"), 0., 1., .05, .85}, FSliderCheck{TEXT("sv_sun"), TEXT("Strength in Sun"), 0., 1., .05, 1.},
 		FSliderCheck{TEXT("sv_contrast"), TEXT("Contrast"), .5, 4., .1, 1.},
-		FSliderCheck{TEXT("fl_strength"), TEXT("Light Strength"), 0., 4., .05, .6}, FSliderCheck{TEXT("fl_size"), TEXT("Light Size"), .1, 4., .05, 1.},
+		FSliderCheck{TEXT("fl_strength"), TEXT("Far Light Strength"), 0., 4., .05, .6}, FSliderCheck{TEXT("fl_size"), TEXT("Far Light Size"), .1, 4., .05, 1.},
 		FSliderCheck{TEXT("fl_core_strength"), TEXT("Core Strength"), 0., 10., .05, 1.}, FSliderCheck{TEXT("fl_core_size"), TEXT("Core Size"), .1, 4., .05, 1.},
 		FSliderCheck{TEXT("fl_halo_strength"), TEXT("Halo Strength"), 0., 4., .05, 1.}, FSliderCheck{TEXT("fl_halo_size"), TEXT("Halo Size"), .25, 4., .05, 1.},
 		FSliderCheck{TEXT("fl_untuned_strength"), TEXT("Untuned Halo Strength"), 0., 2., .05, .5}, FSliderCheck{TEXT("fl_untuned_size"), TEXT("Untuned Halo Size"), .1, 2., .05, 1.},
 		FSliderCheck{TEXT("fl_handoff"), TEXT("Handoff"), 0., 30., 1., 0.}, FSliderCheck{TEXT("fl_handoff_band"), TEXT("Handoff Band"), 2., 50., 1., 10.},
 		FSliderCheck{TEXT("fl_handoff_time"), TEXT("Handoff Time"), .1, 2., .05, .5},
-		FSliderCheck{TEXT("fl_near_distance"), TEXT("Near Light Distance"), 25., 200., 5., 100.}, FSliderCheck{TEXT("fl_near_count"), TEXT("Near Light Count"), 8., 64., 1., 32.},
+		FSliderCheck{TEXT("fl_near_distance"), TEXT("Near Light Distance"), 25., 320., 5., 100.}, FSliderCheck{TEXT("fl_near_count"), TEXT("Near Light Count"), 8., 64., 1., 32.},
 		FSliderCheck{TEXT("fl_door_distance"), TEXT("Door Light Distance"), 40., 100., 5., 80.}, FSliderCheck{TEXT("fl_day_strength"), TEXT("Day Strength"), 0., 1., .05, 1.}, FSliderCheck{TEXT("fl_day_halo"), TEXT("Day Halo"), 0., 1., .05, .5},
 		FSliderCheck{TEXT("fl_kind_core_strength"), TEXT("Kind Core Strength"), 0., 10., .05, 1.}, FSliderCheck{TEXT("fl_kind_core_size"), TEXT("Kind Core Size"), .1, 4., .05, 1.},
 		FSliderCheck{TEXT("fl_kind_halo_strength"), TEXT("Kind Halo Strength"), 0., 4., .05, 1.}, FSliderCheck{TEXT("fl_kind_halo_size"), TEXT("Kind Halo Size"), .1, 4., .05, 1.},
@@ -731,7 +731,9 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 		FSliderCheck{TEXT("fl_fog_halo"), TEXT("Fog Halo"), 0., 4., .05, .25}, FSliderCheck{TEXT("fl_far_dimming"), TEXT("Far Dimming"), 0., 1., .05, 1.},
 		FSliderCheck{TEXT("fl_far_start"), TEXT("Far Dimming Start"), 0., 10000., 100., 2000.}, FSliderCheck{TEXT("fl_far_end"), TEXT("Far Dimming End"), 500., 20000., 100., 8000.},
 		FSliderCheck{TEXT("fl_twinkle"), TEXT("Twinkle"), 0., .5, .01, .2}, FSliderCheck{TEXT("fl_twinkle_speed"), TEXT("Twinkle Speed"), .25, 4., .05, .8},
-		FSliderCheck{TEXT("fl_twinkle_share"), TEXT("Twinkle Share"), 0., 1., .05, .4}, FSliderCheck{TEXT("fl_flame_height"), TEXT("Flame Height"), .25, 2., .05, .85},
+		FSliderCheck{TEXT("fl_twinkle_share"), TEXT("Twinkle Share"), 0., 1., .05, .4}, FSliderCheck{TEXT("fl_twinkle_full"), TEXT("Twinkle Full"), 1., 10., .25, 2.},
+		FSliderCheck{TEXT("fl_pin_fade"), TEXT("Pinpoint Fade"), 0., 2., .05, 1.}, FSliderCheck{TEXT("fl_pin_strength"), TEXT("Pinpoint Strength"), 0., 1., .01, .13},
+		FSliderCheck{TEXT("fl_room_day"), TEXT("Room Light Day"), 0., 1., .05, .3}, FSliderCheck{TEXT("fl_flame_height"), TEXT("Flame Height"), .25, 2., .05, .85},
 		FSliderCheck{TEXT("fl_room_strength"), TEXT("Room Light Strength"), 0., 2., .05, .5}, FSliderCheck{TEXT("fl_room_halo"), TEXT("Room Light Halo"), .5, 4., .05, 1.},
 		FSliderCheck{TEXT("fl_kind_strength"), TEXT("Kind Strength"), 0., 2., .01, 1.}, FSliderCheck{TEXT("fl_kind_size"), TEXT("Kind Size"), .25, 4., .05, 1.},
 		FSliderCheck{TEXT("fl_kind_height"), TEXT("Kind Height"), .25, 2., .05, 1.}})
@@ -809,8 +811,8 @@ bool FPersonalDevDashboardTest::RunTest(const FString& Parameters)
 		Sent = Requests();
 		if (TestTrue(TEXT("Then the kept values are read again"), Sent.Num() == 1 && Sent[0]->GetStringField(TEXT("operation")) == TEXT("get")))
 		{
-			// The tuned kind's eight, its line, the 29 global values and the list of kinds.
-			TestEqual(TEXT("All 39 of them"), Sent[0]->GetArrayField(TEXT("names")).Num(), 39);
+			// The tuned kind's eight, its line, the 33 global values and the list of kinds.
+			TestEqual(TEXT("All 43 of them"), Sent[0]->GetArrayField(TEXT("names")).Num(), 43);
 			if (!Step({Serve(Sent[0])}))
 			{
 				return false;

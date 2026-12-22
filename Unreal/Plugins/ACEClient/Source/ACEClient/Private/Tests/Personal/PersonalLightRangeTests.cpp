@@ -8,6 +8,7 @@
 #include "Misc/Paths.h"
 #include "Personal/PersonalFarLights.h"
 #include "Personal/PersonalFarLightsReach.h"
+#include "Personal/PersonalLightRangeRow.h"
 #include "Personal/PersonalWorldIndex.h"
 #include "Tests/ACETestDatDirectory.h"
 #include "Tests/Personal/PersonalLightRange.h"
@@ -38,6 +39,49 @@ bool FPersonalLightRangeRunTest::RunTest(const FString& Parameters)
 		return true;
 	}
 	PersonalLightRange::Run(*this, Options);
+	return !HasAnyErrors();
+}
+
+/** The row in the world (personal.LightRange.Place): every kind once, as far from its group's middle as its cut, all on the free sand. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalLightRangeRowTest, "ACE.Personal.LightRange.Row", PersonalLightRangeTests::Flags)
+bool FPersonalLightRangeRowTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalLightRangeRow;
+	// As many kinds at each cut as the world has.
+	TArray<float> Cuts;
+	const TPair<float, int32> Counts[] = {{0.f, 5}, {64.f, 24}, {100.f, 60}, {128.f, 40}, {256.f, 16}, {300.f, 1}, {392.f, 8}};
+	for (const auto& Count : Counts)
+		for (int32 I = 0; I < Count.Value; ++I) Cuts.Add(Count.Key);
+	const TArray<FGroup> Groups = Layout(Cuts);
+	const double West = BlockX * double(PersonalFarLights::BlockMeters), South = BlockY * double(PersonalFarLights::BlockMeters);
+	const double East = West + 4. * PersonalFarLights::BlockMeters, North = South + 7. * PersonalFarLights::BlockMeters;
+	TSet<int32> Seen;
+	bool bOnce = true, bOnSand = true, bAtCut = true, bInside = true, bPast = true, bRoom = true;
+	auto OnSand = [&](const FVector2D& P) { return P.X >= West && P.X <= East && P.Y >= South && P.Y <= North; };
+	for (const FGroup& Group : Groups)
+	{
+		bOnSand &= OnSand(Group.Inside) && OnSand(Group.Past);
+		for (const FPlaced& Light : Group.Lights)
+		{
+			const FVector2D At(Light.Place);
+			bOnce &= !Seen.Contains(Light.Kind);
+			Seen.Add(Light.Kind);
+			bOnSand &= OnSand(At);
+			bAtCut &= FMath::Abs(FVector2D::Distance(At, Group.Middle) - Group.Cut) < .01 && Cuts[Light.Kind] == Group.Cut;
+			bPast &= FVector2D::Distance(At, Group.Past) > Group.Cut;
+			bInside &= FVector2D::Distance(At, Group.Inside) < Group.Cut - 10.;
+			for (const FPlaced& Other : Group.Lights) bRoom &= &Other == &Light || FVector2D::Distance(At, FVector2D(Other.Place)) >= .7 * LeastRoom;
+		}
+	}
+	TestEqual(TEXT("Every kind that hands off is placed"), Seen.Num(), Cuts.Num() - 5);
+	TestTrue(TEXT("once"), bOnce);
+	TestTrue(TEXT("on the free sand, the standing points too"), bOnSand);
+	TestTrue(TEXT("From a group's middle each light is at its cut"), bAtCut);
+	TestTrue(TEXT("From the point past it every light is a far light"), bPast);
+	TestTrue(TEXT("From the point inside every light is the client's own"), bInside);
+	TestTrue(TEXT("No two stand on each other"), bRoom);
+	TestTrue(TEXT("The two far standing points are on the sand"), OnSand(Viewpoint(300.f)) && OnSand(Viewpoint(1000.f)));
+	TestEqual(TEXT("A point's line"), Line(FVector2D(West + 30., South + 50.)), FString(TEXT("@teleloc 0xE4EE000B 30.00 50.00 0.005 1 0 0 0")));
 	return !HasAnyErrors();
 }
 
@@ -115,7 +159,7 @@ bool FPersonalLightRangeTableTest::RunTest(const FString& Parameters)
 	{
 		TArray<FString> Cells;
 		Lines[I].ParseIntoArray(Cells, TEXT("\t"), false);
-		if (!TestEqual(TEXT("Every column"), Cells.Num(), 27)) continue;
+		if (!TestEqual(TEXT("Every column"), Cells.Num(), 32)) continue;
 		Hosts.Add(Cells[6]);
 		TestFalse(FString::Printf(TEXT("%s %s has its numbers"), *Cells[1], *Cells[7]), Cells[9].IsEmpty());
 		TestTrue(FString::Printf(TEXT("and its crop %s"), *Cells[24]), FPaths::FileExists(Options.Out / Cells[24]));
@@ -129,7 +173,7 @@ bool FPersonalLightRangeTableTest::RunTest(const FString& Parameters)
 	{
 		TArray<FString> Cells;
 		Lines[I].ParseIntoArray(Cells, TEXT("\t"), false);
-		if (Cells.Num() == 27 && Cells[6] == TEXT("object") && (Cells[7] == TEXT("near") || Cells[7] == TEXT("past_cut")))
+		if (Cells.Num() == 32 && Cells[6] == TEXT("object") && (Cells[7] == TEXT("near") || Cells[7] == TEXT("past_cut")))
 			TestTrue(FString::Printf(TEXT("The flame's %s view has light"), *Cells[7]), FCString::Atof(*Cells[9]) > .01f);
 	}
 	return !HasAnyErrors();
@@ -163,15 +207,67 @@ bool FPersonalLightRangeParticlesTest::RunTest(const FString& Parameters)
 	{
 		TArray<FString> Cells;
 		Lines[I].ParseIntoArray(Cells, TEXT("\t"), false);
-		if (Cells.Num() != 27 || Cells[1] != TEXT("020005B2") || Cells[7] != TEXT("near")) continue;
+		if (Cells.Num() != 32 || Cells[1] != TEXT("020005B2") || Cells[7] != TEXT("near")) continue;
 		bFound = true;
 		AddInfo(FString::Printf(TEXT("Yellow Fire near: peak %s, handoff %s"), *Cells[9], *Cells[26]));
-		TestTrue(TEXT("Its near view has the client's flame (0.019 before)"), FCString::Atof(*Cells[9]) > .08f);
+		// 0.062: a glow of 56 of the display's 255 over the dim night, as on the light range's row in the client (56 and 58, 2026-12-22).
+		TestTrue(TEXT("Its near view has the client's flame"), FCString::Atof(*Cells[9]) > .045f && FCString::Atof(*Cells[9]) < .08f);
 		TestEqual(TEXT("Its far light hands off at its real place"), Cells[26], FString(TEXT("binds")));
 	}
 	TestTrue(TEXT("Its near view is in the table"), bFound);
 	FString Header;
 	TestTrue(TEXT("The header names the capture"), FFileHelper::LoadFileToString(Header, *(Options.Out / TEXT("header.tsv"))) && Header.Contains(TEXT("SCS_FinalColorLDR")));
+	return !HasAnyErrors();
+}
+
+/**
+ * A kind whose near light has a bright center gets a far core: three flames of many pictures over each other and a brazier, as the client
+ * draws them (its own pass adds the pictures in the display's values, so they come to nearly full brightness; without that pass the range saw
+ * them half as bright and their far lights had only a glow), and two lamps of less than a pixel, whose far light starts no brighter than they are.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalLightRangeCoresTest, "ACE.Personal.LightRange.Cores", PersonalLightRangeTests::Flags)
+bool FPersonalLightRangeCoresTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalLightRange;
+	if (!FApp::CanEverRender())
+	{
+		AddInfo(TEXT("No renderer: the range is not drawn"));
+		return true;
+	}
+	FOptions Options;
+	Options.Out = PersonalLightRangeTests::Scratch(TEXT("LightRangeCores"));
+	IFileManager::Get().DeleteDirectory(*Options.Out, false, true);
+	Options.View = FOptions::WindowView;
+	Options.Setups = {0x0200067B, 0x02000690, 0x02000485, 0x02000624, 0x020005C0, 0x020005C1};
+	Options.bTowns = false;
+	Options.Commit = TEXT("test");
+	if (!TestTrue(TEXT("The scene builds"), Run(*this, Options))) return false;
+	TArray<FString> Lines;
+	FFileHelper::LoadFileToStringArray(Lines, *(Options.Out / TEXT("kinds.tsv")));
+	TMap<FString, TPair<float, float>> Peaks;
+	for (int32 I = 1; I < Lines.Num(); ++I)
+	{
+		TArray<FString> Cells;
+		Lines[I].ParseIntoArray(Cells, TEXT("\t"), false);
+		if (Cells.Num() != 32 || Cells[2] != TEXT("no")) continue;
+		if (Cells[7] == TEXT("match_near")) Peaks.FindOrAdd(Cells[1]).Key = FCString::Atof(*Cells[9]);
+		if (Cells[7] == TEXT("match_far")) Peaks.FindOrAdd(Cells[1]).Value = FCString::Atof(*Cells[9]);
+	}
+	TestEqual(TEXT("Every kind was drawn"), Peaks.Num(), 6);
+	for (const auto& Kind : Peaks)
+	{
+		const float Near = Kind.Value.Key, Far = Kind.Value.Value;
+		AddInfo(FString::Printf(TEXT("%s: near core %.3f, far core %.3f"), *Kind.Key, Near, Far));
+		if (Kind.Key.StartsWith(TEXT("020005C")))
+		{
+			TestTrue(Kind.Key + TEXT(": its far light starts no brighter than its near one"), Far <= 1.25f * Near + .002f);
+			continue;
+		}
+		TestTrue(Kind.Key + TEXT(": the client's flame has a bright center"), Near > .4f);
+		TestTrue(Kind.Key + TEXT(": and so has its far light"), Far > .75f * Near && Far < 1.3f * Near);
+	}
+	const TPair<float, float>* Stacked = Peaks.Find(TEXT("02000690"));
+	TestTrue(TEXT("Pictures over each other come to full brightness, as in the client"), Stacked && Stacked->Key > .9f);
 	return !HasAnyErrors();
 }
 

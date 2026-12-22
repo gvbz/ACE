@@ -61,6 +61,11 @@ end
 -- Lighting tab (personal.LightDir.*): smooth light direction with the imported AC2 sky, and its status line; then sky visibility and far lights.
 local light_current_name="personal.LightDir.Current"
 local light_controls={
+    -- The base sliders: each a multiplier on every kind of far light, 1 in the client's file. Kept as the other far lights values below.
+    {id="fl_strength",text="Far Light Strength",name="personal.FarLights.Strength",kind="slider",min=0,max=4,step=0.05,default=0.6,file=true},
+    {id="fl_size",text="Far Light Size",name="personal.FarLights.Size",kind="slider",min=0.1,max=4,step=0.05,default=1,file=true},
+    {id="fl_halo_strength",text="Halo Strength",name="personal.FarLights.HaloStrength",kind="slider",min=0,max=4,step=0.05,default=1,file=true},
+    {id="fl_halo_size",text="Halo Size",name="personal.FarLights.HaloSize",kind="slider",min=0.25,max=4,step=0.05,default=1,file=true},
     {id="ld_smooth",text="Smooth light direction",name="personal.LightDir.Smooth",kind="checkbox",default=1},
     {id="ld_horizon_fade",text="Horizon fade",name="personal.LightDir.HorizonFade",kind="slider",min=5,max=45,step=1,default=20},
     {id="ld_night_turn",text="Night turn",name="personal.LightDir.NightTurn",kind="slider",min=0.01,max=0.25,step=0.01,default=0.1},
@@ -71,19 +76,17 @@ local light_controls={
     -- Far lights (personal.FarLights.*). file: kept in the client's Data/Personal/FarLights.json; Save writes it,
     -- Reset tab reads it back (personal.FarLights.Reload), so these are not reset to the client's code defaults.
     {id="fl_draw",text="Far Lights",name="personal.FarLights.Draw",kind="checkbox",default=1},
-    {id="fl_strength",text="Light Strength",name="personal.FarLights.Strength",kind="slider",min=0,max=4,step=0.05,default=0.6,file=true},
-    {id="fl_size",text="Light Size",name="personal.FarLights.Size",kind="slider",min=0.1,max=4,step=0.05,default=1,file=true},
     {id="fl_core_strength",text="Core Strength",name="personal.FarLights.CoreStrength",kind="slider",min=0,max=10,step=0.05,default=1,file=true},
     {id="fl_core_size",text="Core Size",name="personal.FarLights.CoreSize",kind="slider",min=0.1,max=4,step=0.05,default=1,file=true},
-    {id="fl_halo_strength",text="Halo Strength",name="personal.FarLights.HaloStrength",kind="slider",min=0,max=4,step=0.05,default=1,file=true},
-    {id="fl_halo_size",text="Halo Size",name="personal.FarLights.HaloSize",kind="slider",min=0.25,max=4,step=0.05,default=1,file=true},
     {id="fl_untuned_strength",text="Untuned Halo Strength",name="personal.FarLights.UntunedHaloStrength",kind="slider",min=0,max=2,step=0.05,default=0.5,file=true,untuned=true},
     {id="fl_untuned_size",text="Untuned Halo Size",name="personal.FarLights.UntunedHaloSize",kind="slider",min=0.1,max=2,step=0.05,default=1,file=true,untuned=true},
     {id="fl_lowest",text="Lowest Size",name="personal.FarLights.LowestSize",kind="slider",min=0.5,max=4,step=0.1,default=0.5,file=true},
+    {id="fl_pin_fade",text="Pinpoint Fade",name="personal.FarLights.PinFade",kind="slider",min=0,max=2,step=0.05,default=1,file=true},
+    {id="fl_pin_strength",text="Pinpoint Strength",name="personal.FarLights.PinStrength",kind="slider",min=0,max=1,step=0.01,default=0.13,file=true},
     {id="fl_handoff",text="Handoff",name="personal.FarLights.Handoff",kind="slider",min=0,max=30,step=1,default=0,file=true},
     {id="fl_handoff_band",text="Handoff Band",name="personal.FarLights.HandoffBand",kind="slider",min=2,max=50,step=1,default=10,file=true},
     {id="fl_handoff_time",text="Handoff Time",name="personal.FarLights.HandoffTime",kind="slider",min=0.1,max=2,step=0.05,default=0.5,file=true},
-    {id="fl_near_distance",text="Near Light Distance",name="personal.FarLights.NearLightDistance",kind="slider",min=25,max=200,step=5,default=100,file=true},
+    {id="fl_near_distance",text="Near Light Distance",name="personal.FarLights.NearLightDistance",kind="slider",min=25,max=320,step=5,default=100,file=true},
     {id="fl_near_count",text="Near Light Count",name="personal.FarLights.NearLightCount",kind="slider",min=8,max=64,step=1,default=32,file=true},
     {id="fl_door_distance",text="Door Light Distance",name="personal.FarLights.DoorLightDistance",kind="slider",min=40,max=100,step=5,default=80,file=true},
     {id="fl_day_strength",text="Day Strength",name="personal.FarLights.DayStrength",kind="slider",min=0,max=1,step=0.05,default=1,file=true},
@@ -96,10 +99,12 @@ local light_controls={
     {id="fl_twinkle",text="Twinkle",name="personal.FarLights.Twinkle",kind="slider",min=0,max=0.5,step=0.01,default=0.2,file=true},
     {id="fl_twinkle_speed",text="Twinkle Speed",name="personal.FarLights.TwinkleSpeed",kind="slider",min=0.25,max=4,step=0.05,default=0.8,file=true},
     {id="fl_twinkle_share",text="Twinkle Share",name="personal.FarLights.TwinkleShare",kind="slider",min=0,max=1,step=0.05,default=0.4,file=true},
+    {id="fl_twinkle_full",text="Twinkle Full",name="personal.FarLights.TwinkleFull",kind="slider",min=1,max=10,step=0.25,default=2,file=true},
     {id="fl_flame_height",text="Flame Height",name="personal.FarLights.FlameHeight",kind="slider",min=0.25,max=2,step=0.05,default=0.85,file=true},
     {id="fl_room_lights",text="Room Lights",name="personal.FarLights.RoomLights",kind="select",default=2,file=true,
         options={"None","Open rooms","Open rooms and in reach"},values={0,1,2}},
     {id="fl_room_strength",text="Room Light Strength",name="personal.FarLights.RoomLightStrength",kind="slider",min=0,max=2,step=0.05,default=0.5,file=true},
+    {id="fl_room_day",text="Room Light Day",name="personal.FarLights.RoomLightDay",kind="slider",min=0,max=1,step=0.05,default=0.3,file=true},
     {id="fl_room_halo",text="Room Light Halo",name="personal.FarLights.RoomLightHalo",kind="slider",min=0.5,max=4,step=0.05,default=1,file=true}}
 -- Far lights tuning: the list of kinds (personal.FarLights.Kinds, a line each), the tuned one (personal.FarLights.Tuned: its
 -- line, with ", flame" for a kind with flames, ", effect flame" where they are of objects with no light, and ", untuned" last

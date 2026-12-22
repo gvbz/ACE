@@ -85,7 +85,8 @@ void State(const UACEScriptComponent& Component, bool& bOutDrawable, bool& bOutD
 	int32 Emitters = 0, Degraded = 0, Particles = 0, Lights = 0;
 	Component.AccumulateParticleAudit(Emitters, Degraded, Particles, Lights);
 	bOutDrawable = Emitters > 0;
-	bOutDrawing = Degraded < Emitters;
+	// A replaced card counts as not drawn (degraded) for the client, though its light shows.
+	bOutDrawing = Degraded < Emitters || Component.PersonalUsesFixtureLight();
 }
 
 void SetShare(UACEScriptComponent& Component, float Share)

@@ -3231,6 +3231,7 @@ void UACEScriptComponent::TickParticleLights(bool bPresentationOnly)
 			Fixture.Color = Emitter.LightColor;
 			Fixture.Radius = Emitter.FixtureRadius;
 			Fixture.Intensity = FMath::Min(12.f, Emitter.LightLum);
+			Fixture.Intensity *= PersonalFlameShare; // personal: far lights fixtures
 			break;
 		}
 		if ((Emitter.bDegraded && !bPersonalDrawn) || IsBloodSplatter(Emitter.SourcePlayScript) // personal: effect light while drawn

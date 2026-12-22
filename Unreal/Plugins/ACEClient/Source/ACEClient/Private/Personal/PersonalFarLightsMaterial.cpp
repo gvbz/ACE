@@ -29,10 +29,14 @@ namespace
 	using namespace PersonalFarLights;
 
 	// What every node needs: the distance, the fog between light and camera as the client's materials work it out, the twinkle,
-	// the core's and the halo's radius as drawn, and the quad's half width and height. The same as Grow, HaloWidth, Flicker
+	// the core's and the halo's radius as drawn, and the quad's half width and height. The same as Grow, HaloWidth, Flicker, TwinkleIn
 	// and PersonalSkyVisibility::Fog. The quad holds the round halo and a flame's upright core. Each part is enlarged by its own size to Lowest Size, so each keeps its light.
 	// What the vertices carry: FMesh. Kind: a flame's height in widths, negative for one that never twinkles; 100 a round light,
 	// 102 an opening. Fog and Room Light Halo widen the halo, not the core.
+	// A light smaller than Lowest Size on the screen is a pinpoint of that size (Pin): from there it only gets fainter, and slower than its
+	// light would, down to a least brightness (Pinpoint Strength) that hardly falls, so that every light is still seen at the far terrain's
+	// reach. It never starts brighter than the client's light is at the cut (PinCap).
+	// A flame's fade is 0 or below: less its cut, from which its twinkle comes in.
 	// A flame twinkles when its place picks it (Twinkle Share), by its own amount and at its own speed: TwinkleOf.
 	const TCHAR* const Shared = TEXT(R"(float Dist = max(distance(Center, Eye), 1.0);
 float FogShare = saturate((Dist - FogStart) / max(FogEnd - FogStart, 1.0) * FogAmount);
@@ -47,16 +51,19 @@ float3 Seed = Unit * 6.2831853;
 float Picked = step(frac(Unit.x * 7.0 + Unit.y * 13.0 + Unit.z * 29.0) * 0.999 + 5.0e-4, TwinkleShare) * Flame * (1.0 - Steady);
 float Much = lerp(TWINKLELOW, 1.0, frac(Unit.x * 31.0 + Unit.y * 3.0 + Unit.z * 11.0));
 float Clock = Time * TwinkleSpeed * lerp(TWINKLESLOW, TWINKLEFAST, frac(Unit.x * 17.0 + Unit.y * 37.0 + Unit.z * 5.0));
-float Flicker = Twinkle * Much * Picked * (sin(Clock * 2.3 + Seed.x) + 0.6 * sin(Clock * 3.7 + Seed.y) + 0.4 * sin(Clock * 6.1 + Seed.z)) * 0.5;
+float Cut = max(-Fade.x, 0.0);
+float TwinkleIn = Cut > 0.0 ? smoothstep(Cut, max(Cut * TwinkleFull, Cut + 1.0), Dist / UnitsAMeter) : 1.0;
+float Flicker = Twinkle * TwinkleIn * Much * Picked * (sin(Clock * 2.3 + Seed.x) + 0.6 * sin(Clock * 3.7 + Seed.y) + 0.4 * sin(Clock * 6.1 + Seed.z)) * 0.5;
 float CoreRadius = Core.x * SizeScale * CoreSize * (1.0 + TWINKLESIZE * Flicker);
 float HaloRadius = Halo.x * SizeScale * HaloSize * (1.0 + TWINKLESIZE * Flicker);
 float CoreGrow = max(LowestPixels * Dist / max(CoreRadius * PixelsAtOne, 1.0e-4), 1.0);
 float HaloGrow = max(LowestPixels * Dist / max(HaloRadius * CORESHARE * PixelsAtOne, 1.0e-4), 1.0);
+float PinRadius = LowestPixels * Dist / max(PixelsAtOne, 1.0e-4);
 float Width = 1.0 + FogHalo * FogShare;
 float Spread = Width * lerp(1.0, RoomHalo, Opening);
 float CoreDrawn = CoreRadius * CoreGrow;
 float HaloDrawn = max(HaloRadius * HaloGrow * Spread, 1.0e-4);
-float2 Edge = max(float2(HaloDrawn, HaloDrawn), CoreDrawn * float2(COREEDGE, lerp(COREEDGE, Tall + COREEDGE * FLAMEENDS, Flame)));
+float2 Edge = max(float2(max(HaloDrawn, PinRadius * COREEDGE), max(HaloDrawn, PinRadius * COREEDGE)), CoreDrawn * float2(COREEDGE, lerp(COREEDGE, COREEDGE * FLAMEHEIGHTSHARE * (Tall + FLAMEENDS), Flame)));
 )");
 
 	// Every sprite is moved apart about its own place. A round light faces the camera; a flame stands upright and turns
@@ -76,7 +83,8 @@ float3 To = normalize(Eye - Center);
 float2 Steps = abs(Corner) - 1.0;
 float2 Plus = floor(Steps / 32.0);
 float2 Minus = Steps - 32.0 * Plus;
-float2 Way = (lerp(Minus, Plus, step(0.0, To.xy)) * AHEADSTEP + AHEADMARGIN) / max(abs(To.xy), 1.0e-3);
+float2 Out = lerp(Minus, Plus, step(0.0, To.xy));
+float2 Way = (Out * AHEADSTEP + max(Out - AHEADNEAR, 0.0) * AHEADFAR + AHEADMARGIN) / max(abs(To.xy), 1.0e-3);
 float Ahead = min(min(Way.x, Way.y), AHEADMOST / max(length(To.xy), 0.5)) * DepthSoft / DEPTHSOFTMETERS;
 float Face = lerp(1.0, smoothstep(0.0, FACEFULL, dot(normalize(Normal), To)), Opening);
 return float4(P, Ahead, Face);)");
@@ -94,10 +102,9 @@ return float4(P, Ahead, Face);)");
 float Ahead = Carried.z;
 float RoundCore = exp(-dot(P, P) / max(CoreDrawn * CoreDrawn, 1.0e-4));
 float2 U = P / max(CoreDrawn, 1.0e-2);
-float T = saturate((U.y + Tall) / max(2.0 * Tall, 1.0e-4));
-float Beyond = max(abs(U.y) - Tall, 0.0);
-float Profile = FLAMEENDS + (1.0 - FLAMEENDS) * sqrt(4.0 * T * (1.0 - T)) * (1.0 - 0.5 * T) / 0.7906;
-float FlameCore = exp(-pow(U.x / Profile, 2.0) - pow(Beyond / FLAMEENDS, 2.0));
+float Up = U.y / (FLAMEHEIGHTSHARE * (Tall + FLAMEENDS));
+float Over = U.x / lerp(FLAMELOW, FLAMETIP, smoothstep(-1.0, 1.0, Up));
+float FlameCore = exp(-Over * Over - Up * Up);
 float CoreShape = lerp(RoundCore, FlameCore, Flame);
 float2 Q = P / HaloDrawn;
 float SoftHalo = pow(1.0 - min(length(Q), 1.0), 2.0);
@@ -108,7 +115,24 @@ float FarDim = 1.0 - FarDimming * smoothstep(FarStart, max(FarEnd, FarStart + 1.
 float Clear = 1.0 - FogDimming * FogShare;
 float CoreAmount = Clear * (1.0 - FLAMEBODY * Flame) * CoreShape * Core.y * CoreStrength / (CoreGrow * CoreGrow);
 float HaloAmount = (Clear * FLAMEBODY * Body + HALOBASE * (1.0 - 0.5 * FogDimming * FogShare) / Width * SoftHalo) * Halo.y * HaloStrength / (HaloGrow * HaloGrow);
-float LightAmount = (CoreAmount * lerp(LightGain, FlameCoreGain, Flame) + HaloAmount * lerp(LightGain, FlameHaloGain, Flame)) * (1.0 + Flicker) * FarDim;
+float RoundGain = lerp(LightGain, RoomGain, Opening);
+float CoreGain = lerp(RoundGain, FlameCoreGain, Flame);
+float HaloGain = lerp(RoundGain, FlameHaloGain, Flame);
+float CoreMiddle = (1.0 - FLAMEBODY * Flame) * Core.y * CoreStrength * CoreGain;
+float HaloMiddle = (FLAMEBODY * Flame + HALOBASE) * Halo.y * HaloStrength * HaloGain;
+float Middle = CoreMiddle + HaloMiddle;
+float Across = max((CoreMiddle * CoreRadius + HaloMiddle * HaloRadius * CORESHARE) / max(Middle, 1.0e-6), PINSMALL * UnitsAMeter);
+float PinGrow = PinRadius / Across;
+float LeastGrow = PinRadius / (PINSMALL * UnitsAMeter);
+float Least = PinLeast * lerp(1.0, PINROOM, Opening) * CoreGain * smoothstep(1.0, 1.5, LeastGrow) * pow(max(LeastGrow, 1.0), -PINHOLD);
+float NearCut = max(Flame, Opening) * abs(Fade.x);
+float CutSize = Across * PixelsAtOne / max(LowestPixels * NearCut * UnitsAMeter, 1.0);
+float CutGrow = NearCut > 0.0 ? max(1.0 / max(CutSize, 1.0e-4), 1.0) : 1.0;
+float CutPin = Middle * min(CutSize, CutSize * CutSize) * pow(max(Dist / max(NearCut * UnitsAMeter, 1.0), 1.0), -PINHOLD);
+if (NearCut > 0.0 && Middle >= PINNONE) Least = min(Least, CutPin);
+float Own = PinGrow > 1.0 ? Middle * pow(min(PinGrow, CutGrow), -2.0) * pow(max(PinGrow / CutGrow, 1.0), -PinFade) : 0.0;
+float Pin = max(Own, Least) > 0.0 ? Clear * max(Own, Least) * exp(-dot(P, P) / max(PinRadius * PinRadius, 1.0e-4)) : 0.0;
+float LightAmount = max(CoreAmount * CoreGain + HaloAmount * HaloGain, Pin) * (1.0 + Flicker) * FarDim;
 float4 Clip = mul(float4(Center - Eye, 1.0), ResolvedView.TranslatedWorldToClip);
 float LightDepth = max(Clip.w, 1.0);
 float2 CenterUV = Clip.xy / LightDepth * float2(0.5, -0.5) + 0.5;
@@ -133,7 +157,16 @@ for (int J = 0; J < 4; ++J)
 float InFront = (LightDepth - 1.0 / max(OneOver, 1.0e-12)) / DepthSoft;
 float WallFrom = max(WALLFULL, Ahead / DepthSoft);
 if (Dist < WallsEnd) Shown = min(Shown, 1.0 - saturate((InFront - WallFrom) / (WALLHIDDEN - WALLFULL)));
-return Tint.rgb * Seen * LightAmount * Shown * Carried.w;)");
+float Amount = Seen * LightAmount * Shown * Carried.w;
+if (Fade.x < 0.0 && FadeShare < 0.999)
+{
+	float Whole = LightAmount * Shown * Carried.w;
+	float NightPart = pow(DISPLAYNIGHT / DISPLAYHALF, DISPLAYPOWER);
+	float WholePart = pow((Whole + DISPLAYNIGHT) / DISPLAYHALF, DISPLAYPOWER);
+	float Display = pow(lerp(pow(NightPart / (1.0 + NightPart), 1.0 / DISPLAYGAMMA), pow(WholePart / (1.0 + WholePart), 1.0 / DISPLAYGAMMA), FadeShare), DISPLAYGAMMA);
+	Amount = max(DISPLAYHALF * pow(Display / (1.0 - Display), 1.0 / DISPLAYPOWER) - DISPLAYNIGHT, 0.0);
+}
+return Tint.rgb * Amount;)");
 
 	FString WithNumbers(FString Code)
 	{
@@ -142,9 +175,14 @@ return Tint.rgb * Seen * LightAmount * Shown * Carried.w;)");
 		Code.ReplaceInline(TEXT("COREEDGE"), *FString::Printf(TEXT("%.4f"), CoreEdge), ESearchCase::CaseSensitive);
 		Code.ReplaceInline(TEXT("FLAMEBODY"), *FString::Printf(TEXT("%.4f"), FlameBody), ESearchCase::CaseSensitive);
 		Code.ReplaceInline(TEXT("AHEADSTEP"), *FString::Printf(TEXT("%.4f"), AheadStep), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("AHEADNEAR"), *FString::Printf(TEXT("%.1f"), float(AheadStepsNear)), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("AHEADFAR"), *FString::Printf(TEXT("%.4f"), AheadStepFar), ESearchCase::CaseSensitive);
 		Code.ReplaceInline(TEXT("AHEADMOST"), *FString::Printf(TEXT("%.4f"), AheadMost), ESearchCase::CaseSensitive);
 		Code.ReplaceInline(TEXT("DEPTHSOFTMETERS"), *FString::Printf(TEXT("%.4f"), DepthSoftMeters), ESearchCase::CaseSensitive);
 		Code.ReplaceInline(TEXT("DEPTHSHARE"), *FString::Printf(TEXT("%.5f"), DepthShare), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("FLAMEHEIGHTSHARE"), *FString::Printf(TEXT("%.4f"), FlameHeightShare), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("FLAMELOW"), *FString::Printf(TEXT("%.4f"), FlameLow), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("FLAMETIP"), *FString::Printf(TEXT("%.4f"), FlameTip), ESearchCase::CaseSensitive);
 		Code.ReplaceInline(TEXT("FLAMEENDS"), *FString::Printf(TEXT("%.4f"), FlameEnds), ESearchCase::CaseSensitive);
 		Code.ReplaceInline(TEXT("TWINKLESIZE"), *FString::Printf(TEXT("%.4f"), TwinkleSize), ESearchCase::CaseSensitive);
 		Code.ReplaceInline(TEXT("TWINKLELOW"), *FString::Printf(TEXT("%.4f"), TwinkleLow), ESearchCase::CaseSensitive);
@@ -154,6 +192,14 @@ return Tint.rgb * Seen * LightAmount * Shown * Carried.w;)");
 		Code.ReplaceInline(TEXT("WALLFULL"), *FString::Printf(TEXT("%.5f"), WallFull / DepthSoftMeters), ESearchCase::CaseSensitive);
 		Code.ReplaceInline(TEXT("WALLHIDDEN"), *FString::Printf(TEXT("%.5f"), WallHidden / DepthSoftMeters), ESearchCase::CaseSensitive);
 		Code.ReplaceInline(TEXT("AHEADMARGIN"), *FString::Printf(TEXT("%.4f"), AheadMargin), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("DISPLAYNIGHT"), *FString::Printf(TEXT("%.4f"), DisplayNight), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("DISPLAYHALF"), *FString::Printf(TEXT("%.4f"), DisplayHalf), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("DISPLAYGAMMA"), *FString::Printf(TEXT("%.4f"), DisplayGamma), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("DISPLAYPOWER"), *FString::Printf(TEXT("%.4f"), DisplayPower), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("PINROOM"), *FString::Printf(TEXT("%.4f"), PinRoom), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("PINHOLD"), *FString::Printf(TEXT("%.4f"), PinHold), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("PINNONE"), *FString::Printf(TEXT("%.5f"), PinNone), ESearchCase::CaseSensitive);
+		Code.ReplaceInline(TEXT("PINSMALL"), *FString::Printf(TEXT("%.4f"), PinSmall), ESearchCase::CaseSensitive);
 		Code.ReplaceInline(TEXT("FACEFULL"), *FString::Printf(TEXT("%.4f"), FaceFull), ESearchCase::CaseSensitive);
 		return Code;
 	}
@@ -218,6 +264,8 @@ return Tint.rgb * Seen * LightAmount * Shown * Carried.w;)");
 			Scalar(TEXT("TwinkleSpeed"), Default.TwinkleSpeed);
 			Scalar(TEXT("TwinkleShare"), Default.TwinkleShare);
 			Scalar(TEXT("RoomHalo"), Default.RoomHalo);
+			Scalar(TEXT("TwinkleFull"), Default.TwinkleFull);
+			Scalar(TEXT("UnitsAMeter"), 100.f);
 			for (const TCHAR* Value : {TEXT("FogStart"), TEXT("FogEnd"), TEXT("FogAmount")})
 			{
 				auto* Parameter = Input<UMaterialExpressionCollectionParameter>(Value);
@@ -273,6 +321,9 @@ UMaterial* Make(UObject* Outer, FName Name, bool bAfterDOF)
 	Pixel.Scalar(TEXT("FarStart"), Default.FarDimmingStart * 100.f);
 	Pixel.Scalar(TEXT("FarEnd"), Default.FarDimmingEnd * 100.f);
 	Pixel.Scalar(TEXT("LightGain"), Default.Strength);
+	Pixel.Scalar(TEXT("PinFade"), Default.PinFade);
+	Pixel.Scalar(TEXT("PinLeast"), Default.PinLeast);
+	Pixel.Scalar(TEXT("RoomGain"), Default.Strength);
 	Pixel.Scalar(TEXT("FlameCoreGain"), Default.Strength);
 	Pixel.Scalar(TEXT("FlameHaloGain"), Default.Strength);
 	Pixel.Scalar(TEXT("DepthSoft"), DepthSoftMeters * 100.f);

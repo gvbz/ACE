@@ -21,7 +21,7 @@ class USpotLightComponent;
  */
 namespace PersonalFarLightsNear
 {
-	constexpr float DistanceLow = 25.f, DistanceHigh = 200.f;
+	constexpr float DistanceLow = 25.f, DistanceHigh = 320.f;
 	constexpr int32 CountLow = 8, CountHigh = 64;
 	/** The client's own distance for a door's light and the fade at its end, in Unreal units (AACEEnvCellActor::LoadEnvCell). */
 	constexpr float DoorDistance = 4000.f, DoorFade = 2000.f;
@@ -42,10 +42,12 @@ namespace PersonalFarLightsNear
 	/** How much of a door light's strength is left at a distance from the character: the engine's own line for the client's fade. In Unreal units. */
 	inline float DoorShare(float Distance, float End) { return FMath::Clamp((End - Distance) / DoorFade, 0.f, 1.f); }
 	/**
-	 * The engine leaves out a light that is small on the screen (r.MinScreenRadiusForLights, 0.03): a lamp's, 4.8 m in radius, past
-	 * about 146 m, nearer with a wide view. What it has to be for such a light to be whole to Distance meters, with half as much to spare.
+	 * The engine leaves out a light that is small on the screen (r.MinScreenRadiusForLights, 0.03): a flame's, 4.8 m in radius, past
+	 * about 146 m, nearer with a wide view. A lamp's scene light has its setup's radius (PersonalFarLights::FIndex::LeastFixture), so the
+	 * smaller of the two counts. What it has to be for such a light to be whole to Distance meters, with half as much to spare.
 	 */
-	inline float ScreenRadius(float Distance) { return .9f * 4.8f / (1.5f * FMath::Max(Distance, 1.f)); }
+	constexpr float FlameLight = 4.8f;
+	inline float ScreenRadius(float Distance, float Radius = FlameLight) { return .9f * FMath::Min(Radius, FlameLight) / (1.5f * FMath::Max(Distance, 1.f)); }
 	/** Where the client's point lights end now, in Unreal units: the variable, and 15 m with Dynamic lights on Low. */
 	float PointEnd();
 
@@ -55,6 +57,8 @@ namespace PersonalFarLightsNear
 	public:
 		/** Each frame outdoors with the far lights on. Distance and Count: the lamps'. Distances in meters. */
 		void Apply(const UWorld& World, float Distance, int32 Count, float DoorLightDistance, float WorldScale);
+		/** The smallest radius of the lamps' scene lights, in meters, once the lights are read; 0: not known. */
+		void SetLeastFixture(float Meters) { LampRadius = Meters > 0.f ? FMath::Min(Meters, FlameLight) : FlameLight; }
 		/** Each frame otherwise: the client's own distances and count, the doors to DoorLightDistance meters from the character, and no lamp in reach left out for its size. */
 		void ApplyClient(const UWorld& World, float DoorLightDistance, float WorldScale);
 		/** Everything as the client made it, at the end. */
@@ -89,6 +93,7 @@ namespace PersonalFarLightsNear
 		TArray<FDoor> Held;
 		double NextDoors = 0.;
 		int32 Option = -1;
+		float LampRadius = FlameLight;
 		bool bApplied = false;
 	};
 }

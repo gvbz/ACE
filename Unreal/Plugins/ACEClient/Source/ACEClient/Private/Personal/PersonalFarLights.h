@@ -15,7 +15,7 @@ class UMaterialInstanceDynamic;
  * own flames. A sprite is a small bright core with a soft round halo around it, both about the same point, each with a strength and a
  * size of its own. For a light whose object has a flame the point is the flame's brightest, and the core is upright with the
  * flame's shape and color; another light's core is round, at its own place. A flame's far light and the client's own flame change
- * over by shares (PersonalFarLightsHandoff): the halo with the flame, the core with the point light the client gives it, so a lamp
+ * over by shares (PersonalFarLightsHandoff): the halo with the flame, a lamp's core with the scene light the client gives it, so a lamp
  * has its bright center at every distance. A room light shows at the openings it reaches, from the outside only; an outdoor object's light
  * that stands in a building's room is one too. Every light has a kind
  * (its object's setup, outdoors or in a room) with values of its own in the kind table (PersonalFarLightsTable).
@@ -31,6 +31,13 @@ namespace PersonalFarLights
 	constexpr float HaloBase = .15f;
 	/** A flame's halo also has a round body as wide as the flame, at this strength; its core has the rest, so the two are 1 in the middle. */
 	constexpr float FlameBody = .6f;
+	/** A light with no flame this near to a flame has no far light of its own: it would be full from 100 m, on a flame the client draws to its own cut. */
+	constexpr float BesideMeters = 3.f;
+	/**
+	 * A lamp or torch the client lights with its setup's light in place of a glow card (FFlame::bFixture) hands off this many times as far
+	 * as its flame's own cut: street lamps at 256 m, wall torches at 128 m. The card marked the flame's end; the light on the ground does not.
+	 */
+	constexpr float FixtureReach = 2.f;
 	/** The client draws its own objects, and so their flames, within this many landblocks of the player's: only those lights can hand off. */
 	constexpr int32 NearRing = 3;
 	/**
@@ -55,7 +62,7 @@ namespace PersonalFarLights
 	constexpr float FlameLowest = .1f;
 	constexpr float FlameTallLow = .5f, FlameTallHigh = 8.f;
 	/** A flame's narrowest part, at its base and tip, as a share of its widest. */
-	constexpr float FlameEnds = .3f;
+	constexpr float FlameEnds = .3f, FlameHeightShare = .8f, FlameLow = 1.1f, FlameTip = .6f;
 	/** How much of the twinkle goes to the size. */
 	constexpr float TwinkleSize = .3f;
 	/** A flame that twinkles does so by this share of Twinkle to all of it, and at these shares of Twinkle Speed; each from its place. */
@@ -76,9 +83,15 @@ namespace PersonalFarLights
 	/**
 	 * A light's own object does not hide it: where the object's model reaches further toward the camera than WallFull, the band above
 	 * starts at the model's end instead. The model is taken as a box about the light with the world's axes (FSprite::Sides), kept in
-	 * steps of AheadStep rounded up and AheadMargin larger. No more than AheadMost, level, is allowed for.
+	 * steps rounded up and AheadMargin larger: AheadStep each to a meter, longer ones past it (AheadMeters). No more than AheadMost,
+	 * level, is allowed for; for a light with no flame, whose model can be a house's wall, AheadMostLight.
 	 */
-	constexpr float AheadMost = 1.5f, AheadStep = .05f, AheadMargin = .02f;
+	constexpr float AheadMost = 7.5f, AheadMostLight = 1.5f, AheadStep = .05f, AheadMargin = .02f;
+	constexpr int32 AheadStepsMost = 30, AheadStepsNear = 20;
+	/** What a step past AheadStepsNear is longer. */
+	constexpr float AheadStepFar = (AheadMost - AheadStepsMost * AheadStep) / (AheadStepsMost - AheadStepsNear);
+	/** How far so many steps are, in meters: AheadMost at AheadStepsMost. */
+	inline float AheadMeters(float Steps) { return Steps * AheadStep + FMath::Max(Steps - AheadStepsNear, 0.f) * AheadStepFar; }
 
 	/** Option row PersonalFarLights: the Far Lights check box. Also personal.FarLights.Draw. */
 	inline constexpr const TCHAR* OptionKey = TEXT("PersonalFarLights");
@@ -122,6 +135,14 @@ namespace PersonalFarLights
 		float RoomStrength = .5f, FlameHeight = .85f;
 		/** The size of every opening's halo; its core stays as it is. */
 		float RoomHalo = 1.f;
+		/** By day a room light is at this share of its night level (DayGain). */
+		float RoomDay = .3f;
+		/** A flame's twinkle comes in from its cut to this many times the cut (TwinkleIn): the client's own flame does not twinkle. */
+		float TwinkleFull = 2.f;
+		/** A light smaller than Lowest Size on the screen: how fast it gets fainter from there, as a power of the distance (Pin). 2 is what its light alone would do; 0 is not at all. */
+		float PinFade = 1.f;
+		/** The least brightness of such a pinpoint, which hardly falls (PinHold): what every light still has at the far terrain's reach. */
+		float PinLeast = .13f;
 	};
 	/** The option, and not Classic rendering. */
 	bool IsOn();
@@ -140,6 +161,55 @@ namespace PersonalFarLights
 	}
 	/** An enlarged sprite sends the same light: it dims with the square of the distance. */
 	inline float Dimming(float InGrow) { return 1.f / (InGrow * InGrow); }
+	/**
+	 * A pinpoint stands for a light at least this large, in meters: a lantern's glass. The least brightness is that of a light of this size,
+	 * whatever the light's own, and goes by PinHold, a power of the distance: under a wide glow it does not show until the glow is fainter.
+	 * A room light has PinRoom of it: a client's lit room seen from the far rooms' end is fainter than a lamp.
+	 */
+	constexpr float PinSmall = .08f, PinHold = .05f, PinRoom = .7f;
+	/**
+	 * A pinpoint never starts brighter than the near light at its cut: its least brightness is no more than what the light itself has there as
+	 * a pinpoint, and falls from it. Middle as in Pin, for a light the client draws no more than a trace of at its cut (under PinNone) there is
+	 * nothing to start from: it keeps the least brightness, so that it is seen at all. A light with no flame has no near light: Cut 0.
+	 */
+	constexpr float PinNone = .0025f;
+	inline float PinCap(float Least, float Middle, float Across, float Distance, float Cut, float PixelsAtOne, float LowestPixels)
+	{
+		if (Cut <= 0.f || Middle < PinNone) return Least;
+		const float Size = FMath::Max(Across, PinSmall) * PixelsAtOne / (LowestPixels * Cut);
+		return FMath::Min(Least, Middle * FMath::Min(Size, Size * Size) * FMath::Pow(FMath::Max(Distance / Cut, 1.f), -PinHold));
+	}
+	/**
+	 * How bright a light's pinpoint is, in clear air: Middle is the brightness in its middle, Across its radius (the core's and CoreShare of
+	 * the halo's, by how bright each is there). 0 while the light is larger than Lowest Size. It is drawn where it is more than what the
+	 * light's enlarged core and halo have. Up to its cut (0: none) a light under Lowest Size goes by its area, as the client's own does there,
+	 * whatever the window's size; the slower Pinpoint Fade starts at the cut.
+	 */
+	inline float Pin(float Middle, float Across, float Distance, float PixelsAtOne, float LowestPixels, float PinFade, float PinLeast, float Cut = 0.f)
+	{
+		const float Radius = LowestPixels * Distance / PixelsAtOne, Small = Radius / FMath::Max(Across, PinSmall), Least = Radius / PinSmall;
+		const float AtCut = Cut > 0.f ? FMath::Max(LowestPixels * Cut / PixelsAtOne / FMath::Max(Across, PinSmall), 1.f) : 1.f;
+		return FMath::Max(Small > 1.f ? Middle * FMath::Pow(FMath::Min(Small, AtCut), -2.f) * FMath::Pow(FMath::Max(Small / AtCut, 1.f), -PinFade) : 0.f,
+			PinCap(PinLeast * FMath::SmoothStep(1.f, 1.5f, Least) * FMath::Pow(FMath::Max(Least, 1.f), -PinHold), Middle, Across, Distance, Cut, PixelsAtOne, LowestPixels));
+	}
+	/**
+	 * The client adds its flame pictures to the finished picture in the display's own values; a far light is part of the scene, before the
+	 * tone curve, which is steep for a faint light and flat for a bright one. A far light in its handoff therefore has what makes the display
+	 * show its share of what the whole one shows (HandoffLight), so that the two together stay as bright all the way. The curve is taken as
+	 * u / (1 + u), u the light against DisplayHalf to the power of DisplayPower, over a night of DisplayNight: within 4% of the engine's
+	 * filmic curve at the client's exposure, for a light of 0.005 to 5.
+	 */
+	constexpr float DisplayHalf = 1.3333f, DisplayPower = 1.5f, DisplayNight = .0467f, DisplayGamma = 2.2f;
+	inline float DisplayShare(float Light) { const float U = FMath::Pow(FMath::Max(Light, 0.f) / DisplayHalf, DisplayPower); return U / (1.f + U); }
+	/** The same as the display has it: the client adds its flames to that, not to the light it stands for. */
+	inline float DisplayValue(float Light) { return FMath::Pow(DisplayShare(Light), 1.f / DisplayGamma); }
+	inline float HandoffLight(float Light, float Share)
+	{
+		const float Shown = FMath::Pow(FMath::Lerp(DisplayValue(DisplayNight), DisplayValue(Light + DisplayNight), Share), DisplayGamma);
+		return FMath::Max(DisplayHalf * FMath::Pow(Shown / (1.f - Shown), 1.f / DisplayPower) - DisplayNight, 0.f);
+	}
+	/** How much of its twinkle a flame has: none at its cut and nearer, all of it from Full times the cut. */
+	inline float TwinkleIn(float Distance, float Cut, float Full) { return Cut > 0.f ? FMath::SmoothStep(Cut, FMath::Max(Cut * Full, Cut + 1.f), Distance) : 1.f; }
 	/** A round light's strength at R, 0 at the center and 1 at the halo's edge, before brightness, color and the fades. Halo: Room Light Halo for an opening, whose halo is that much wider with the same core. */
 	inline float LightAmount(float R, float FogShare, float InGrow, const FSettings& With, float Halo = 1.f)
 	{
@@ -147,17 +217,15 @@ namespace PersonalFarLights
 		return (CoreGain(FogShare, With.FogDimming) * With.CoreStrength * Core
 			+ HaloGain(FogShare, With.FogDimming, With.FogHalo) * With.HaloStrength * FMath::Square(1.f - FMath::Min(R, 1.f))) * Dimming(InGrow);
 	}
-	/** A flame's width at T, 0 at its base and 1 at its tip, as a share of its widest: wide low, slim toward the tip. */
-	inline float FlameProfile(float T)
-	{
-		T = FMath::Clamp(T, 0.f, 1.f);
-		return FlameEnds + (1.f - FlameEnds) * FMath::Sqrt(4.f * T * (1.f - T)) * (1.f - .5f * T) / .7906f;
-	}
-	/** A flame's shape about its middle: 1 there, X and Y in half widths, for a flame Tall times as high as wide. Upright, slim toward the tip. */
+	/** How far up and down a flame's core goes, in half widths, for a flame Tall times as high as wide: where it is down to a third. */
+	inline float FlameHalf(float Tall) { return FlameHeightShare * (Tall + FlameEnds); }
+	/** A flame's width at S, -1 at its base and 1 at its tip, as a share of its half width: wide low, slim toward the tip. */
+	inline float FlameSlim(float S) { return FMath::Lerp(FlameLow, FlameTip, FMath::SmoothStep(-1.f, 1.f, S)); }
+	/** A flame's shape about its middle: 1 there, X and Y in half widths, for a flame Tall times as high as wide. Upright, slim toward the tip, with no edge anywhere: a bright one shows every edge it has. */
 	inline float FlameShape(float X, float Y, float Tall)
 	{
-		const float Beyond = FMath::Max(FMath::Abs(Y) - Tall, 0.f);
-		return FMath::Exp(-FMath::Square(X / FlameProfile((Y + Tall) / FMath::Max(2.f * Tall, 1.e-4f))) - FMath::Square(Beyond / FlameEnds));
+		const float Up = Y / FlameHalf(Tall);
+		return FMath::Exp(-FMath::Square(X / FlameSlim(Up)) - FMath::Square(Up));
 	}
 	/**
 	 * A sprite's strength in clear air, not enlarged, before brightness, color and the fades: X across and Y up from its middle, in
@@ -190,7 +258,12 @@ namespace PersonalFarLights
 	/** 1 when nothing is in front of the light, 0 when the scene is Soft or more in front of it. */
 	inline float DepthFade(float SceneDepth, float LightDepth, float Soft) { return FMath::Clamp((SceneDepth - LightDepth + Soft) / Soft, 0.f, 1.f); }
 	/** A side's reach in whole steps, as the mesh carries it. */
-	inline int32 AheadSteps(float Side) { return FMath::CeilToInt32(FMath::Clamp(Side, 0.f, AheadMost) / AheadStep - 1.e-3f); }
+	inline int32 AheadSteps(float Side)
+	{
+		int32 Steps = 0;
+		while (Steps < AheadStepsMost && AheadMeters(float(Steps)) < Side - 1.e-4f) ++Steps;
+		return Steps;
+	}
 	/** How far the light's own model stands in front of it toward a camera in the direction To (east, north, up): where the way there leaves the box of Sides. */
 	float Ahead(const FVector4f& Sides, const FVector3f& To);
 	/** What a wall in front of the light leaves of it, where the client draws objects. Own: Ahead, for its own model. */
@@ -213,10 +286,10 @@ namespace PersonalFarLights
 	float FlameBrightness(float Intensity, float Height, float Width);
 	/** Night: up through dusk, 0 by day, the stars' curve (PersonalFarWindows::NightAmount). */
 	float Darkness(float DayFraction);
-	/** A flame's level at Night as a share of its night level, ByDay by day: the client draws its own flames by day too. Every other light is at Night itself. */
+	/** A flame's level at Night as a share of its night level, ByDay by day: the client draws its own flames by day too. A room light has a day level of its own (RoomDay): the client's rooms are lit by day too. A light with no flame is at Night itself. */
 	inline float DayGain(float Night, float ByDay) { return FMath::Lerp(ByDay, 1.f, FMath::Clamp(Night, 0.f, 1.f)); }
-	/** Whether a far light is drawn at all at Night: a flame's, or another's. */
-	inline bool IsDrawn(bool bFlame, float Night, const FSettings& With) { return Night > 0.f || (bFlame && With.DayStrength > 0.f); }
+	/** Whether a far light is drawn at all at Night: a flame's, a room's, or another's. */
+	inline bool IsDrawn(bool bFlame, float Night, const FSettings& With, bool bRoom = false) { return Night > 0.f || (bFlame && With.DayStrength > 0.f) || (bRoom && With.RoomDay > 0.f); }
 
 	enum class EKind : uint8 { Light, Flame, Opening };
 	struct FSprite
@@ -232,7 +305,7 @@ namespace PersonalFarLights
 		 * A flame's: it hands off to the client's own flame by a share, not by distance. Cut: where the client cuts that flame, in
 		 * meters from the camera. Object and Setup: the client's object it belongs to, by its place (the world's meters). bNear: in
 		 * reach of the client's objects, so its share can change. Far: its share now, 1 the whole far light. bPoint: the client gives
-		 * the object a point light, and the core waits for that.
+		 * the object a scene light in place of its glow card (FFlame::bFixture), and the core waits for that.
 		 */
 		bool bHandoff = false, bNear = false, bPoint = false;
 		float Cut = 0.f, Far = 1.f;
@@ -306,6 +379,8 @@ namespace PersonalFarLights
 		bool bFlame = false;
 		/** Its flames are those of objects with no DAT light (FLightWay::bEffect). */
 		bool bEffect = false;
+		/** The client lights it with its setup's light in place of its glow card (FFlame::bFixture). */
+		bool bFixture = false;
 		/** Outdoors its lights; for a room kind the openings whose brightest light it is with Room Lights 2. */
 		int32 Count = 0;
 		/** How much light it puts into the world: each light's brightness times its falloff. The kinds are in this order, largest first. */
@@ -350,6 +425,8 @@ namespace PersonalFarLights
 		TArray<PersonalFarLightsReach::FOpening> Openings;
 		TArray<int32> FirstOpening;
 		TArray<int32> OpeningKind[2];
+		/** A light with no flame that stands with a flame (BesideMeters): one lamp made of two objects. The flame's far light is that of both. */
+		TBitArray<> Beside;
 		/** Index into Flames, or -1. */
 		TArray<int32> FlameOf;
 		TArray<PersonalFarLightsFlames::FFlame> Flames;
@@ -357,6 +434,8 @@ namespace PersonalFarLights
 		TArray<FVector4f> Sides;
 		/** Each outdoor light's object: its place in the landblock's space. */
 		TArray<FVector3f> Object;
+		/** The smallest radius of a scene light the client puts in place of a glow card, in meters (FFlame::FixtureRadius); 0 without any. */
+		float LeastFixture = 0.f;
 		/** How many of Lights are flames of objects with no DAT light: not in the pack, added from the DAT pass. */
 		int32 Effects = 0;
 	};
@@ -416,11 +495,11 @@ namespace PersonalFarLights
 		/**
 		 * Corner: which corner by the signs; past 1, the steps the light's own model reaches (AheadSteps), 32 times the one plus the other:
 		 * toward +X and -X in the first, +Y and -Y in the second. Core and Halo: radius in units and brightness. Fade: where the fade
-		 * ends, in meters; and the kind: a flame's height in widths, negative when it never twinkles, or one of the Kind values.
+		 * ends, in meters, or, for a flame that hands off by its share, less its cut; and the kind: a flame's height in widths, negative when it never twinkles, or one of the Kind values.
 		 */
 		TArray<FVector2D> Corner, Core, Halo, Fade;
 		static constexpr double KindLight = 100., KindOpening = 102.;
-		/** The light's hue; in alpha the fade's start as a share of its end, or, where the fade's end is 0, the sprite's share (FSprite::Far). */
+		/** The light's hue; in alpha the fade's start as a share of its end, or, where the fade's end is 0 or below, the sprite's share (FSprite::Far). */
 		TArray<FColor> Colors;
 		TArray<int32> Triangles;
 		int64 Bytes() const;

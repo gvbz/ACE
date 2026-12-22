@@ -17,7 +17,7 @@ namespace
 	constexpr int32 Blocks = 255;
 
 	FPersonalOptionVariable OptionVariable(TEXT("personal.FarLights.Draw"), OptionKey, true,
-		TEXT("1 far lights are drawn, by day those of flames only (Day Strength); 0 off. The same setting as the option Far Lights."));
+		TEXT("1 far lights are drawn, by day those of flames (Day Strength) and rooms (Room Light Day); 0 off. The same setting as the option Far Lights."));
 	TAutoConsoleVariable<float> CVarStrength(TEXT("personal.FarLights.Strength"), .6f, TEXT("0 to 4: how bright the far lights are."));
 	TAutoConsoleVariable<float> CVarSize(TEXT("personal.FarLights.Size"), 1.f, TEXT("0.1 to 4: a light's size, times its falloff or its flame's size."));
 	TAutoConsoleVariable<float> CVarCoreStrength(TEXT("personal.FarLights.CoreStrength"), 1.f, TEXT("0 to 10: how bright a light's small center is, under Light Strength."));
@@ -27,10 +27,10 @@ namespace
 	TAutoConsoleVariable<float> CVarHandoff(TEXT("personal.FarLights.Handoff"), 0.f, TEXT("0 to 30 m: how far before the distance where the client cuts an object's flame its far light is full."));
 	TAutoConsoleVariable<float> CVarHandoffBand(TEXT("personal.FarLights.HandoffBand"), 10.f, TEXT("2 to 50 m: the band before that over which the far light fades out and the client's flame fades in by the same amount."));
 	TAutoConsoleVariable<float> CVarHandoffTime(TEXT("personal.FarLights.HandoffTime"), .5f, TEXT("0.1 to 2 s: how long the two take to change over where the client's flame comes in or goes out inside the band (a late load, a teleport)."));
-	TAutoConsoleVariable<float> CVarNearDistance(TEXT("personal.FarLights.NearLightDistance"), 100.f, TEXT("25 to 200 m from the character, outdoors: how far the client's own lights on the ground reach. They fade over the last fifth. The client's own: 35 m. Doors: Door Light Distance."));
+	TAutoConsoleVariable<float> CVarNearDistance(TEXT("personal.FarLights.NearLightDistance"), 100.f, TEXT("25 to 320 m from the character, outdoors: how far the client's own lights on the ground reach. They fade over the last fifth. The client's own: 35 m. Doors: Door Light Distance."));
 	TAutoConsoleVariable<int32> CVarNearCount(TEXT("personal.FarLights.NearLightCount"), 32, TEXT("8 to 64, outdoors: how many lamps have that light, the nearest to the character first. The video option Effect light limit applies in dungeons only."));
 	TAutoConsoleVariable<float> CVarDoorDistance(TEXT("personal.FarLights.DoorLightDistance"), PersonalFarLightsNear::DoorLightDefault, TEXT("40 to 100 m from the character: how far the client's door lights are drawn, faded over the last 20 m, with the far lights on or off. 80 by default; 40: the client's own."));
-	TAutoConsoleVariable<float> CVarDayStrength(TEXT("personal.FarLights.DayStrength"), 1.f, TEXT("0 to 1: a flame's far light by day, as a share of its night level; between the two at dusk and dawn. 0: none by day. Room lights and lights with no flame are off by day."));
+	TAutoConsoleVariable<float> CVarDayStrength(TEXT("personal.FarLights.DayStrength"), 1.f, TEXT("0 to 1: a flame's far light by day, as a share of its night level; between the two at dusk and dawn. 0: none by day. Room lights: Room Light Day. Lights with no flame are off by day."));
 	TAutoConsoleVariable<float> CVarDayHalo(TEXT("personal.FarLights.DayHalo"), .5f, TEXT("0 to 1: the glow around a flame's far light by day, on top of Day Strength."));
 	TAutoConsoleVariable<float> CVarLowestSize(TEXT("personal.FarLights.LowestSize"), .5f, TEXT("0.5 to 4 pixels: a light's core is never narrower on screen; past that distance it dims."));
 	TAutoConsoleVariable<float> CVarFogDimming(TEXT("personal.FarLights.FogDimming"), .85f, TEXT("0 to 1: how much of a light the fog between it and the camera takes."));
@@ -41,10 +41,14 @@ namespace
 	TAutoConsoleVariable<float> CVarTwinkle(TEXT("personal.FarLights.Twinkle"), .2f, TEXT("0 to 0.5: flames vary by up to this share of their brightness, each by its own amount and out of step with the others."));
 	TAutoConsoleVariable<float> CVarTwinkleSpeed(TEXT("personal.FarLights.TwinkleSpeed"), .8f, TEXT("0.25 to 4: how fast flames twinkle; each at its own speed around this."));
 	TAutoConsoleVariable<float> CVarTwinkleShare(TEXT("personal.FarLights.TwinkleShare"), .4f, TEXT("0 to 1: the share of the flames that twinkle."));
+	TAutoConsoleVariable<float> CVarTwinkleFull(TEXT("personal.FarLights.TwinkleFull"), 2.f, TEXT("1 to 10: a flame's twinkle comes in from where its far light takes over to this many times that distance."));
+	TAutoConsoleVariable<float> CVarPinLeast(TEXT("personal.FarLights.PinStrength"), .13f, TEXT("0 to 2: how bright the pinpoint of a light as small as Lowest Size is at least, out to the far terrain's reach."));
+	TAutoConsoleVariable<float> CVarPinFade(TEXT("personal.FarLights.PinFade"), 1.f, TEXT("0 to 2: how fast a light gets fainter once it is as small as Lowest Size, down to Pinpoint Strength, as a power of the distance. 2: as its light does; 0: not at all."));
 	TAutoConsoleVariable<float> CVarFlameHeight(TEXT("personal.FarLights.FlameHeight"), .85f, TEXT("0.25 to 2: the height of every flame, on top of its kind's."));
 	TAutoConsoleVariable<int32> CVarRoomLights(TEXT("personal.FarLights.RoomLights"), 2,
 		TEXT("Room lights past the far rooms, shown at the openings they reach: 0 none, 1 from the opening's own room, 2 also from the rooms next door."));
 	TAutoConsoleVariable<float> CVarRoomStrength(TEXT("personal.FarLights.RoomLightStrength"), .5f, TEXT("0 to 2: the strength of every room light, on top of its kind's."));
+	TAutoConsoleVariable<float> CVarRoomDay(TEXT("personal.FarLights.RoomLightDay"), .3f, TEXT("0 to 1: a room light by day, as a share of its night level; between the two at dusk and dawn. 0: none by day."));
 	TAutoConsoleVariable<float> CVarRoomHalo(TEXT("personal.FarLights.RoomLightHalo"), 1.f, TEXT("0.5 to 4: the size of every room light's halo at its opening; the bright core stays as it is."));
 	// Not on the dashboard.
 	TAutoConsoleVariable<int32> CVarPass(TEXT("personal.FarLights.Pass"), 0,
@@ -83,6 +87,10 @@ FSettings Settings()
 	Now.FlameHeight = FMath::Clamp(CVarFlameHeight.GetValueOnGameThread(), .25f, 2.f);
 	Now.RoomStrength = FMath::Clamp(CVarRoomStrength.GetValueOnGameThread(), 0.f, 2.f);
 	Now.RoomHalo = FMath::Clamp(CVarRoomHalo.GetValueOnGameThread(), .5f, 4.f);
+	Now.RoomDay = FMath::Clamp(CVarRoomDay.GetValueOnGameThread(), 0.f, 1.f);
+	Now.TwinkleFull = FMath::Clamp(CVarTwinkleFull.GetValueOnGameThread(), 1.f, 10.f);
+	Now.PinLeast = FMath::Clamp(CVarPinLeast.GetValueOnGameThread(), 0.f, 2.f);
+	Now.PinFade = FMath::Clamp(CVarPinFade.GetValueOnGameThread(), 0.f, 2.f);
 	Now.RoomLights = FMath::Clamp(CVarRoomLights.GetValueOnGameThread(), 0, 2);
 	return Now;
 }
@@ -103,7 +111,7 @@ FRules Rules(const FSettings& With)
 float Ahead(const FVector4f& Sides, const FVector3f& To)
 {
 	const FVector3f Way = To.GetSafeNormal();
-	const float East = AheadSteps(Way.X > 0.f ? Sides.X : Sides.Y) * AheadStep + AheadMargin, North = AheadSteps(Way.Y > 0.f ? Sides.Z : Sides.W) * AheadStep + AheadMargin;
+	const float East = AheadMeters(float(AheadSteps(Way.X > 0.f ? Sides.X : Sides.Y))) + AheadMargin, North = AheadMeters(float(AheadSteps(Way.Y > 0.f ? Sides.Z : Sides.W))) + AheadMargin;
 	// The way leaves the box level, so it is longer for a camera above; past 60 degrees no more than from there.
 	return FMath::Min3(East / FMath::Max(FMath::Abs(Way.X), 1.e-3f), North / FMath::Max(FMath::Abs(Way.Y), 1.e-3f), AheadMost / FMath::Max(Way.Size2D(), .5f));
 }
@@ -166,7 +174,7 @@ float Flux(float CoreRadius, float HaloRadius, float CoreStrength, float HaloStr
 {
 	// The quad the material draws, and the same before: a flame's was higher than wide.
 	const float Wide = FMath::Max(HaloRadius, CoreEdge * CoreRadius);
-	const float High = Tall <= 0.f ? Wide : FMath::Max(bBefore ? HaloRadius * (CoreShare * Tall + 1.f - CoreShare) : HaloRadius, CoreRadius * (Tall + CoreEdge * FlameEnds));
+	const float High = Tall <= 0.f ? Wide : FMath::Max(bBefore ? HaloRadius * (CoreShare * Tall + 1.f - CoreShare) : HaloRadius, CoreRadius * CoreEdge * FlameHalf(Tall));
 	// The core is small beside the halo: each on a grid of its own size, the halo's without the core.
 	auto Over = [&](float HalfX, float HalfY, float Core, float Halo)
 	{
@@ -180,7 +188,7 @@ float Flux(float CoreRadius, float HaloRadius, float CoreStrength, float HaloStr
 			}
 		return float(Sum * (2. * HalfX / Steps) * (2. * HalfY / Steps));
 	};
-	const float CoreHalfY = Tall <= 0.f || bBefore ? CoreEdge * CoreRadius : CoreRadius * (Tall + CoreEdge * FlameEnds);
+	const float CoreHalfY = Tall <= 0.f || bBefore ? CoreEdge * CoreRadius : CoreRadius * CoreEdge * FlameHalf(Tall);
 	return Over(CoreEdge * CoreRadius, CoreHalfY, CoreStrength, 0.f) + Over(Wide, High, 0.f, HaloStrength);
 }
 
@@ -337,6 +345,7 @@ int32 MakeIndex(TArray<PersonalWorldIndex::FLight>&& Lights, const TMap<uint64, 
 	for (int32 I = 0; I < Blocks * Blocks; ++I) Out.First[I + 1] += Out.First[I];
 	Out.InReach.Init(false, Out.Lights.Num());
 	Out.Inside.Init(false, Out.Lights.Num());
+	Out.Beside.Init(false, Out.Lights.Num());
 	Out.Kind.Init(INDEX_NONE, Out.Lights.Num());
 	Out.FlameOf.Init(INDEX_NONE, Out.Lights.Num());
 	Out.Sides.Init(FVector4f(0.f, 0.f, 0.f, 0.f), Out.Lights.Num());
@@ -392,12 +401,23 @@ int32 MakeIndex(TArray<PersonalWorldIndex::FLight>&& Lights, const TMap<uint64, 
 			if (!Fact->bFlame) continue;
 			Kind.bFlame = true;
 			Kind.bEffect = Fact->bEffect;
+			Kind.bFixture |= Fact->Flame.bFixture;
+			if (Fact->Flame.bFixture && (Out.LeastFixture <= 0.f || Fact->Flame.FixtureRadius < Out.LeastFixture)) Out.LeastFixture = Fact->Flame.FixtureRadius;
 			Kind.bLit = Fact->Flame.bLit;
 			if (Fact->Flame.Height < Kind.Height) continue;
 			Kind.Height = Fact->Flame.Height;
 			Kind.Width = Fact->Flame.Width;
 			Kind.Glow = Fact->Flame.Glow;
 			Kind.GlowOpacity = Fact->Flame.GlowOpacity;
+		}
+
+	// The lights with no flame that stand with one, by landblock.
+	for (int32 Block = 0; Block < Blocks * Blocks; ++Block)
+		for (int32 I = Out.First[Block]; I < Out.First[Block + 1]; ++I)
+		{
+			if (Out.FlameOf[I] != INDEX_NONE || Out.Lights[I].Source >= PersonalWorldIndex::ESource::OpenRoom || Out.Inside[I]) continue;
+			for (int32 J = Out.First[Block]; J < Out.First[Block + 1] && !Out.Beside[I]; ++J)
+				if (Out.FlameOf[J] != INDEX_NONE && !Out.Inside[J] && FVector3f::Dist(Out.Flames[Out.FlameOf[J]].Core, Out.Lights[I].Place) <= BesideMeters) Out.Beside[I] = true;
 		}
 
 	Out.Openings = MoveTemp(Openings);
@@ -500,6 +520,7 @@ void Build(const FIndex& Index, FIntPoint Center, const FRules& Rules, TArray<FS
 					const FLinearColor Color = FLinearColor(FColor(Light.Color));
 					// A room light shows at the openings it reaches, below.
 					if (Light.Source >= ESource::OpenRoom || (Index.Inside.IsValidIndex(I) && Index.Inside[I])) continue;
+					if (Index.Beside.IsValidIndex(I) && Index.Beside[I]) continue;
 					const int32 Kind = Index.Kind.IsValidIndex(I) && Values.IsValidIndex(Index.Kind[I]) ? Index.Kind[I] : INDEX_NONE;
 					const FKindValues& Own = Kind != INDEX_NONE ? Values[Kind] : Plain;
 					const PersonalFarLightsFlames::FFlame* Flame = Index.FlameOf.IsValidIndex(I) && Index.Flames.IsValidIndex(Index.FlameOf[I]) ? &Index.Flames[Index.FlameOf[I]] : nullptr;
@@ -510,7 +531,7 @@ void Build(const FIndex& Index, FIntPoint Center, const FRules& Rules, TArray<FS
 						const float Width = FMath::Max(Flame->Width, FlameLowest);
 						const float Height = FMath::Clamp(FMath::Max(Flame->Height, FlameLowest), Width * FlameTallLow, Width * FlameTallHigh);
 						Sprite.Kind = EKind::Flame;
-						Sprite.Place = Corner + FVector(Flame->Core);
+						Sprite.Place = Corner + FVector(Flame->Core) + FVector(0., 0., Own.Lift);
 						Sprite.Color = Flame->Color;
 						Sprite.Width = Width * Own.Size;
 						Sprite.Height = Height * Own.Size * Own.Height * Rules.FlameHeight;
@@ -520,10 +541,10 @@ void Build(const FIndex& Index, FIntPoint Center, const FRules& Rules, TArray<FS
 						// It changes over with the client's own flame by a share: full until the client draws that.
 						Sprite.bHandoff = true;
 						Sprite.bNear = FMath::Max(FMath::Abs(X - Center.X), FMath::Abs(Y - Center.Y)) <= NearRing;
-						Sprite.Cut = FMath::Max(Flame->Reach - Rules.Handoff, 0.f);
+						Sprite.Cut = FMath::Max(Flame->Reach * (Flame->bFixture ? FixtureReach : 1.f) - Rules.Handoff, 0.f);
 						Sprite.Object = Corner + FVector(Index.Object.IsValidIndex(I) ? Index.Object[I] : Light.Place);
 						Sprite.Setup = Kind != INDEX_NONE ? Index.Kinds[Kind].Setup : 0;
-						Sprite.bPoint = Flame->bPoint;
+						Sprite.bPoint = Flame->bFixture;
 					}
 					else
 					{
@@ -534,6 +555,7 @@ void Build(const FIndex& Index, FIntPoint Center, const FRules& Rules, TArray<FS
 					}
 					if (Own.Strength <= 0.f) continue;
 					Parts(Sprite, Own);
+					Sprite.Color = PersonalFarLightsTable::Tinted(Sprite.Color, Own.Tint);
 					if (Index.Sides.IsValidIndex(I)) Sprite.Sides = Index.Sides[I];
 					if (!Flame)
 					{
@@ -563,6 +585,7 @@ void Build(const FIndex& Index, FIntPoint Center, const FRules& Rules, TArray<FS
 					Sprite.Radius = Lit.Falloff * Values[Kind].Size;
 					Sprite.Brightness = FMath::Min(Lit.Brightness, OpeningMost) * Strength;
 					Parts(Sprite, Values[Kind]);
+					Sprite.Color = PersonalFarLightsTable::Tinted(Sprite.Color, Values[Kind].Tint);
 					Sprite.FadeEnd = Rules.RoomsEnd;
 					Sprite.FadeStart = Rules.RoomsEnd * PersonalFarScenery::RoomsFadeStartFraction;
 					++Made.Room;
@@ -684,7 +707,7 @@ void MakeMesh(TConstArrayView<FSprite> Sprites, FIntPoint Center, float WorldSca
 			Out.Corner.Add(Quad[I] * Steps);
 			Out.Core.Emplace(Sprite.Radius * CoreShare * Sprite.CoreSize * WorldScale, Sprite.Brightness * Sprite.CoreStrength * Level);
 			Out.Halo.Emplace(Sprite.Radius * Sprite.HaloSize * WorldScale, Sprite.Brightness * Sprite.HaloStrength * Level);
-			Out.Fade.Emplace(Sprite.FadeEnd, Kind);
+			Out.Fade.Emplace(Sprite.bHandoff ? -Sprite.Cut : Sprite.FadeEnd, Kind);
 			Out.Normals.Add(Normal);
 			Out.Tangents.Emplace(Side, false);
 			Out.Colors.Add(Color);
@@ -710,6 +733,11 @@ void SetParameters(UMaterialInstanceDynamic& Material, const FSettings& With, fl
 	Material.SetScalarParameterValue(TEXT("FarEnd"), With.FarDimmingEnd * WorldScale);
 	Material.SetScalarParameterValue(TEXT("TwinkleShare"), With.TwinkleShare);
 	Material.SetScalarParameterValue(TEXT("LightGain"), With.Strength * Night);
+	Material.SetScalarParameterValue(TEXT("RoomGain"), With.Strength * DayGain(Night, With.RoomDay));
+	Material.SetScalarParameterValue(TEXT("PinFade"), With.PinFade);
+	Material.SetScalarParameterValue(TEXT("PinLeast"), With.PinLeast);
+	Material.SetScalarParameterValue(TEXT("TwinkleFull"), With.TwinkleFull);
+	Material.SetScalarParameterValue(TEXT("UnitsAMeter"), WorldScale);
 	Material.SetScalarParameterValue(TEXT("FlameCoreGain"), With.Strength * DayGain(Night, With.DayStrength));
 	Material.SetScalarParameterValue(TEXT("FlameHaloGain"), With.Strength * DayGain(Night, With.DayStrength * With.DayHalo));
 	Material.SetScalarParameterValue(TEXT("DepthSoft"), DepthSoftMeters * WorldScale);

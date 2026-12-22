@@ -49,6 +49,15 @@ public:
 	FString Save() const;
 	FString Reload();
 	FString ApplyToUntuned();
+	/** Every lit object within Meters of the character into the log: its share, and what the client draws of it. */
+	FString LogHandoff(float Meters) const;
+	/** The light range in the world (PersonalLightRangeRow): every outdoor kind on the test grounds' sand, or none; or of one group (128A) every nth light from one on. A development command only. */
+	FString PlaceRow(bool bPlace, const FString& OnlyGroup = FString(), int32 Every = 1, int32 From = 0, float Lowest = 1.5f);
+	/** Of the placed row only these lights of a group, by their number in it: the others stay where they are, hidden. For pictures without neighbors. */
+	void ShowRow(const FString& Group, const TSet<int32>& Numbers);
+	/** A placed group: its name (128A), the point at its cut, and how many lights it has. */
+	struct FRowGroup { FString Name; FVector2D Middle = FVector2D::ZeroVector; TArray<uint32> Setups; };
+	const TArray<FRowGroup>& GetRowGroups() const { return RowGroups; }
 
 private:
 	friend class FPersonalFarLightsPassTest;
@@ -66,7 +75,7 @@ private:
 		uint32 Setup = 0;
 		/** Meters from the character where its share reaches 0. */
 		float Cut = 0.f;
-		/** The client makes a point light of its flame. */
+		/** The client lights it with its setup's light in place of its glow card. */
 		bool bPoint = false;
 		/** The near shares, the flame's and the core's: PersonalFarLightsHandoff. */
 		float Share = 0.f, Core = 0.f;
@@ -78,8 +87,8 @@ private:
 	void UpdateShares(float DeltaTime, const PersonalFarLights::FSettings& With, const FVector& From, float WorldScale);
 	/** Every flame back to the client, and every far light whole again. */
 	void ReleaseShares();
-	/** What is left of each near sprite, into copies of its core's and its halo's brightness. */
-	void LeftOver(TArray<FVector2D>& Core, TArray<FVector2D>& Halo) const;
+	/** What is left of each near sprite, into copies of its core's and its halo's brightness and of its colors. */
+	void LeftOver(TArray<FVector2D>& Core, TArray<FVector2D>& Halo, TArray<FColor>& Colors) const;
 	/** The shares in the mesh's second section. */
 	void SendShares();
 	/** Whether the camera's place is one whose near lights get the far lights' reach: outdoors, or a building's room with a view outside. */
@@ -92,6 +101,8 @@ private:
 		FIntPoint Center = FIntPoint(-1, -1);
 		PersonalFarLights::FRules Rules;
 		float WorldScale = 0.f;
+		/** The light range's row as it was then. */
+		int32 Row = 0;
 		bool operator==(const FBuilt&) const = default;
 	};
 	void StartIndex(const FString& DatDirectory);
@@ -127,6 +138,13 @@ private:
 	bool bBuilding = false;
 	bool bFailed = false;
 	int32 Serial = 0;
+	/** The light range's row: its objects and their far lights; empty unless personal.LightRange.Place was called. */
+	TArray<TWeakObjectPtr<AActor>> RowActors;
+	TArray<PersonalFarLights::FSprite> RowSprites, RowAll;
+	/** Each actor's and each sprite's group and number in it. */
+	TArray<TPair<FString, int32>> RowActorAt, RowSpriteAt;
+	TArray<FRowGroup> RowGroups;
+	int32 RowSerial = 0;
 
 	TArray<FNearObject> NearObjects;
 	/** For each sprite of the mesh's second section (the flames near the player), its object; that section's corners; and its sprites' cores and halos (FMesh), whole. */

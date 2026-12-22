@@ -16,7 +16,7 @@ namespace
 	const TCHAR* const Names[] = {TEXT("Strength"), TEXT("Size"), TEXT("CoreStrength"), TEXT("CoreSize"), TEXT("HaloStrength"), TEXT("HaloSize"), TEXT("UntunedHaloStrength"), TEXT("UntunedHaloSize"),
 		TEXT("LowestSize"), TEXT("Handoff"), TEXT("HandoffBand"), TEXT("HandoffTime"), TEXT("NearLightDistance"), TEXT("NearLightCount"), TEXT("DoorLightDistance"), TEXT("DayStrength"), TEXT("DayHalo"), TEXT("FogDimming"), TEXT("FogHalo"), TEXT("FarDimming"),
 		TEXT("FarDimmingStart"), TEXT("FarDimmingEnd"), TEXT("Twinkle"), TEXT("TwinkleSpeed"), TEXT("TwinkleShare"), TEXT("FlameHeight"), TEXT("RoomLights"),
-		TEXT("RoomLightStrength"), TEXT("RoomLightHalo")};
+		TEXT("RoomLightStrength"), TEXT("RoomLightHalo"), TEXT("RoomLightDay"), TEXT("TwinkleFull"), TEXT("PinFade"), TEXT("PinStrength")};
 
 	TAutoConsoleVariable<float> CVarUntunedHaloStrength(TEXT("personal.FarLights.UntunedHaloStrength"), .5f, TEXT("0 to 2: the strength of the glow around the center of every kind not tuned by hand, on top of Halo Strength and the kind's own."));
 	TAutoConsoleVariable<float> CVarUntunedHaloSize(TEXT("personal.FarLights.UntunedHaloSize"), 1.f, TEXT("0.1 to 2: the size of the glow around the center of every kind not tuned by hand, on top of Halo Size and the kind's own."));
@@ -55,6 +55,8 @@ namespace
 		Values.CoreSize = FMath::Clamp(Values.CoreSize, CoreSizeLow, CoreSizeHigh);
 		Values.HaloStrength = FMath::Clamp(Values.HaloStrength, 0.f, PartStrengthHigh);
 		Values.HaloSize = FMath::Clamp(Values.HaloSize, KindHaloSizeLow, HaloSizeHigh);
+		Values.Lift = FMath::Clamp(Values.Lift, -LiftHigh, LiftHigh);
+		Values.Tint = FLinearColor(FMath::Clamp(Values.Tint.R, 0.f, TintHigh), FMath::Clamp(Values.Tint.G, 0.f, TintHigh), FMath::Clamp(Values.Tint.B, 0.f, TintHigh));
 		return Values;
 	}
 	FKindValues FromVariables(FKindValues Values)
@@ -126,6 +128,10 @@ bool Read(const FString& Path, FFile& Out)
 			if ((*Kind)->TryGetNumberField(TEXT("coreSize"), Number)) Values.CoreSize = float(Number);
 			if ((*Kind)->TryGetNumberField(TEXT("haloStrength"), Number)) Values.HaloStrength = float(Number);
 			if ((*Kind)->TryGetNumberField(TEXT("haloSize"), Number)) Values.HaloSize = float(Number);
+			const TArray<TSharedPtr<FJsonValue>>* Tint = nullptr;
+			if ((*Kind)->TryGetArrayField(TEXT("tint"), Tint) && Tint->Num() == 3)
+				Values.Tint = FLinearColor(float((*Tint)[0]->AsNumber()), float((*Tint)[1]->AsNumber()), float((*Tint)[2]->AsNumber()));
+			if ((*Kind)->TryGetNumberField(TEXT("lift"), Number)) Values.Lift = float(Number);
 			(*Kind)->TryGetBoolField(TEXT("twinkle"), Values.bTwinkle);
 			(*Kind)->TryGetBoolField(TEXT("tuned"), Values.bTuned);
 			(*Kind)->TryGetStringField(TEXT("name"), Values.Name);
@@ -159,6 +165,9 @@ bool Write(const FString& Path, const FFile& In)
 		Kind->SetNumberField(TEXT("coreSize"), Rounded(Values.CoreSize));
 		Kind->SetNumberField(TEXT("haloStrength"), Rounded(Values.HaloStrength));
 		Kind->SetNumberField(TEXT("haloSize"), Rounded(Values.HaloSize));
+		if (!Values.Tint.Equals(FLinearColor::White, 1.e-4f))
+			Kind->SetArrayField(TEXT("tint"), {MakeShared<FJsonValueNumber>(Rounded(Values.Tint.R)), MakeShared<FJsonValueNumber>(Rounded(Values.Tint.G)), MakeShared<FJsonValueNumber>(Rounded(Values.Tint.B))});
+		if (Values.Lift != 0.f) Kind->SetNumberField(TEXT("lift"), Rounded(Values.Lift));
 		Kind->SetBoolField(TEXT("twinkle"), Values.bTwinkle);
 		Kind->SetBoolField(TEXT("tuned"), Values.bTuned);
 		Kinds.Add(MakeShared<FJsonValueObject>(Kind));

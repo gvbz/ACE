@@ -220,7 +220,7 @@ bool Run(FACEDatDatabase& Cell, FACEDatDatabase& Portal, TArray<FLightWay>& Out,
 				if (Turned.IsValid)
 				{
 					const FVector3f Drawn = Light.Drawn();
-					auto Side = [](float Meters) { return FMath::Clamp(Meters, 0.f, PersonalFarLights::AheadMost); };
+					auto Side = [bFlame = Light.bFlame](float Meters) { return FMath::Clamp(Meters, 0.f, bFlame ? PersonalFarLights::AheadMost : PersonalFarLights::AheadMostLight); };
 					Light.Sides = FVector4f(Side(Turned.Max.X - Drawn.X), Side(Drawn.X - Turned.Min.X), Side(Turned.Max.Y - Drawn.Y), Side(Drawn.Y - Turned.Min.Y));
 				}
 				Light.Way = Way(Light);
