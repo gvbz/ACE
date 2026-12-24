@@ -11,7 +11,7 @@
 namespace PersonalRelease
 {
 	/** The fork's build number: raised by one for every published build, never used twice. */
-	inline constexpr int32 Build = 3;
+	inline constexpr int32 Build = 4;
 
 	/** The channel an install starts on, "test" or "stable". */
 	inline constexpr const TCHAR* DefaultChannel = TEXT("test");
