@@ -8,7 +8,12 @@ Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
 ## Branches
 
 - `master` matches Thwargle's repository.
-- `gvbz` has the changes below, on top of client v187 (2026.12.21.187). The v158 changes are part of Thwargle's client since v159 (pull request #1), and Max Fog Distance with the Far Terrain Horizon band since v164 (pull request #2), with his later changes.
+- `gvbz` has the changes below, on top of client v188 (2026.12.23.188). The v158 changes are part of Thwargle's client since v159 (pull request #1), and Max Fog Distance with the Far Terrain Horizon band since v164 (pull request #2), with his later changes.
+
+## Changes in v188
+
+- Thwargle's v188 is merged.
+- AC++ keeps writing its log file, `ACUnreal.log`, at every start. Thwargle's client writes one only when it is started with `-log`.
 
 ## Changes in v187
 
