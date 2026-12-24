@@ -9,9 +9,9 @@ class SPersonalUIMenuWindow;
  * New interface, stage D1: the main menu window (decided by gvbz, 2026-11-24 to 2026-11-26).
  * - 880 by 700 css px at every section, the thin frame (4 css px since 2026-11-28, as every other window; was the full 6 css px
  *   frame), no title bar. Top to bottom: the section row (Backpack, Community, Spells,
- *   Character, Quests, World, Settings) with Pin and Close at its right end, the page tab row for a section with pages, the page.
+ *   Character, Quests, World, Settings) with Close at its right end, the page tab row for a section with pages, the page.
  * - Moved by the top line of the frame and the empty parts of the section row, when the UI lock allows it (locked, with
- *   Quick-show held; unlocked, a plain drag; pinned, always with Quick-show held: FPersonalUIDesk::CanManipulate); not resized;
+ *   Quick-show held; unlocked, a plain drag: FPersonalUIDesk::CanManipulate); not resized;
  *   snaps like the thin-frame windows (2026-11-28).
  * - Several can be open (ids Menu1, Menu2, ...), but no two show the same section and page: whatever would make a window show
  *   what another open window already shows (a click, Shift and click, a key) brings that other window to the front instead and
@@ -19,18 +19,16 @@ class SPersonalUIMenuWindow;
  * - A plain click on a section tab changes that window's section, to the page it last showed there (the section's key page the
  *   first time); a page tab changes the page. Shift and click on a tab that is not selected opens another window, 24 css px
  *   right and down from the one it came from (kept on screen): a page tab on that page, a section tab on the section's key page.
- *   Each window remembers its section and, per section, its page while it is open; its place and pin are saved by window id with
+ *   Each window remembers its section and, per section, its page while it is open; its place is saved by window id with
  *   the other new windows (Saved/Personal/UIWindows.json). None is open after a login.
  * - Each section's key opens its key page: Community, Fellowship; Spells, Spellbook; Character, Skills; Quests, Contracts; World,
  *   Map; Settings, Game Play; Backpack has no pages. The front window shows the section on its key page: the key closes it.
  *   Another open window shows that: it comes to the front. Otherwise the front window changes to the section on its key page;
  *   with none open, one opens at its saved place. There is no Books key.
- * - Pinned: no frame, tabs or window buttons; one thin line on the window's outer edge at the left, right and bottom and on the
- *   row above the page, the ground out to the line, the page in place. Quick-show (held) shows the whole window again, with Pin
- *   (on) and Close in their place.
- * - Escape closes the front main menu window that is not pinned, after the small popups and pop-up windows.
+ * - No Pin (gvbz, 2026-12-22): the tab rows always show; a pin saved by an older build is not read and is saved as false.
+ * - Escape closes the front main menu window, after the small popups and pop-up windows.
  * - Each page is empty in D1 and gets the page's whole size (D2 and later fill them).
- * - Console: personal.UI.Menu <Section> [Page] [new], close, closeall, pin [id] [0|1], move <id> <x> <y>.
+ * - Console: personal.UI.Menu <Section> [Page] [new], close, closeall, move <id> <x> <y>.
  */
 namespace PersonalUIMenu
 {
@@ -100,7 +98,7 @@ namespace PersonalUIMenu
 	 * ids keep no height. Nothing when the page has a height already. True when one was taken over.
 	 */
 	bool TakeOverBackpackHeight();
-	/** The window spec for a main menu window id (thin frame, Pin and Close, no title bar, fixed size, the main menu window's rules). */
+	/** The window spec for a main menu window id (thin frame, Close, no Pin, no title bar, fixed size, the main menu window's rules). */
 	FPersonalUIWindowSpec MakeSpec(const FString& Id);
 
 	/** The open main menu windows, back to front. */
@@ -133,8 +131,6 @@ namespace PersonalUIMenu
 	bool Show(const FString& Id, int32 Section, int32 Page, const TCHAR* Source);
 	void Close(const FString& Id, const TCHAR* Source);
 	void CloseAll(const TCHAR* Source);
-	void SetPinned(const FString& Id, bool bPinned);
-	bool IsPinned(const FString& Id);
 
 	/**
 	 * A section key (or the console without new): Page INDEX_NONE is the section's key page. Long check fixes: it acts on the

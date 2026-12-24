@@ -24,6 +24,9 @@
 #include "Widgets/Input/SEditableText.h"
 #include "Personal/UI/PersonalUIStyle.h"
 #include "Personal/UI/PersonalUIFadePieces.h"
+#include "Dat/ACEDatTextLayout.h"
+#include "UI/ACERetailTextBlock.h"
+#include "UObject/UObjectIterator.h"
 
 /**
  * Layout dump (tests only): what the client draws for one window, read from Slate's draw list while the window paints. Every element the
@@ -43,6 +46,8 @@ namespace PersonalUILayoutCapture
 		FName WidgetType;
 		/** The painting widget's box (absolute) and the text widget's font, when the widget is a text block. */
 		FSlateRect WidgetBox;
+		/** The painting widget's scale: desktop pixels for one of its own units. */
+		float WidgetScale = 1.f;
 		TOptional<FSlateFontInfo> Font;
 		FString WidgetText;
 		/** The boxes of the widgets around the painting one, nearest first (up to eight). */
@@ -413,6 +418,7 @@ namespace PersonalUILayoutCapture
 		{
 			const SWidget* Widget = nullptr;
 			FSlateRect Box;
+			float Scale = 1.f;
 		};
 		TArray<FFrame> Stack;
 		TArray<FAdded> Added;
@@ -429,7 +435,7 @@ namespace PersonalUILayoutCapture
 				return;
 			}
 			const FVector2f P = Geometry.GetAbsolutePosition(), S = Geometry.GetAbsoluteSize();
-			Stack.Add(FFrame{Widget, FSlateRect(P.X, P.Y, P.X + S.X, P.Y + S.Y)});
+			Stack.Add(FFrame{Widget, FSlateRect(P.X, P.Y, P.X + S.X, P.Y + S.Y), Geometry.Scale});
 			if (Widget == Root || ExtraRoots.Contains(Widget))
 			{
 				if (++Inside == 1 && Widget == Root)
@@ -477,6 +483,7 @@ namespace PersonalUILayoutCapture
 			{
 				A.Widget = Stack.Last().Widget;
 				A.WidgetBox = Stack.Last().Box;
+				A.WidgetScale = Stack.Last().Scale;
 				A.WidgetType = A.Widget->GetType();
 				for (int32 K = Stack.Num() - 2; K >= 0 && A.Ancestors.Num() < 8; --K)
 				{
@@ -730,10 +737,68 @@ namespace PersonalUILayoutCapture
 
 		TSet<const SWidget*> RetailDone;
 
-		/** A line widget of the chat: its text, the box its glyphs cover, their colors and the outline's (the glyphs drawn under them). */
+		/** The chat's text block of a line widget: its font and wrap width are the block's. */
+		static const UACERetailTextBlock* RetailBlockOf(const SWidget* Widget)
+		{
+			for (TObjectIterator<UACERetailTextBlock> It; It; ++It)
+			{
+				if (It->GetSelectionWidget().Get() == Widget)
+				{
+					return *It;
+				}
+			}
+			return nullptr;
+		}
+
+		/**
+		 * A message of the chat, drawn glyph by glyph in the game's font: one text element for each line it wraps to (broken as the widget
+		 * breaks it), each with its text, its own box, the box its glyphs cover, their colors and the outline's (the glyphs drawn under them).
+		 */
 		void ReadRetailText(const FSlateWindowElementList& Elements, const FAdded& First)
 		{
 			const FSlateDrawElementMap& Map = Elements.GetUncachedDrawElements();
+			if (First.WidgetText.TrimStartAndEnd().IsEmpty())
+			{
+				return;
+			}
+			struct FLine
+			{
+				FString Text;
+				FSlateRect Box;
+				FSlateRect Ink = FSlateRect(1e9f, 1e9f, -1e9f, -1e9f);
+				TArray<FString> Colors;
+				FString Outline;
+				TOptional<FSlateRect> Clip;
+			};
+			TArray<FLine> Lines;
+			const FSlateRect W = First.WidgetBox;
+			const UACERetailTextBlock* Block = RetailBlockOf(First.Widget);
+			const FACEDatFont* Font = Block ? Block->GetBitmapFont() : nullptr;
+			if (Font && Font->MaxCharHeight > 0)
+			{
+				// As the widget lays its text out (SACERetailTextBlock::UpdateLines): the block's own width, else the widget's.
+				const FVector2D GlyphScale = Block->GetBitmapScale();
+				const FMargin Margin = static_cast<const STextBlock*>(First.Widget)->GetMargin();
+				const float Own = First.WidgetScale > 0.f ? W.GetSize().X / First.WidgetScale : W.GetSize().X;
+				const int32 Width = FMath::Max(1, FMath::FloorToInt32((Block->GetNativeWidth() > 0.f ? Block->GetNativeWidth() : Own / GlyphScale.X) - (Margin.Left + Margin.Right) / GlyphScale.X));
+				const TSharedPtr<FACEUIElement> Element = Block->GetRetailElement();
+				const float High = float(Font->MaxCharHeight * GlyphScale.Y) * First.WidgetScale;
+				float Y = W.Top + Margin.Top * First.WidgetScale;
+				for (const FACEBitmapTextLine& L : ACEDatText::Layout(*Font, First.WidgetText, Width, Element ? Element->bTextOneLine : !Block->GetAutoWrapText()))
+				{
+					FLine& Line = Lines.AddDefaulted_GetRef();
+					Line.Text = First.WidgetText.Mid(L.Begin, L.End - L.Begin).TrimEnd();
+					Line.Box = FSlateRect(W.Left, Y, W.Right, Y + High);
+					Y += High;
+				}
+			}
+			if (Lines.Num() == 0)
+			{
+				Problems.Add(FString::Printf(TEXT("text \"%s\" (%s): its lines not found, written as one"), *First.WidgetText, *First.WidgetType.ToString()));
+				FLine& Line = Lines.AddDefaulted_GetRef();
+				Line.Text = First.WidgetText;
+				Line.Box = W;
+			}
 			int32 Top = MIN_int32;
 			for (const FAdded& B : Added)
 			{
@@ -742,9 +807,6 @@ namespace PersonalUILayoutCapture
 					Top = FMath::Max(Top, Map.Get<(uint8)EElementType::ET_Box>()[B.Index].GetLayer());
 				}
 			}
-			FSlateRect Ink(1e9f, 1e9f, -1e9f, -1e9f);
-			TArray<FString> Colors;
-			FString Outline;
 			for (const FAdded& B : Added)
 			{
 				if (B.Widget != First.Widget || B.Type != EElementType::ET_Box)
@@ -752,47 +814,63 @@ namespace PersonalUILayoutCapture
 					continue;
 				}
 				const FSlateBoxElement& Box = Map.Get<(uint8)EElementType::ET_Box>()[B.Index];
+				const FSlateRect R = RectOf(Box);
+				// The line whose box the glyph's middle is in.
+				const float Middle = (R.Top + R.Bottom) / 2.f;
+				FLine* Line = &Lines[0];
+				for (FLine& Each : Lines)
+				{
+					Line = Middle >= Each.Box.Top ? &Each : Line;
+				}
+				Line->Clip = ClipOf(Elements, Box, Line->Box);
 				if (Box.GetLayer() == Top)
 				{
-					const FSlateRect R = RectOf(Box);
-					Ink = FSlateRect(FMath::Min(Ink.Left, R.Left), FMath::Min(Ink.Top, R.Top), FMath::Max(Ink.Right, R.Right), FMath::Max(Ink.Bottom, R.Bottom));
-					Colors.AddUnique(Hex(Box.GetTint()));
+					Line->Ink = FSlateRect(FMath::Min(Line->Ink.Left, R.Left), FMath::Min(Line->Ink.Top, R.Top), FMath::Max(Line->Ink.Right, R.Right), FMath::Max(Line->Ink.Bottom, R.Bottom));
+					Line->Colors.AddUnique(Hex(Box.GetTint()));
 				}
-				else if (Outline.IsEmpty())
+				else if (Line->Outline.IsEmpty())
 				{
-					Outline = Hex(Box.GetTint());
+					Line->Outline = Hex(Box.GetTint());
 				}
 			}
-			if (Colors.Num() == 0 || First.WidgetText.TrimStartAndEnd().IsEmpty())
+			for (const FLine& Line : Lines)
 			{
-				return;
-			}
-			TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
-			O->SetStringField(TEXT("kind"), TEXT("text"));
-			O->SetStringField(TEXT("text"), First.WidgetText);
-			O->SetStringField(TEXT("font"), TEXT("chat"));
-			O->SetField(TEXT("size"), Num(First.WidgetBox.GetSize().Y));
-			O->SetStringField(TEXT("size_from"), TEXT("line height"));
-			O->SetStringField(TEXT("color"), Colors[0]);
-			if (Colors.Num() > 1)
-			{
-				TArray<TSharedPtr<FJsonValue>> All;
-				for (const FString& C : Colors)
+				const FSlateRect Seen = Line.Clip.IsSet() ? Line.Ink.IntersectionWith(Line.Clip.GetValue()) : Line.Ink;
+				if (Line.Colors.Num() == 0 || Line.Text.TrimStartAndEnd().IsEmpty() || Seen.GetSize().X <= 0.f || Seen.GetSize().Y <= 0.f)
 				{
-					All.Add(MakeShared<FJsonValueString>(C));
+					continue;
 				}
-				O->SetArrayField(TEXT("colors"), All);
+				TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
+				O->SetStringField(TEXT("kind"), TEXT("text"));
+				O->SetStringField(TEXT("text"), Line.Text);
+				O->SetStringField(TEXT("font"), TEXT("chat"));
+				O->SetField(TEXT("size"), Num(Line.Box.GetSize().Y));
+				O->SetStringField(TEXT("size_from"), TEXT("line height"));
+				O->SetStringField(TEXT("color"), Line.Colors[0]);
+				if (Line.Colors.Num() > 1)
+				{
+					TArray<TSharedPtr<FJsonValue>> All;
+					for (const FString& C : Line.Colors)
+					{
+						All.Add(MakeShared<FJsonValueString>(C));
+					}
+					O->SetArrayField(TEXT("colors"), All);
+				}
+				if (!Line.Outline.IsEmpty())
+				{
+					O->SetStringField(TEXT("outline"), Line.Outline);
+				}
+				SetRect(*O, TEXT("rect"), Line.Box);
+				SetRect(*O, TEXT("ink"), Line.Ink);
+				O->SetStringField(TEXT("align"), TEXT("left"));
+				O->SetBoolField(TEXT("sample"), !(Literals && Literals->IsLabel(First.WidgetText)));
+				if (Line.Clip.IsSet())
+				{
+					SetRect(*O, TEXT("clip"), Line.Clip.GetValue());
+				}
+				Grow(Seen);
+				Elements_Add(O);
 			}
-			if (!Outline.IsEmpty())
-			{
-				O->SetStringField(TEXT("outline"), Outline);
-			}
-			SetRect(*O, TEXT("rect"), First.WidgetBox);
-			SetRect(*O, TEXT("ink"), Ink);
-			O->SetStringField(TEXT("align"), TEXT("left"));
-			O->SetBoolField(TEXT("sample"), !(Literals && Literals->IsLabel(First.WidgetText)));
-			Grow(Ink);
-			Elements_Add(O);
 		}
 
 		void Elements_Add(const TSharedRef<FJsonObject>& O)
@@ -1050,10 +1128,17 @@ namespace PersonalUILayoutCapture
 		}
 
 		void TextCommon(FJsonObject& O, const FString& Text, const FSlateFontInfo* Font, float FontScale, const FLinearColor& Color, const FAdded& A,
-			const FSlateRect& Run, const FSlateRect* ShadowRun, const FLinearColor* ShadowColor, const FSlateWindowElementList& Elements, const FSlateDrawElement& E)
+			const FSlateRect& Run, float InkWidth, const FSlateRect* ShadowRun, const FLinearColor* ShadowColor, const FSlateWindowElementList& Elements, const FSlateDrawElement& E)
 		{
+			// Text on a control that is not available: Slate draws it with its disabled effect, 45% of its cover (SlateElementPixelShader.usf).
+			auto AsDrawn = [&E](FLinearColor C)
+			{
+				C.A *= EnumHasAnyFlags(E.GetDrawEffects(), ESlateDrawEffect::DisabledEffect) ? .45f : 1.f;
+				return C;
+			};
 			const float Degrees = DegreesOf(E);
 			const bool bRotated = Degrees != 0.f;
+			const bool bEllipsis = O.HasField(TEXT("ellipsis"));
 			O.SetStringField(TEXT("kind"), TEXT("text"));
 			O.SetStringField(TEXT("text"), Text);
 			if (Font)
@@ -1062,11 +1147,11 @@ namespace PersonalUILayoutCapture
 				// Slate font sizes are points at 96 dpi: pixels are 4/3 of them.
 				O.SetField(TEXT("size"), Num(Font->Size * FontScale * 4.0 / 3.0));
 			}
-			O.SetStringField(TEXT("color"), Hex(Color));
+			O.SetStringField(TEXT("color"), Hex(AsDrawn(Color)));
 			if (ShadowRun && ShadowColor)
 			{
 				TSharedRef<FJsonObject> S = MakeShared<FJsonObject>();
-				S->SetStringField(TEXT("color"), Hex(*ShadowColor));
+				S->SetStringField(TEXT("color"), Hex(AsDrawn(*ShadowColor)));
 				S->SetArrayField(TEXT("offset"), {Num(ShadowRun->Left - Run.Left), Num(ShadowRun->Top - Run.Top)});
 				O.SetObjectField(TEXT("shadow"), S);
 			}
@@ -1134,12 +1219,43 @@ namespace PersonalUILayoutCapture
 			}
 			const bool bLabel = bLetter && Literals && (Literals->IsLabel(Text) || (!A.WidgetText.IsEmpty() && Literals->IsLabel(A.WidgetText)));
 			O.SetBoolField(TEXT("sample"), !bLabel);
-			const TOptional<FSlateRect> Clip = ClipOf(Elements, E, Line);
+			// The clip that cuts the line's box or its glyphs, which may be wider than the box (a long name in a list's cell). A text cut with
+			// an ellipsis keeps its box: its glyphs do not run out of it.
+			FSlateRect Drawn = Line;
+			if (!bRotated && !bEllipsis)
+			{
+				Drawn.Left = FMath::Min(Drawn.Left, Run.Left);
+				Drawn.Right = FMath::Max(Drawn.Right, Run.Left + InkWidth);
+			}
+			const TOptional<FSlateRect> Clip = ClipOf(Elements, E, Drawn);
 			if (Clip.IsSet())
 			{
 				SetRect(O, TEXT("clip"), Clip.GetValue());
 			}
 			Grow(Clip.IsSet() ? Line.IntersectionWith(Clip.GetValue()) : Line);
+		}
+
+		/** The interface's font that shapes a text to the same glyphs, advances and height as a drawn run; unset when none does. */
+		static TOptional<FSlateFontInfo> FontOfRun(const FString& Text, const FShapedGlyphSequence& Seq, float FontScale)
+		{
+			const TSharedRef<FSlateFontCache> Cache = FSlateApplication::Get().GetRenderer()->GetFontCache();
+			for (const PersonalUISizes::FTextRow& Row : PersonalUISizes::Texts())
+			{
+				const FSlateFontInfo Font = FPersonalUIStyle::Get().Font(Row.Text);
+				const FShapedGlyphSequenceRef Own = Cache->ShapeBidirectionalText(Text, Font, FontScale, TextBiDi::ETextDirection::LeftToRight, ETextShapingMethod::Auto);
+				const TArray<FShapedGlyphEntry>& A = Own->GetGlyphsToRender();
+				const TArray<FShapedGlyphEntry>& B = Seq.GetGlyphsToRender();
+				bool bSame = A.Num() > 0 && A.Num() == B.Num() && Own->GetMaxTextHeight() == Seq.GetMaxTextHeight();
+				for (int32 I = 0; I < A.Num() && bSame; ++I)
+				{
+					bSame = A[I].GlyphIndex == B[I].GlyphIndex && A[I].XAdvance == B[I].XAdvance;
+				}
+				if (bSame)
+				{
+					return Font;
+				}
+			}
+			return {};
 		}
 
 		void ReadShapedText(const FSlateWindowElementList& Elements, const FAdded& A, const FSlateShapedTextElement& T, const FSlateShapedTextElement* Shadow)
@@ -1191,7 +1307,6 @@ namespace PersonalUILayoutCapture
 						}
 					}
 				}
-				Problems.Add(FString::Printf(TEXT("text \"%s\" drawn by %s (not a text block): font from its glyphs"), *Text, *A.WidgetType.ToString()));
 			}
 			if (Unknown > 0)
 			{
@@ -1201,32 +1316,30 @@ namespace PersonalUILayoutCapture
 			{
 				return;
 			}
-			const float Measured = float(Seq->GetMeasuredWidth()) * 1.f;
-			if (Measured > 0.f && Measured < Run.GetSize().X)
-			{
-				// The block may be wider than the glyphs (justified inside it): keep the glyphs' own width from the block's left.
-			}
+			// The font: the text block's own; another widget's (the question window's rich text) is the one that shapes the same glyphs.
+			const TOptional<FSlateFontInfo> Font = A.Font.IsSet() ? A.Font : FontOfRun(Text, *Seq, T.GetScale());
 			TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
 			const FLinearColor ShadowTint = Shadow ? Shadow->GetTint() : FLinearColor::Transparent;
 			const FSlateRect ShadowRun = Shadow ? RectOf(*Shadow) : FSlateRect();
-			// The font's scale in this paint: the element's scale (the Interface Scale and any scaler above).
-			TextCommon(*O, Text, A.Font.IsSet() ? &A.Font.GetValue() : nullptr, T.GetScale(), T.GetTint(), A, Run, Shadow ? &ShadowRun : nullptr,
-				Shadow ? &ShadowTint : nullptr, Elements, T);
-			if (!A.Font.IsSet())
-			{
-				O->SetField(TEXT("size"), Num(Seq->GetMaxTextHeight() * T.GetScale()));
-				O->SetStringField(TEXT("size_from"), TEXT("line height"));
-			}
 			if (T.OverflowArgs.OverflowPolicy == ETextOverflowPolicy::Ellipsis)
 			{
 				O->SetBoolField(TEXT("ellipsis"), true);
+			}
+			// The font's scale in this paint: the element's scale (the Interface Scale and any scaler above).
+			TextCommon(*O, Text, Font.IsSet() ? &Font.GetValue() : nullptr, T.GetScale(), T.GetTint(), A, Run, float(Seq->GetMeasuredWidth()), Shadow ? &ShadowRun : nullptr,
+				Shadow ? &ShadowTint : nullptr, Elements, T);
+			if (!Font.IsSet())
+			{
+				Problems.Add(FString::Printf(TEXT("text \"%s\" (%s): its font not found, the line height as its size"), *Text, *A.WidgetType.ToString()));
+				O->SetField(TEXT("size"), Num(Seq->GetMaxTextHeight() * T.GetScale()));
+				O->SetStringField(TEXT("size_from"), TEXT("line height"));
 			}
 			Elements_Add(O);
 		}
 
 		void ReadText(const FSlateWindowElementList& Elements, const FAdded& A, const FSlateTextElement& T)
 		{
-			if (T.GetTint().A <= 0.f || T.GetTextLength() == 0)
+			if (T.GetTint().A <= 0.f || T.GetTextLength() == 0 || !FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer())
 			{
 				return;
 			}
@@ -1234,14 +1347,14 @@ namespace PersonalUILayoutCapture
 			FSlateRect Run = RectOf(T);
 			// Text painted at a point (a box of a pixel or two: a table's cells, the map's labels): Slate draws the line down from the
 			// point, so the line's own box is the text's width and the font's line height from there.
-			if (Run.GetSize().Y < 2.5f && FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
+			const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+			const FVector2f Size = FVector2f(Measure->Measure(FString(T.GetText()), T.GetFontInfo(), T.GetScale()));
+			if (Run.GetSize().Y < 2.5f)
 			{
-				const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-				const FVector2f Size = FVector2f(Measure->Measure(FString(T.GetText()), T.GetFontInfo(), T.GetScale()));
 				const float Height = float(Measure->GetMaxCharacterHeight(T.GetFontInfo(), T.GetScale()));
 				Run = FSlateRect(Run.Left, Run.Top, Run.Left + FMath::Max(Run.GetSize().X, Size.X), Run.Top + FMath::Max(Run.GetSize().Y, Height));
 			}
-			TextCommon(*O, FString(T.GetText()), &T.GetFontInfo(), T.GetScale(), T.GetTint(), A, Run, nullptr, nullptr, Elements, T);
+			TextCommon(*O, FString(T.GetText()), &T.GetFontInfo(), T.GetScale(), T.GetTint(), A, Run, Size.X, nullptr, nullptr, Elements, T);
 			Elements_Add(O);
 		}
 

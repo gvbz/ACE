@@ -871,7 +871,7 @@ void SPersonalUISettingsPage::BuildGamePlay()
 	using namespace PersonalUISettingsPageData;
 	// The body split at its center, 16 between the halves; each half 16 from its edge of the page (the page area's margins).
 	const float Half = (Area.Width() - 16.f) / 2.f;
-	// Left: the five menu buttons, 276 by 32, 42 apart, centered across the left half, at the top.
+	// Left: the six menu buttons, 276 by 32, 42 apart, centered across the left half, at the top.
 	const float ButtonW = 276.f;
 	const TConstArrayView<const TCHAR*> Labels = PersonalUISettings::GamePlayButtons();
 	for (int32 I = 0; I < Labels.Num(); ++I)

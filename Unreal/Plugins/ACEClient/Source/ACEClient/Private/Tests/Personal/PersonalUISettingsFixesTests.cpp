@@ -782,8 +782,7 @@ bool FPersonalUISettingsKeepScrollTest::RunTest(const FString& Parameters)
 // the selected page tab (the ground as it is there), behind an unselected one (the ground and 35% black), in the band beside the tabs,
 // under the selected tab where the row's line would be (no line, no black), and in the body. In the section row (under the frame's
 // inner shadow) the selected tab matches the band beside it and an unselected one the band with its 35%. The tabs' frames, the
-// labels, the line under an unselected tab, Pin, Close and the window frame stay solid. Not pinned, pinned with Quick-show held and
-// pinned (the rows hidden, the body as the layers give it from 100% at its top).
+// labels, the line under an unselected tab, Close and the window frame stay solid.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUISettingsMainWindowOpacityTest, "ACE.Personal.UI.Settings.MainWindowOpacity",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUISettingsMainWindowOpacityTest::RunTest(const FString& Parameters)
@@ -853,14 +852,9 @@ bool FPersonalUISettingsMainWindowOpacityTest::RunTest(const FString& Parameters
 		D.MoveTo(Id, FIntPoint(PersonalUISizes::CssPx(40.f, Step), PersonalUISizes::CssPx(40.f, Step)));
 		auto Desk = [] { return TSharedRef<SWidget>(SNew(SPersonalUIScaler)[PersonalUIWindows::DeskWidget()]); };
 		const int32 FrameW = FMath::CeilToInt(4.f * Step / 100.f);
-		for (int32 Pass = 0; Pass < 3; ++Pass)
 		{
-			// 0: not pinned; 1: pinned with Quick-show held (the rows show); 2: pinned (the rows hidden).
-			PersonalUIMenu::SetPinned(Id, Pass > 0);
-			D.Options.bQuickShow = Pass == 1;
-			const TCHAR* PassName = Pass == 0 ? TEXT("NotPinned") : Pass == 1 ? TEXT("PinnedQuickShow") : TEXT("Pinned");
 			const TSharedPtr<SPersonalUIMenuWindow> Window = PersonalUIMenu::FindWidget(Id);
-			if (!TestTrue(FString::Printf(TEXT("%d%%, %s: the window"), Step, PassName), Window.IsValid()))
+			if (!TestTrue(FString::Printf(TEXT("%d%%: the window"), Step), Window.IsValid()))
 			{
 				continue;
 			}
@@ -878,15 +872,15 @@ bool FPersonalUISettingsMainWindowOpacityTest::RunTest(const FString& Parameters
 			auto FadeAt = [&](int32 Y)
 			{
 				// The fade over the rows (100% to 94.4% over the section row, 94.4% to 90% over the page row), then the body's from 90%.
-				if (Pass < 2 && Y < RowsTop + SectionRow)
+				if (Y < RowsTop + SectionRow)
 				{
 					return FMath::Lerp(SPersonalUIWindow::RowFadeTop, SPersonalUIWindow::RowFadeMid, float(Y - RowsTop) / SectionRow);
 				}
-				if (Pass < 2 && Y < BodyTop)
+				if (Y < BodyTop)
 				{
 					return FMath::Lerp(SPersonalUIWindow::RowFadeMid, SPersonalUIWindow::RowFadeFoot, float(Y - RowsTop - SectionRow) / PageRow);
 				}
-				const TArray<TPair<float, float>> Stops = SPersonalUIWindow::BodyFade(BodyH, Step, Pass < 2 ? SPersonalUIWindow::RowFadeFoot : SPersonalUIWindow::RowFadeTop);
+				const TArray<TPair<float, float>> Stops = SPersonalUIWindow::BodyFade(BodyH, Step, SPersonalUIWindow::RowFadeFoot);
 				const float BY = float(Y - BodyTop) + .5f;
 				for (int32 I = 1; I < Stops.Num(); ++I)
 				{
@@ -923,9 +917,9 @@ bool FPersonalUISettingsMainWindowOpacityTest::RunTest(const FString& Parameters
 				const float A = Percent / 100.f;
 				PersonalUIInterfaceLook::SetOpacity(EOpacity::MainWindow, Percent);
 				const FPair Low = Percent == 100 ? Full : RenderPair(Desk, Screen);
-				const FString Where = FString::Printf(TEXT("%d%%, %s, at %d%%: "), Step, PassName, Percent);
-				SavePng(FString::Printf(TEXT("MainWindow_%d_%s_%d_OverWhite"), Step, PassName, Percent), Low.OverWhite);
-				SavePng(FString::Printf(TEXT("MainWindow_%d_%s_%d_OverBlack"), Step, PassName, Percent), Low.OverBlack);
+				const FString Where = FString::Printf(TEXT("%d%%, at %d%%: "), Step, Percent);
+				SavePng(FString::Printf(TEXT("MainWindow_%d_%d_OverWhite"), Step, Percent), Low.OverWhite);
+				SavePng(FString::Printf(TEXT("MainWindow_%d_%d_OverBlack"), Step, Percent), Low.OverBlack);
 				auto Expect = [&](const FString& What, FIntPoint P, float Want, float Within)
 				{
 					const float Got = Low.Through(P);
@@ -937,11 +931,6 @@ bool FPersonalUISettingsMainWindowOpacityTest::RunTest(const FString& Parameters
 				// The body: left of the middle, below Game Play's buttons.
 				const FIntPoint BodyPoint(Whole.Min.X + F + PersonalUISizes::CssPx(150.f, Step), BodyTop + PersonalUISizes::CssPx(330.f, Step));
 				Expect(TEXT("the body"), BodyPoint, Model(BodyPoint, A, false), Tolerance);
-				if (Pass == 2)
-				{
-					TestTrue(Where + TEXT("pinned: above the pinned box nothing is drawn"), Low.Through(FIntPoint(Whole.Min.X + Whole.Width() / 2, Whole.Min.Y + 2)) > .97f);
-					continue;
-				}
 				if (!TestTrue(Where + TEXT("both tab rows"), Sections && Pages && Sections->GetTabs().Num() == 7 && Pages->GetTabs().Num() == 5))
 				{
 					continue;
@@ -962,9 +951,9 @@ bool FPersonalUISettingsMainWindowOpacityTest::RunTest(const FString& Parameters
 				TestTrue(FString::Printf(TEXT("%sunder the selected tab the same as its face above (%d,%d,%d and %d,%d,%d over black): no line, no black foot"), *Where,
 					FootColor.R, FootColor.G, FootColor.B, Above.R, Above.G, Above.B), FMath::Abs(int32(FootColor.R) - Above.R) <= 8 && FMath::Abs(int32(FootColor.G) - Above.G) <= 8);
 				// The section row, in the frame's inner shadow: the selected Settings as the band beside it, Character as the band with 35%.
-				const FIntRect SettingsTab = RectOf(Sections->GetTabs()[6]), CharacterTab = RectOf(Sections->GetTabs()[3]), Pin = RectOf(Window->GetPinButton());
+				const FIntRect SettingsTab = RectOf(Sections->GetTabs()[6]), CharacterTab = RectOf(Sections->GetTabs()[3]), CloseBox = RectOf(Window->GetCloseButton());
 				const int32 SY = Middle(SettingsTab).Y;
-				const FIntPoint SectionBand((SettingsTab.Max.X + Pin.Min.X) / 2, SY);
+				const FIntPoint SectionBand((SettingsTab.Max.X + CloseBox.Min.X) / 2, SY);
 				const float BandThrough = Low.Through(SectionBand);
 				const float BandModel = Model(SectionBand, A, false);
 				const float Shadow = BandModel > .01f ? BandThrough / BandModel : 1.f;
@@ -984,10 +973,9 @@ bool FPersonalUISettingsMainWindowOpacityTest::RunTest(const FString& Parameters
 				const int32 Line = PersonalUISizes::Px(PersonalUISizes::ESize::TabLine, Step);
 				const float LineThrough = Low.LeastThrough(FIntRect(Middle(Other).X - 2, PageRowRect.Max.Y - Line, Middle(Other).X + 2, PageRowRect.Max.Y));
 				TestTrue(FString::Printf(TEXT("%sthe page row's line under Character solid (%.3f)"), *Where, LineThrough), LineThrough <= Solid);
-				Expect(TEXT("Pin"), Middle(Pin), 0.f, Solid);
-				Expect(TEXT("Close"), Middle(RectOf(Window->GetCloseButton())), 0.f, Solid);
+				Expect(TEXT("Close"), Middle(CloseBox), 0.f, Solid);
 				Expect(TEXT("the window frame"), FIntPoint(Whole.Min.X + D.FramePx(Id) / 2, Middle(Whole).Y), 0.f, Solid);
-				if (Step == 100 && Pass == 0)
+				if (Step == 100)
 				{
 					AddInfo(FString::Printf(TEXT("%sshares: selected page tab %.3f, page tab %.3f, band %.3f, under the selected tab %.3f, body %.3f, section band %.3f (frame shadow %.2f)"),
 						*Where, Low.Through(SelectedFace), Low.Through(OtherFace), Low.Through(Band), Low.Through(Foot), Low.Through(BodyPoint), BandThrough, Shadow));
@@ -1190,6 +1178,14 @@ bool FPersonalUISettingsGamePlayClicksTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Keyboard Layout again: the window on Keybinds closes"), PersonalUIMenu::FindShowing(Section, int32(EPersonalUISettingsPage::Keybinds)).IsEmpty());
 	TestFalse(TEXT("Keyboard Layout again: retail's keyboard window still closed"), KeyboardShown());
 	TestFalse(TEXT("Keyboard Layout again: the lock is off"), PersonalUIKeybinds::IsLocked() || ACEInputBindings::IsEditing());
+	// The Keybinds button (gvbz, 2026-12-22): the own page, nothing of retail's.
+	ClickButton(TEXT("Keybinds"));
+	TestFalse(TEXT("Keybinds: a main menu window shows Settings, Keybinds"), PersonalUIMenu::FindShowing(Section, int32(EPersonalUISettingsPage::Keybinds)).IsEmpty());
+	TestTrue(TEXT("Keybinds: the lock is on"), PersonalUIKeybinds::IsLocked() && ACEInputBindings::IsEditing());
+	TestFalse(TEXT("Keybinds: retail's keyboard window stays closed"), KeyboardShown());
+	TestTrue(TEXT("Keybinds: retail's handler is not called"), Recorded.IsEmpty());
+	PersonalUIMenu::CloseAll(TEXT("test"));
+	TestFalse(TEXT("Keybinds closed: the lock is off"), PersonalUIKeybinds::IsLocked() || ACEInputBindings::IsEditing());
 	ClickButton(TEXT("Plugin Manager"));
 	ClickButton(TEXT("Reset Graphics"));
 	ClickButton(TEXT("Leave World"));

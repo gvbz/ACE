@@ -80,6 +80,21 @@ namespace PersonalNewInterfaceKeys
 	FKeySet MakeFirstNewSet(const FKeySet& Player);
 
 	ESet ActiveSet();
+	/** Quick-show pinned windows (hold): ACE.QuickShowUI. */
+	FKey QuickShowKey();
+	/**
+	 * Quick-show always has a key in AC++ (gvbz, 2026-12-22): a set with none in Key 1 to Key 3 (the gamepad slot does not count) gets
+	 * Left Control in Key 1, taken from the do-nothing list and from any other command of the context that holds it alone
+	 * (PersonalUIKeybinds::PutChord). A command with a key keeps it. Its plain keys are then taken off the do-nothing list of every group;
+	 * entries with a modifier stay. Writes a log line for each; true when it acted.
+	 */
+	bool KeepQuickShowKey(FKeySet& Set);
+	/**
+	 * The same for the active keys, from every poll while AC++ is on: at the start, after the switch and after a retail keymap import
+	 * (it changes the keys while they are edited; its OK makes them active). Nothing while keys are edited or the retail set is active.
+	 */
+	bool KeepActiveQuickShowKey();
+
 	/** Stores the active keys as their set and makes To active. False, and nothing changes, while the keyboard layout window is open. */
 	bool Swap(ESet To);
 	/** At start: finishes a swap that was stopped between committing the keys and storing the marker. */

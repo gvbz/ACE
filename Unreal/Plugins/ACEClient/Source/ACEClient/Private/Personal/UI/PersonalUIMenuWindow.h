@@ -11,11 +11,9 @@ class SPersonalUIWindowButton;
 
 /**
  * New interface, stage D1: the inside of a main menu window (in its frame window, SPersonalUIFrameWindow, full frame, no title
- * bar). The section row (.ac-tabs--sections) with Pin and Close at its right end, the page tab row (.ac-tabs--sub) for a section
+ * bar). The section row (.ac-tabs--sections) with Close at its right end, the page tab row (.ac-tabs--sub) for a section
  * with pages, then the page (.ac-panel__body), whose clouding and fade the window draws under it.
- * Pinned (.ac-panel--pinned): the rows are hidden (their room kept, so the page does not move) and the window draws its pinned
- * look around the page (SPersonalUIWindow::PaintPinned). With Quick-show held the whole window shows again, with Pin (on) and
- * Close in their place; they are never drawn over the page. The state is in PersonalUIMenu.
+ * It has no Pin (gvbz, 2026-12-22): the rows always show. The state is in PersonalUIMenu.
  */
 class SPersonalUIMenuWindow : public SCompoundWidget
 {
@@ -32,7 +30,7 @@ public:
 	virtual ~SPersonalUIMenuWindow() override;
 	void Construct(const FArguments& InArgs);
 
-	/** Follows the window's section, page and pin (called by PersonalUIMenu after a change). */
+	/** Follows the window's section and page (called by PersonalUIMenu after a change). */
 	void Refresh();
 
 	const FString& GetId() const { return Id; }
@@ -42,7 +40,6 @@ public:
 	TSharedPtr<SWidget> GetSectionRow() const { return SectionRow; }
 	TSharedPtr<SWidget> GetPageRow() const { return PageRowBox; }
 	TSharedPtr<SWidget> GetPage() const { return Page; }
-	TSharedPtr<SPersonalUIWindowButton> GetPinButton() const { return PinButton; }
 	TSharedPtr<SPersonalUIWindowButton> GetCloseButton() const { return CloseButton; }
 	/** The tab rows' band share: Main Window Opacity (settings fixes). */
 	static float BandAlpha();
@@ -50,8 +47,6 @@ public:
 private:
 	void Build();
 	void BuildPageRow();
-	/** Not pinned, or pinned with Quick-show held: the rows show. */
-	bool AreRowsShown() const;
 	TArray<FString> Labels(TConstArrayView<const TCHAR*> Names) const;
 
 	FString Id;
@@ -67,6 +62,5 @@ private:
 	TSharedPtr<SBox> PageRowBox;
 	TSharedPtr<SBox> PageBox;
 	TSharedPtr<SWidget> Page;
-	TSharedPtr<SPersonalUIWindowButton> PinButton;
 	TSharedPtr<SPersonalUIWindowButton> CloseButton;
 };

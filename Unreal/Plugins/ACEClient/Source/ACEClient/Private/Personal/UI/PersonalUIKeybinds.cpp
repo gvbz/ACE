@@ -99,36 +99,6 @@ namespace
 		return Slot.Chord.Key.IsValid() && Slot.Chord == Chord && A == B;
 	}
 
-	/** As ACEInputBindings::Set: the chord leaves every other command of the context and the blocked list, then goes in the slot. */
-	void PutChord(FKeySet& Set, FKey Command, int32 Slot, const FInputChord& Chord, const TArray<FKey>& Mods)
-	{
-		const int32 Context = ContextOf(Command);
-		if (Chord.Key.IsValid())
-		{
-			if (Mods.IsEmpty())
-			{
-				Set.Blocked.RemoveAll([&](const ACEInputBindings::FBlockedBinding& B) { return B.Context == Context && B.Chord == Chord; });
-			}
-			for (TPair<FKey, TArray<FSlot>>& Pair : Set.Bindings)
-			{
-				if (ContextOf(Pair.Key) != Context)
-				{
-					continue;
-				}
-				for (FSlot& S : Pair.Value)
-				{
-					if (SameSlot(S, Chord, Mods))
-					{
-						S = FSlot();
-					}
-				}
-			}
-		}
-		TArray<FSlot>& Slots = SlotsOf(Set, Command);
-		Slots[Slot].Chord = Chord;
-		Slots[Slot].ControllerModifiers = Chord.Key.IsValid() ? Mods : TArray<FKey>();
-	}
-
 	bool IsChordFree(const FKeySet& Set, const FInputChord& Chord, int32 Context)
 	{
 		for (const TPair<FKey, TArray<FSlot>>& Pair : Set.Bindings)
@@ -1065,6 +1035,35 @@ FKeySet InEffect()
 	return Set;
 }
 
+void PutChord(FKeySet& Set, FKey Command, int32 Slot, const FInputChord& Chord, const TArray<FKey>& Mods)
+{
+	const int32 Context = ContextOf(Command);
+	if (Chord.Key.IsValid())
+	{
+		if (Mods.IsEmpty())
+		{
+			Set.Blocked.RemoveAll([&](const ACEInputBindings::FBlockedBinding& B) { return B.Context == Context && B.Chord == Chord; });
+		}
+		for (TPair<FKey, TArray<FSlot>>& Pair : Set.Bindings)
+		{
+			if (ContextOf(Pair.Key) != Context)
+			{
+				continue;
+			}
+			for (FSlot& S : Pair.Value)
+			{
+				if (SameSlot(S, Chord, Mods))
+				{
+					S = FSlot();
+				}
+			}
+		}
+	}
+	TArray<FSlot>& Slots = SlotsOf(Set, Command);
+	Slots[Slot].Chord = Chord;
+	Slots[Slot].ControllerModifiers = Chord.Key.IsValid() ? Mods : TArray<FKey>();
+}
+
 // --- The draft ---------------------------------------------------------------------------------------------------------------------
 
 const FKeySet& Draft()
@@ -1146,6 +1145,8 @@ namespace
 		FState& S = State();
 		FKeySet Set = S.Draft;
 		DropRemoved(Set);
+		// Quick-show is never left without a key: its last key cleared, or taken by another command, shows Left Control back at once.
+		KeepQuickShowKey(Set);
 		// The writes of the settings file wait for PersonalUISettingsSave (a second after the last change).
 		PersonalUISettingsSave::FHold Hold(TEXT("Keybinds"));
 		if (ActiveSet() == ESet::NewInterface)

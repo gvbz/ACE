@@ -126,7 +126,7 @@ private:
 /**
  * New interface, stage E5 run 1: a page of the Settings section in a main menu window (README "Stage E5, run 1", settings_rects.json;
  * every number css px from the page's body, which is the reference's canvas less the body's 52,130).
- * - Game Play: the body split at its center (16 between the halves): the five menu buttons centered across the left half, and in the
+ * - Game Play: the body split at its center (16 between the halves): the six menu buttons centered across the left half, and in the
  *   right half a scroll box with User Interface Options (the client's rows of that group, then the interface options) and Shortcut
  *   Menu Options, each taking effect at once. No Defaults.
  * - Character: the client's 52 options under their 6 headings in two columns in one scroll box, and Defaults.

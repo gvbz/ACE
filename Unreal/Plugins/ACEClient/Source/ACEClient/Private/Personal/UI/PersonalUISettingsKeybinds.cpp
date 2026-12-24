@@ -94,9 +94,9 @@ int32 SKbRowGround::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateR
 {
 	if (IsSelected())
 	{
-		// The selected ground (stone-800, #1f1f22), as the Map's and the Atlas's lists draw it.
+		// The selected ground, as the tables' rows (SPersonalUIQuestsRow).
 		const FIntPoint Size = PersonalUIPaint::SizePx(G);
-		PersonalUIControlsData::PaintLine(Out, Layer, G, 0, 0, Size.X, Size.Y, FLinearColor::FromSRGBColor(FColor(0x1F, 0x1F, 0x22)));
+		PersonalUIControlsData::PaintLine(Out, Layer, G, 0, 0, Size.X, Size.Y, FLinearColor::FromSRGBColor(FColor(0x41, 0x32, 0x1A)));
 	}
 	return Layer + 1;
 }
@@ -302,7 +302,7 @@ void SPersonalUISettingsPage::BuildKeybinds()
 	{
 		const PersonalUIKeybinds::FCommand& Cmd = Commands[I];
 		const float Y = Head + Row * I;
-		// Stage F side item 4: the row's ground (the tables' selected ground, stone-800, behind the command and its three cells when
+		// Stage F side item 4: the row's ground (the tables' selected ground behind the command and its three cells when
 		// its row is the selected one); a click on the row selects it.
 		TSharedRef<SKbRowGround> RowGround = SNew(SKbRowGround).Command(Cmd.Key);
 		KeyRows.Add(Cmd.Key.ToString(), RowGround);

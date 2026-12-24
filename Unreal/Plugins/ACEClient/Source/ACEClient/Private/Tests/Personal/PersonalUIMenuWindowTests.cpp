@@ -408,72 +408,6 @@ namespace PersonalUIMenuWindowTests
 		double X = 0, Y = 0, W = 0, H = 0;
 	};
 
-	/**
-	 * The pinned main menu window's strip between the page and the line (2026-11-26): Side pixels at the page's left, right and
-	 * under it. Under the page it is black; at the left and right each row has the fade of the page's row beside it.
-	 */
-	struct FStrip
-	{
-		/** Under the page, corners included: the largest channel value and the mean of all channels. */
-		int32 BottomMax = 0;
-		double BottomMean = 0.0;
-		/** Left (0) and right (1): over every row of the page, the strip's mean less the mean of the page's Side pixels beside it. */
-		double SideBias[2] = {0.0, 0.0};
-		/** The rows where the page beside the strip is black (its mean at most 1 level), and how many of them are not black in the strip (mean over 2). */
-		int32 BlackRows[2] = {0, 0};
-		int32 BlackRowsOff[2] = {0, 0};
-
-		FString ToString() const
-		{
-			return FString::Printf(TEXT("under the page: largest %d, mean %.2f; left: strip less page %+.2f, black rows off %d of %d; right: strip less page %+.2f, black rows off %d of %d"),
-				BottomMax, BottomMean, SideBias[0], BlackRowsOff[0], BlackRows[0], SideBias[1], BlackRowsOff[1], BlackRows[1]);
-		}
-	};
-
-	FStrip MeasureStrip(const FPicture& P, const FIntRect& Page, int32 Side)
-	{
-		FStrip Out;
-		auto Level = [&P](int32 X, int32 Y) { const FColor C = P.At(X, Y); return (C.R + C.G + C.B) / 3.0; };
-		double Sum = 0.0;
-		int32 Count = 0;
-		for (int32 Y = Page.Max.Y; Y < Page.Max.Y + Side; ++Y)
-		{
-			for (int32 X = Page.Min.X - Side; X < Page.Max.X + Side; ++X)
-			{
-				const FColor C = P.At(X, Y);
-				Out.BottomMax = FMath::Max(Out.BottomMax, int32(FMath::Max3(C.R, C.G, C.B)));
-				Sum += Level(X, Y);
-				++Count;
-			}
-		}
-		Out.BottomMean = Count ? Sum / Count : 0.0;
-		for (int32 S = 0; S < 2; ++S)
-		{
-			const int32 StripX = S == 0 ? Page.Min.X - Side : Page.Max.X;
-			const int32 PageX = S == 0 ? Page.Min.X : Page.Max.X - Side;
-			double Bias = 0.0;
-			for (int32 Y = Page.Min.Y; Y < Page.Max.Y; ++Y)
-			{
-				double Strip = 0.0, Beside = 0.0;
-				for (int32 I = 0; I < Side; ++I)
-				{
-					Strip += Level(StripX + I, Y);
-					Beside += Level(PageX + I, Y);
-				}
-				Strip /= FMath::Max(1, Side);
-				Beside /= FMath::Max(1, Side);
-				Bias += Strip - Beside;
-				if (Beside <= 1.0)
-				{
-					++Out.BlackRows[S];
-					Out.BlackRowsOff[S] += Strip > 2.0 ? 1 : 0;
-				}
-			}
-			Out.SideBias[S] = Bias / FMath::Max(1, Page.Height());
-		}
-		return Out;
-	}
-
 	TArray<FRefRect> RefRects(const TSharedPtr<FJsonObject>& Picture, const TCHAR* Key)
 	{
 		TArray<FRefRect> Out;
@@ -1047,14 +981,6 @@ bool FPersonalUIMenuWindowSectionKeysTest::RunTest(const FString& Parameters)
 	Key(TEXT("Backpack"));
 	TestEqual(TEXT("Backpack in front: its key closes it"), PersonalUIMenu::OpenWindows().Num(), 0);
 
-	// A pinned front window that shows the section on its key page: the key closes it too.
-	Key(TEXT("Character"));
-	const FString Front = PersonalUIMenu::FrontWindow();
-	PersonalUIMenu::SetPinned(Front, true);
-	Key(TEXT("Character"));
-	TestFalse(TEXT("Pinned and in front: the key closes it"), PersonalUIMenu::IsOpen(Front));
-	PersonalUIWindows::Forget(Front);
-
 	// Compass is not a section (stage H): nothing opens or closes.
 	const int32 Before = PersonalUIMenu::OpenWindows().Num();
 	Key(TEXT("Compass"));
@@ -1208,15 +1134,14 @@ bool FPersonalUIMenuWindowKeyRenamesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Moving needs Quick-show (Left Control), with the UI lock on or off; the pinned look (the thin line on the window's outer edge,
-// the page in place, flush against the screen's left, right and bottom edges); pinned with Quick-show the whole window shows, its
-// tabs and buttons work and it moves by its top.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIMenuWindowPinTest, "ACE.Personal.UI.MenuWindow.Pin",
+// Moving with the UI locked (Quick-show held) and unlocked (a plain drag), by the top line and the empty parts of the section row; the tabs
+// and Close work, held or not.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIMenuWindowMovingTest, "ACE.Personal.UI.MenuWindow.Moving",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIMenuWindowPinTest::RunTest(const FString& Parameters)
+bool FPersonalUIMenuWindowMovingTest::RunTest(const FString& Parameters)
 {
 	using namespace PersonalUIMenuWindowTests;
-	FMenuFixture Fixture(TEXT("Pin.json"));
+	FMenuFixture Fixture(TEXT("Moving.json"));
 	for (const int32 Step : PersonalUITestSteps::Steps())
 	{
 		const FIntPoint Screen = FreshDesk(Step);
@@ -1242,10 +1167,9 @@ bool FPersonalUIMenuWindowPinTest::RunTest(const FString& Parameters)
 			TestEqual(Where + TEXT(": the section row at the inside's top"), Row, FIntRect(R.Min + FIntPoint(F, F), FIntPoint(R.Max.X - F, R.Min.Y + F + PersonalUIMenu::SectionRowPx(Step))));
 			const TArray<TSharedPtr<SPersonalUITab>>& Tabs = W->GetSectionTabs()->GetTabs();
 			const FIntRect LastTab = RectOf(Tabs.Last());
-			const FIntRect Pin = RectOf(W->GetPinButton());
 			const FIntRect CloseRect = RectOf(W->GetCloseButton());
-			// The empty part of the section row: between the last tab and Pin.
-			const FIntPoint Empty((LastTab.Max.X + Pin.Min.X) / 2, Row.Min.Y + Row.Height() / 2);
+			// The empty part of the section row: between the last tab and Close.
+			const FIntPoint Empty((LastTab.Max.X + CloseRect.Min.X) / 2, Row.Min.Y + Row.Height() / 2);
 			const FIntPoint TopLine(R.Min.X + R.Width() / 3, R.Min.Y + F / 2);
 
 			// The UI lock (2026-11-26), as the plugin windows follow it. Locked and no Quick-show: nothing moves the window: no move
@@ -1292,7 +1216,7 @@ bool FPersonalUIMenuWindowPinTest::RunTest(const FString& Parameters)
 				TestTrue(Lock + TEXT(": the move cursor on the empty section row"), Scene.CursorAt(Empty) == EMouseCursor::CardinalCross);
 				TestTrue(Lock + TEXT(": the move cursor on the top line"), Scene.CursorAt(TopLine) == EMouseCursor::CardinalCross);
 				TestTrue(Lock + TEXT(": no move cursor on a tab"), Scene.CursorAt(Middle(RectOf(Tabs[2]))) == EMouseCursor::Default);
-				TestTrue(Lock + TEXT(": no move cursor on Pin"), Scene.CursorAt(Middle(Pin)) == EMouseCursor::Default);
+				TestTrue(Lock + TEXT(": no move cursor on Close"), Scene.CursorAt(Middle(CloseRect)) == EMouseCursor::Default);
 				Scene.Press(Empty);
 				TestTrue(Lock + TEXT(": the empty section row starts a move"), D.IsDragging() && D.GetDragZone() == EPersonalUIZone::Move);
 				Scene.Release(Empty);
@@ -1357,166 +1281,7 @@ bool FPersonalUIMenuWindowPinTest::RunTest(const FString& Parameters)
 				D.EndDrag();
 			}
 			TestEqual(Where + TEXT(": dragged by the section row"), D.Rect(Id).Min, R.Min - FIntPoint(Css(30.f, Step), Css(20.f, Step)));
-			D.Options.bQuickShow = false;
-			Scene.Paint();
-			const FIntRect R2 = D.Rect(Id);
-			const FIntRect Page2 = RectOf(W->GetPage());
-			const FIntPoint Shift2 = R2.Min - R.Min;
-			const FIntPoint Empty2 = Empty + Shift2;
-			const FIntRect Pin2(Pin.Min + Shift2, Pin.Max + Shift2);
-
-			// Pin: no frame, no tabs, no window buttons. One line on the window's outermost pixels at the left, right and bottom and
-			// on the row above the page; the page in place.
-			Scene.Click(Middle(RectOf(W->GetPinButton())));
-			TestTrue(Where + TEXT(": Pin pins it"), PersonalUIMenu::IsPinned(Id));
-			Scene.Paint();
-			TestEqual(Where + TEXT(": pinned, the page has not moved"), RectOf(W->GetPage()), Page2);
-			TestFalse(Where + TEXT(": pinned, the chrome is hidden"), D.IsChromeShown(Id));
-			const int32 Line = D.PinnedLinePx();
-			const FIntRect Pinned = D.PinnedRect(Id);
-			TestEqual(Where + TEXT(": the line is 1 css px"), Line, PersonalUISizes::Px(ESize::Outline, Step));
-			TestEqual(Where + TEXT(": pinned, the window's whole width from the row above the page to its bottom"), Pinned, FIntRect(R2.Min.X, Page2.Min.Y - Line, R2.Max.X, R2.Max.Y));
-			TestEqual(Where + TEXT(": the page a frame's width inside the pinned window's left, right and bottom"), Page2, FIntRect(Pinned.Min.X + F, Pinned.Min.Y + Line, Pinned.Max.X - F, Pinned.Max.Y - F));
-			// Hits: what the pinned window shows is a piece (the line, the ground between the line and the page, the page); the room
-			// of the hidden rows above it is not, and a press there goes to the world.
-			const int32 MidX = Pinned.Min.X + Pinned.Width() / 2, MidY = Pinned.Min.Y + Pinned.Height() / 2;
-			TestFalse(Where + TEXT(": pinned, the section row's place takes no press (it goes to the world)"), Scene.IsOverPiece(Empty2) || !Scene.WindowAt(Empty2).IsEmpty());
-			TestFalse(Where + TEXT(": pinned, the row above the line takes no press"), Scene.IsOverPiece(FIntPoint(MidX, Pinned.Min.Y - 1)));
-			TestTrue(Where + TEXT(": pinned, the page is a piece"), Scene.IsOverPiece(Middle(Page2)) && Scene.WindowAt(Middle(Page2)) == Id);
-			for (const FIntPoint& At : {FIntPoint(MidX, Pinned.Min.Y), FIntPoint(Pinned.Min.X, MidY), FIntPoint(Pinned.Max.X - 1, MidY), FIntPoint(MidX, Pinned.Max.Y - 1),
-				FIntPoint(Pinned.Min.X + F / 2, MidY), FIntPoint(MidX, Pinned.Max.Y - F / 2 - 1), Pinned.Min, Pinned.Max - FIntPoint(1, 1)})
-			{
-				TestTrue(FString::Printf(TEXT("%s: pinned, the line and the ground out to it are a piece (at %d,%d of the pinned window)"), *Where, At.X - Pinned.Min.X, At.Y - Pinned.Min.Y),
-					Scene.IsOverPiece(At) && Scene.WindowAt(At) == Id);
-			}
-			// Pinned, nothing moves it without Quick-show, with the UI locked or unlocked; and Pin and Close are nowhere.
-			for (const bool bLocked : {true, false})
-			{
-				const FString Lock = Where + (bLocked ? TEXT(": pinned, UI locked") : TEXT(": pinned, UI unlocked"));
-				D.Options.bUiLocked = bLocked;
-				TestFalse(Lock + TEXT(", no Ctrl: it cannot be moved"), D.CanManipulate(Id));
-				TestFalse(Lock + TEXT(", no Ctrl: no drag starts"), D.BeginDrag(Id, EPersonalUIZone::Move));
-				for (const FIntPoint& At : {FIntPoint(MidX, Pinned.Min.Y), FIntPoint(MidX, Pinned.Min.Y + Css(2.f, Step)), Empty2, FIntPoint(R2.Min.X + R2.Width() / 3, R2.Min.Y + F / 2)})
-				{
-					TestTrue(Lock + TEXT(", no Ctrl: nothing at its top moves it"), D.ZoneAt(Id, At - R2.Min) != EPersonalUIZone::Move);
-					TestTrue(Lock + TEXT(", no Ctrl: no move cursor at its top"), Scene.CursorAt(At) == EMouseCursor::Default);
-					Scene.Press(At);
-					TestFalse(Lock + TEXT(", no Ctrl: a press at its top starts no drag"), D.IsDragging());
-					Scene.Release(At);
-				}
-				TestEqual(Lock + TEXT(", no Ctrl: it stays"), D.Rect(Id), R2);
-			}
-			D.Options.bUiLocked = true;
-			auto HitsWindowButton = [&](FIntPoint At)
-			{
-				return Scene.PathAt(At).ContainsByPredicate([&W](const FWidgetAndPointer& E) { return E.Widget == W->GetPinButton() || E.Widget == W->GetCloseButton(); });
-			};
-			bool bButtonSomewhere = HitsWindowButton(Middle(Pin2));
-			for (int32 Y = Pinned.Min.Y; Y < Pinned.Max.Y; Y += Css(10.f, Step))
-			{
-				for (int32 X = Pinned.Min.X; X < Pinned.Max.X; X += Css(10.f, Step))
-				{
-					bButtonSomewhere |= HitsWindowButton(FIntPoint(X, Y));
-				}
-			}
-			TestFalse(Where + TEXT(": pinned, no window button anywhere, on the page or where the section row was"), bButtonSomewhere);
-
-			// Flush against the screen's left, right and bottom edges: the line lies on the screen's first or last pixel. The whole
-			// window is kept on screen, so at the top the room of the hidden rows stays above the line.
-			{
-				const FIntRect Before = D.Rect(Id);
-				D.MoveTo(Id, FIntPoint(-9000, 9000));
-				TestEqual(Where + TEXT(": pinned at the bottom left, the line on the screen's first column"), D.PinnedRect(Id).Min.X, 0);
-				TestEqual(Where + TEXT(": pinned at the bottom left, the line on the screen's last row"), D.PinnedRect(Id).Max.Y, Screen.Y);
-				Scene.Paint();
-				TestTrue(Where + TEXT(": pinned at the bottom left, the screen's corner pixel is the window's"), Scene.WindowAt(FIntPoint(0, Screen.Y - 1)) == Id);
-				TestEqual(Where + TEXT(": pinned at the bottom left, the page a frame's width from the screen's edges"), RectOf(W->GetPage()).Min.X, F);
-				TestEqual(Where + TEXT(": pinned at the bottom left, the page's foot a frame's width over the screen's bottom"), RectOf(W->GetPage()).Max.Y, Screen.Y - F);
-				D.MoveTo(Id, FIntPoint(9000, 9000));
-				TestEqual(Where + TEXT(": pinned at the bottom right, the line on the screen's last column"), D.PinnedRect(Id).Max.X, Screen.X);
-				TestEqual(Where + TEXT(": pinned at the bottom right, the line on the screen's last row"), D.PinnedRect(Id).Max.Y, Screen.Y);
-				D.MoveTo(Id, FIntPoint(-9000, -9000));
-				TestEqual(Where + TEXT(": pinned at the top left, the whole window is kept on screen"), D.Rect(Id).Min, FIntPoint(0, 0));
-				TestEqual(Where + TEXT(": pinned at the top, the room of the hidden rows stays above the line"), D.PinnedRect(Id).Min.Y, F + Rows - Line);
-				// The same by a drag with Quick-show held.
-				D.Options.bQuickShow = true;
-				if (TestTrue(Where + TEXT(": pinned, Ctrl held: a drag starts"), D.BeginDrag(Id, EPersonalUIZone::Move)))
-				{
-					D.DragTo(FIntPoint(-9000, 9000), false);
-					D.EndDrag();
-				}
-				D.Options.bQuickShow = false;
-				TestTrue(Where + TEXT(": dragged to the bottom left, flush"), D.PinnedRect(Id).Min.X == 0 && D.PinnedRect(Id).Max.Y == Screen.Y);
-				D.MoveTo(Id, Before.Min);
-				Scene.Paint();
-				TestEqual(Where + TEXT(": back where it was"), RectOf(W->GetPage()), Page2);
-			}
-
-			// Quick-show held: the whole window shows again, with Pin (on) and Close in their usual place; nothing has moved.
-			D.Options.bQuickShow = true;
-			Scene.Paint();
-			TestTrue(Where + TEXT(": Quick-show, the whole window shows"), D.IsChromeShown(Id));
-			TestEqual(Where + TEXT(": Quick-show, the page has not moved"), RectOf(W->GetPage()), Page2);
-			TestEqual(Where + TEXT(": Quick-show, Pin in its usual place"), RectOf(W->GetPinButton()), Pin2);
-			TestEqual(Where + TEXT(": Quick-show, Close in its usual place"), RectOf(W->GetCloseButton()), FIntRect(CloseRect.Min + Shift2, CloseRect.Max + Shift2));
-			// The pointer has left the button it clicked (the test's presses send no leave of their own).
-			W->GetPinButton()->OnMouseLeave(FPointerEvent());
-			TestTrue(Where + TEXT(": Quick-show, Pin shows on (") + W->GetPinButton()->GetBrushName().ToString() + TEXT(")"),
-				W->GetPinButton()->GetBrushName() == SPersonalUIWindowButton::BrushName(EPersonalUIWindowButton::Pin, EPersonalUIPressLook::Ready, true));
-			TestTrue(Where + TEXT(": Quick-show, the section row is the window's again"), Scene.IsOverPiece(Empty2) && Scene.WindowAt(Empty2) == Id);
-			TestTrue(Where + TEXT(": Quick-show, Pin is hit in the section row"), HitsWindowButton(Middle(Pin2)));
-			// Sections and pages can be changed as when not pinned.
-			Scene.Click(Middle(RectOf(Tabs[2])));
-			TestTrue(Where + TEXT(": Quick-show, a section tab changes the section"), PersonalUIMenu::SectionOf(Id) == 2 && PersonalUIMenu::IsPinned(Id));
-			if (const TSharedPtr<SPersonalUITabs> PageTabs = W->GetPageTabs())
-			{
-				Scene.Click(Middle(RectOf(PageTabs->GetTabs().Last())));
-				TestEqual(Where + TEXT(": Quick-show, a page tab changes the page"), PersonalUIMenu::PageOf(Id), PageTabs->GetTabs().Num() - 1);
-			}
-			PersonalUIMenu::Show(Id, Section(Name), INDEX_NONE, TEXT("test"));
-			Scene.Paint();
-			TestEqual(Where + TEXT(": Quick-show, back on its section, the page where it was"), RectOf(W->GetPage()), Page2);
-			// It moves by its top, as when not pinned: the frame's top line and the empty parts of the section row.
-			TestTrue(Where + TEXT(": Quick-show, the top line moves"), D.ZoneAt(Id, FIntPoint(R2.Width() / 3, F / 2)) == EPersonalUIZone::Move);
-			TestTrue(Where + TEXT(": Quick-show, the move cursor on the empty section row"), Scene.CursorAt(Empty2) == EMouseCursor::CardinalCross);
-			TestTrue(Where + TEXT(": Quick-show, the page does not move it"), D.ZoneAt(Id, Middle(Page2) - R2.Min) == EPersonalUIZone::Body);
-			Scene.Press(Empty2);
-			TestTrue(Where + TEXT(": Quick-show, a press on the empty section row starts a move"), D.IsDragging() && D.GetDragZone() == EPersonalUIZone::Move);
-			D.DragTo(FIntPoint(Css(12.f, Step), Css(8.f, Step)), false);
-			Scene.Release(Empty2);
-			TestFalse(Where + TEXT(": Quick-show, the drag ends on the release"), D.IsDragging());
-			const FIntPoint Shift3(Css(12.f, Step), Css(8.f, Step));
-			TestEqual(Where + TEXT(": Quick-show, the pinned window moved by the pointer"), D.Rect(Id).Min, R2.Min + Shift3);
-			const FIntRect Page3(Page2.Min + Shift3, Page2.Max + Shift3);
-			const FIntPoint Empty3 = Empty2 + Shift3;
-			// Pinned with Quick-show held, the UI lock changes nothing: it moves, locked or unlocked.
-			for (const bool bLocked : {false, true})
-			{
-				D.Options.bUiLocked = bLocked;
-				TestTrue(Where + (bLocked ? TEXT(": Quick-show, UI locked") : TEXT(": Quick-show, UI unlocked")) + TEXT(": the top line still moves"),
-					D.CanManipulate(Id) && D.ZoneAt(Id, FIntPoint(R2.Width() / 3, F / 2)) == EPersonalUIZone::Move);
-			}
-
-			// Letting go of Quick-show returns the pinned look.
-			D.Options.bQuickShow = false;
-			Scene.Paint();
-			TestFalse(Where + TEXT(": let go, the chrome is hidden again"), D.IsChromeShown(Id));
-			TestEqual(Where + TEXT(": let go, the page where the move left it"), RectOf(W->GetPage()), Page3);
-			TestFalse(Where + TEXT(": let go, the section row's place takes no press"), Scene.IsOverPiece(Empty3));
-			TestTrue(Where + TEXT(": let go, the top line does not move it"), D.ZoneAt(Id, FIntPoint(R2.Width() / 3, F / 2)) != EPersonalUIZone::Move);
-
-			// Pin (on), with Quick-show held, unpins; the page stays.
-			D.Options.bQuickShow = true;
-			Scene.Paint();
-			Scene.Click(Middle(RectOf(W->GetPinButton())));
-			TestFalse(Where + TEXT(": Quick-show, Pin unpins it"), PersonalUIMenu::IsPinned(Id));
-			D.Options.bQuickShow = false;
-			Scene.Paint();
-			TestEqual(Where + TEXT(": unpinned, the page has not moved"), RectOf(W->GetPage()), Page3);
-			TestTrue(Where + TEXT(": unpinned, the section row is back"), Scene.IsOverPiece(Empty3) && Scene.WindowAt(Empty3) == Id);
-			// Pinned, with Quick-show held, Close closes it.
-			PersonalUIMenu::SetPinned(Id, true);
-			D.Options.bQuickShow = true;
+			// Close, with Quick-show held.
 			Scene.Paint();
 			Scene.Click(Middle(RectOf(W->GetCloseButton())));
 			TestFalse(Where + TEXT(": Quick-show, Close closes it"), PersonalUIMenu::IsOpen(Id));
@@ -1527,8 +1292,8 @@ bool FPersonalUIMenuWindowPinTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Escape (2026-11-30, the audit): the window opened last first, then the one before it, a main menu window as every other window; a
-// pinned one is passed over.
+// Escape (2026-11-30, the audit): the window opened last first, then the one before it, a main menu window as every other window,
+// in every case: it has no Pin.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIMenuWindowEscapeTest, "ACE.Personal.UI.MenuWindow.Escape",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIMenuWindowEscapeTest::RunTest(const FString& Parameters)
@@ -1541,26 +1306,26 @@ bool FPersonalUIMenuWindowEscapeTest::RunTest(const FString& Parameters)
 	PersonalUIWindows::Open(*PersonalUIFrameTest::FindSpec(TEXT("TestFixed")), PersonalUIFrameTest::MakeBody(TEXT("TestFixed")));
 	const FString B = PersonalUIMenu::OpenNew(Section(TEXT("Spells")), INDEX_NONE, A, TEXT("test"));
 	const FString C = PersonalUIMenu::OpenNew(Section(TEXT("World")), INDEX_NONE, B, TEXT("test"));
-	PersonalUIMenu::SetPinned(C, true);
-	TestEqual(TEXT("The front window is the pinned World window"), PersonalUIWindows::Desk().Order().Last(), C);
-	// Opened in the order Community, TestFixed, Spells, World (pinned).
+	PersonalUIWindows::SetPinned(C, true);
+	TestFalse(TEXT("A main menu window cannot be pinned"), PersonalUIWindows::Desk().IsPinned(C));
+	TestEqual(TEXT("The front window is the World window"), PersonalUIWindows::Desk().Order().Last(), C);
+	// Opened in the order Community, TestFixed, Spells, World.
+	TestFalse(TEXT("Use-with active: the key goes to retail, nothing closes"), FPersonalNewInterface::HandleEscape(true) || !PersonalUIMenu::IsOpen(C));
+	TestTrue(TEXT("Escape consumed"), FPersonalNewInterface::HandleEscape(false));
+	TestFalse(TEXT("Escape: the window opened last (World)"), PersonalUIMenu::IsOpen(C));
 	TestTrue(TEXT("Escape 1 consumed"), FPersonalNewInterface::HandleEscape(false));
-	TestFalse(TEXT("Escape 1: the window opened last that is not pinned (Spells)"), PersonalUIMenu::IsOpen(B));
-	TestTrue(TEXT("Escape 1: the pinned one stays, and the windows opened before"), PersonalUIMenu::IsOpen(C) && PersonalUIMenu::IsOpen(A) && PersonalUIWindows::IsOpen(TEXT("TestFixed")));
+	TestFalse(TEXT("Escape 1: the one opened before it (Spells)"), PersonalUIMenu::IsOpen(B));
+	TestTrue(TEXT("Escape 1: the windows opened before stay"), PersonalUIMenu::IsOpen(A) && PersonalUIWindows::IsOpen(TEXT("TestFixed")));
 	TestTrue(TEXT("Escape 2 consumed"), FPersonalNewInterface::HandleEscape(false));
 	TestFalse(TEXT("Escape 2: the one opened before it (the pop-up window TestFixed)"), PersonalUIWindows::IsOpen(TEXT("TestFixed")));
-	TestEqual(TEXT("Escape 2: the other main menu windows still open"), PersonalUIMenu::OpenWindows().Num(), 2);
+	TestEqual(TEXT("Escape 2: the first main menu window still open"), PersonalUIMenu::OpenWindows().Num(), 1);
 	TestTrue(TEXT("Escape 3 consumed"), FPersonalNewInterface::HandleEscape(false));
 	TestFalse(TEXT("Escape 3: the one opened first (Community)"), PersonalUIMenu::IsOpen(A));
-	TestFalse(TEXT("Escape 4: only the pinned window is left; the key goes to retail"), FPersonalNewInterface::HandleEscape(false));
-	TestFalse(TEXT("Use-with active: the key goes to retail"), FPersonalNewInterface::HandleEscape(true));
-	PersonalUIMenu::SetPinned(C, false);
-	TestFalse(TEXT("Use-with active: nothing closes"), FPersonalNewInterface::HandleEscape(true) || !PersonalUIMenu::IsOpen(C));
-	TestTrue(TEXT("Unpinned, Escape closes it"), FPersonalNewInterface::HandleEscape(false) && !PersonalUIMenu::IsOpen(C));
+	TestFalse(TEXT("Escape 4: nothing is left; the key goes to retail"), FPersonalNewInterface::HandleEscape(false));
 	return true;
 }
 
-// Saved state per window id (place, pin) across an Interface Scale step change; the section and page while open.
+// Saved state per window id (its place) across an Interface Scale step change; the section and page while open.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIMenuWindowSaveTest, "ACE.Personal.UI.MenuWindow.Save",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIMenuWindowSaveTest::RunTest(const FString& Parameters)
@@ -1573,7 +1338,6 @@ bool FPersonalUIMenuWindowSaveTest::RunTest(const FString& Parameters)
 	const FString A = PersonalUIMenu::OpenNew(Section(TEXT("Community")), Page(TEXT("Community"), TEXT("Fellowship")), FString(), TEXT("test"));
 	const FString B = PersonalUIMenu::OpenNew(Section(TEXT("Settings")), Page(TEXT("Settings"), TEXT("Chat")), A, TEXT("test"));
 	D.MoveTo(A, FIntPoint(120, 60));
-	PersonalUIMenu::SetPinned(B, true);
 	auto Share = [&D](const FString& Id)
 	{
 		const FIntRect R = D.Rect(Id);
@@ -1581,12 +1345,11 @@ bool FPersonalUIMenuWindowSaveTest::RunTest(const FString& Parameters)
 	};
 	const FVector2D ShareA = Share(A), ShareB = Share(B);
 
-	// A step change: the windows are rebuilt at 140%; place (share of the room left), pin, section and page stay.
+	// A step change: the windows are rebuilt at 140%; place (share of the room left), section and page stay.
 	PersonalUIScale::SetTestStep(140);
 	D.SetScreen(FIntPoint(Css(float(ScreenCss.X), 140), Css(float(ScreenCss.Y), 140)), 140);
 	TestTrue(TEXT("140%: Menu1's place kept (share of the room left)"), Share(A).Equals(ShareA, 0.01));
 	TestTrue(TEXT("140%: Menu2's place kept"), Share(B).Equals(ShareB, 0.01));
-	TestTrue(TEXT("140%: Menu2 still pinned"), PersonalUIMenu::IsPinned(B));
 	TestTrue(TEXT("140%: Menu1 still on Community, Fellowship"), PersonalUIMenu::SectionOf(A) == Section(TEXT("Community")) && PersonalUIMenu::PageOf(A) == 1);
 	TestTrue(TEXT("140%: Menu2 still on Settings, Chat"), PersonalUIMenu::SectionOf(B) == Section(TEXT("Settings")) && PersonalUIMenu::PageOf(B) == 2);
 	TestEqual(TEXT("140%: 880 css px wide"), D.Rect(A).Width(), Css(872.f, 140) + 2 * PersonalUISizes::Px(ESize::FrameThin, 140));
@@ -1602,7 +1365,7 @@ bool FPersonalUIMenuWindowSaveTest::RunTest(const FString& Parameters)
 	if (Windows)
 	{
 		TestTrue(TEXT("Menu1 saved"), (*Windows)->HasField(TEXT("Menu1")));
-		TestTrue(TEXT("Menu2 saved, pinned"), (*Windows)->HasField(TEXT("Menu2")) && (*Windows)->GetObjectField(TEXT("Menu2"))->GetBoolField(TEXT("pinned")));
+		TestTrue(TEXT("Menu2 saved, not pinned"), (*Windows)->HasField(TEXT("Menu2")) && !(*Windows)->GetObjectField(TEXT("Menu2"))->GetBoolField(TEXT("pinned")));
 	}
 
 	// Closed, and the section and page are forgotten; opened again by a key at its saved place, on the key's section.
@@ -1615,8 +1378,7 @@ bool FPersonalUIMenuWindowSaveTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("80%: at its saved place"), Share(A).Equals(ShareA, 0.01));
 	TestEqual(TEXT("80%: on the key's section"), PersonalUIMenu::SectionOf(A), Section(TEXT("Spells")));
 	const FString Again = PersonalUIMenu::OpenNew(Section(TEXT("Backpack")), INDEX_NONE, FString(), TEXT("test"));
-	TestEqual(TEXT("80%: Menu2 opens pinned, as saved"), Again, B);
-	TestTrue(TEXT("80%: Menu2 pinned"), PersonalUIMenu::IsPinned(B));
+	TestEqual(TEXT("80%: Menu2 opens"), Again, B);
 
 	// 2026-11-28: a window saved with the full frame (its inside 868 by 688 css px, the Backpack three rows taller) keeps its outer
 	// rectangle with the thin frame: the same size and place at 100%, within the frames' rounding at the other steps.
@@ -1652,6 +1414,64 @@ bool FPersonalUIMenuWindowSaveTest::RunTest(const FString& Parameters)
 			TestTrue(Line, Off <= 2);
 		}
 		PersonalUIMenu::CloseAll(TEXT("test"));
+	}
+	return true;
+}
+
+// No Pin (gvbz, 2026-12-22): a main menu window an older build saved as pinned opens whole, with its section row, page tabs and Close, with
+// Quick-show held or not, and is saved as not pinned.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIMenuWindowSavedPinTest, "ACE.Personal.UI.MenuWindow.SavedPin",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FPersonalUIMenuWindowSavedPinTest::RunTest(const FString& Parameters)
+{
+	using namespace PersonalUIMenuWindowTests;
+	FMenuFixture Fixture(TEXT("SavedPin.json"));
+	const FString OldPath = FPaths::GetPath(Fixture.Path) / TEXT("SavedPinOld.json");
+	for (const int32 Step : PersonalUITestSteps::Steps())
+	{
+		const FString At = FString::Printf(TEXT("%d%%"), Step);
+		// The desk made fresh first: it forgets the windows it knows.
+		const FIntPoint Screen = FreshDesk(Step);
+		FFileHelper::SaveStringToFile(TEXT("{\"windows\": {\"Menu1\": {\"x\": 0.25, \"y\": 0.5, \"pinned\": true}, \"Menu5\": {\"x\": 0.5, \"y\": 0.5, \"pinned\": true}, \"ShortcutBars\": {\"x\": 0.5, \"y\": 1, \"pinned\": true}}}"), *OldPath);
+		PersonalUIWindows::SetSavePathForTests(OldPath);
+		FPersonalUIDesk& D = PersonalUIWindows::Desk();
+		D.Options = FPersonalUIDeskOptions();
+		const FString Id = PersonalUIMenu::OpenNew(Section(TEXT("Settings")), INDEX_NONE, FString(), TEXT("test"));
+		TestEqual(At + TEXT(": the saved window opens"), Id, FString(TEXT("Menu1")));
+		FHitScene Scene(DeskRoot(), Screen);
+		Scene.Paint();
+		const TSharedPtr<SPersonalUIMenuWindow> W = PersonalUIMenu::FindWidget(Id);
+		if (!TestTrue(At + TEXT(": its widget"), W && W->GetPageTabs() && W->GetCloseButton()))
+		{
+			continue;
+		}
+		TestTrue(At + TEXT(": its saved pin is not read, its place is"), D.FindSaved(Id) && D.FindSaved(Id)->bHasPlace && !D.FindSaved(Id)->bPinned && !D.IsPinned(Id));
+		for (const bool bQuickShow : {false, true})
+		{
+			D.Options.bQuickShow = bQuickShow;
+			Scene.Paint();
+			const FString Where = At + (bQuickShow ? TEXT(", Quick-show held") : TEXT(""));
+			TestTrue(Where + TEXT(": the whole window shows"), D.IsChromeShown(Id));
+			TestTrue(Where + TEXT(": the section tab Settings is hit"), Scene.WindowAt(Middle(RectOf(W->GetSectionTabs()->GetTabs()[6]))) == Id && Scene.IsOverPiece(Middle(RectOf(W->GetSectionTabs()->GetTabs()[6]))));
+			TestTrue(Where + TEXT(": the page tab Keybinds is hit"), Scene.WindowAt(Middle(RectOf(W->GetPageTabs()->GetTabs().Last()))) == Id && Scene.IsOverPiece(Middle(RectOf(W->GetPageTabs()->GetTabs().Last()))));
+			TestTrue(Where + TEXT(": Close is hit"), Scene.WindowAt(Middle(RectOf(W->GetCloseButton()))) == Id && Scene.IsOverPiece(Middle(RectOf(W->GetCloseButton()))));
+		}
+		D.Options.bQuickShow = false;
+		Scene.Paint();
+		Scene.Click(Middle(RectOf(W->GetPageTabs()->GetTabs()[1])));
+		TestEqual(At + TEXT(": a page tab works without Quick-show"), PersonalUIMenu::PageOf(Id), 1);
+		PersonalUIMenu::Close(Id, TEXT("test"));
+		FString Text;
+		TSharedPtr<FJsonObject> Json;
+		const TSharedPtr<FJsonObject>* Windows = nullptr;
+		if (TestTrue(At + TEXT(": the save file reads"), FFileHelper::LoadFileToString(Text, *OldPath) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Json) && Json
+			&& Json->TryGetObjectField(TEXT("windows"), Windows)))
+		{
+			TestFalse(At + TEXT(": saved as not pinned"), (*Windows)->GetObjectField(TEXT("Menu1"))->GetBoolField(TEXT("pinned")));
+			TestEqual(At + TEXT(": at its place"), (*Windows)->GetObjectField(TEXT("Menu1"))->GetNumberField(TEXT("x")), 0.25);
+			TestFalse(At + TEXT(": a main menu window not opened again too"), (*Windows)->GetObjectField(TEXT("Menu5"))->GetBoolField(TEXT("pinned")));
+			TestTrue(At + TEXT(": another window's pin stays"), (*Windows)->GetObjectField(TEXT("ShortcutBars"))->GetBoolField(TEXT("pinned")));
+		}
 	}
 	return true;
 }
@@ -1788,7 +1608,7 @@ bool FPersonalUIMenuWindowRetailPanelTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Pictures at every step: each section, pinned and pinned with Quick-show for Backpack and Community, against the palette's
+// Pictures at every step: each section against the palette's
 // references (rects.json measurements and pixels, strict at 100%), and the tab labels' capitals centered within half a pixel.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIMenuWindowPicturesTest, "ACE.Personal.UI.MenuWindow.Pictures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -1806,10 +1626,8 @@ bool FPersonalUIMenuWindowPicturesTest::RunTest(const FString& Parameters)
 	PersonalUIBackpack::SetEmptyPagesForTests(true);
 	ON_SCOPE_EXIT { PersonalUIBackpack::SetEmptyPagesForTests(false); };
 	const FString Out = PictureDir() / TEXT("Menu");
-	TArray<FString> Summary, Centering, Colors, PinnedLines, Strips;
-	Strips.Add(TEXT("Pinned, the strip between the page and the line (5 css px): under the page black; at the left and right the fade of the page's row beside it | step | client | reference"));
+	TArray<FString> Summary, Centering, Colors;
 	Colors.Add(TEXT("Ground color over the middle of the page (R, G, B means) | step | client | reference | largest channel difference"));
-	PinnedLines.Add(TEXT("Pinned line (thin-line 144,120,84), the middle of each side | step | left, right, top, bottom, and the black outside the left | the pinned window on the bottom left of the screen: first column, last row"));
 	TSharedPtr<FJsonObject> Rects;
 	{
 		FString RectsText;
@@ -1825,7 +1643,7 @@ bool FPersonalUIMenuWindowPicturesTest::RunTest(const FString& Parameters)
 
 	for (const int32 Step : PersonalUITestSteps::Steps())
 	{
-		// One screen in css px; the window at 100, 150 css px; each picture cropped to the window (or the pinned page) with 48 css px
+		// One screen in css px; the window at 100, 150 css px; each picture cropped to the window with 48 css px
 		// around it, as the references are drawn.
 		const FIntPoint Screen = FreshDesk(Step, FVector2D(1200.0, 1000.0));
 		const int32 M = Css(48.f, Step);
@@ -1836,18 +1654,11 @@ bool FPersonalUIMenuWindowPicturesTest::RunTest(const FString& Parameters)
 		{
 			FString Name;
 			int32 Section;
-			bool bPinned;
-			bool bQuickShow;
 		};
 		TArray<FShot> Shots;
 		for (int32 S = 0; S < PersonalUIMenu::Sections().Num(); ++S)
 		{
-			Shots.Add({FString(TEXT("Menu_")) + PersonalUIMenu::SectionName(S), S, false, false});
-		}
-		for (const TCHAR* Name : {TEXT("Backpack"), TEXT("Community")})
-		{
-			Shots.Add({FString::Printf(TEXT("Menu_%s_Pinned"), Name), Section(Name), true, false});
-			Shots.Add({FString::Printf(TEXT("Menu_%s_PinnedQuickshow"), Name), Section(Name), true, true});
+			Shots.Add({FString(TEXT("Menu_")) + PersonalUIMenu::SectionName(S), S});
 		}
 		for (const FShot& Shot : Shots)
 		{
@@ -1858,79 +1669,8 @@ bool FPersonalUIMenuWindowPicturesTest::RunTest(const FString& Parameters)
 			D.Options.bQuickShow = false;
 			Render(Root, Screen);
 			const TSharedPtr<SPersonalUIMenuWindow> W = PersonalUIMenu::FindWidget(Id);
-			const FIntRect PageOpen = RectOf(W->GetPage());
-			if (Shot.bPinned)
-			{
-				PersonalUIMenu::SetPinned(Id, true);
-				D.Options.bQuickShow = Shot.bQuickShow;
-			}
 			const FPicture Picture = Render(Root, Screen);
-			// Pinned: what the pinned window shows (the window's width, from the line on the row above the page to its bottom); with
-			// Quick-show held the whole window, as when not pinned.
-			const bool bPinnedLook = Shot.bPinned && !Shot.bQuickShow;
-			const FIntRect WindowRect = bPinnedLook ? D.PinnedRect(Id) : D.Rect(Id);
-			if (Shot.bPinned)
-			{
-				TestEqual(Where + TEXT(": the page has not moved"), RectOf(W->GetPage()), PageOpen);
-				TestEqual(Where + TEXT(": the chrome shows only with Quick-show held"), D.IsChromeShown(Id), Shot.bQuickShow);
-			}
-			if (Shot.bPinned && Shot.bQuickShow)
-			{
-				TestTrue(Where + TEXT(": Pin shows on, in the section row"), W->GetPinButton()->GetBrushName() == SPersonalUIWindowButton::BrushName(EPersonalUIWindowButton::Pin, EPersonalUIPressLook::Ready, true));
-			}
-			if (bPinnedLook)
-			{
-				// The line: thin-line (#907854) on the pinned window's outermost pixels, 1 css px black (.85) outside it. Then the
-				// window moved to the screen's bottom left: the line on the screen's first column and last row.
-				const int32 MidX = WindowRect.Min.X + WindowRect.Width() / 2, MidY = WindowRect.Min.Y + WindowRect.Height() / 2;
-				const FColor Left = Picture.At(WindowRect.Min.X, MidY), Right = Picture.At(WindowRect.Max.X - 1, MidY);
-				const FColor Top = Picture.At(MidX, WindowRect.Min.Y), Bottom = Picture.At(MidX, WindowRect.Max.Y - 1);
-				const FColor Outside = Picture.At(WindowRect.Min.X - 1, MidY);
-				const FIntRect Before = D.Rect(Id);
-				D.MoveTo(Id, FIntPoint(-9000, 9000));
-				const FPicture Corner = Render(Root, Screen);
-				const FColor FirstColumn = Corner.At(0, Screen.Y - WindowRect.Height() / 2), LastRow = Corner.At(WindowRect.Width() / 2, Screen.Y - 1);
-				if (Shot.Section == Section(TEXT("Community")))
-				{
-					const int32 Side = Css(240.f, Step);
-					SavePng(Out / FString::Printf(TEXT("%d/%s_BottomLeft.png"), Step, *Shot.Name), Crop(Corner, FIntRect(0, Screen.Y - Side, Side * 2, Screen.Y)));
-				}
-				TestEqual(Where + TEXT(": at the screen's bottom left, the pinned window starts on the first column"), D.PinnedRect(Id).Min.X, 0);
-				TestEqual(Where + TEXT(": at the screen's bottom left, the pinned window ends on the last row"), D.PinnedRect(Id).Max.Y, Screen.Y);
-				D.MoveTo(Id, Before.Min);
-				// Painted again where the picture was taken, so the widgets' places below are the picture's.
-				Render(Root, Screen);
-				auto IsLine = [](const FColor& C) { return FMath::Abs(C.R - 0x90) <= 2 && FMath::Abs(C.G - 0x78) <= 2 && FMath::Abs(C.B - 0x54) <= 2; };
-				auto Rgb = [](const FColor& C) { return FString::Printf(TEXT("%d,%d,%d"), C.R, C.G, C.B); };
-				PinnedLines.Add(FString::Printf(TEXT("%s | %d | %s; %s; %s; %s; outside %s | %s; %s"), *Shot.Name, Step, *Rgb(Left), *Rgb(Right), *Rgb(Top), *Rgb(Bottom), *Rgb(Outside),
-					*Rgb(FirstColumn), *Rgb(LastRow)));
-				AddInfo(PinnedLines.Last());
-				TestTrue(Where + TEXT(": the line is thin-line on the pinned window's left, right, top and bottom pixels (") + PinnedLines.Last() + TEXT(")"),
-					IsLine(Left) && IsLine(Right) && IsLine(Top) && IsLine(Bottom));
-				// rgba(0,0,0,.85) over the #303034 ground: 7,7,8.
-				TestTrue(Where + TEXT(": 1 css px black (.85) outside the line"), Outside.R <= 10 && Outside.G <= 10 && Outside.B <= 11);
-				TestTrue(Where + TEXT(": flush at the screen's bottom left: the line on the screen's first column and last row"), IsLine(FirstColumn) && IsLine(LastRow));
-
-				// The strip between the page and the line (2026-11-26): the fade runs out to the line. Under the page black; at the
-				// left and right each row as the page's row beside it (so black where the page is faded to black, and no lighter or
-				// darker than the page over its whole height).
-				// 2026-11-28: 3 css px with the thin frame (was 5 with the full frame): the frame less the line, in whole pixels.
-				const int32 Side = D.FramePx(Id) - D.PinnedLinePx();
-				TestEqual(Where + TEXT(": the strip is 3 css px (the thin frame less the line)"), Side, PersonalUISizes::Px(ESize::FrameThin, Step) - PersonalUISizes::Px(ESize::Outline, Step));
-				TestTrue(Where + TEXT(": the strip within a pixel of 3 css px"), FMath::Abs(Side - 3.0 * Step / 100.0) <= 1.0);
-				const FStrip Strip = MeasureStrip(Picture, PageOpen, Side);
-				Strips.Add(FString::Printf(TEXT("%s | %d | client: %s"), *Shot.Name, Step, *Strip.ToString()));
-				AddInfo(Strips.Last());
-				TestTrue(Where + FString::Printf(TEXT(": the %d px under the page are black, within 1 level (largest %d)"), Side, Strip.BottomMax), Strip.BottomMax <= 1);
-				for (int32 S = 0; S < 2; ++S)
-				{
-					const TCHAR* Which = S == 0 ? TEXT("left") : TEXT("right");
-					TestTrue(Where + FString::Printf(TEXT(": at the %s, where the page's row is black the strip is black (%d of %d rows are not)"), Which, Strip.BlackRowsOff[S], Strip.BlackRows[S]),
-						Strip.BlackRows[S] > 0 && Strip.BlackRowsOff[S] == 0);
-					TestTrue(Where + FString::Printf(TEXT(": at the %s, the strip has the page's value beside it (strip less page %+.2f levels over the page's height)"), Which, Strip.SideBias[S]),
-						FMath::Abs(Strip.SideBias[S]) <= 3.0);
-				}
-			}
+			const FIntRect WindowRect = D.Rect(Id);
 			const FIntPoint Origin = WindowRect.Min - FIntPoint(M, M);
 			const FPicture Client = Crop(Picture, FIntRect(Origin, WindowRect.Max + FIntPoint(M, M)));
 			const FString Base = Out / FString::Printf(TEXT("%d/%s"), Step, *Shot.Name);
@@ -1942,7 +1682,6 @@ bool FPersonalUIMenuWindowPicturesTest::RunTest(const FString& Parameters)
 			Add(TEXT("window"), WindowRect);
 			Add(TEXT("body"), RectOf(W->GetPage()));
 			TArray<FIntRect> LabelAreas;
-			if (!bPinnedLook)
 			{
 				Add(TEXT("section_row"), RectOf(W->GetSectionRow()));
 				const int32 In = Css(4.f, Step);
@@ -1968,8 +1707,7 @@ bool FPersonalUIMenuWindowPicturesTest::RunTest(const FString& Parameters)
 					Add(TEXT("page_row"), RectOf(W->GetPageRow()));
 				}
 				AddTabs(W->GetPageTabs(), TEXT("page_tabs"), TEXT("page_text"));
-				Add(TEXT("winbtns 1"), RectOf(W->GetPinButton()));
-				Add(TEXT("winbtns 2"), RectOf(W->GetCloseButton()));
+				Add(TEXT("winbtns 1"), RectOf(W->GetCloseButton()));
 			}
 
 			// Long check fixes: the client picture's pieces, in menu_rects.json's form (x, y, width, height from
@@ -2000,8 +1738,7 @@ bool FPersonalUIMenuWindowPicturesTest::RunTest(const FString& Parameters)
 			FPicture Reference;
 			const TSharedPtr<FJsonObject>* StepObject = nullptr;
 			const TSharedPtr<FJsonObject>* PictureObject = nullptr;
-			// The two pinned pictures also at 100%.
-			if (PersonalUIWholePicture::Compared(Step) || bPinnedLook)
+			if (PersonalUIWholePicture::Compared(Step))
 			{
 				PersonalUIWholePicture::Compare(*this, ThemeDir(), Step, Shot.Name, Client, Base);
 			}
@@ -2082,8 +1819,6 @@ bool FPersonalUIMenuWindowPicturesTest::RunTest(const FString& Parameters)
 					Client.W, Client.H, Reference.W, Reference.H));
 				AddInfo(Summary.Last());
 				TestTrue(FString::Printf(TEXT("%s: the client's size is the reference's"), *Where), Client.W == Reference.W && Client.H == Reference.H);
-				// 2026-11-27 (gvbz): a pinned window draws its stone and grain where the unpinned window draws them (also checked against the
-				// unpinned window in MenuWindow.PinnedBackground). Its references are the client's own pictures, so its pixels have limits too.
 				TestTrue(FString::Printf(TEXT("%s: pixels match the reference (mean %.2f, share > 24 %.2f%%)"), *Where, Mean, Share * 100.0), Mean <= 1.0 && Share <= 0.005);
 
 				// The ground's color: the mean of each channel over the middle of the page (its middle half), each picture over its own
@@ -2094,31 +1829,6 @@ bool FPersonalUIMenuWindowPicturesTest::RunTest(const FString& Parameters)
 					const FIntRect ClientPage(RectOf(W->GetPage()).Min - Origin, RectOf(W->GetPage()).Max - Origin);
 					const FIntRect RefPage(FMath::RoundToInt(RefBody[0].X), FMath::RoundToInt(RefBody[0].Y),
 						FMath::RoundToInt(RefBody[0].X + RefBody[0].W), FMath::RoundToInt(RefBody[0].Y + RefBody[0].H));
-					if (bPinnedLook)
-					{
-						// The same strip in the reference (on whole pixels only at 100%), and the client's strip against it.
-						const int32 Side = D.FramePx(Id) - D.PinnedLinePx();
-						const FStrip RefStrip = MeasureStrip(Reference, RefPage, Side);
-						double StripSum = 0.0;
-						int64 StripCount = 0;
-						for (int32 Y = ClientPage.Min.Y; Y < ClientPage.Max.Y + Side; ++Y)
-						{
-							for (int32 X = ClientPage.Min.X - Side; X < ClientPage.Max.X + Side; ++X)
-							{
-								if (ClientPage.Contains(FIntPoint(X, Y)))
-								{
-									continue;
-								}
-								const FColor A = Client.At(X, Y), B = Reference.At(X, Y);
-								StripSum += (FMath::Abs(A.R - B.R) + FMath::Abs(A.G - B.G) + FMath::Abs(A.B - B.B)) / 3.0;
-								++StripCount;
-							}
-						}
-						const double StripMean = StripCount ? StripSum / StripCount : 0.0;
-						Strips.Add(FString::Printf(TEXT("%s | %d | reference: %s | client against reference over the strip: mean %.2f"), *Shot.Name, Step, *RefStrip.ToString(), StripMean));
-						AddInfo(Strips.Last());
-						TestTrue(FString::Printf(TEXT("%s: the strip's pixels match the reference (mean %.2f)"), *Where, StripMean), StripMean <= 1.0);
-					}
 					const PersonalUIGroundCheck::FMean Ours = PersonalUIGroundCheck::Mean(Client, PersonalUIGroundCheck::MiddleHalf(ClientPage));
 					const PersonalUIGroundCheck::FMean Theirs = PersonalUIGroundCheck::Mean(Reference, PersonalUIGroundCheck::MiddleHalf(RefPage));
 					const double Largest = Ours.LargestDiff(Theirs);
@@ -2191,203 +1901,12 @@ bool FPersonalUIMenuWindowPicturesTest::RunTest(const FString& Parameters)
 	Summary.Append(Centering);
 	Summary.Add(TEXT(""));
 	Summary.Append(Colors);
-	Summary.Add(TEXT(""));
-	Summary.Append(PinnedLines);
-	Summary.Add(TEXT(""));
-	Summary.Append(Strips);
 	FFileHelper::SaveStringToFile(FString::Join(Summary, TEXT("\n")), *(Out / TEXT("Summary.txt")));
 	return true;
 }
-// Stage D5 1d, point 1: what a pinned window draws reaches the rectangle snapping lines up. The pinned main menu window (its line on
-// its outermost pixels, PinnedRect) at the screen's left, right and bottom edges: no pixel of the world between it and the edge, at
-// every step.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIMenuWindowPinnedFlushTest, "ACE.Personal.UI.MenuWindow.PinnedFlush",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIMenuWindowPinnedFlushTest::RunTest(const FString& Parameters)
-{
-	using namespace PersonalUIMenuWindowTests;
-	if (GUsingNullRHI || !FApp::CanEverRender())
-	{
-		AddInfo(TEXT("No renderer (-nullrhi): pictures skipped."));
-		return true;
-	}
-	FMenuFixture Fixture(TEXT("PinnedFlush.json"));
-	FPersonalUIStyle::SetDataDirForTests(FString());
-	PersonalUIBackpack::SetEmptyPagesForTests(true);
-	ON_SCOPE_EXIT { PersonalUIBackpack::SetEmptyPagesForTests(false); };
-	const FString Out = PictureDir() / TEXT("MenuPinnedFlush");
-	TArray<FString> Summary;
-	FPersonalUIDesk& D = PersonalUIWindows::Desk();
-	for (const int32 Step : PersonalUITestSteps::Steps())
-	{
-		const FIntPoint Screen = FreshDesk(Step, FVector2D(1200.0, 1000.0));
-		const TSharedRef<SWidget> Root = SNew(SOverlay)
-			+ SOverlay::Slot()[SNew(SBorder).BorderImage(&Ground()).Padding(0.f)]
-			+ SOverlay::Slot()[DeskRoot()];
-		const int32 Backpack = Section(TEXT("Backpack"));
-		const FString Id = PersonalUIMenu::OpenNew(Backpack, PersonalUIMenu::NumPages(Backpack) ? 0 : INDEX_NONE, FString(), TEXT("test"));
-		D.Options.bQuickShow = false;
-		Render(Root, Screen);
-		PersonalUIMenu::SetPinned(Id, true);
-		FColor World;
-		auto IsWorld = [&World](const FColor& C) { return FMath::Abs(C.R - World.R) <= 2 && FMath::Abs(C.G - World.G) <= 2 && FMath::Abs(C.B - World.B) <= 2; };
-		auto Count = [&](const FPicture& P, FIntPoint From, FIntPoint Dir, int32 N, FString& First)
-		{
-			int32 Found = 0;
-			for (int32 K = 0; K < N; ++K)
-			{
-				const FIntPoint Q = From + Dir * K;
-				const FColor C = P.At(Q.X, Q.Y);
-				if (IsWorld(C) && Found++ == 0)
-				{
-					First = FString::Printf(TEXT(" (first at %d,%d: %d,%d,%d)"), Q.X, Q.Y, C.R, C.G, C.B);
-				}
-			}
-			return Found;
-		};
-		for (const bool bRight : {false, true})
-		{
-			const FString Where = FString::Printf(TEXT("%d%%, bottom %s"), Step, bRight ? TEXT("right") : TEXT("left"));
-			D.MoveTo(Id, FIntPoint(bRight ? 9000 : -9000, 9000));
-			Render(Root, Screen);
-			const FPicture P = Render(Root, Screen);
-			const FIntRect R = D.PinnedRect(Id);
-			// The world as drawn, far from the window.
-			World = P.At(bRight ? 2 : Screen.X - 3, 2);
-			TestTrue(Where + FString::Printf(TEXT(": the pinned window flush (%d,%d-%d,%d)"), R.Min.X, R.Min.Y, R.Max.X, R.Max.Y),
-				R.Max.Y == Screen.Y && (bRight ? R.Max.X == Screen.X : R.Min.X == 0));
-			FString First;
-			const int32 Column = bRight ? Screen.X - 1 : 0;
-			const int32 Side = Count(P, FIntPoint(Column, R.Min.Y), FIntPoint(0, 1), R.Height(), First);
-			TestEqual(Where + TEXT(": world pixels on the screen's edge column beside the window") + First, Side, 0);
-			First.Reset();
-			const int32 Bottom = Count(P, FIntPoint(R.Min.X, Screen.Y - 1), FIntPoint(1, 0), R.Width(), First);
-			TestEqual(Where + TEXT(": world pixels on the screen's last row under the window") + First, Bottom, 0);
-			Summary.Add(FString::Printf(TEXT("%d | bottom %s | pinned %d,%d-%d,%d | world pixels: edge column %d, last row %d"), Step, bRight ? TEXT("right") : TEXT("left"),
-				R.Min.X, R.Min.Y, R.Max.X, R.Max.Y, Side, Bottom));
-			AddInfo(Summary.Last());
-			const int32 Crop0 = Css(240.f, Step);
-			SavePng(Out / FString::Printf(TEXT("%d/Menu_Pinned_Bottom%s.png"), Step, bRight ? TEXT("Right") : TEXT("Left")),
-				Crop(P, bRight ? FIntRect(Screen.X - 2 * Crop0, Screen.Y - Crop0, Screen.X, Screen.Y) : FIntRect(0, Screen.Y - Crop0, 2 * Crop0, Screen.Y)));
-		}
-		PersonalUIMenu::Close(Id, TEXT("test"));
-		PersonalUIWindows::Forget(Id);
-	}
-	FFileHelper::SaveStringArrayToFile(Summary, *(Out / TEXT("Summary.txt")));
-	return true;
-}
-// 2026-11-27 (gvbz): a pinned main menu window draws its background exactly where the unpinned window draws it; pinning only cuts it
-// off at the pinned box and puts the line around it. At every step, at two places and two heights (the Backpack's normal height and
-// three slot rows taller): the window unpinned, then pinned in the same place, compared pixel for pixel over the page (the part of
-// the pinned box the unpinned window does not cover with its frame).
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIMenuWindowPinnedBackgroundTest, "ACE.Personal.UI.MenuWindow.PinnedBackground",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
-bool FPersonalUIMenuWindowPinnedBackgroundTest::RunTest(const FString& Parameters)
-{
-	using namespace PersonalUIMenuWindowTests;
-	if (GUsingNullRHI || !FApp::CanEverRender())
-	{
-		AddInfo(TEXT("No renderer (-nullrhi): pictures skipped."));
-		return true;
-	}
-	FMenuFixture Fixture(TEXT("PinnedBackground.json"));
-	FPersonalUIStyle::SetDataDirForTests(FString());
-	PersonalUIBackpack::SetEmptyPagesForTests(true);
-	ON_SCOPE_EXIT { PersonalUIBackpack::SetEmptyPagesForTests(false); };
-	const FString Out = PictureDir() / TEXT("MenuPinnedBackground");
-	TArray<FString> Summary;
-	Summary.Add(TEXT("step | place | height | compared pixels (the page less 40 css px at the frame) | pixels that differ (any channel > 1) | largest channel difference | the frame's edge: pixels, pinned darker"));
-	FPersonalUIDesk& D = PersonalUIWindows::Desk();
-	for (const int32 Step : PersonalUITestSteps::Steps())
-	{
-		const FIntPoint Screen = FreshDesk(Step, FVector2D(1600.0, 1200.0));
-		const TSharedRef<SWidget> Root = SNew(SOverlay)
-			+ SOverlay::Slot()[SNew(SBorder).BorderImage(&Ground()).Padding(0.f)]
-			+ SOverlay::Slot()[DeskRoot()];
-		const int32 Backpack = Section(TEXT("Backpack"));
-		const FString Id = PersonalUIMenu::OpenNew(Backpack, INDEX_NONE, FString(), TEXT("test"));
-		D.Options.bQuickShow = false;
-		Render(Root, Screen);
-		const FIntPoint Places[] = {FIntPoint(Css(40.f, Step), Css(30.f, Step)), FIntPoint(Css(333.f, Step), Css(71.f, Step))};
-		for (int32 Tall = 0; Tall < 2; ++Tall)
-		{
-			if (Tall == 1)
-			{
-				// Three slot rows taller: the bottom edge, dragged with Quick-show held, as a player does.
-				D.MoveTo(Id, Places[0]);
-				const int32 Row = PersonalUIBackpack::RowStepPx(Step);
-				D.Options.bQuickShow = true;
-				D.BeginDrag(Id, EPersonalUIZone::Bottom);
-				D.DragTo(FIntPoint(0, 3 * Row), false);
-				D.EndDrag();
-				D.Options.bQuickShow = false;
-			}
-			for (int32 Place = 0; Place < 2; ++Place)
-			{
-				const FString Where = FString::Printf(TEXT("%d%%, place %d, %s"), Step, Place + 1, Tall ? TEXT("taller") : TEXT("normal height"));
-				D.MoveTo(Id, Places[Place]);
-				PersonalUIMenu::SetPinned(Id, false);
-				Render(Root, Screen);
-				const FPicture Unpinned = Render(Root, Screen);
-				const FIntRect Whole = D.Rect(Id);
-				PersonalUIMenu::SetPinned(Id, true);
-				Render(Root, Screen);
-				const FPicture Pinned = Render(Root, Screen);
-				TestEqual(Where + TEXT(": the window stays in place when pinned"), D.Rect(Id), Whole);
-				const FIntRect Box = D.PinnedRect(Id);
-				// The page: inside the pinned line at the top, inside the unpinned frame at the sides and the bottom.
-				const int32 F = D.FramePx(Id), O = D.PinnedLinePx();
-				const FIntRect Page(Whole.Min.X + F, Box.Min.Y + O, Whole.Max.X - F, Whole.Max.Y - F);
-				TestTrue(Where + TEXT(": the page is inside the pinned box"), Box.Contains(Page.Min) && Page.Max.X <= Box.Max.X && Page.Max.Y <= Box.Max.Y);
-				// The unpinned frame draws its inner shading and bevel over the page's left, right and bottom edges (up to about 30 css px
-				// in, ragged with the stone), and at 160% the section row's line ends on the page's first row: chrome, not background.
-				// Over the rest of the page the two are equal; the edges are reported.
-				const int32 Shade = Css(40.f, Step);
-				// Run 2 (2026-11-29): the body's fade starts at 90% under the tab rows and at 100% where there are none (pinned), down to
-				// 78% at 58 css px; below that the two are equal. That top band is left out (pinned is as dark or darker there).
-				const int32 FadeTop = Css(58.f, Step) + 1;
-				const FIntRect Inner(Page.Min.X + Shade, Page.Min.Y + FadeTop, Page.Max.X - Shade, Page.Max.Y - Shade);
-				int64 Compared = 0, Differ = 0, EdgeCompared = 0, EdgeDarker = 0;
-				int32 Largest = 0;
-				auto Luma = [](const FColor& C) { return 0.299f * C.R + 0.587f * C.G + 0.114f * C.B; };
-				for (int32 Y = Page.Min.Y; Y < Page.Max.Y; ++Y)
-				{
-					for (int32 X = Page.Min.X; X < Page.Max.X; ++X)
-					{
-						const FColor A = Unpinned.At(X, Y), B = Pinned.At(X, Y);
-						if (Inner.Contains(FIntPoint(X, Y)))
-						{
-							const int32 Diff = FMath::Max3(FMath::Abs(A.R - B.R), FMath::Abs(A.G - B.G), FMath::Abs(A.B - B.B));
-							Largest = FMath::Max(Largest, Diff);
-							Differ += Diff > 1 ? 1 : 0;
-							++Compared;
-						}
-						else
-						{
-							EdgeDarker += Luma(B) < Luma(A) - 2.f ? 1 : 0;
-							++EdgeCompared;
-						}
-					}
-				}
-				TestTrue(Where + FString::Printf(TEXT(": pinned equals unpinned over the page (%lld of %lld pixels differ, largest %d)"), Differ, Compared, Largest), Compared > 0 && Differ == 0);
-				Summary.Add(FString::Printf(TEXT("%d | %d | %s | %lld | %lld | %d | edge %lld, pinned darker %lld"), Step, Place + 1, Tall ? TEXT("taller") : TEXT("normal"), Compared, Differ, Largest, EdgeCompared, EdgeDarker));
-				AddInfo(Summary.Last());
-				if (Place == 0)
-				{
-					SavePng(Out / FString::Printf(TEXT("%d/%s_Unpinned.png"), Step, Tall ? TEXT("Taller") : TEXT("Normal")), Crop(Unpinned, Whole));
-					SavePng(Out / FString::Printf(TEXT("%d/%s_Pinned.png"), Step, Tall ? TEXT("Taller") : TEXT("Normal")), Crop(Pinned, Whole));
-				}
-			}
-		}
-		PersonalUIMenu::Close(Id, TEXT("test"));
-		PersonalUIWindows::Forget(Id);
-	}
-	FFileHelper::SaveStringArrayToFile(Summary, *(Out / TEXT("Summary.txt")));
-	return true;
-}
+
 // 2026-11-28, fixes from the in-game checks (10, 11): the main menu window and the target bar snap by the thin-frame windows' rule (8 css
-// px): to a screen edge, to each other, and two main menu windows to each other; Shift does not snap; a pinned window stays flush;
-// the saved place is the snapped one.
+// px): to a screen edge, to each other, and two main menu windows to each other; Shift does not snap; the saved place is the snapped one.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIMenuWindowSnappingTest, "ACE.Personal.UI.MenuWindow.Snapping",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FPersonalUIMenuWindowSnappingTest::RunTest(const FString& Parameters)
@@ -2427,11 +1946,6 @@ bool FPersonalUIMenuWindowSnappingTest::RunTest(const FString& Parameters)
 		TestEqual(Where + TEXT(": one pixel further: no snap"), MoveTo(Id, FIntPoint(Snap + 1, Css(400.f, Step)), false).Min.X, Snap + 1);
 		TestEqual(Where + TEXT(": Shift: no snap"), MoveTo(Id, FIntPoint(Snap - 1, Css(400.f, Step)), true).Min.X, Snap - 1);
 		TestEqual(Where + TEXT(": the bottom edge"), MoveTo(Id, FIntPoint(Css(300.f, Step), Screen.Y - D.Rect(Id).Height() - Snap), false).Max.Y, Screen.Y);
-		// Pinned: flush on the edges it was snapped to.
-		MoveTo(Id, FIntPoint(Snap - 1, Screen.Y - D.Rect(Id).Height() - 2), false);
-		PersonalUIWindows::SetPinned(Id, true);
-		TestTrue(Where + TEXT(": pinned at the bottom left, flush"), D.PinnedRect(Id).Min.X == 0 && D.PinnedRect(Id).Max.Y == Screen.Y);
-		PersonalUIWindows::SetPinned(Id, false);
 		// The menu window under the target bar: its top meets the bar's bottom.
 		const FIntRect Bar = PersonalUITargetBar::RectPx();
 		const FIntRect UnderBar = MoveTo(Id, FIntPoint(Bar.Min.X - Css(200.f, Step), Bar.Max.Y + Snap - 1), false);
@@ -2464,7 +1978,7 @@ bool FPersonalUIMenuWindowSnappingTest::RunTest(const FString& Parameters)
 // cut at the selected tab's outer edges, but the tab picture's foot corners are open at the line's rows (they expect the line under
 // the side band), so both foot corners showed the ground. This walks every pixel of the line's rows from three line heights outside
 // the selected tab to its side band's inner edge, at both foot corners, and up the side band for one line height above the line, in
-// both tab rows, at every step, in two sections, not pinned and pinned with Quick-show held (the rows shown); a pixel that is not gold
+// both tab rows, at every step, in two sections; a pixel that is not gold
 // (the ground) is a gap. 8x crops of the corners in MenuTabLine.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIMenuWindowTabLineTest, "ACE.Personal.UI.MenuWindow.TabLine",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -2482,7 +1996,7 @@ bool FPersonalUIMenuWindowTabLineTest::RunTest(const FString& Parameters)
 	ON_SCOPE_EXIT { PersonalUIBackpack::SetEmptyPagesForTests(false); };
 	const FString Out = PictureDir() / TEXT("MenuTabLine");
 	TArray<FString> Summary;
-	Summary.Add(TEXT("step | section, page | pinned | row | the selected tab (x, width) | pixels walked | gaps"));
+	Summary.Add(TEXT("step | section, page | row | the selected tab (x, width) | pixels walked | gaps"));
 	FPersonalUIDesk& D = PersonalUIWindows::Desk();
 	// Gold: the line's and the frame's colors, light or shaded (the frame's inner shadow darkens them near the window's edge); the ground
 	// (stone over the Background Color, the fade) is near grey.
@@ -2521,10 +2035,7 @@ bool FPersonalUIMenuWindowTabLineTest::RunTest(const FString& Parameters)
 			const int32 PageIndex = PersonalUIMenu::FindPage(S, Case.Page);
 			const FString Id = PersonalUIMenu::OpenNew(S, PageIndex, FString(), TEXT("test"));
 			D.MoveTo(Id, FIntPoint(Css(40.f, Step), Css(30.f, Step)));
-			for (const bool bPinned : {false, true})
 			{
-				PersonalUIMenu::SetPinned(Id, bPinned);
-				D.Options.bQuickShow = bPinned;
 				Render(Root, Screen);
 				const FPicture P = Render(Root, Screen);
 				const TSharedPtr<SPersonalUIMenuWindow> Window = PersonalUIMenu::FindWidget(Id);
@@ -2535,7 +2046,7 @@ bool FPersonalUIMenuWindowTabLineTest::RunTest(const FString& Parameters)
 				for (int32 RowIndex = 0; RowIndex < 2; ++RowIndex)
 				{
 					const TSharedPtr<SPersonalUITabs> Tabs = RowIndex == 0 ? Window->GetSectionTabs() : Window->GetPageTabs();
-					const FString Where = FString::Printf(TEXT("%d%%, %s %s, %s, %s row"), Step, Case.Section, Case.Page, bPinned ? TEXT("pinned (Quick-show)") : TEXT("not pinned"),
+					const FString Where = FString::Printf(TEXT("%d%%, %s %s, %s row"), Step, Case.Section, Case.Page,
 						RowIndex == 0 ? TEXT("section") : TEXT("page"));
 					if (!TestTrue(Where + TEXT(": a selected tab"), Tabs && Tabs->GetTabs().IsValidIndex(Tabs->GetSelected())))
 					{
@@ -2588,7 +2099,7 @@ bool FPersonalUIMenuWindowTabLineTest::RunTest(const FString& Parameters)
 							}
 						}
 					}
-					Summary.Add(FString::Printf(TEXT("%d | %s, %s | %s | %s | %d, %d | %d | %d%s%s"), Step, Case.Section, Case.Page, bPinned ? TEXT("yes") : TEXT("no"),
+					Summary.Add(FString::Printf(TEXT("%d | %s, %s | %s | %d, %d | %d | %d%s%s"), Step, Case.Section, Case.Page,
 						RowIndex == 0 ? TEXT("section") : TEXT("page"), Sel.Min.X - Row.Min.X, Sel.Width(), Walked, Gaps, Gaps ? TEXT(": ") : TEXT(""), *First));
 					TestTrue(Where + FString::Printf(TEXT(": the line unbroken into the selected tab's sides (%d pixels walked, %d gaps%s%s)"), Walked, Gaps,
 						Gaps ? TEXT("; ") : TEXT(""), *First), Walked > 0 && Gaps == 0);
@@ -2598,15 +2109,13 @@ bool FPersonalUIMenuWindowTabLineTest::RunTest(const FString& Parameters)
 						for (const bool bLeft : {true, false})
 						{
 							const int32 X = bLeft ? Sel.Min.X - C / 2 : Sel.Max.X - C / 2;
-							SavePng(Out / FString::Printf(TEXT("%d/%s_%s_%s_%s_%s_x8.png"), Step, Case.Section, Case.Page, bPinned ? TEXT("Pinned") : TEXT("Default"),
+							SavePng(Out / FString::Printf(TEXT("%d/%s_%s_Default_%s_%s_x8.png"), Step, Case.Section, Case.Page,
 								RowIndex == 0 ? TEXT("SectionRow") : TEXT("PageRow"), bLeft ? TEXT("Left") : TEXT("Right")),
 								Upscale(Crop(P, FIntRect(X, Row.Max.Y - C, X + C, Row.Max.Y + C / 3)), 8));
 						}
 					}
 				}
 			}
-			PersonalUIMenu::SetPinned(Id, false);
-			D.Options.bQuickShow = false;
 			PersonalUIMenu::CloseAll(TEXT("test"));
 		}
 	}

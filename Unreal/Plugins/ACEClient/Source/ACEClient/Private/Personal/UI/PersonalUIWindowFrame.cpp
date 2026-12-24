@@ -502,7 +502,7 @@ bool FPersonalUIDesk::SetPinned(const FString& Id, bool bPinned)
 
 bool FPersonalUIDesk::IsChromeShown(const FString& Id) const
 {
-	// Quick-show shows every pinned window whole, the main menu window too (2026-11-26).
+	// Quick-show shows every pinned window whole.
 	return !IsPinned(Id) || Options.bQuickShow;
 }
 
@@ -510,19 +510,6 @@ int32 FPersonalUIDesk::BodyTopPx(const FString& Id) const
 {
 	const FPersonalUIWindowSpec* Spec = FindSpec(Id);
 	return Spec && Spec->BodyTopPx ? Spec->BodyTopPx(Step) : 0;
-}
-
-int32 FPersonalUIDesk::PinnedLinePx() const
-{
-	// The pinned main menu window's line: 1 css px in thin-line. The 1 css px black outside it is outside the window.
-	return PersonalUISizes::Px(ESize::Outline, Step);
-}
-
-FIntRect FPersonalUIDesk::PinnedRect(const FString& Id) const
-{
-	FIntRect R = Rect(Id);
-	R.Min.Y += FramePx(Id) + TitlePx(Id) + BodyTopPx(Id) - PinnedLinePx();
-	return R;
 }
 
 bool FPersonalUIDesk::CanManipulate(const FString& Id) const
@@ -557,10 +544,8 @@ EPersonalUIZone FPersonalUIDesk::ZoneAt(const FString& Id, FIntPoint P) const
 	if (!CanManipulate(Id))
 	{
 		// The UI is locked or the window is pinned, and Quick-show is not held: nothing moves or resizes (and a pinned window's
-		// chrome is hidden). A pinned main menu window shows only from the row above its body down, so its hidden rows are not
-		// its content's.
-		const bool bHiddenRows = Spec->bMainMenu && IsPinned(Id) && P.Y < F + T + BodyTopPx(Id);
-		return bInBody && !bHiddenRows ? EPersonalUIZone::Body : EPersonalUIZone::None;
+		// chrome is hidden).
+		return bInBody ? EPersonalUIZone::Body : EPersonalUIZone::None;
 	}
 	// The resize band: the frame and 3 css px inside it; the corners reach 16 css px along each edge. Over a title bar the top
 	// edge resizes on the frame line itself; a window with no title bar has the same band on its top as on its other edges.
@@ -1123,7 +1108,13 @@ TSharedRef<FJsonObject> FPersonalUIDesk::ToJson() const
 		{
 			continue;
 		}
-		Root->SetObjectField(Pair.Key, SavedToJson(Pair.Value, Spec && Spec->IsStepped()));
+		FPersonalUIWindowSaved S = Pair.Value;
+		if (Spec && !Spec->bPin)
+		{
+			// A window without Pin keeps no pin an older build saved; IsPinned does not read it.
+			S.bPinned = false;
+		}
+		Root->SetObjectField(Pair.Key, SavedToJson(S, Spec && Spec->IsStepped()));
 	}
 	return Root;
 }

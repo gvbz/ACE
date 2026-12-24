@@ -792,7 +792,8 @@ void SPersonalUICommunityPage::BuildFellowshipIn()
 			[
 				SNew(SBox)
 			];
-		Content->Add(Row, FIntRect(0, Css(Y, Step), ContentW, Css(Y + 58.f, Step)));
+		// Under the block's texts and bars, so a hovered or selected row's ground is never over the empty part of a bar.
+		Content->AddUnder(Row, FIntRect(0, Css(Y, Step), ContentW, Css(Y + 58.f, Step)));
 		const int32 LineH = Css(Y + 28.f, Step) - Css(Y + 6.f, Step);
 		TSharedRef<SBox> Name = CenteredLine(Txt(F.Fellows[I].Name), BodyFont, FSlateColor(PersonalUIText::Ink()), LineH, Step);
 		TSharedRef<SBox> Stats = CenteredLine(TAttribute<FText>::CreateLambda([Fellow] { const FPersonalUIFellow* Fl = Fellow(); return Txt(Fl ? PersonalUICommunityModel::FellowStats(*Fl) : FString()); }),

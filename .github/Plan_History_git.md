@@ -854,6 +854,7 @@ The Linux profile code in `ACELoginSettings.cpp` and `ACELoginLobby.cpp`, and th
 | | |
 |---|---|
 | Merged | 2026-12-12, client v179, in the commit that added this section |
+| Changed | 2026-12-24, client v187: no `Pin` on main menu windows, Quick-show always has a key, small fixes ("Interface fixes" below) |
 | Setting | The `AC++` entry in Manage Plugins (on for a new player). `Interface Scale` on the Settings, Game Play page (80 to 120 %) |
 | Needs | Nothing else. Turning it off brings back the retail windows and the plugins it turned off |
 
@@ -863,7 +864,7 @@ A new look and new windows for the whole game screen, drawn by the fork's own co
 
 ### Main parts
 
-- Main menu window: one window with a row of sections and a row of pages: Backpack; Community (Allegiance, Fellowship, Friends, Squelch); Spells (Spellbook, Components); Character (Attributes, Skills, Titles, Information, Cantrips, Luminance); Quests (Contracts, Journal, Books); World (Map, Atlas, House); Settings (Game Play, Character, Chat, Config, Keybinds). Each section has a key; Shift and click opens a section in a second window. Windows can be moved, resized, pinned (only the page shows) and snapped to each other.
+- Main menu window: one window with a row of sections and a row of pages: Backpack; Community (Allegiance, Fellowship, Friends, Squelch); Spells (Spellbook, Components); Character (Attributes, Skills, Titles, Information, Cantrips, Luminance); Quests (Contracts, Journal, Books); World (Map, Atlas, House); Settings (Game Play, Character, Chat, Config, Keybinds). Each section has a key; Shift and click opens a section in a second window. Windows can be moved, resized and snapped to each other. The Shortcut Menu and the plugin bar can be pinned (their head and frame hide).
 - Backpack and the main pack's window: the Backpack page with the character model, the equipment slots and the packs; the main pack's window shows the main pack, or a side pack picked in its row of packs in the main pack's place (side packs have no windows of their own). Inventory sort, pack names, item counts and a split window for stacks.
 - Shortcut Menu and Auxiliary Menu: the Shortcut Menu is a bar of 12 slots in 1 to 4 rows and 8 pages, for items, spells, attacks, target self and macros, kept per server and character. The Auxiliary Menu shows the server's shortcuts 1 to 16. A macro window edits macros with the Action Deck's command syntax and assigns functions to slots: Auto Buff (casts the character's own buffs by itself, with a list of added spells and items), Health, Stamina and Mana Recovery, Summon (a list of summoning essences with Autocast and Autofill Spirit), Auto Combine of partial stacks, ammunition for missile weapons, and Find Target, which watches for named objects as Third Eye does.
 - Chat: a main chat window and chat windows 1 to 4, with a right-click list, a copy menu, Minimize and an option to hide the inputs. They show the client's stored chat lines and send through the client's own chat.
@@ -973,9 +974,22 @@ Added 2026-12-15, from the last testing of the interface.
 - Pop-ups (drop-down lists, right-click menus, the chat button's list of chat windows, tooltips and the hover card) take clicks wherever the game window is: in a borderless window on a larger monitor and on a monitor left of the main one, a click on a list or menu row closed it without acting, because a press (desktop space) was compared with places kept while painting (the window's space).
 - The interface is named `AC++` (2026-12-17): the plugin entry in the Plugin Manager with a new description, the Action Deck switch's tooltip and the Keybinds page's key file texts. Saved settings, key sets and key files keep their stored names and load as before.
 - `Sort Pack` in an item's right-click menu (2026-12-17), after `Move to Pack`, on the Backpack page and in the main pack's window: its list, `Item Type`, `Weight` and `Value`, sorts the pack that holds the right-clicked item at once, also with several items selected. It is drawn not available while that pack is protected. The `Sort` gem, its menu of sort types and its tooltip left the pack headings, whose line now runs to the end; the sort type is no longer saved.
-- Brighter row hover looks (2026-12-18): the pieces `row_hover`, `drop_row_hover` and `drop_green_row_hover` are new at every size set, taken from the interface's public art, [ACUI](https://github.com/gvbz/ACUI). The tables of the Quests and Community pages draw their rows without a piece and follow them: a hovered row is `#261E13` (the mean color of `drop_row_hover`, was `#141416`), a selected one `#41321A` (the mean of `drop_row_selected`, was `#1F1F22`). The Map's and the Atlas's lists share that row and keep the grey colors (`bGreyGrounds`); the selected command on Keybinds stays grey too.
+- Brighter row hover looks (2026-12-18): the pieces `row_hover`, `drop_row_hover` and `drop_green_row_hover` are new at every size set, taken from the interface's public art, [ACUI](https://github.com/gvbz/ACUI). The tables of the Quests and Community pages draw their rows without a piece and follow them: a hovered row is `#261E13` (the mean color of `drop_row_hover`, was `#141416`), a selected one `#41321A` (the mean of `drop_row_selected`, was `#1F1F22`). The Map's and the Atlas's lists and the selected command on Keybinds kept their grey until 2026-12-24.
 
 Tests: `PersonalUIBackpackTests.cpp`, `PersonalUIDefaultLayoutTests.cpp`, `PersonalUIDesktopSpaceTests.cpp`, `PersonalUIHudTests.cpp`, `PersonalUIScaleTests.cpp`, `PersonalUISettingsTests.cpp`, `PersonalUISettingsPicturesTests.cpp`.
+
+### Interface fixes
+
+Added 2026-12-24. A retail keymap that marks Left Control as a key that does nothing took the key from `Quick-show pinned windows (hold)`: the default layout's pinned windows could not be shown, and a pinned main menu window hid the tabs that lead to Keybinds.
+
+- No `Pin` on main menu windows; `Close` stays at the right end of the section row, and Escape always closes them. A window saved as pinned opens whole, and the saved pin is dropped when `UIWindows.json` is read (`PersonalUIWindowLayer`). Removed: `SetPinned`, `IsPinned` and the console command in `PersonalUIMenu`, the button and `AreRowsShown` in `PersonalUIMenuWindow`, `bPinnedLine`, `PaintPinned` and `PinnedLinePx` in `PersonalUIWidgets`, `PinnedRect` and the hit test for the hidden rows in `PersonalUIWindowFrame`. The Shortcut Menu and the plugin bar pin as before.
+- Quick-show always has a key (`PersonalNewInterfaceKeys::KeepQuickShowKey`). With none in Key 1 to Key 3 it gets Left Control in Key 1, taken from the do-nothing list and from another command of its context. Then every do-nothing entry for one of its keys alone goes, in any group: `ACEInputBindings::Matches` lets such an entry of a group that is active with the command's (`QuickslotCommands`) win over it. Entries with a modifier (Ctrl+1) stay. It runs from the interface's own key poll while no keys are edited (the start, the switch to AC++, a keymap import; no edit in Thwargle's importer) and with every change on the Keybinds page. The retail key set is not touched.
+- Settings, Game Play has a sixth button, `Keybinds`, after `Help`.
+- Buttons that are not available are grey: `button_red_disabled`, `button_grey_disabled` and `targetbar_split_disabled` are new at every size set. A button that waits for an entry (`Create Fellowship`, `Squelch Character`, `Salvage` and others) has the not-available label color too; before, only its picture changed. One rule in `SPersonalUIButton::OnPaint`.
+- Fellowship: the vitals bars are drawn over a selected or hovered row's ground. Map and Atlas lists have the row colors of the other tables, and the selected command on Keybinds is `#41321A`. `Trade` on the green arrow is dark (`#0B1A0D`). In the 2560x1440 layout Chat 3 and 4 are 621 wide and meet their neighbors.
+- The installer's copy box says that copied keybinds replace the default set of AC++.
+
+Tests: `PersonalQuickShowKeyTests.cpp`, `PersonalUIMenuWindowTests.cpp`, `PersonalUIThemeTests.cpp`, `PersonalUIDefaultLayoutTests.cpp`, `PersonalUISettingsTests.cpp`.
 
 ### Files
 
@@ -984,7 +998,7 @@ Tests: `PersonalUIBackpackTests.cpp`, `PersonalUIDefaultLayoutTests.cpp`, `Perso
 
 ### Tests
 
-`ACE.Personal` (621 tests with `-nullrhi`), and `ACE.Personal.UI` (573 tests with `-RenderOffscreen`) at 80, 90, 100, 110 and 120 %. The picture tests compare the windows with reference pictures that are not in the repository; without them they skip. Thwargle's groups as before: `ACE.Plugins` 114 of 119 (the five failures are his known ones), the weather and sky tests with his known `ACE.RetailParity.Weather` failure, and the launcher and login tests.
+`ACE.Personal` (696 tests with `-nullrhi`), and `ACE.Personal.UI` (572 tests with `-RenderOffscreen`) at 80, 90, 100, 110 and 120 %. The picture tests compare the windows with reference pictures that are not in the repository; without them they skip. Thwargle's groups as before: `ACE.Plugins` 114 of 119 (the five failures are his known ones), the weather and sky tests with his known `ACE.RetailParity.Weather` failure, and the launcher and login tests.
 
 ### Checked
 
@@ -1017,6 +1031,7 @@ The group is not part of the groups run before a merge (`ACE.Personal`, `ACE.Per
 - The elements come from Slate's own draw list while the window paints, read through Slate's debugging events (`FSlateDebugging::BeginWidgetPaint`, `EndWidgetPaint`, `ElementTypeAdded`): every element a widget inside the window adds is kept with the widget that added it, and read after the window's paint ends, sorted by layer and then by the order added. Pop-ups that paint after the window (a drop-down's list) are read as extra roots.
 - A piece is found by its texture: every piece's brush at every set (80 to 160), the tab parts (`PersonalUIFadePieces`), the drop-down faces made for a height (`DrawnWhole`) and the slot lines (`SlotLineBrush`) are mapped to their names before the paint.
 - Text is read back from the shaped glyphs through a table of each font's glyph indices (made by shaping the characters the scene shows); the font and size come from the text block that drew it. The chat's game font (drawn glyph by glyph from the DAT font) is written as one text element per line widget. A text is a fixed label when it, or its text block's whole text, is a string literal of the client's source.
+- Since 2026-12-24 a text wider than its box carries its clip, its font size is apart from its line height, a wrapped text is one record per line, and a text on a control that is not available has the color it is drawn with (45% cover).
 - The PNG is made from two renders of the scene, over black and over white: each pixel's cover and color follow from the two.
 - Game art in the scenes is a small one-color texture per kind (item icon, spell icon), written as `game_art`.
 

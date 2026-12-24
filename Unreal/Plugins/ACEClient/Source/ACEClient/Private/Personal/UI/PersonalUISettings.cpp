@@ -803,7 +803,7 @@ void AskDefaults(EPersonalUISettingsPage Page, const TCHAR* Source)
 
 TConstArrayView<const TCHAR*> GamePlayButtons()
 {
-	static const TCHAR* Labels[] = {TEXT("Leave World"), TEXT("Quit"), TEXT("Help"), TEXT("Plugin Manager"), TEXT("Reset Graphics")};
+	static const TCHAR* Labels[] = {TEXT("Leave World"), TEXT("Quit"), TEXT("Help"), TEXT("Keybinds"), TEXT("Plugin Manager"), TEXT("Reset Graphics")};
 	return Labels;
 }
 
@@ -840,6 +840,11 @@ bool OpenKeybinds(const TCHAR* Source)
 
 bool ClickGamePlay(const FString& Label, const TCHAR* Source)
 {
+	// Keybinds (gvbz, 2026-12-22): the own page; it has no retail button.
+	if (Label.Equals(TEXT("Keybinds"), ESearchCase::IgnoreCase))
+	{
+		return OpenKeybinds(Source);
+	}
 	const FString Name = RetailButtonName(Label);
 	const bool bDone = !Name.IsEmpty() && Env().ClickRetail && Env().ClickRetail(Name);
 	Log(FString::Printf(TEXT("Game Play '%s' (%s): retail's %s %s"), *Label, Source, *Name, bDone ? TEXT("done") : TEXT("not done")));
@@ -873,7 +878,7 @@ void RegisterTakeover()
 		else if (FPersonalNewInterface::IsOpeningFromShowPanelPage())
 		{
 			// 2026-11-30 (gvbz): Escape with nothing left to close opens Settings, Game Play; it never switches an open main menu
-			// window (a pinned one, which Escape does not close) to it: its own window opens.
+			// window to it: its own window opens.
 			PersonalUIMenu::OpenNew(Section, int32(Page), FString(), TEXT("retail options panel"));
 		}
 		else

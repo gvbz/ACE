@@ -116,8 +116,8 @@ namespace
 		TEXT("New interface, the main menu window (needs the new interface on in the world). <Section> [Page] [new]: as the section's key ")
 		TEXT("(opens, switches, brings to the front or closes; without a page, the section's key page), or with new as Shift and click ")
 		TEXT("(another window). Sections: Backpack, Community, Spells, Character, Quests, World, Settings; pages by name (spaces may be ")
-		TEXT("left out). close: closes the front one. closeall: closes every main menu window. pin [id] [0|1]: pins or unpins one (the ")
-		TEXT("front one without an id; toggles without 0 or 1). move <id> <x> <y>: puts its top left there, in css px (kept on screen)."),
+		TEXT("left out). close: closes the front one. closeall: closes every main menu window. move <id> <x> <y>: puts its top left ")
+		TEXT("there, in css px (kept on screen)."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& InArgs, UWorld*)
 		{
 			if (!FPersonalNewInterface::IsActive())
@@ -140,22 +140,9 @@ namespace
 				CloseAll(TEXT("console"));
 				return;
 			}
-			if (Args.Num() >= 1 && Args[0].Equals(TEXT("pin"), ESearchCase::IgnoreCase))
-			{
-				// pin [id] [0|1]: the front one without an id; toggles without 0 or 1.
-				const FString Id = Args.Num() > 1 && Args[1] != TEXT("0") && Args[1] != TEXT("1") ? Args[1] : FrontWindow();
-				const FString& On = Args.Last();
-				if (!IsOpen(Id))
-				{
-					UE_LOG(LogTemp, Warning, TEXT("PersonalUI: personal.UI.Menu pin: no open main menu window '%s'"), *Id);
-					return;
-				}
-				SetPinned(Id, On == TEXT("0") ? false : On == TEXT("1") ? true : !IsPinned(Id));
-				return;
-			}
 			if (Args.Num() >= 1 && Args[0].Equals(TEXT("move"), ESearchCase::IgnoreCase))
 			{
-				// move <id> <x> <y>: the window's top left in css px, kept on screen as a drag is (pinned or not).
+				// move <id> <x> <y>: the window's top left in css px, kept on screen as a drag is.
 				if (Args.Num() != 4 || !IsOpen(Args[1]) || !Args[2].IsNumeric() || !Args[3].IsNumeric())
 				{
 					UE_LOG(LogTemp, Warning, TEXT("PersonalUI: personal.UI.Menu move <id> <x> <y>: an open main menu window and two numbers (css px)"));
@@ -382,7 +369,8 @@ FPersonalUIWindowSpec MakeSpec(const FString& Id)
 	Spec.Id = Id;
 	// 2026-11-28: the thin frame (4 css px), as every other window. The window keeps its outer size (InsideWidthCss).
 	Spec.bFullFrame = false;
-	Spec.bPin = true;
+	// No Pin (gvbz, 2026-12-22): its tabs always show, so Settings and Keybinds are always in reach. A pin saved before is not read.
+	Spec.bPin = false;
 	Spec.bClose = true;
 	// The bottom edge makes the window taller on the Backpack section and on Settings, Config, down to the bottom of the screen.
 	// After-merge build 1 (gvbz, 2026-12-01): both by the pixel (the Backpack was one slot row at a time), never below the normal
@@ -603,22 +591,6 @@ void CloseAll(const TCHAR* Source)
 	{
 		Close(Id, Source);
 	}
-}
-
-bool IsPinned(const FString& Id)
-{
-	return PersonalUIWindows::Desk().IsPinned(Id);
-}
-
-void SetPinned(const FString& Id, bool bPinned)
-{
-	if (!IsOpen(Id) || IsPinned(Id) == bPinned)
-	{
-		return;
-	}
-	PersonalUIWindows::SetPinned(Id, bPinned);
-	Refresh(Id);
-	Log(Id, bPinned ? TEXT("pinned") : TEXT("unpinned"), TEXT("pin"));
 }
 
 int32 LastShownPage(int32 Section)

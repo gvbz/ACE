@@ -3,6 +3,7 @@
 #include "Personal/UI/PersonalNewInterface.h"
 #include "Personal/UI/PersonalUIExamine.h"
 #include "Personal/UI/PersonalUIKeybinds.h"
+#include "Personal/UI/PersonalUISettingsSave.h"
 #include "Personal/UI/PersonalUIShortcutBars.h"
 #include "Personal/UI/PersonalUIWiki.h"
 #include "Personal/UI/PersonalUIFindTarget.h"
@@ -171,6 +172,7 @@ void Poll(APlayerController* PC)
 	{
 		return;
 	}
+	KeepActiveQuickShowKey();
 	// Hide UI: hides or shows. While hidden only the Shortcut Menu's slot and page keys act here (a key that opens, closes or changes
 	// a window does nothing; the input processor eats such keys before the game sees them, PersonalUIHide::EatsKey).
 	const bool bWasHidden = PersonalUIHide::IsHidden();
@@ -475,6 +477,92 @@ ESet ActiveSet()
 		ParseSet(Name, Set);
 	}
 	return Set;
+}
+
+FKey QuickShowKey()
+{
+	static const FKey Key = ACEInputBindings::Action(TEXT("QuickShowUI"));
+	return Key;
+}
+
+namespace
+{
+	/** A do-nothing entry for a key alone, in any group. One with a modifier (Ctrl+1) is another key. */
+	bool IsDoNothingFor(const ACEInputBindings::FBlockedBinding& B, const FInputChord& Chord)
+	{
+		return Chord.Key.IsValid() && Chord == FInputChord(Chord.Key) && B.Chord == Chord;
+	}
+}
+
+bool KeepQuickShowKey(FKeySet& Set)
+{
+	const TArray<FKeySet::FSlot>* Slots = Set.Bindings.Find(QuickShowKey());
+	bool bHasKey = false;
+	for (int32 S = 0; Slots && S < FMath::Min(Slots->Num(), PersonalUIKeybinds::SlotGamepad); ++S)
+	{
+		bHasKey |= (*Slots)[S].Chord.Key.IsValid();
+	}
+	if (!bHasKey)
+	{
+		PersonalUIKeybinds::PutChord(Set, QuickShowKey(), PersonalUIKeybinds::SlotKey1, FInputChord(EKeys::LeftControl), {});
+		UE_LOG(LogTemp, Display, TEXT("NewInterface: Quick-show had no key: Left Control set"));
+		Slots = Set.Bindings.Find(QuickShowKey());
+	}
+	// A do-nothing entry of another group that is active with the command's (QuickslotCommands) wins over it in ACEInputBindings::Matches.
+	const int32 Removed = Set.Blocked.RemoveAll([Slots](const ACEInputBindings::FBlockedBinding& B)
+	{
+		for (int32 S = 0; S < FMath::Min(Slots->Num(), PersonalUIKeybinds::SlotGamepad); ++S)
+		{
+			if (IsDoNothingFor(B, (*Slots)[S].Chord))
+			{
+				return true;
+			}
+		}
+		return false;
+	});
+	if (Removed > 0)
+	{
+		UE_LOG(LogTemp, Display, TEXT("NewInterface: Quick-show's key was a do-nothing key: cleared"));
+	}
+	return !bHasKey || Removed > 0;
+}
+
+bool KeepActiveQuickShowKey()
+{
+	if (ACEInputBindings::IsEditing())
+	{
+		return false;
+	}
+	// Every poll: three slots and the do-nothing list read, nothing allocated while the command has a key that is free.
+	bool bHasKey = false, bDoNothing = false;
+	for (int32 S = 0; S < PersonalUIKeybinds::SlotGamepad; ++S)
+	{
+		const FInputChord Chord = ACEInputBindings::Get(QuickShowKey(), S);
+		bHasKey |= Chord.Key.IsValid();
+		for (const ACEInputBindings::FBlockedBinding& B : ACEInputBindings::GetBlockedBindings())
+		{
+			bDoNothing |= IsDoNothingFor(B, Chord);
+		}
+	}
+	if (bHasKey && !bDoNothing)
+	{
+		return false;
+	}
+	if (ActiveSet() != ESet::NewInterface)
+	{
+		return false;
+	}
+	FKeySet Set = ReadActive();
+	if (!KeepQuickShowKey(Set))
+	{
+		return false;
+	}
+	// Saved as a key set on the Keybinds page is: the active keys and the new set's own section, the file written a second later.
+	PersonalUISettingsSave::FHold Hold(TEXT("Keybinds"));
+	ApplyActive(Set);
+	Save(ESet::NewInterface, Set);
+	PersonalUIShortcutBars::Redraw();
+	return true;
 }
 
 bool Swap(ESet To)

@@ -42,7 +42,7 @@ VersionInfoDescription=AC++ Setup
 
 [Tasks]
 Name: desktopicon; Description: "Create an AC++ desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: checkedonce
-Name: copyprofile; Description: "Copy servers, accounts and settings from AC:Unreal"; GroupDescription: "Settings:"; Check: CanCopyProfile
+Name: copyprofile; Description: "Copy servers, accounts and settings from AC:Unreal. AC++ comes with it's own set of default keybind, copying over the AC:Unreal keybinds will replace those"; GroupDescription: "Settings:"; Check: CanCopyProfile
 
 [Files]
 Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

@@ -1,5 +1,6 @@
 #include "Personal/UI/PersonalUIWindowLayer.h"
 #include "Personal/UI/PersonalNewInterface.h"
+#include "Personal/UI/PersonalUIMenu.h"
 #include "Personal/UI/PersonalUIPressMove.h"
 #include "Personal/UI/PersonalUIScale.h"
 #include "Personal/UI/PersonalUIDefaultLayout.h"
@@ -96,28 +97,27 @@ void SPersonalUIFrameWindow::Build()
 		];
 		return;
 	}
-	// The main menu window (stage D1): its body starts under its tab rows, the rows' lines run over the frame, and pinned it has
-	// its own look (the thin line on the window's outer edge).
+	// The main menu window (stage D1): its body starts under its tab rows, and the rows' lines run over the frame. It has no Pin,
+	// so its chrome is never hidden, and its content has its own blockers.
 	TFunction<int32(int32)> BodyTop = Spec->BodyTopPx;
 	TFunction<TArray<int32>(int32)> BandLines = Spec->BandLinesPx;
+	const TAttribute<bool> ChromeHidden = Spec->bMainMenu ? TAttribute<bool>()
+		: TAttribute<bool>::CreateLambda([WindowId] { return !PersonalUIWindows::Desk().IsChromeShown(WindowId); });
 	ChildSlot
 	[
 		SAssignNew(Window, SPersonalUIWindow)
 		.bFullFrame(Spec->bFullFrame)
-		.bPinnedLine(Spec->bMainMenu)
 		.bMainWindowOpacity(Spec->bMainMenu)
 		.BodyTopPx_Lambda([BodyTop] { return BodyTop ? BodyTop(PersonalUIScale::Step()) : 0; })
 		.BandLinesPx_Lambda([BandLines]
 		{
-			// Pinned the window draws no row lines (PaintPinned), but the body's fade starts where it does when not pinned, under the
-			// section row (2026-11-30: the ground does not change when Quick-show shows the whole window): the lines always.
 			return BandLines ? BandLines(PersonalUIScale::Step()) : TArray<int32>();
 		})
 		.Title(FText::FromString(Spec->Title))
 		.bClose(Spec->bClose)
 		.bPin(Spec->bPin)
 		.bPinned_Lambda([WindowId] { return PersonalUIWindows::Desk().IsPinned(WindowId); })
-		.bChromeHidden_Lambda([WindowId] { return !PersonalUIWindows::Desk().IsChromeShown(WindowId); })
+		.bChromeHidden(ChromeHidden)
 		.ForceButtonLook(ForceButtonLook)
 		.OnClose_Lambda([WindowId] { PersonalUIWindows::Close(WindowId, TEXT("close")); })
 		.OnPin_Lambda([WindowId] { PersonalUIWindows::SetPinned(WindowId, !PersonalUIWindows::Desk().IsPinned(WindowId)); })
@@ -451,6 +451,25 @@ namespace
 		{
 			const TSharedPtr<FJsonObject>* Windows = nullptr;
 			S.Desk.FromJson(Json->TryGetObjectField(TEXT("windows"), Windows) ? *Windows : nullptr);
+			// The main menu windows have no Pin (gvbz, 2026-12-22): one an older build saved is dropped, also for a window not opened again.
+			TArray<FString> Ids;
+			if (Windows)
+			{
+				for (const auto& Pair : (*Windows)->Values)
+				{
+					Ids.Add(FString(Pair.Key));
+				}
+			}
+			for (const FString& Id : Ids)
+			{
+				const FPersonalUIWindowSaved* Old = Id.StartsWith(PersonalUIMenu::IdPrefix) && Id.RightChop(FCString::Strlen(PersonalUIMenu::IdPrefix)).IsNumeric() ? S.Desk.FindSaved(Id) : nullptr;
+				if (Old && Old->bPinned)
+				{
+					FPersonalUIWindowSaved Kept = *Old;
+					Kept.bPinned = false;
+					S.Desk.SetSaved(Id, &Kept);
+				}
+			}
 		}
 		else
 		{
@@ -747,10 +766,9 @@ EMouseCursor::Type CursorAt(FIntPoint DeskPx)
 	for (int32 I = Order.Num() - 1; I >= 0; --I)
 	{
 		const FString& Id = Order[I];
-		const FPersonalUIWindowSpec* Spec = D.FindSpec(Id);
 		const FIntRect Whole = D.Rect(Id);
-		// A pinned window with its chrome hidden shows only its body (the main menu window: from its line down).
-		const FIntRect Shown = D.IsChromeShown(Id) ? Whole : (Spec && Spec->bMainMenu ? D.PinnedRect(Id) : D.BodyRect(Id));
+		// A pinned window with its chrome hidden shows only its body.
+		const FIntRect Shown = D.IsChromeShown(Id) ? Whole : D.BodyRect(Id);
 		if (Shown.Contains(DeskPx))
 		{
 			return SPersonalUIFrameWindow::CursorFor(D.ZoneAt(Id, DeskPx - Whole.Min));

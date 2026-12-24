@@ -16,7 +16,7 @@ struct FGeometry;
  * Nothing of the window is drawn outside the curve: the caller draws its ground and stone inside the line only. With a border wider
  * than 1 px (the Shortcut Menu's own scale above 150%) the corners stay square, as before.
  * Used by chat (body and minimized), pack windows (the main pack's too), the plugin bar, the Shortcut and Auxiliary Menus, the vitals,
- * the status bar, the combat bar and jump meter, the target window and the pinned main window. Boxes inside windows, the shortcut
+ * the status bar, the combat bar and jump meter, and the target window. Boxes inside windows, the shortcut
  * slots and the health bars above creatures keep their own.
  */
 namespace PersonalUIThinBorder

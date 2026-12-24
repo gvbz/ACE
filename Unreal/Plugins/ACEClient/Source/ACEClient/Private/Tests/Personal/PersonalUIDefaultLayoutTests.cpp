@@ -573,8 +573,9 @@ namespace PersonalUIDefaultLayoutTests
 		{TEXT("HudStatus"), 0.50555081127241674, 0.97935943060498221},
 		{TEXT("PluginBar"), 0.28434504792332266, 0.89894419306184015, 0.0, 0.0, true, 0, TEXT("Chat"), A::After, TEXT("Chat"), A::AlignStart},
 		{TEXT("Chat"), 0.0, 1.0, 786.66666666666663, 271.11111111111109},
-		{TEXT("Chat3"), 0.83539731682146545, 0.80533751962323386, 686.66666666666663, 180.0, false, 0, TEXT("ShortcutBars"), A::After, TEXT("Chat4"), A::Before},
-		{TEXT("Chat4"), 0.83539731682146545, 1.0, 686.66666666666663, 271.11111111111109, false, 0, TEXT("ShortcutBars"), A::After},
+		// 621 px wide, not his 622 (2026-12-23): they meet the main pack's window and the Auxiliary Menu without their 1 px overlap.
+		{TEXT("Chat3"), 1620.0 / (2560.0 - 621.0), 0.80533751962323386, 617.0 / 0.9, 180.0, false, 0, TEXT("ShortcutBars"), A::After, TEXT("Chat4"), A::Before},
+		{TEXT("Chat4"), 1620.0 / (2560.0 - 621.0), 1.0, 617.0 / 0.9, 271.11111111111109, false, 0, TEXT("ShortcutBars"), A::After},
 		{TEXT("Chat2"), 0.0, 0.67503924646781788, 786.66666666666663, 180.0, false, 0, TEXT("Chat1"), A::AlignStart, TEXT("Chat1"), A::Before},
 		{TEXT("Chat1"), 0.0, 0.80533751962323386, 786.66666666666663, 180.0, false, 0, TEXT("Chat"), A::AlignStart, TEXT("Chat"), A::Before},
 	};
@@ -768,6 +769,17 @@ bool FPersonalUIDefaultLayoutsArrangedTest::RunTest(const FString& Parameters)
 			}
 		}
 		TestEqual(FString::Printf(TEXT("%s: the jump meter on the combat bar"), *Name), New.Rect(TEXT("HudJump")).Max.Y, New.Rect(TEXT("HudCombat")).Min.Y);
+		if (L.Layout == ELayout::S2560x1440)
+		{
+			// Chat windows 3 and 4 fill the room between the Shortcut Menu and the Auxiliary Menu, under the main pack's window's left edge.
+			const FString Pack = *Shown.FindByPredicate([](const FString& Id) { return Id.StartsWith(TEXT("PackWindow_")); });
+			for (const TCHAR* Chat : {TEXT("Chat3"), TEXT("Chat4")})
+			{
+				TestEqual(FString::Printf(TEXT("%s: %s starts at the Shortcut Menu's right edge"), *Name, Chat), New.Rect(Chat).Min.X, New.Rect(TEXT("ShortcutBars")).Max.X);
+				TestEqual(FString::Printf(TEXT("%s: %s ends at the Auxiliary Menu's left edge"), *Name, Chat), New.Rect(Chat).Max.X, New.Rect(TEXT("AuxiliaryBar")).Min.X);
+				TestEqual(FString::Printf(TEXT("%s: %s ends at the main pack's window's left edge"), *Name, Chat), New.Rect(Chat).Max.X, New.Rect(Pack).Min.X);
+			}
+		}
 		AddInfo(FString::Printf(TEXT("%s at %d%%: %d of %d windows at his place; overlaps:%s"), *Name, L.Scale, Same, PersonalUIDefaultLayout::Entries(L.Layout).Num(), *Overlaps));
 	}
 	// Every layout lists the same windows, in the same order.

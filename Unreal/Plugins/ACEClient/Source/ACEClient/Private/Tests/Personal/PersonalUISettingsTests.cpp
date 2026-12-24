@@ -174,9 +174,10 @@ bool FPersonalUISettingsListsTest::RunTest(const FString& Parameters)
 	for (const TCHAR* B : GamePlayButtons())
 	{
 		Buttons.Add(B);
-		TestFalse(FString::Printf(TEXT("%s has retail's element"), B), RetailButtonName(B).IsEmpty());
+		// Keybinds (gvbz, 2026-12-22) opens the own page: no element of retail's.
+		TestEqual(FString::Printf(TEXT("%s has retail's element"), B), !RetailButtonName(B).IsEmpty(), FString(B) != TEXT("Keybinds"));
 	}
-	TestEqual(TEXT("Game Play buttons in order"), FString::Join(Buttons, TEXT("|")), FString(TEXT("Leave World|Quit|Help|Plugin Manager|Reset Graphics")));
+	TestEqual(TEXT("Game Play buttons in order"), FString::Join(Buttons, TEXT("|")), FString(TEXT("Leave World|Quit|Help|Keybinds|Plugin Manager|Reset Graphics")));
 	return true;
 }
 
@@ -402,7 +403,7 @@ bool FPersonalUISettingsPagesTest::RunTest(const FString& Parameters)
 
 		// Game Play.
 		const TSharedRef<SPersonalUISettingsPage> G = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::GamePlay);
-		TestEqual(At + TEXT("Game Play buttons"), FString::Join(G->GetButtonLabels(), TEXT("|")), FString(TEXT("Leave World|Quit|Help|Plugin Manager|Reset Graphics")));
+		TestEqual(At + TEXT("Game Play buttons"), FString::Join(G->GetButtonLabels(), TEXT("|")), FString(TEXT("Leave World|Quit|Help|Keybinds|Plugin Manager|Reset Graphics")));
 		TestEqual(At + TEXT("the first button 16 from the top"), PlacedRect(G->GetPlaced(), TEXT("button Leave World")).Min.Y, Pad);
 		TestEqual(At + TEXT("the buttons close up: Help 42 under Quit"), PlacedRect(G->GetPlaced(), TEXT("button Help")).Min.Y, PersonalUISizes::CssPx(16.f + 84.f, Step));
 		// The body split at its center, 16 between the halves: the buttons centered across the left half, the box of User Interface

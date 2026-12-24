@@ -773,6 +773,17 @@ bool FPersonalUIGlobalInventoryPicturesTest::RunTest(const FString& Parameters)
 				if (Best >= MinH) { ST = ST < 0 ? Y : ST; SB = Y; }
 			}
 			const FIntPoint Inside = D.InsidePx(Win::WindowId);
+			if (Shot.Tab == GI::ETab::Characters)
+			{
+				// Nothing is selected, so Remove, the lowest piece, is not available and its frame is grey (2026-12-23), not gold: the last row
+				// with a run of pixels lighter than the page, which is black there.
+				for (int32 Y = SB + 1; Y < Body.Max.Y; ++Y)
+				{
+					int32 Run = 0, Best = 0;
+					for (int32 X = Body.Min.X; X < Body.Max.X; ++X) { const FColor C = Picture.At(X, Y); Run = FMath::Max3(C.R, C.G, C.B) >= 24 ? Run + 1 : 0; Best = FMath::Max(Best, Run); }
+					SB = Best >= MinH ? Y : SB;
+				}
+			}
 			const int32 EL = Frame + Pic::Css(16.f, Step), ER = Frame + Inside.X - Pic::Css(16.f, Step) - 1, ET = Frame + Pic::Css(52.f, Step), EB = Frame + Inside.Y - Pic::Css(16.f, Step) - 1;
 			const FString Scan = FString::Printf(TEXT("columns %d and %d (%d and %d), rows %d and %d (%d and %d)"), SL, SR, EL, ER, ST, SB, ET, EB);
 			const bool bOn = SL == EL && SR == ER && ST == ET && SB == EB;

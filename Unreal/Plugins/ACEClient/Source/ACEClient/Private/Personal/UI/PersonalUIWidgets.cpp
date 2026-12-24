@@ -225,8 +225,11 @@ int32 SPersonalUIButton::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
 	const FIntPoint Size = PersonalUIPaint::SizePx(AllottedGeometry);
-	PaintPiece(OutDrawElements, LayerId, AllottedGeometry, BrushName(Color, bLow, GetState()), 0, 0, Size.X, Size.Y);
-	return SCompoundWidget::OnPaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId + 1, InWidgetStyle, bParentEnabled);
+	const EPersonalUIButtonState State = GetState();
+	PaintPiece(OutDrawElements, LayerId, AllottedGeometry, BrushName(Color, bLow, State), 0, 0, Size.X, Size.Y);
+	// Waiting for an entry is one case of not available: the label is drawn as a disabled button's.
+	return SCompoundWidget::OnPaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId + 1, InWidgetStyle,
+		bParentEnabled && State != EPersonalUIButtonState::Waiting);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -359,12 +362,10 @@ void SPersonalUIWindow::Construct(const FArguments& InArgs)
 	bChromeHidden = InArgs._bChromeHidden;
 	BodyTopPx = InArgs._BodyTopPx;
 	BandLinesPx = InArgs._BandLinesPx;
-	bPinnedLine = InArgs._bPinnedLine;
 	bMainWindowOpacity = InArgs._bMainWindowOpacity;
 	const bool bCanHide = bChromeHidden.IsBound() || bChromeHidden.Get(false);
-	// A window that can hide its chrome keeps a blocker on its content of its own: hidden, the chrome takes no clicks. The main
-	// menu window's content has its own blockers, and its pinned look has one over its whole area (below).
-	TSharedRef<SWidget> Content = bCanHide && !bPinnedLine ? PersonalUIHit::Blocker(InArgs._Content.Widget) : InArgs._Content.Widget;
+	// A window that can hide its chrome keeps a blocker on its content of its own: hidden, the chrome takes no clicks.
+	TSharedRef<SWidget> Content = bCanHide ? PersonalUIHit::Blocker(InArgs._Content.Widget) : InArgs._Content.Widget;
 	Body = Content;
 	TSharedRef<SVerticalBox> Column = SNew(SVerticalBox);
 	if (bTitle)
@@ -462,29 +463,6 @@ void SPersonalUIWindow::Construct(const FArguments& InArgs)
 		// window took presses over its hidden chrome).
 		SetVisibility(EVisibility::SelfHitTestInvisible);
 	}
-	if (bCanHide && bPinnedLine)
-	{
-		// Pinned, what the window shows (its line, the ground out to it, the body) takes the hits, so nothing under it is hovered
-		// or clicked through it; the room of the hidden rows above it takes none.
-		ChildSlot
-		[
-			SNew(SOverlay)
-			+ SOverlay::Slot()
-			[
-				SNew(SBox)
-				.Visibility_Lambda([Hidden = bChromeHidden] { return Hidden.Get(false) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
-				.Padding_Lambda([this] { return FMargin(0.f, PersonalUIScale::Units(FMath::Max(0, FramePx + TitlePx + BodyTopPx.Get(0) - PinnedLinePx(Step))), 0.f, 0.f); })
-				[
-					PersonalUIHit::Blocker(SNullWidget::NullWidget)
-				]
-			]
-			+ SOverlay::Slot()
-			[
-				Outer
-			]
-		];
-		return;
-	}
 	ChildSlot[Outer];
 }
 
@@ -572,10 +550,8 @@ int32 SPersonalUIWindow::OnPaint(const FPaintArgs& Args, const FGeometry& Allott
 	const int32 SectionRow = Lines.Num() ? Lines[0] + PersonalUISizes::Px(ESize::TabLine, Step) : 0;
 	if (bChromeHidden.Get(false))
 	{
-		// Pinned: the content alone, or (the main menu window) in its thin line with the ground out to it. 2026-11-30: the body's fade
-		// as when not pinned (its start under the tab rows), so the ground does not change when Quick-show shows the whole window.
-		const int32 First = bPinnedLine ? PaintPinned(OutDrawElements, LayerId, AllottedGeometry, Size, bFull, TitlePx, Step, BodyTopPx.Get(0), BackgroundAlpha(), SectionRow) : LayerId;
-		return SCompoundWidget::OnPaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, First, InWidgetStyle, bParentEnabled);
+		// Pinned: the content alone.
+		return SCompoundWidget::OnPaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
 	}
 	const int32 Next = PaintUnder(OutDrawElements, LayerId, AllottedGeometry, Size, bFull, TitlePx, Step, BodyTopPx.Get(0), BackgroundAlpha(), SectionRow);
 	const int32 Max = SCompoundWidget::OnPaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, Next, InWidgetStyle, bParentEnabled);
@@ -613,84 +589,6 @@ void SPersonalUIWindow::PaintBandCaps(FSlateWindowElementList& OutDrawElements, 
 			FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1, CapGeometry, White(), ESlateDrawEffect::None, FLinearColor(0.f, 0.f, 0.f, .213f));
 		}
 	}
-}
-
-int32 SPersonalUIWindow::PinnedLinePx(int32 InStep)
-{
-	return PersonalUISizes::Px(ESize::Outline, InStep);
-}
-
-int32 SPersonalUIWindow::PaintPinned(FSlateWindowElementList& OutDrawElements, int32 LayerId, const FGeometry& AllottedGeometry, FIntPoint Size,
-	bool bFullFrame, int32 InTitlePx, int32 InStep, int32 InBodyTopPx, float BackgroundAlpha, int32 InSectionRowPx)
-{
-	FPersonalUIStyle& Style = FPersonalUIStyle::Get();
-	// Stage E5: the background's share (Main Window Opacity, also while pinned); the line stays solid.
-	const float A = FMath::Clamp(BackgroundAlpha, 0.f, 1.f);
-	const FLinearColor TileTint(1.f, 1.f, 1.f, A);
-	const int32 F = PersonalUISizes::Px(bFullFrame ? ESize::FrameFull : ESize::FrameThin, InStep);
-	const int32 O = PinnedLinePx(InStep);
-	const int32 BodyY = F + InTitlePx + FMath::Max(0, InBodyTopPx), BodyH = Size.Y - F - BodyY;
-	// The line's top: the row just above the body. Its left, right and bottom: the window's outermost pixels.
-	const int32 Top = BodyY - O;
-	auto Px = [&AllottedGeometry](int32 X, int32 Y, int32 W, int32 H) { return PersonalUIPaint::Px(AllottedGeometry, float(X), float(Y), float(W), float(H)); };
-	auto Fill = [&](int32 Layer, int32 X, int32 Y, int32 W, int32 H, const FLinearColor& Color)
-	{
-		if (W > 0 && H > 0)
-		{
-			FSlateDrawElement::MakeBox(OutDrawElements, Layer, Px(X, Y, W, H), White(), ESlateDrawEffect::None, Color);
-		}
-	};
-	// 1. and 2. box-shadow 0 0 0 1px rgba(0,0,0,.85) outside the window, and the border 1px solid thin-line on its outer pixels.
-	// The shared thin border with rounded corners (it was the panel's own corner: dark with 20% line).
-	PersonalUIThinBorder::Paint(OutDrawElements, LayerId, AllottedGeometry, FIntRect(-O, Top - O, Size.X + O, Size.Y + O), O, true);
-	// 3. Inside the line: the ground, stone and grain. They are where the unpinned window draws them (gvbz, 2026-11-27): tiled from
-	//    the window's inside top left (F, F), not from the pinned box, and only cut off at the line. Before, they were tiled from the
-	//    pinned box's top left, so they jumped whenever Quick-show (held to move or resize a pinned window) showed the whole window.
-	const int32 InW = Size.X - 2 * O, InH = Size.Y - O - BodyY;
-	if (InW > 0 && InH > 0)
-	{
-		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1, Px(O, BodyY, InW, InH), White(), ESlateDrawEffect::None, GroundColor().CopyWithNewOpacity(A));
-		OutDrawElements.PushClip(FSlateClippingZone(Px(O, BodyY, InW, InH)));
-		for (const TCHAR* Tile : {TEXT("tile_stone"), TEXT("tile_grain")})
-		{
-			const FSlateBrush* Brush = Style.GetBrush(Tile);
-			// Whole tiles left of the inside's left edge, so the tiling still starts at F and reaches the line.
-			const int32 TileW = FMath::Max(1, FMath::RoundToInt(Brush->ImageSize.X));
-			const int32 Back = FMath::DivideAndRoundUp(FMath::Max(0, F - O), TileW) * TileW;
-			FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 2, Px(F - Back, F, Size.X - O - (F - Back), Size.Y - O - F), Brush, ESlateDrawEffect::None, TileTint);
-		}
-		OutDrawElements.PopClip();
-	}
-	// 4. The body's clouding and fade, out to the line (2026-11-26). Over the body they are where they are when not pinned: the
-	//    tile from the body's top left, the fade's stops over the body's height. In the room between the body and the line: at
-	//    the left and right the clouding tile continues and each row has the fade of the body's row beside it; under the body
-	//    the fade's end, black.
-	if (BodyH > 0 && InW > 0 && InH > 0)
-	{
-		const int32 InnerW = Size.X - 2 * F;
-		const int32 Side = FMath::Max(0, F - O);
-		const FSlateBrush* Cloud = Style.GetBrush(TEXT("tile_cloud"));
-		// The tile's origin stays the body's top left: the box starts a whole number of tiles left of it, cut at the line.
-		const int32 TileW = FMath::Max(1, FMath::RoundToInt(Cloud->ImageSize.X));
-		const int32 Back = FMath::DivideAndRoundUp(Side, TileW) * TileW;
-		OutDrawElements.PushClip(FSlateClippingZone(Px(O, BodyY, InW, BodyH)));
-		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 3, Px(F - Back, BodyY, Back + InnerW + Side, BodyH), Cloud, ESlateDrawEffect::None, TileTint);
-		OutDrawElements.PopClip();
-		// Run 2: the even black over the clouding, out to the line (under the body the fade's end is black anyway).
-		FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 4, Px(O, BodyY, InW, InH), White(), ESlateDrawEffect::None, FLinearColor(0.f, 0.f, 0.f, BodyBlack * A));
-		TArray<FSlateGradientStop> Stops;
-		// 2026-11-30: from the share the body's fade starts at when not pinned (under the tab rows: 90%), not from 100%.
-		for (const TPair<float, float>& Stop : BodyFade(BodyH, InStep, BodyFadeTop(InBodyTopPx, InSectionRowPx)))
-		{
-			Stops.Add(FSlateGradientStop(FVector2D(0.f, Stop.Key), FLinearColor(0.f, 0.f, 0.f, Stop.Value * A)));
-		}
-		if (InH > BodyH)
-		{
-			Stops.Add(FSlateGradientStop(FVector2D(0.f, float(InH)), FLinearColor(0.f, 0.f, 0.f, A)));
-		}
-		FSlateDrawElement::MakeGradient(OutDrawElements, LayerId + 5, Px(O, BodyY, InW, InH), MoveTemp(Stops), Orient_Horizontal);
-	}
-	return LayerId + 6;
 }
 
 FPersonalUITitlePlace SPersonalUIWindow::PlaceTitle(int32 BarW, int32 TextW, int32 LeftPx, int32 RightPx, float MiddlePx)

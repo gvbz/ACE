@@ -157,8 +157,8 @@ bool FPersonalUIAuditPackNoPinTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("it cannot be pinned"), D.SetPinned(Spec.Id, true));
 	TestFalse(TEXT("Escape does not close it"), FPersonalNewInterface::HandleEscape(false));
 	TestTrue(TEXT("still open"), PersonalUIWindows::IsOpen(Spec.Id));
-	// The other windows with Pin keep it (the main menu window).
-	TestTrue(TEXT("the main menu window keeps Pin"), PersonalUIMenu::MakeSpec(TEXT("Menu1")).bPin);
+	// Nor has the main menu window (gvbz, 2026-12-22).
+	TestFalse(TEXT("the main menu window has no Pin"), PersonalUIMenu::MakeSpec(TEXT("Menu1")).bPin);
 	return true;
 }
 
@@ -182,7 +182,7 @@ bool FPersonalUIAuditSettingsTest::RunTest(const FString& Parameters)
 	FAuditDesk Fixture(TEXT("AuditSettings"));
 	const TSharedRef<SPersonalUISettingsPage> GamePlay = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::GamePlay);
 	const TSharedRef<SPersonalUISettingsPage> Config = PersonalUISettings::MakePage(TEXT("Test"), EPersonalUISettingsPage::Config);
-	TestEqual(TEXT("Game Play has its five buttons"), GamePlay->GetButtonLabels().Num(), 5);
+	TestEqual(TEXT("Game Play has its six buttons"), GamePlay->GetButtonLabels().Num(), 6);
 	// The interface options are rows of User Interface Options, the Shortcut Menu's a category of their own below it, both on Game Play.
 	TestTrue(TEXT("Game Play has User Interface Options"), GamePlay->GetHeadingTexts().Contains(TEXT("User Interface Options")));
 	TestTrue(TEXT("Game Play has Shortcut Menu Options"), GamePlay->GetHeadingTexts().Contains(TEXT("Shortcut Menu Options")));

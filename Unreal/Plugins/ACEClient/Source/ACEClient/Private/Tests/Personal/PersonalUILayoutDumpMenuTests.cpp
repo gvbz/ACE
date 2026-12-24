@@ -175,13 +175,10 @@ bool FPersonalLayoutDumpMenuTest::RunTest(const FString& Parameters)
 				D.MoveTo(Id, At);
 				const FString State = Pages ? FileName(PersonalUIMenu::PageName(Section, P)) : FString(TEXT("page"));
 				DumpDesk(*this, Page, State, Scale, Id, Screen);
-				// The frame itself: the Backpack's window unpinned and pinned.
+				// The frame itself: the Backpack's window.
 				if (Section == PersonalUIMenu::FindSection(TEXT("Backpack")))
 				{
 					DumpDesk(*this, TEXT("main_menu_window"), TEXT("unpinned"), Scale, Id, Screen);
-					PersonalUIMenu::SetPinned(Id, true);
-					DumpDesk(*this, TEXT("main_menu_window"), TEXT("pinned"), Scale, Id, Screen);
-					PersonalUIMenu::SetPinned(Id, false);
 				}
 			}
 		}

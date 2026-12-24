@@ -21,8 +21,8 @@ namespace PersonalUIPaint
 	/** The widget's size in whole physical pixels. */
 	FIntPoint SizePx(const FGeometry& Geometry);
 	/**
-	 * The palette's thin-line, #907854 (the main frame's color; gvbz, 2026-11-26): every thin 1 css px line drawn in code, as the
-	 * pinned main menu window's line and a scroll box's lines at its scrollbar. gold-700 stays in the bevels of the bakes.
+	 * The palette's thin-line, #907854 (the main frame's color; gvbz, 2026-11-26): every thin 1 css px line drawn in code, as a scroll
+	 * box's lines at its scrollbar. gold-700 stays in the bevels of the bakes.
 	 */
 	FLinearColor ThinLine();
 }
@@ -56,7 +56,7 @@ enum class EPersonalUIButtonState : uint8
 	Hover,
 	Pressed,
 	Disabled,
-	/** Waiting for an entry field beside it: looks as Disabled and cannot be clicked. */
+	/** Waiting for an entry field beside it: looks as Disabled, label included, and cannot be clicked. */
 	Waiting,
 };
 
@@ -172,8 +172,7 @@ struct FPersonalUITitlePlace
  * clouding and the body fade; the title bar; the frame (full or thin) over everything. An optional title bar has the title
  * centered on the window and the window buttons at the right: Pin (where the window has one), then Close (and the minimize
  * look of stage B). Stage C: with bChromeHidden (a pinned window), only the content is drawn and takes clicks, in the same place;
- * moving, resizing and saving are in SPersonalUIFrameWindow (PersonalUIWindowFrame.h). Stage D1: with bPinnedLine (the main
- * menu window) a pinned window is drawn as PaintPinned draws it, and that whole area takes the clicks.
+ * moving, resizing and saving are in SPersonalUIFrameWindow (PersonalUIWindowFrame.h).
  */
 class SPersonalUIWindow : public SCompoundWidget
 {
@@ -185,7 +184,6 @@ public:
 		, _bPin(false)
 		, _InsideWidthPx(0)
 		, _BodyTopPx(0)
-		, _bPinnedLine(false)
 		, _bMainWindowOpacity(false)
 		{}
 		SLATE_ARGUMENT(bool, bFullFrame)
@@ -204,11 +202,6 @@ public:
 		SLATE_ATTRIBUTE(int32, BodyTopPx)
 		/** Stage D1: the top of each tab row's line, in pixels below the title bar; the line's ends are drawn over the frame's inner line. */
 		SLATE_ATTRIBUTE(TArray<int32>, BandLinesPx)
-		/**
-		 * Stage D1, the main menu window: with the chrome hidden the window keeps a look of its own (PaintPinned: one thin line
-		 * on its outer edge, from the row above the body down, the ground out to the line). The content keeps its own blockers.
-		 */
-		SLATE_ARGUMENT(bool, bPinnedLine)
 		/** Stage E5: the background (ground, tiles, clouding, fade) at the Main Window Opacity setting; question windows stay solid. */
 		SLATE_ARGUMENT(bool, bMainWindowOpacity)
 		/** Pictures: draw the window buttons in this look whatever the mouse does. */
@@ -264,21 +257,6 @@ public:
 	 */
 	static void PaintBandCaps(FSlateWindowElementList& Out, int32 LayerId, const FGeometry& Geometry, FIntPoint SizePx, bool bFullFrame, TConstArrayView<int32> LinesY, int32 Step);
 	/**
-	 * The pinned main menu window (.ac-panel--pinned, 2026-11-26), in a window SizePx large: one line of 1 css px in thin-line
-	 * on the window's outermost pixels at the left, right and bottom and on the row above the body at the top, with 1 css px
-	 * black (.85) outside it, outside the window; the corners cut as the palette's small radius cuts them. Inside the line the
-	 * ground, stone and grain, tiled from the line's inside top left. The body's clouding and fade stay where they are when not
-	 * pinned and run out to the line: at the left and right the clouding tile continues and each row has the fade of the body's
-	 * row beside it; the room under the body is black, the fade's end. Returns the first free layer.
-	 * 2026-11-30 (gvbz: the ground does not move while pinned): the body's fade starts at the share it has when not pinned (BodyFadeTop:
-	 * 90% under two tab rows, SectionRowPx the section row's height as PaintUnder takes it), not at 100%.
-	 */
-	static int32 PaintPinned(FSlateWindowElementList& Out, int32 LayerId, const FGeometry& Geometry, FIntPoint SizePx, bool bFullFrame, int32 TitlePx, int32 Step,
-		int32 BodyTopPx, float BackgroundAlpha = 1.f, int32 SectionRowPx = 0);
-	/** The pinned line's width: 1 css px. */
-	static int32 PinnedLinePx(int32 Step);
-
-	/**
 	 * The window ground under the stone: the Background Color setting (stage E5, PersonalUIInterfaceLook), Umber #19140e by default.
 	 */
 	static FLinearColor GroundColor();
@@ -300,7 +278,6 @@ public:
 private:
 	bool bFull = false;
 	bool bTitle = false;
-	bool bPinnedLine = false;
 	bool bMainWindowOpacity = false;
 	int32 FramePx = 0;
 	int32 TitlePx = 0;

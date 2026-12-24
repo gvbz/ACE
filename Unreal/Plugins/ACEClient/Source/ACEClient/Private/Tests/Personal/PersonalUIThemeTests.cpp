@@ -1201,6 +1201,21 @@ bool FPersonalUIThemePicturesTest::RunTest(const FString& Parameters)
 		}
 		Draw(Rows, FString::Printf(TEXT("Buttons_%d.png"), Step));
 
+		// A button that waits for an entry looks exactly as the same button not available: the face and the label.
+		for (const TPair<EPersonalUIButtonColor, bool>& Piece : Pieces)
+		{
+			auto Button = [&Piece](bool bWaiting, bool bEnabled)
+			{
+				const TSharedRef<SPersonalUIButton> B = SNew(SPersonalUIButton).Text(FText::FromString(TEXT("Create"))).Color(Piece.Key).bLow(Piece.Value).bWaiting(bWaiting);
+				B->SetEnabled(bEnabled);
+				return B;
+			};
+			const FPicture Waiting = Picture(Button(true, true)), Disabled = Picture(Button(false, false)), Ready = Picture(Button(false, true));
+			const FString Name = FString::Printf(TEXT("%d%%, %s"), Step, *SPersonalUIButton::BrushName(Piece.Key, Piece.Value, EPersonalUIButtonState::Ready).ToString());
+			TestTrue(Name + TEXT(": waiting looks as not available"), Waiting.W == Disabled.W && Waiting.H == Disabled.H && Waiting.Pixels == Disabled.Pixels);
+			TestFalse(Name + TEXT(": and not as available"), Waiting.Pixels == Ready.Pixels);
+		}
+
 		// A small window per look, with both window buttons in it; each title centered on its window.
 		{
 			TArray<FSmallWindow> Specs;

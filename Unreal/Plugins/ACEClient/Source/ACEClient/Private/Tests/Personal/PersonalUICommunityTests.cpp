@@ -2263,6 +2263,11 @@ bool FPersonalUICommunityPicturesTest::RunTest(const FString& Parameters)
 						{
 							P->ClickRow(1);
 						}
+						if (P->GetField().IsValid())
+						{
+							// The buttons that wait for this entry are available, their labels not dimmed.
+							P->GetField()->SetText(FText::FromString(TEXT("HHHH")));
+						}
 						Render(Root, Screen);
 						const FPicture Pic = Render(Root, Screen);
 						auto Measure = [&](const FString& Name, const FIntRect& Area, double Middle)

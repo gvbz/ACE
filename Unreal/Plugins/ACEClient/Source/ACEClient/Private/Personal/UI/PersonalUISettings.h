@@ -99,11 +99,11 @@ namespace PersonalUISettings
 	void Defaults(EPersonalUISettingsPage Page, const TCHAR* Source);
 
 	// --- Game Play ------------------------------------------------------------------------------------------------------------
-	/** The five buttons, in order: Leave World, Quit, Help, Plugin Manager, Reset Graphics (Keyboard Layout removed: the Keybinds tab does it). */
+	/** The six buttons, in order: Leave World, Quit, Help, Keybinds (gvbz, 2026-12-22), Plugin Manager, Reset Graphics. */
 	TConstArrayView<const TCHAR*> GamePlayButtons();
 	/** Run 2: opens the Keybinds page as a page key does (a second time with it shown, closes the window). False without a settings section. */
 	bool OpenKeybinds(const TCHAR* Source);
-	/** Does what retail's Game Play button does (retail's own handler); false when not done. */
+	/** Does what retail's Game Play button does (retail's own handler); Keybinds opens the own page. False when not done. */
 	bool ClickGamePlay(const FString& Label, const TCHAR* Source);
 
 	// --- The takeover ---------------------------------------------------------------------------------------------------------

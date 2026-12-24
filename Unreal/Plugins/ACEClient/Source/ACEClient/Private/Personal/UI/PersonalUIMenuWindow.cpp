@@ -46,11 +46,6 @@ float SPersonalUIMenuWindow::BandAlpha()
 	return PersonalUIInterfaceLook::Alpha(PersonalUIInterfaceLook::EOpacity::MainWindow);
 }
 
-bool SPersonalUIMenuWindow::AreRowsShown() const
-{
-	return PersonalUIWindows::Desk().IsChromeShown(Id);
-}
-
 TArray<FString> SPersonalUIMenuWindow::Labels(TConstArrayView<const TCHAR*> Names) const
 {
 	TArray<FString> Out;
@@ -74,15 +69,11 @@ void SPersonalUIMenuWindow::Build()
 	}
 	const FString WindowId = Id;
 
-	// The section row: the tabs on black with the row's line, Pin and Close at its right end, centered between the row's top and
+	// The section row: the tabs on black with the row's line, Close at its right end, centered between the row's top and
 	// its line (.ac-tabs--sections .ac-tabs__end: 7 css px from the right, plus the row's 2).
-	const int32 Button = PersonalUISizes::Px(ESize::WindowButton, Step);
-	const int32 Gap = PersonalUISizes::Px(ESize::Space2, Step);
 	const int32 RowH = PersonalUIMenu::SectionRowPx(Step);
 	const int32 ButtonTop = PersonalUIMenu::ClosePx(PersonalUISizes::CssPx(PersonalUIMenu::InsideWidthCss, Step), Step).Min.Y;
 	const int32 ButtonRight = PersonalUISizes::CssPx(PersonalUIMenu::CloseRightCss, Step);
-	auto PinOn = TAttribute<bool>::CreateLambda([WindowId] { return PersonalUIMenu::IsPinned(WindowId); });
-	auto OnPin = FSimpleDelegate::CreateLambda([WindowId] { PersonalUIMenu::SetPinned(WindowId, !PersonalUIMenu::IsPinned(WindowId)); });
 	auto OnClose = FSimpleDelegate::CreateLambda([WindowId] { PersonalUIMenu::Close(WindowId, TEXT("close")); });
 	SectionRow = SNew(SOverlay)
 		+ SOverlay::Slot()
@@ -100,15 +91,7 @@ void SPersonalUIMenuWindow::Build()
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, Units(ButtonTop), Units(ButtonRight), 0.f)
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth()
-			[
-				SAssignNew(PinButton, SPersonalUIWindowButton).Kind(EPersonalUIWindowButton::Pin).bOn(PinOn).OnClicked(OnPin)
-			]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(Units(Gap), 0.f, 0.f, 0.f)
-			[
-				SAssignNew(CloseButton, SPersonalUIWindowButton).Kind(EPersonalUIWindowButton::Close).OnClicked(OnClose)
-			]
+			SAssignNew(CloseButton, SPersonalUIWindowButton).Kind(EPersonalUIWindowButton::Close).OnClicked(OnClose)
 		];
 
 	const TSharedRef<SBox> PageHolder = SAssignNew(PageBox, SBox);
@@ -117,10 +100,8 @@ void SPersonalUIMenuWindow::Build()
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			// Pinned (and Quick-show not held): hidden, its room kept, so the page does not move. Pin and Close are only here,
-			// never over the page.
 			SNew(SVerticalBox)
-			.Visibility_Lambda([this] { return AreRowsShown() ? EVisibility::SelfHitTestInvisible : EVisibility::Hidden; })
+			.Visibility(EVisibility::SelfHitTestInvisible)
 			+ SVerticalBox::Slot().AutoHeight()
 			[
 				SNew(SBox).HeightOverride(Units(RowH))[SectionRow.ToSharedRef()]

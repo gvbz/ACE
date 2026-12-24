@@ -174,6 +174,11 @@ namespace PersonalUIKeybinds
 	 */
 	void SetDraft(FKey Command, int32 Slot, const FInputChord& Chord, const TArray<FKey>& ControllerModifiers = {});
 	void ClearDraft(FKey Command, int32 Slot);
+	/**
+	 * Puts a chord in a slot of a set, as ACEInputBindings::Set does: it leaves every other command of the context and the context's
+	 * do-nothing list first. The one rule for a key set on the page and for Quick-show's key (PersonalNewInterfaceKeys::KeepQuickShowKey).
+	 */
+	void PutChord(FKeySet& Set, FKey Command, int32 Slot, const FInputChord& Chord, const TArray<FKey>& Mods);
 	/** The default set, in effect at once. */
 	void Defaults(const TCHAR* Source);
 	/**

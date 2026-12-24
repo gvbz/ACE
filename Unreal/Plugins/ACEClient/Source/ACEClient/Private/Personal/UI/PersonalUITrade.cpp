@@ -150,7 +150,7 @@ int32 SPersonalUITradeArrow::OnPaint(const FPaintArgs& Args, const FGeometry& G,
 	const float Scale = G.Scale > KINDA_SMALL_NUMBER ? G.Scale : 1.f;
 	const FVector2D TextPx(((BodyLeft + BodyRight) * 0.5f) - TextSize.X * Scale * 0.5f, Size.Y * 0.5f - TextSize.Y * Scale * 0.5f);
 	FSlateDrawElement::MakeText(Out, LayerId + 1, G.ToPaintGeometry(FVector2f(TextSize), FSlateLayoutTransform(FVector2f(TextPx / Scale))), FText::FromString(TEXT("Trade")),
-		Font, ESlateDrawEffect::None, IsAccepted() ? FLinearColor(FColor(220, 222, 215)) : FLinearColor(FColor(180, 176, 166)));
+		Font, ESlateDrawEffect::None, IsAccepted() ? FLinearColor(FColor(11, 26, 13)) : FLinearColor(FColor(180, 176, 166)));
 	(void)Outline;
 	return LayerId + 2;
 }

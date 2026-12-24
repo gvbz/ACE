@@ -149,8 +149,11 @@ namespace
 		F.Set(Pinned(Snapped(Make(TEXT("PluginBar"), BottomLeft, F.Css(712, 134), {60.0, 167.0}), TEXT("Chat"), A::After, TEXT("Chat"), A::AlignStart)));
 		F.Set(Snapped(Make(TEXT("Chat1"), BottomLeft, F.Css(0, 248), F.Css(712, 166), {786.66666666666663, 180.0}), TEXT("Chat"), A::AlignStart, TEXT("Chat"), A::Before));
 		F.Set(Snapped(Make(TEXT("Chat2"), BottomLeft, F.Css(0, 414), F.Css(712, 166), {786.66666666666663, 180.0}), TEXT("Chat1"), A::AlignStart, TEXT("Chat1"), A::Before));
-		F.Set(Snapped(Make(TEXT("Chat4"), BottomRight, F.Css(319, 0), F.Css(622, 248), {686.66666666666663, 271.11111111111109}), TEXT("ShortcutBars"), A::After, nullptr, A::None));
-		F.Set(Snapped(Make(TEXT("Chat3"), BottomRight, F.Css(319, 248), F.Css(622, 166), {686.66666666666663, 180.0}), TEXT("ShortcutBars"), A::After, TEXT("Chat4"), A::Before));
+		// Chat windows 3 and 4 from the Shortcut Menu's right edge (1620) to the left edge of the Auxiliary Menu and the main pack's window
+		// (2241, their 354 css px at 90% snapped to 319): 621 wide, one less than he saved, so they meet both without an overlap.
+		const double ChatW = 621, ChatInsideCss = F.Css(ChatW - 2 * 2, 0).X;
+		F.Set(Snapped(Make(TEXT("Chat4"), BottomRight, F.Css(319, 0), F.Css(ChatW, 248), {ChatInsideCss, 271.11111111111109}), TEXT("ShortcutBars"), A::After, nullptr, A::None));
+		F.Set(Snapped(Make(TEXT("Chat3"), BottomRight, F.Css(319, 248), F.Css(ChatW, 166), {ChatInsideCss, 180.0}), TEXT("ShortcutBars"), A::After, TEXT("Chat4"), A::Before));
 		F.Set(Snapped(Make(TEXT("HudCombat"), Bottom, F.Css(-4.5, 295), F.Css(687, 78), {752.22222222222217, 76.0}), TEXT("ShortcutBars"), A::AlignStart, TEXT("ShortcutBars"), A::Before));
 		F.Set(Snapped(Make(TEXT("HudJump"), Bottom, F.Css(-4.5, 373), F.Css(687, 33), {752.22222222222217, 26.0}), TEXT("HudCombat"), A::AlignStart, TEXT("HudCombat"), A::Before));
 		return F.L;

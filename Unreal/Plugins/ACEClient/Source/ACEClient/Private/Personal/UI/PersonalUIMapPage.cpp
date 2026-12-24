@@ -318,7 +318,6 @@ void SPersonalUIMapPage::UpdateList()
 		TSharedRef<SBox> Line = CenteredLine(TAttribute<FText>::CreateLambda([Weak, Index] { const TSharedPtr<SPersonalUIMapPage> P = Weak.Pin(); return P && P->RowTexts.IsValidIndex(Index) ? P->RowTexts[Index] : FText(); }),
 			PersonalUIFonts::Font(PersonalUIFonts::Body()), FSlateColor(PersonalUIText::Ink()), RowH, Step);
 		TSharedRef<SPersonalUIQuestsRow> Row = SNew(SPersonalUIQuestsRow)
-			.bGreyGrounds(true)
 			.bSelected_Lambda([Weak, Index] { const TSharedPtr<SPersonalUIMapPage> P = Weak.Pin(); return P && P->SelectedRowIndex == Index; })
 			.OnClicked(FSimpleDelegate::CreateLambda([Weak, Index] { if (const TSharedPtr<SPersonalUIMapPage> P = Weak.Pin()) { P->ClickRow(Index); } }))
 			[

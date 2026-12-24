@@ -8,7 +8,7 @@
 // - UI fixes (2026-12-08): no Apply and no Reset; a key set, a file loaded and Defaults take effect at once (saved as the new set and
 //   made the active keys); the retail set untouched by every action.
 // - Files: Save As and Load File in the own folder and form; a retail key file refused with a line saying why.
-// - Lock: a game key and a world click do nothing while the page exists (pinned too); they work again after another page or closing.
+// - Lock: a game key and a world click do nothing while the page exists; they work again after another page or closing.
 // - Removed: the new set binds none of the removed commands, so their keys reach nothing.
 // - Upgrade: run 2's one-time change on a copy of gvbz's own set (when it is on this computer).
 #if WITH_DEV_AUTOMATION_TESTS
@@ -645,10 +645,6 @@ bool FPersonalUIKeybindsLockTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Keybinds shown: locked"), PersonalUIKeybinds::IsLocked());
 	TestFalse(TEXT("Keybinds shown: W does nothing"), KeyWorks());
 	TestFalse(TEXT("Keybinds shown: a click in the world does nothing"), ClickWorks());
-	PersonalUIMenu::SetPinned(Id, true);
-	TestFalse(TEXT("pinned on Keybinds: W still does nothing"), KeyWorks());
-	TestFalse(TEXT("pinned on Keybinds: a click still does nothing"), ClickWorks());
-	PersonalUIMenu::SetPinned(Id, false);
 	PersonalUIMenu::Show(Id, Settings, int32(EPersonalUISettingsPage::GamePlay), TEXT("test"));
 	TestFalse(TEXT("another page: unlocked"), PersonalUIKeybinds::IsLocked());
 	TestTrue(TEXT("another page: W works"), KeyWorks());

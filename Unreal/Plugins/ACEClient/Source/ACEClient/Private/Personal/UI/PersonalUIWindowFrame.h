@@ -141,11 +141,7 @@ struct FPersonalUIWindowSpec
 	bool bSnaps = false;
 
 	// Stage D1: the main menu window (PersonalUIMenu.h).
-	/**
-	 * A main menu window: Escape closes it after the small popups and pop-up windows. Pinned, it has its own look: one thin line
-	 * on the window's outer edge at the left, right and bottom and on the row above its body at the top (PinnedRect), the ground
-	 * out to the line, the body in place. Quick-show (held) shows the whole window again, as for every pinned window.
-	 */
+	/** A main menu window: Escape closes it after the small popups and pop-up windows. It has no Pin. */
 	bool bMainMenu = false;
 	/** No title bar: where the move band ends, in pixels below the inside's top at a step. Unset: stage C's band. */
 	TFunction<int32(int32 Step)> MoveBandPx;
@@ -296,6 +292,7 @@ public:
 	/** The content's place: inside the frame, below the title bar. */
 	FIntRect BodyRect(const FString& Id) const;
 
+	/** False for a window without Pin, whatever its saved state says. */
 	bool IsPinned(const FString& Id) const;
 	/** Only windows with Pin. True when it changed. */
 	bool SetPinned(const FString& Id, bool bPinned);
@@ -319,13 +316,6 @@ public:
 	int32 MoveBottomPx(const FString& Id) const;
 	/** Where the body starts below the inside's top (FPersonalUIWindowSpec::BodyTopPx), in pixels at the active step. */
 	int32 BodyTopPx(const FString& Id) const;
-	/** The pinned main menu window's line: 1 css px (thin-line). 1 css px black lies outside it, outside the window. */
-	int32 PinnedLinePx() const;
-	/**
-	 * What a pinned main menu window shows: the whole window's width, from the line on the row above its body down to the
-	 * window's bottom. The line's left, right and bottom are the window's outermost pixels.
-	 */
-	FIntRect PinnedRect(const FString& Id) const;
 	/** Puts a window's top left at a point (kept on screen as usual), whatever the lock, Quick-show or pin; its snapped place is dropped. */
 	bool MoveTo(const FString& Id, FIntPoint At);
 

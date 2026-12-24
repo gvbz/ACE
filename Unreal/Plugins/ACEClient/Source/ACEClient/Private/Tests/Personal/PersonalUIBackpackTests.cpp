@@ -9075,8 +9075,8 @@ bool FPersonalUIPackWindowMainPackPicturesTest::RunTest(const FString& Parameter
 	return true;
 }
 
-// The ground does not move while a window is pinned (gvbz, 2026-11-30): the main window (the Backpack page's) and the main pack's window
-// (the final testing fixes: the side packs' windows are gone), rendered pinned and pinned with Quick-show held, at every step: every pixel of the ground behind the body is the same
+// The ground does not move with Quick-show (gvbz, 2026-11-30): the main pack's window, rendered without and with Quick-show held, at every
+// step: every pixel of the ground behind the body is the same
 // in both (the head, its buttons and the window's chrome around the body left out). The Shortcut Menu: ShortcutBars.PinnedStill.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPersonalUIPackWindowPinnedStillTest, "ACE.Personal.UI.PackWindow.PinnedStill",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
@@ -9125,28 +9125,8 @@ bool FPersonalUIPackWindowPinnedStillTest::RunTest(const FString& Parameters)
 			/** The body behind which the ground must not move (desktop pixels), and what is left out (the head and its buttons). */
 			TFunction<FIntRect()> Body;
 			TFunction<TArray<FIntRect>()> Skip;
-			/**
-			 * The main window: with Quick-show its frame picture is drawn over the whole window, and its inner shading (black, from 53 of
-			 * 255 at the frame to none 36 css px in from the window's edge) darkens the edges of what lies under it. Those pixels are the
-			 * frame's; the ground is compared outside that band, and only where it shows (the page's lines, text and icons left out).
-			 */
-			bool bFrameShade = false;
 		};
 		TArray<FPiece> Pieces;
-		// The main window with the Backpack page.
-		{
-			const FString PageId = PersonalUIMenu::OpenNew(PersonalUIMenu::FindSection(TEXT("Backpack")), INDEX_NONE, FString(), TEXT("test"));
-			D.MoveTo(PageId, FIntPoint(Css(20.f, Step), Css(20.f, Step)));
-			Pieces.Add({TEXT("main window (Backpack page)"), PageId,
-				[&D, PageId, Step]
-				{
-					// Pinned, the window shows from the line above its body: the body inside the frame, under the tab rows.
-					const FIntRect P = D.PinnedRect(PageId), Whole = D.Rect(PageId);
-					const int32 Fr = D.FramePx(PageId), O = D.PinnedLinePx();
-					return FIntRect(Whole.Min.X + Fr, P.Min.Y + O, Whole.Max.X - Fr, Whole.Max.Y - Fr);
-				},
-				[] { return TArray<FIntRect>(); }, true});
-		}
 		// No side pack's window (they are gone).
 		// The main pack's window.
 		{
@@ -9170,14 +9150,11 @@ bool FPersonalUIPackWindowPinnedStillTest::RunTest(const FString& Parameters)
 		const FPicture Pinned = Render(Root, Screen);
 		TArray<FIntRect> Bodies;
 		TArray<TArray<FIntRect>> Skips;
-		TArray<FIntRect> Wholes;
 		for (const FPiece& Piece : Pieces)
 		{
 			Bodies.Add(Piece.Body());
 			Skips.Add(Piece.Skip());
-			Wholes.Add(D.Rect(Piece.Id));
 		}
-		const int32 Shade = Css(36.f, Step);
 		D.Options.bQuickShow = true;
 		Render(Root, Screen);
 		const FPicture Quick = Render(Root, Screen);
@@ -9197,26 +9174,6 @@ bool FPersonalUIPackWindowPinnedStillTest::RunTest(const FString& Parameters)
 					{
 						Diff.Pixels[(Y - Body.Min.Y) * Diff.W + X - Body.Min.X] = FColor(0, 0, 60);
 						continue;
-					}
-					if (Pieces[I].bFrameShade)
-					{
-						// Outside the frame picture's shading band, and the ground only: not a page piece or the pixel beside one.
-						const FIntRect& Whole = Wholes[I];
-						bool bPiece = X < Whole.Min.X + Shade || X >= Whole.Max.X - Shade || Y >= Whole.Max.Y - Shade;
-						for (int32 DY = -1; DY <= 1 && !bPiece; ++DY)
-						{
-							for (int32 DX = -1; DX <= 1 && !bPiece; ++DX)
-							{
-								// Interface Scale fixes: or a piece's faint colored glow (the selected pack's blue one): the ground is grey.
-								const FColor N = Pinned.At(X + DX, Y + DY);
-								bPiece = Pinned.Luma(X + DX, Y + DY) > 40.f || FMath::Max3(N.R, N.G, N.B) - FMath::Min3(N.R, N.G, N.B) > 12;
-							}
-						}
-						if (bPiece)
-						{
-							Diff.Pixels[(Y - Body.Min.Y) * Diff.W + X - Body.Min.X] = FColor(0, 0, 60);
-							continue;
-						}
 					}
 					const FColor A = Pinned.At(X, Y), B = Quick.At(X, Y);
 					const int32 Most = FMath::Max3(FMath::Abs(A.R - B.R), FMath::Abs(A.G - B.G), FMath::Abs(A.B - B.B));
