@@ -106,7 +106,7 @@ AC++ is on by default on first install. Toggle it with the `AC++` entry in Plugi
 | Off | Retail windows and retail keys. Those plugins return to their earlier state |
 
 - Setting is remembered. Turned off stays off.
-- Cannot switch while a vendor, trade, loot, salvage or house window is open, or while a key is being set on Keybinds.
+- Cannot switch while a vendor, trade, loot, salvage or house window is open. While the Keybinds page is open, the switch waits: AC++ is switched once the page closes.
 
 **First start.** Client picks a window layout to match the screen. Chosen once.
 
@@ -147,10 +147,10 @@ Interface starts locked. Windows only move with Left Control held.
 | Close most recently opened window | Escape. Pinned windows stay |
 | Hide everything | `Hide UI`, Alt+X. Press again to show |
 
-- **Left Control** is the `Quick-Show Pinned Windows (Hold)` command. Rebind on Settings, Keybinds.
+- **Left Control** is the `Quick-Show Pinned Windows (Hold)` command. Rebind on Settings, Keybinds. Never without a key: cleared, it returns to Left Control.
 - **Unlocked:** plain drag moves and sizes windows. Pinned windows and chat windows still need Left Control.
 - **Snapping:** windows snap to each other and to screen edges. Dragging a window moves that window only. Snapped windows stay together when the screen size or `Interface Scale` changes. Toggle with `Snap Windows`.
-- **Pin:** pin button on the main menu window, Shortcut Menu and plugin bar: ![](images/ic_pin.png) Hides frame and tabs, leaves the page. Hold Left Control to show pin and close buttons again. Escape does not close pinned windows.
+- **Pin:** pin button on the Shortcut Menu and plugin bar: ![](images/ic_pin.png) Hides head and frame, leaves the slots. Hold Left Control to show pin and close buttons again. Escape does not close pinned windows.
 - **`Keep UI windows on screen`:** Settings, Config. Stops windows being dragged off screen.
 - **`Hide UI`:** slot keys, movement, combat and camera keys still work. Automation keeps running. Chat and window keys, Escape and `Examine Selected Object` do nothing.
 
@@ -235,7 +235,7 @@ One window for every game panel. Sections along the top, pages under each.
 - **Keys:** every page except Keybinds has a command on Settings, Keybinds, group `Main Menu`, named `Section: Page`. Press a key again to close its window.
 - **Multiple windows:** Shift and click a tab to open it in another window. Target window gems do the same. Keep Backpack open beside Spellbook or Map.
 - **Sizing:** drag bottom edge of Backpack page and Settings, Config. Drag right or bottom edge of Map page. Sizes are saved.
-- Escape closes it, unless pinned.
+- Escape closes it. No pin.
 
 ### Community
 
@@ -1483,7 +1483,7 @@ One window for items, spells, players and creatures.
 
 | Page | Contents |
 |---|---|
-| Game Play | `Leave World`, `Quit`, `Help`, `Plugin Manager`, `Reset Graphics`. Interface options: `User Interface Options`, `Shortcut Menu Options` |
+| Game Play | `Leave World`, `Quit`, `Help`, `Keybinds`, `Plugin Manager`, `Reset Graphics`. Interface options: `User Interface Options`, `Shortcut Menu Options` |
 | Character | Character options, as in retail. Saved by the server, per character |
 | Chat | Channels and lines per chat window. Chat opacity |
 | Config | Sound, camera, graphics, rendering, input, screenshots |
@@ -1520,6 +1520,8 @@ Settings, Game Play. Shortcut Menu options are listed under [Slots](#slots).
 | `Enable Autopack`, `Enable Global Inventory`, `Enable Find Target` | On | Off disables that feature completely. Gem turns grey, window closes, nothing runs in the background |
 
 ### Keybinds
+
+**To open:** `Keybinds` tab of Settings, or `Keybinds` button on Settings, Game Play.
 
 ![Settings, Keybinds](images/settings_keybinds.png)
 
