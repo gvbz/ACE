@@ -1667,6 +1667,101 @@ No edit in Thwargle's files. The script that starts the client, repeats the runs
 
 `ACEInputBindings::LiveKeyboardKey`, `AACEPlayerController::TryGetLocallyPredictedPosition`, `UACEClientSubsystem` (`GetRunRate`, `IsInPortalSpace`, `GetPlayerPosition`), `ACEProfiling::DescribeLastFrame`, the server commands `@teleloc`.
 
+## 21. Landblock crossings without hitches
+
+| | |
+|---|---|
+| Merged | 2026-12-24, client v187, in the commit that added this section |
+| Setting | None: always on, on desktop |
+| Needs | Nothing. A graphics interface that does not take textures from worker threads makes them one after another on the game thread instead |
+
+### What it does
+
+- Running across a landblock border no longer stops the picture. Before, a frame of up to 146 ms came one to two seconds after many crossings, and the frame after it took nearly as long.
+- Nothing looks different: a landblock appears when all of its ground is there, and what covers its place until then is what covered it before.
+
+### What caused the long frames
+
+- **The ground textures of a landblock, all in one frame.** A landblock is placed whole, and placing it made every ground texture that its neighbors do not share: 13 to 37 of 1024 x 1024, 5.3 MB each with mips, about 3.4 ms each to unpack and upload on the game thread. The time limit for placing landblocks (4 ms a frame) is checked between two landblocks, not inside one.
+- **The frame after it** waited for the graphics card to take the uploads: 103 ms for 28 textures.
+- **The engine's upload memory,** seen once the first cause was gone. The engine sends textures through a piece of 32 MB. A burst past that takes another 32 MB from Windows and gives it back afterwards, and the graphics card stands still for both, 13 to 34 ms each time.
+- **Trees and rocks:** 5 to 9 landblocks come near enough for theirs at a crossing, and all read their lists in the same frame, about 3 ms each.
+- **Far scenery after a teleport:** every object type new to it was measured in one frame, and meshes the client had let go of were all made again in one frame.
+
+### Ground textures off the frame
+
+- `PersonalLandTextures::Ready` is asked before the terrain presenter places a landblock. As long as a ground texture is missing the answer is no, and the missing ones are asked for. The presenter asks again by its own retry.
+- `UPersonalLandTexturesSubsystem` holds what is asked for, by the ground's palette code. Workers unpack the mips and create the texture on the graphics card (`RHIAsyncCreateTexture2D`), nearest the character first. Once it is copied, the frame makes the material, and the client's own texture object takes the finished texture (`PersonalLandTextures::Adopt`) in place of uploading its own.
+- The texture has the size, mips, format and sampling the client's own upload gives it at every texture quality. If anything does not agree, the client's own upload is used.
+- **Limits at play:** 1 ms a frame for the materials (at least one is made), 2 workers, and at most 4 textures on their way, each counted until 3 frames after its copy. Four of 5.3 MB stay under the engine's 32 MB; with 3 workers and no such limit the waits came back.
+- **Behind a loading screen:** 8 ms a frame, 5 workers and no limit on the way, since nothing is seen and the screen should end soon.
+- A texture that nobody has asked for in 2 seconds is let go. A ground material that cannot be made does not hold its landblock up: it is placed without it, as the client does by itself.
+
+### Trees, rocks and far scenery
+
+- `PersonalLandScenery::Later`: one landblock a frame reads its list of trees and rocks. The others wait by the client's own flag for a list that is not ready. Not behind a loading screen.
+- Far scenery (section 5): new object types are measured within the time a frame has for far scenery (`personal.FarScenery.BudgetMs`), the rest in the next frames; the groups that need them wait. A mesh the client has let go of is noticed and made again one at a time, and held until its group is built.
+
+### Measurements
+
+The stress route (section 20), packaged client, the middle of three runs, without the crowds:
+
+| Settings | | median | 99% | 99.9% | > 20 ms | > 50 ms | worst frame |
+|---|---|---|---|---|---|---|---|
+| Far terrain, shadows and the rest on | before | 4.66 ms | 7.13 | 17.4 | 63 | 11 | 146 |
+| | after | 4.67 ms | 6.61 | 12.4 | 7 | 0 | 27 |
+| A first start's | before | 3.73 ms | 4.80 | 16.6 | 75 | 12 | 140 |
+| | after | 3.75 ms | 4.73 | 11.1 | 7 | 0 | 32 |
+
+- 24 and 22 places with a long frame are gone, none is new.
+- 989 landblocks were placed in each run, none with ground without its texture, and every ground texture was made by a worker.
+- From a crossing to the last landblock placed: 1.98 s before, 1.89 s after (median). Memory is unchanged.
+- Standing still at six places, pictures with and without the change do not differ in a pixel.
+
+### Console variables
+
+For measuring only; they are not saved.
+
+| Name | Default | What it does |
+|---|---|---|
+| `personal.LandTextures.Queue` | 1 | 0: every ground texture in the frame its landblock is placed, as before |
+| `personal.LandTextures.Budget` | 1 | Milliseconds a frame for ground materials at play |
+| `personal.LandTextures.Workers` | 2 | Ground textures unpacked at the same time at play |
+| `personal.LandTextures.OnTheWay` | 4 | Ground textures on their way at play; 0: no limit |
+| `personal.LandTextures.Log` | 0 | 1: logs for each landblock when its ground was complete, and for each teleport how long it took |
+| `personal.LandScenery.Slice` | 1 | 0: all landblocks read their trees and rocks in one frame, as before |
+| `personal.StressRoute.Pictures` | empty | Pictures on the stress route after the crossings into the landblocks named, or `pens` |
+
+### Files
+
+| File | Role |
+|---|---|
+| `Private/Personal/PersonalLandTextures.h/.cpp` | The queue of ground textures, its limits and the hand-over to the client's texture |
+| `Private/Personal/PersonalLandScenery.h/.cpp` | One landblock a frame reads its trees and rocks |
+| `Private/Personal/PersonalFarScenerySubsystem.h/.cpp` | New types and lost meshes a few a frame |
+| `Private/Personal/PersonalStressRouteRun.cpp` | Counts landblocks with ground without its texture; pictures along the route |
+| `Private/ACETerrainPresenterComponent.cpp` (T) | 2 lines: the include and the question before a landblock is placed |
+| `Private/Dat/ACELandTextureMipProvider.cpp` (T) | 2 lines: the include and the finished texture in place of `UpdateResource` |
+| `Private/ACELandblockActor.cpp` (T) | 2 lines: the include and the turn in `TryQueueRegionDesc` |
+| `Public/ACEDatSubsystem.h` (T) | 1 line: `HasLandMaterial` |
+
+The marker is `// personal: crossing-hitches`.
+
+### Tests
+
+`ACE.Personal.CrossingHitches`: `Queue` (order, limits, what is let go), `Place` (a landblock is placed only with all its ground), `Texture` (every mip, the format and the sampling equal the client's own), `Scenery` (one list a frame), `Far` (new types and lost meshes) and `NoMaterial` (a material that cannot be made holds nothing up).
+
+### Limits
+
+- Classic rendering's coarse outer rings still make some ground textures on the game thread.
+- The frames right after a teleport are much as they were: what is left there is not ground.
+- Creatures and people that arrive in a town still take 25 to 34 ms in one frame at times. That is over half of what is left on the route.
+- The first use of a far object type can still take about 27 ms once.
+
+### Depends on (Thwargle's code)
+
+`UACETerrainPresenterComponent` (`SyncAroundCell` and its retry, `LoadRadius`, `IsLandblockSpawned`), `UACEDatSubsystem` (`FindLandblockMesh`, `GetOrCreateLandMaterial` and its `LandMaterialCache`, `IsInPortalSpace`, `CollectRegionScenery`, `RequestSetupMesh`, `GetOrCreateSetupStaticMesh`), `FACETerrainBlendCache` (`FBlend`, `UploadMips`, `CopyMip`), `UACELandTextureMipProvider::CreateTexture` and `UACEWorldTextureMipProvider::GetResourcePostInitState`, `AACELandblockActor` (`TryQueueRegionDesc`, `bRegionDescCollectPending`).
+
 ## Abandoned
 
 Kept so the same idea is not tried again without new information.

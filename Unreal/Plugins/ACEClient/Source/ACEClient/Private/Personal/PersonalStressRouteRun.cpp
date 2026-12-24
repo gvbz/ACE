@@ -4,6 +4,7 @@
 #include "ACEPlayerController.h"
 #include "ACEProfiling.h"
 #include "ACESession.h"
+#include "ACETerrainPresenterComponent.h"
 #include "ACETypes.h"
 #include "Containers/Ticker.h"
 #include "DynamicRHI.h"
@@ -13,10 +14,12 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Personal/PersonalLandTextures.h"
 #include "Personal/PersonalTestRunSubsystem.h"
 #include "ProfilingDebugging/MiscTrace.h"
 #include "RenderTimer.h"
 #include "RHI.h"
+#include "UObject/UObjectIterator.h"
 
 /**
  * personal.StressRoute.Run: the run itself. The character is moved by the client's own bound keys, pressed and let go from here, so
@@ -41,6 +44,10 @@ namespace
 
 	TAutoConsoleVariable<int32> CVarTestHitch(TEXT("personal.StressRoute.TestHitch"), 0,
 		TEXT("Measuring: at five crossings of the run the game thread sleeps this many milliseconds, to prove that a hitch is found. 0: never."));
+
+	TAutoConsoleVariable<FString> CVarPictures(TEXT("personal.StressRoute.Pictures"), TEXT(""),
+		TEXT("Measuring: landblocks of the route (B874,BA77): after the crossing into each, pictures 0.5, 1, 2 and 3 seconds on, at the same places in every run. pens: one at each pen, 2 seconds before leaving. Empty: none."));
+	constexpr double PictureSeconds[] = {.5, 1., 2., 3.};
 
 	struct FHeldKey
 	{
@@ -73,6 +80,10 @@ namespace
 		TMap<int32, FString> What;
 		uint8 Leg = 0;
 		bool bRecording = false;
+		/** Pictures still to take after a crossing: their names and the way along the route to each. */
+		TArray<TPair<FString, double>> Pictures;
+		/** Every landblock that was placed at a crossing or an arrival, and those of them with ground without its texture. */
+		TSet<uint32> Seen, Bare;
 		/** Meters a second with the character's own size: a Lugian is 1.3 times as fast. */
 		double Speed = RunSpeed;
 		/** Vertical sync and the frame limits hide what a frame costs: off during the run, put back after. */
@@ -103,6 +114,14 @@ namespace
 	{
 		R.Marks.Add({R.Frames.Num(), Id});
 		TRACE_BOOKMARK(TEXT("%s"), *Id);
+	}
+	void CheckGround(FRun& R)
+	{
+		for (const auto& Pair : PersonalLandTextures::Placed(*R.World))
+		{
+			R.Seen.Add(Pair.Key);
+			if (Pair.Value > 0) R.Bare.Add(Pair.Key);
+		}
 	}
 	uint8 LegOf(FRun& R, const FString& LegName) { return uint8(R.Legs.AddUnique(LegName)); }
 
@@ -161,6 +180,11 @@ namespace
 		MoveLog(false);
 		for (const auto& Limit : R.Limits) Limit.Key->Set(*Limit.Value, ECVF_SetByConsole);
 		if (!R.Frames.IsEmpty()) Save(R);
+		if (R.World.IsValid())
+		{
+			CheckGround(R);
+			UE_LOG(LogTemp, Display, TEXT("PersonalStressRoute: ground, %d landblocks seen, %d with a section without its texture; %s"), R.Seen.Num(), R.Bare.Num(), *PersonalLandTextures::Summary(*R.World));
+		}
 		if (Why.IsEmpty())
 			UE_LOG(LogTemp, Display, TEXT("PersonalStressRoute: complete, route %s: %d of %d points, %d crossings, %d pens, %d frames, %d sidesteps, %d jumps, %.1f s on the route"),
 				*R.Name, R.Route.Points.Num(), R.Route.Points.Num(), R.Crossings, R.Route.Pens.Num(), R.Frames.Num(), R.Sidesteps, R.Jumps, R.RouteSeconds)
@@ -192,6 +216,27 @@ namespace
 	void MoveLog(bool bOn)
 	{
 		if (IConsoleVariable* Debug = IConsoleManager::Get().FindConsoleVariable(TEXT("ace.Movement.Debug"))) Debug->Set(bOn ? 2 : 0, ECVF_SetByConsole);
+	}
+
+	/** Takes a picture and says how much of the client's own land was there. False: another one is still being saved. */
+	bool TakePicture(const FRun& R, const FString& Name, const FIntPoint& Block)
+	{
+		auto* Shots = R.World->GetGameInstance()->GetSubsystem<UPersonalTestRunSubsystem>();
+		if (!Shots || !Shots->RequestScreenshot(Name)) return false;
+		int32 Missing = 0, Nearest = 0;
+		for (TObjectIterator<UACETerrainPresenterComponent> It; It; ++It)
+		{
+			if (It->GetWorld() != R.World.Get()) continue;
+			for (int32 X = -It->LoadRadius; X <= It->LoadRadius; ++X)
+				for (int32 Y = -It->LoadRadius; Y <= It->LoadRadius; ++Y)
+					if (!It->IsLandblockSpawned(uint32(Block.X + X) << 24 | uint32(Block.Y + Y) << 16))
+					{
+						const int32 Away = FMath::Max(FMath::Abs(X), FMath::Abs(Y));
+						Nearest = Missing++ ? FMath::Min(Nearest, Away) : Away;
+					}
+		}
+		UE_LOG(LogTemp, Display, TEXT("PersonalStressRoute: picture %s, %d landblocks not placed yet, the nearest %d away"), *Name, Missing, Nearest);
+		return true;
 	}
 
 	void Steer(FRun& R, AACEPlayerController& PC, const FACEPosition& Position, const FVector2D& Place, double Now, double Seconds)
@@ -294,6 +339,12 @@ namespace
 				++R.Crossings;
 				Mark(R, FString::Printf(TEXT("crossing %d %02X%02X>%02X%02X"), R.Crossings, R.LastBlock.X, R.LastBlock.Y, Block.X, Block.Y));
 				R.LastBlock = Block;
+				CheckGround(R);
+				TArray<FString> Wanted;
+				CVarPictures.GetValueOnGameThread().ParseIntoArray(Wanted, TEXT(","));
+				const FString Here = FString::Printf(TEXT("%02X%02X"), Block.X, Block.Y);
+				if (Wanted.Contains(Here))
+					for (const double After : PictureSeconds) R.Pictures.Emplace(FString::Printf(TEXT("%s_%.1f"), *Here, After), R.Along + After * R.Speed);
 				const int32 Hitch = CVarTestHitch.GetValueOnGameThread(), Every = FMath::Max(R.Route.Crossings() / 6, 1);
 				if (Hitch > 0 && R.Crossings % Every == 0 && R.HitchesLeft > 0)
 				{
@@ -302,6 +353,8 @@ namespace
 					FPlatformProcess::SleepNoStats(Hitch / 1000.f);
 				}
 			}
+			if (const int32 Due = R.Pictures.IndexOfByPredicate([&](const TPair<FString, double>& Picture) { return R.Along >= Picture.Value; }); Due != INDEX_NONE)
+				if (TakePicture(R, R.Pictures[Due].Key, Block)) R.Pictures.RemoveAt(Due);
 			const double Away = FVector2D::Distance(Place, R.Route.PlaceAt(R.Along));
 			if (Away > AwayMeters) return End(FString::Printf(TEXT("%.0f m off the route"), Away));
 			if (R.SidestepsHere > MostSidesteps) return End(TEXT("held up, no way past"));
@@ -322,6 +375,8 @@ namespace
 			if (!bLoading && Now - R.StepAt > 1. && FVector2D::Distance(Place, Stand) < 5.)
 			{
 				Mark(R, Pen.Name + TEXT(" arrival"));
+				CheckGround(R);
+				if (CVarPictures.GetValueOnGameThread().Contains(TEXT("pens"))) R.Pictures.Emplace(FString::Printf(TEXT("%02X%02X_%d.9"), Block.X, Block.Y, R.Pen + 1), Pen.Seconds - 2.);
 				Enter(R, FRun::EStep::Pen, Now);
 			}
 			else if (Now - R.StepAt > TeleportSeconds) return End(FString::Printf(TEXT("the character did not get to %s"), *Pen.Name));
@@ -332,6 +387,7 @@ namespace
 		{
 			const FPen& Pen = R.Route.Pens[R.Pen];
 			if (Now - R.StepAt > ArrivalSeconds) R.Leg = LegOf(R, Pen.Name);
+			if (!R.Pictures.IsEmpty() && Now - R.StepAt > R.Pictures[0].Value && TakePicture(R, R.Pictures[0].Key, Block)) R.Pictures.RemoveAt(0);
 			if (Now - R.StepAt < Pen.Seconds) break;
 			if (++R.Pen >= R.Route.Pens.Num()) return End();
 			TravelToPen(R, Now);

@@ -1,6 +1,7 @@
 #include "Dat/ACELandTextureMipProvider.h"
 #include "Dat/ACEDatTextureResolver.h"
 #include "Engine/Texture2D.h"
+#include "Personal/PersonalLandTextures.h" // personal: crossing-hitches
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
 namespace
@@ -33,6 +34,7 @@ UTexture2D* UACELandTextureMipProvider::CreateTexture(UObject* Outer, FACETerrai
     auto* Provider=NewObject<UACELandTextureMipProvider>(Texture);
     Provider->BeginMipChain(*Texture, TF_Default);
     Provider->Blend=MoveTemp(Source); Texture->AddAssetUserData(Provider);
+    if (PersonalLandTextures::Adopt(*Texture, *Provider, Provider->Blend)) return Texture; // personal: crossing-hitches
     Texture->UpdateResource();
     return Texture;
 }

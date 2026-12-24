@@ -21,6 +21,7 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"
 #include "Personal/PersonalShadows.h" // personal: shadows
+#include "Personal/PersonalLandScenery.h" // personal: crossing-hitches
 
 namespace
 {
@@ -1418,7 +1419,7 @@ bool AACELandblockActor::TryQueueRegionDesc(UACEDatSubsystem* Dat)
 	}
 
 	TArray<FACEDatRegionSceneryItem> RegionItems;
-	if (!Dat->CollectRegionScenery(static_cast<uint32>(LandblockId), WorldScale, RegionItems))
+	if (PersonalLandScenery::Later(*Dat) || !Dat->CollectRegionScenery(static_cast<uint32>(LandblockId), WorldScale, RegionItems)) // personal: crossing-hitches
 	{
 		bRegionDescCollectPending = true;
 		SetActorTickEnabled(true);

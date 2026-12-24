@@ -15,6 +15,7 @@ Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
 - Thwargle's v186 and v187 are merged.
 - Far Lights: a distant light now looks close to the lamp, fire or lit room it stands for, so the change to the client's own light is hard to see. It gets smaller with distance down to a pinpoint, lit rooms show by day too, and lamps light the ground out to 320 m.
 - Stress route (a measuring tool, nothing shows in play): `personal.StressRoute.Run` moves the character along a fixed run through heavy landblocks, then to crowds of creatures, and writes every frame's times.
+- Landblock crossings without hitches: ground textures are prepared in the background and a landblock is placed once it has them, and trees, rocks and far scenery come in over several frames. Running across landblock borders no longer stops the picture. Always on.
 
 ## Changes in v185
 

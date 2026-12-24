@@ -3,6 +3,7 @@
 #include "ACEProfiling.h"
 #include "Personal/PersonalShadows.h" // personal: shadows
 #include "Personal/PersonalLoadCenter.h" // personal: load center
+#include "Personal/PersonalLandTextures.h" // personal: crossing-hitches
 #include "Sky/ACELegionsGroundCover.h"
 #include "Sky/ACELegionsEnvironment.h"
 #include "ACEClientSubsystem.h"
@@ -2521,6 +2522,7 @@ void UACETerrainPresenterComponent::SyncAroundCell(uint32 CellId)
 			UE_LOG(LogTemp, Warning, TEXT("ACE: TerrainPresenter failed landblock 0x%08X mesh — skipping"), LB);
 			continue;
 		}
+		if (!PersonalLandTextures::Ready(World, *Dat, LbId, WorldScale)) continue; // personal: crossing-hitches
 
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

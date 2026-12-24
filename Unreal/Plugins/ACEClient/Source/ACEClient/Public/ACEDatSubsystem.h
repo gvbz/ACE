@@ -572,6 +572,8 @@ public:
 	UMaterialInterface* GetOrCreateLandMaterial(uint32 PCode, const TArray<FColor>& Pixels, int32 Width, int32 Height,
 		FACETerrainBlendCache::FBlendPtr SharedBlend = nullptr);
 
+	bool HasLandMaterial(uint32 PCode) const { return LandMaterialCache.FindRef(PCode).IsValid(); } // personal: crossing-hitches
+
 	/** Shared land Texture2DArray material (GPU TexMerge). Null until atlas is ready. */
 	UMaterialInterface* GetOrCreateLandGpuMaterial();
 

@@ -14,7 +14,7 @@
 #include "Tests/ACETestDatDirectory.h"
 
 /**
- * What the stress route's script (Personal/Tools/StressRoute) reads, in Saved/Personal/StressRoute. Run by name.
+ * What the script that makes a stress route reads, in Saved/Personal/StressRoute. Run by name.
  *   landblocks.tsv   x, y, buildings, lights, objects (trees, rocks and stabs) and their types
  *   heights.bin      a float a corner in meters, terrain.bin a byte a corner (32: road), both X (east) * Dim + Y (north)
  *   obstacles.bin    four floats each: east and north in the world, radius and height in meters. What has collision outdoors

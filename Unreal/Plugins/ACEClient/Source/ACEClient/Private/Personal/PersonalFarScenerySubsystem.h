@@ -9,6 +9,7 @@
 #include "Personal/PersonalFarSceneryPlacement.h"
 #include "Personal/PersonalFarTerrainBake.h"
 #include "Personal/PersonalWorldPack.h"
+#include "UObject/StrongObjectPtr.h"
 #include "PersonalFarScenerySubsystem.generated.h"
 
 class AActor;
@@ -67,6 +68,7 @@ class UPersonalFarScenerySubsystem : public UWorldSubsystem
 {
 	GENERATED_BODY()
 	friend class FPersonalFarSceneryDrawTest;
+	friend class FPersonalCrossingFarTest;
 	friend class FPersonalFarBuildingsCostTest;
 	friend class FPersonalFarBuildingsArrivalTest;
 	friend class FPersonalFarBuildingsDrawTest;
@@ -239,13 +241,17 @@ private:
 	bool BuildUnits(UACEDatSubsystem& Dat, float WorldScale, double Start, double Budget);
 	void ScheduleBuildFrame();
 	void ContinueBuilding();
-	/** Create the static mesh of an object type once. False when it cannot be made. */
+	/** The static mesh asked for is still there, or could never be made: the client lets go of its own ones when it has too many. */
+	bool KnowsMesh(uint64 Key) const;
+	/** Create the static mesh of an object type once, or again when the client let go of it. False when it cannot be made. */
 	bool MakeMesh(UACEDatSubsystem& Dat, uint32 SetupId, int32 Level, float WorldScale);
 	/** Send the object types whose lower-detail models are not known yet to a worker. */
 	void RequestLevels(const FString& DatDirectory, float WorldScale);
 	void ApplyLevels(TMap<uint32, PersonalFarSceneryMeshes::FLevelsPtr>&& Built, PersonalFarSceneryMeshes::FSourcePtr UsedSource);
 	void UpdateRetiring();
 	const FTypeInfo& GetTypeInfo(UACEDatSubsystem& Dat, uint32 SetupId, float WorldScale);
+	/** Measure the object types the last plan found new, until the time is used up; the units that wait for them are planned after. */
+	void MeasureTypes(UACEDatSubsystem& Dat, float WorldScale, double Start, double Budget);
 	void AddComponent(UACEDatSubsystem& Dat, FUnit& Unit, uint32 SetupId, int32 Level, const TArray<FTransform>& Transforms, float WorldScale, float Distance);
 	AActor* AcquireActor(FIntPoint Key, float WorldScale);
 	/** The actor that draws a landblock now, if any. */
@@ -314,6 +320,14 @@ private:
 	TMap<uint32, FTypeInfo> Types;
 	/** Object type and level (Setup id x 4 + level) whose static mesh was asked for, and whether it exists. */
 	TMap<uint64, bool> MeshMade;
+	/** Of those, the client's own meshes. */
+	TMap<uint64, TWeakObjectPtr<UStaticMesh>> ClientMeshes;
+	/** Meshes made for the unit that is built next, until its components have them. */
+	TArray<TStrongObjectPtr<UStaticMesh>> HeldMeshes;
+	/** Types whose height is not known yet. */
+	TArray<uint32> TypesWanted;
+	/** Seconds: new types in this plan or slice, the most in one, and the longest single type. */
+	double TypeSeconds = 0., MostTypeSeconds = 0., LongestType = 0.;
 	/** The lower-detail models of object types, once a worker has built them. */
 	TMap<uint32, PersonalFarSceneryMeshes::FLevelsPtr> Levels;
 	TSet<uint32> LevelsWanted;

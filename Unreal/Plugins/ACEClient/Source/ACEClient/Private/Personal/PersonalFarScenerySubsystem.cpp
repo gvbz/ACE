@@ -149,6 +149,8 @@ void UPersonalFarScenerySubsystem::ClearAll()
 	}
 	if (UWorld* World = GetWorld()) World->GetTimerManager().ClearTimer(BuildTimer);
 	BuildOrder.Reset();
+	TypesWanted.Reset();
+	HeldMeshes.Reset();
 	LevelsWanted.Reset();
 	PlacementRadius = INDEX_NONE;
 	UnrequestedBlocks.Reset();
@@ -327,6 +329,7 @@ void UPersonalFarScenerySubsystem::StartPlacement(const PersonalFarTerrainBake::
 
 void UPersonalFarScenerySubsystem::ApplyPlaced(TArray<FPlaced>&& Placed)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(PersonalFarScenery_Placed);
 	for (FPlaced& Result : Placed)
 	{
 		// A landblock that left the set while the worker ran is not in the map any more.
@@ -378,6 +381,15 @@ const UPersonalFarScenerySubsystem::FTypeInfo& UPersonalFarScenerySubsystem::Get
 	{
 		return *Known;
 	}
+	TRACE_CPUPROFILER_EVENT_SCOPE(PersonalFarScenery_Type);
+	const double TypeStart = FPlatformTime::Seconds();
+	ON_SCOPE_EXIT
+	{
+		const double Took = FPlatformTime::Seconds() - TypeStart;
+		TypeSeconds += Took;
+		MostTypeSeconds = FMath::Max(MostTypeSeconds, TypeSeconds);
+		LongestType = FMath::Max(LongestType, Took);
+	};
 	FTypeInfo Info;
 	// Height from the built Setup, before any static mesh exists: a type too small to see needs no mesh.
 	const uint32 DatId = PersonalFarSceneryPlacement::TypeId(SetupId);
@@ -412,6 +424,7 @@ const UPersonalFarScenerySubsystem::FTypeInfo& UPersonalFarScenerySubsystem::Get
 
 void UPersonalFarScenerySubsystem::AddComponent(UACEDatSubsystem& Dat, FUnit& Unit, uint32 SetupId, int32 Level, const TArray<FTransform>& Transforms, float WorldScale, float Distance)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(PersonalFarScenery_Component);
 	// The same mesh the client's own scenery uses (AACELandblockActor::GetOrCreateSceneryHism):
 	// same cache key, so nothing is built twice. MakeMesh has created it already.
 	constexpr bool bCollisionKey = true;
@@ -425,8 +438,8 @@ void UPersonalFarScenerySubsystem::AddComponent(UACEDatSubsystem& Dat, FUnit& Un
 		DatId = TestSetup;
 		PlacementId = 0;
 	}
-	UStaticMesh* Mesh = LevelMesh ? LevelMesh->Mesh.Get() : Dat.GetOrCreateSetupStaticMesh(DatId, WorldScale, bCollisionKey, PlacementId,
-		/*bParticleGfx*/ false, /*bStencilHoleClip*/ false, /*bOutdoorLit*/ true);
+	UStaticMesh* Mesh = LevelMesh ? LevelMesh->Mesh.Get() : TestSetup == 0 ? ClientMeshes.FindRef(uint64(SetupId) * 4u + uint64(Level)).Get() : nullptr;
+	if (!Mesh) Mesh = Dat.GetOrCreateSetupStaticMesh(DatId, WorldScale, bCollisionKey, PlacementId, /*bParticleGfx*/ false, /*bStencilHoleClip*/ false, /*bOutdoorLit*/ true);
 	AActor* Actor = Unit.Actor.Get();
 	if (!Mesh || !Actor || Transforms.Num() == 0)
 	{
@@ -497,6 +510,7 @@ void UPersonalFarScenerySubsystem::AddComponent(UACEDatSubsystem& Dat, FUnit& Un
 
 void UPersonalFarScenerySubsystem::PlanUnits(UACEDatSubsystem& Dat, FIntPoint Center, float WorldScale)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(PersonalFarScenery_Plan);
 	const int32 Group = FMath::Clamp(CVarFarSceneryGroup.GetValueOnGameThread(), 1, 8);
 	const float Factor = PersonalFarScenery::SizeFactor();
 	const float BlockSize = BlockLength * WorldScale;
@@ -507,6 +521,12 @@ void UPersonalFarScenerySubsystem::PlanUnits(UACEDatSubsystem& Dat, FIntPoint Ce
 	BuildOrder.Reset();
 	++PlanSerial;
 	bool bPending = false;
+	// New types are measured for a short time here, the others a few in each of the next frames.
+	const double TypesStart = FPlatformTime::Seconds();
+	const double TypesBudget = FMath::Clamp(CVarFarSceneryBudgetMs.GetValueOnGameThread(), 0.1f, 100.f) * 0.001;
+	TypesWanted.Reset();
+	TypeSeconds = 0.;
+	TSet<uint32> TypesLeft;
 	// One mesh request per object type and plan, not one per landblock.
 	TMap<uint32, UACEDatSubsystem::EACESetupMeshStatus> Status;
 	for (const auto& Pair : Blocks)
@@ -551,6 +571,15 @@ void UPersonalFarScenerySubsystem::PlanUnits(UACEDatSubsystem& Dat, FIntPoint Ce
 			if (*Known != UACEDatSubsystem::EACESetupMeshStatus::Ready)
 			{
 				// A type whose mesh failed to build is left out.
+				continue;
+			}
+			if (!Types.Contains(Type.Key) && FPlatformTime::Seconds() - TypesStart >= TypesBudget)
+			{
+				bool bKnown = false;
+				TypesLeft.Add(Type.Key, &bKnown);
+				if (!bKnown) TypesWanted.Add(Type.Key);
+				Unit.bPending = true;
+				bPending = true;
 				continue;
 			}
 			const FTypeInfo& Info = GetTypeInfo(Dat, Type.Key, WorldScale);
@@ -638,6 +667,18 @@ void UPersonalFarScenerySubsystem::PlanUnits(UACEDatSubsystem& Dat, FIntPoint Ce
 	RequestLevels(Dat.GetDatDirectory(), WorldScale);
 }
 
+void UPersonalFarScenerySubsystem::MeasureTypes(UACEDatSubsystem& Dat, float WorldScale, double Start, double Budget)
+{
+	TypeSeconds = 0.;
+	while (!TypesWanted.IsEmpty() && FPlatformTime::Seconds() - Start < Budget)
+	{
+		const uint32 Type = TypesWanted.Pop(EAllowShrinking::No);
+		// Only from its built setup, as in the plan: the client may have let go of it since.
+		if (Dat.RequestSetupMesh(PersonalFarSceneryPlacement::TypeId(Type), WorldScale, PersonalFarSceneryPlacement::TypePlacement(Type)) == UACEDatSubsystem::EACESetupMeshStatus::Ready)
+			GetTypeInfo(Dat, Type, WorldScale);
+	}
+}
+
 void UPersonalFarScenerySubsystem::RequestLevels(const FString& DatDirectory, float WorldScale)
 {
 	if (bLevelsBusy || LevelsWanted.Num() == 0)
@@ -687,13 +728,18 @@ void UPersonalFarScenerySubsystem::ApplyLevels(TMap<uint32, PersonalFarSceneryMe
 	bPlanDirty = true;
 }
 
+bool UPersonalFarScenerySubsystem::KnowsMesh(uint64 Key) const
+{
+	if (!MeshMade.Contains(Key)) return false;
+	const TWeakObjectPtr<UStaticMesh>* Mesh = ClientMeshes.Find(Key);
+	return !Mesh || Mesh->IsValid();
+}
+
 bool UPersonalFarScenerySubsystem::MakeMesh(UACEDatSubsystem& Dat, uint32 SetupId, int32 Level, float WorldScale)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(PersonalFarScenery_Mesh);
 	const uint64 Key = uint64(SetupId) * 4u + uint64(Level);
-	if (const bool* Made = MeshMade.Find(Key))
-	{
-		return *Made;
-	}
+	if (KnowsMesh(Key)) return MeshMade.FindChecked(Key);
 	const double Start = FPlatformTime::Seconds();
 	UStaticMesh* Mesh = nullptr;
 	const uint32 DatId = PersonalFarSceneryPlacement::TypeId(SetupId);
@@ -718,6 +764,11 @@ bool UPersonalFarScenerySubsystem::MakeMesh(UACEDatSubsystem& Dat, uint32 SetupI
 		// The client's own mesh, by the client's cache key (AACELandblockActor::GetOrCreateSceneryHism).
 		Mesh = Dat.GetOrCreateSetupStaticMesh(DatId, WorldScale, /*bEnableCollision*/ true,
 			PersonalFarSceneryPlacement::TypePlacement(SetupId), /*bParticleGfx*/ false, /*bStencilHoleClip*/ false, /*bOutdoorLit*/ true);
+		if (Mesh)
+		{
+			ClientMeshes.Add(Key, Mesh);
+			HeldMeshes.Emplace(Mesh);
+		}
 	}
 	const double Seconds = FPlatformTime::Seconds() - Start;
 	if (Seconds > 0.005)
@@ -746,7 +797,7 @@ bool UPersonalFarScenerySubsystem::BuildUnits(UACEDatSubsystem& Dat, float World
 		// The static meshes first, one at a time: a new one can take tens of ms.
 		for (const FIncluded& Entry : Unit.Included)
 		{
-			if (!MeshMade.Contains(uint64(Entry.SetupId) * 4u + Entry.Level))
+			if (!KnowsMesh(uint64(Entry.SetupId) * 4u + Entry.Level))
 			{
 				if (FPlatformTime::Seconds() - Start >= Budget)
 				{
@@ -825,12 +876,14 @@ bool UPersonalFarScenerySubsystem::BuildUnits(UACEDatSubsystem& Dat, float World
 		Unit.BuiltSignature = Unit.WantSignature;
 		Unit.BuiltMembers = Unit.Members;
 		BuildOrder.Pop(EAllowShrinking::No);
+		HeldMeshes.Reset();
 	}
 	return !BuildingOrder.IsEmpty();
 }
 
 void UPersonalFarScenerySubsystem::UpdateRetiring()
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(PersonalFarScenery_Retiring);
 	for (int32 Index = Retiring.Num() - 1; Index >= 0; --Index)
 	{
 		bool bReady = true;
@@ -1046,6 +1099,7 @@ void UPersonalFarScenerySubsystem::Update()
 			{
 				Types.Empty();
 				MeshMade.Empty();
+				ClientMeshes.Empty();
 				Levels.Empty();
 				LevelMeshes.Empty();
 				BuildingModels.Empty();
@@ -1121,7 +1175,7 @@ void UPersonalFarScenerySubsystem::Update()
 
 void UPersonalFarScenerySubsystem::ScheduleBuildFrame()
 {
-	if ((!BuildOrder.IsEmpty() || !BuildingOrder.IsEmpty()) && !BuildTimer.IsValid())
+	if ((!BuildOrder.IsEmpty() || !BuildingOrder.IsEmpty() || !TypesWanted.IsEmpty()) && !BuildTimer.IsValid())
 		BuildTimer = GetWorld()->GetTimerManager().SetTimerForNextTick(this, &UPersonalFarScenerySubsystem::ContinueBuilding);
 }
 
@@ -1138,6 +1192,7 @@ void UPersonalFarScenerySubsystem::ContinueBuilding()
 		!Presenter->NeedsExteriorTerrain(Cell)) return;
 	const double Start = FPlatformTime::Seconds();
 	const double Budget = FMath::Clamp(CVarFarSceneryBudgetMs.GetValueOnGameThread(), 0.1f, 100.f) * 0.001;
+	MeasureTypes(*Dat, BuiltWorldScale, Start, Budget);
 	BuildUnits(*Dat, BuiltWorldScale, Start, Budget);
 	const double Used = FPlatformTime::Seconds() - Start;
 	WorkSeconds += Used;
@@ -1184,6 +1239,7 @@ void UPersonalFarScenerySubsystem::Stream(UACEDatSubsystem& Dat, const PersonalF
 		ClearAll();
 		Types.Reset();
 		MeshMade.Reset();
+		ClientMeshes.Reset();
 		Levels.Reset();
 		LevelMeshes.Reset();
 		BuildingModels.Reset();
