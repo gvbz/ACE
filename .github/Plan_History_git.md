@@ -1607,6 +1607,66 @@ Offscreen, RTX 5080, 1920x1080, Far Terrain Radius 96, objects radius 6, running
 
 `UACEDatSubsystem`: `EnsureFarSceneryMaterialBase` and its `FarSceneryLimits`, `GetFarSceneryMaterial`, `RequestSetupMesh`, `FindSetupMesh`, `GetOrCreateSetupStaticMesh` and its cache key, `BindSetupStaticMeshMaterials`, `GetOrCreateBuildingShellMaterial`, `GetRuntimeFogCollection` (`FogStart`), `EnsureAceLandMaterialBase`, `RegisterLandSky`; the order of a landblock's buildings in its info file. In this fork: the world pack (section 15), the far terrain and its texture (sections 2 and 3), far scenery (section 5), far rooms (section 6), Far Lights (section 17).
 
+## 20. Stress route (a measuring tool)
+
+| | |
+|---|---|
+| Merged | 2026-12-24, client v187, in the commit that added this section |
+| Settings | None. Two console variables for measuring: `personal.StressRoute.Run <route>` and `personal.StressRoute.TestHitch <ms>` |
+| Needs | An admin character with a Run skill of exactly 800, no vitae and little burden, on a server of one's own. It runs in the packaged client or with `-game` |
+
+### What it does
+
+- One command moves the character along a fixed route through heavy landblocks, then teleports it to crowds of creatures and stands there, and writes every frame's times. Two runs of the same package can then be compared, before and after a change. Nothing runs until the command is given.
+- The route of the first baselines, `dereth1`: 8.7 km at 23.4 m/s, 60 or 61 landblock crossings, 92 buildings, 13 landblocks of flat land and then hills, then three pens of 100 creatures (melee, with particles, casters) for 30 s each. A run takes about 6 minutes on the way and 9 in all.
+
+### How it works
+
+- **Movement:** the character is moved by the client's own bound run and turn keys, pressed and let go by the tool, so prediction, collision, the packets to the server and all loading are those of play. The speed is the fastest a character can run: run rate 4.5 (18 m/s) times the character's size.
+- **Steering:** the character heads for the place 9 m ahead on the route. Held up by a creature, it goes back and to one side, further each time. A run fails, and says where, when it is held up for good, 8 s behind the timetable or 30 m off the route.
+- **Times:** a ticker after the world's tick records for every frame its length, the engine's game, render, RHI and GPU times, the place, the landblock and the leg. Loading screens are counted apart. For frames over 20 ms the client's own timers are kept too.
+- **Marks:** each crossing, teleport and arrival is a mark, also written to an Unreal Insights trace as a bookmark, so that a long frame has a place and a cause.
+- Vertical sync and the frame limit are off during a run and put back after it.
+- **Files,** in `Saved/Personal/StressRoute/<route>_run`: `frames.tsv`, `marks.tsv`, `numbers.tsv` (median, 99%, 99.9%, frames over 20 and 50 ms for each leg) and `worst.tsv`. The route is `Saved/Personal/StressRoute/<route>.tsv`: lines of `point <east> <north> <height> <stretch>` and `pen <name> <cell> <x> <y> <z> <seconds>`, split by tabs.
+
+### What the package can capture
+
+The package is a Development build: the engine's times for each frame, the client's own timers and Unreal Insights traces (`-trace=cpu,frame,bookmark,loadtime`) all work in it.
+
+### How far it can be trusted
+
+- Two baselines of one package, three runs of each of two settings profiles: none of 202 measures worse, no new place with a long frame.
+- `personal.StressRoute.TestHitch 30` makes the game thread sleep 30 ms at five crossings. Compared by place, all five are found and nothing else. In the counts alone they disappear.
+- Thresholds: twice the difference between the two baselines, or the largest difference between any two halves of their six runs where that is more, with a floor: median 0.10 ms, 99% 0.30 ms, 99.9% 2 ms, frames over 20 ms 6 to 8, over 50 ms 2, and more than 2 new places with a long frame.
+- The first run after hours of idling is colder. The middle of three runs absorbs it.
+
+### What the first baselines showed
+
+Client v187, packaged, the middle of three runs, the route without the crowds:
+
+| Settings | median | 99% | 99.9% | > 20 ms | > 50 ms |
+|---|---|---|---|---|---|
+| A first start's | 3.73 ms | 4.80 | 16.6 | 75 | 12 |
+| Far terrain, shadows and the rest on | 4.66 ms | 7.13 | 17.4 | 63 | 11 |
+
+- The long frames come at the same places in every run, one to two seconds after a crossing. The largest (141 ms) are terrain textures uploaded in one frame, 13 to 37 of them, and the frame after waits as long again.
+- Crowds do not make long frames. 100 creatures with particles cost 6 ms on the game thread and on the render thread, other crowds about 2.
+
+### Files
+
+| File | Role |
+|---|---|
+| `Private/Personal/PersonalStressRoute.h/.cpp` | The route file, steering, the marks and the numbers; no state |
+| `Private/Personal/PersonalStressRouteRun.cpp` | The run, its two console names and the files it writes |
+| `Private/Tests/Personal/PersonalStressRouteTests.cpp` | `ACE.Personal.StressRoute`, 4 tests: the route file, steering at every frame time, the numbers on a known series, the marks |
+| `Private/Tests/Personal/PersonalStressRouteSurveyTests.cpp` | `ACE.Measure.StressRouteSurvey`, by name only: the world's counts and obstacles, for making a route |
+
+No edit in Thwargle's files. The script that starts the client, repeats the runs and compares them is not in the repository.
+
+### Depends on (Thwargle's code)
+
+`ACEInputBindings::LiveKeyboardKey`, `AACEPlayerController::TryGetLocallyPredictedPosition`, `UACEClientSubsystem` (`GetRunRate`, `IsInPortalSpace`, `GetPlayerPosition`), `ACEProfiling::DescribeLastFrame`, the server commands `@teleloc`.
+
 ## Abandoned
 
 Kept so the same idea is not tried again without new information.
