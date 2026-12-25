@@ -26,7 +26,7 @@ Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
 
   Measured in the packaged client on an RTX 5080 at 3440x1440, each value the middle of three runs: a run moves the character at the fastest running speed along the same 8.7 km through heavy landblocks, about 60 landblock crossings in 6 minutes.
 
-- AC++: main menu windows have no `Pin`, so their tabs and `Settings` are always in reach. `Quick-show pinned windows (hold)` always has a key: Left Control where it has none, also after a keymap import. Settings, Game Play has a `Keybinds` button, red buttons that are not available are grey, the small ones and `Split` too (the blue ones on Game Play turn a darker blue), and Fellowship bars, Map, Atlas and Keybinds rows are easier to read.
+- AC++: main menu windows have no `Pin`, so their tabs and `Settings` are always in reach. `Quick-show pinned windows (hold)` always has a key: Left Control where it has none, also after a keymap import. Settings, Game Play has a `Keybinds` button, red buttons that are not available are grey, the small ones and `Split` too, and Fellowship bars, Map, Atlas and Keybinds rows are easier to read.
 
 ## Changes in v185
 
@@ -45,7 +45,6 @@ Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
   ![Game thread time of one landblock crossing, before and after, at three places](comparisons/far-buildings_performance.png)
 
   Measured in a test that draws offscreen at 1920x1080 on an RTX 5080, not in the packaged client, each value the middle of three runs: a run moves across a landblock every 0.4 s, and the time is that of the far terrain's work on the game thread for one crossing.
-
 
 ## Changes in v179
 
