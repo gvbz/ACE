@@ -21,6 +21,11 @@ Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
 - Far Lights: a distant light now looks close to the lamp, fire or lit room it stands for, so the change to the client's own light is hard to see. It gets smaller with distance down to a pinpoint, lit rooms show by day too, and lamps light the ground out to 320 m.
 - Stress route (a measuring tool, nothing shows in play): `personal.StressRoute.Run` moves the character along a fixed run through heavy landblocks, then to crowds of creatures, and writes every frame's times.
 - Landblock crossings without hitches: ground textures are prepared in the background and a landblock is placed once it has them, and trees, rocks and far scenery come in over several frames. Running across landblock borders no longer stops the picture. Always on.
+
+  ![Frames over 20 ms, frames over 50 ms and the worst frame of a run, before and after](comparisons/landblock-crossings_performance.png)
+
+  Measured in the packaged client on an RTX 5080 at 3440x1440, each value the middle of three runs: a run moves the character at the fastest running speed along the same 8.7 km through heavy landblocks, about 60 landblock crossings in 6 minutes.
+
 - AC++: main menu windows have no `Pin`, so their tabs and `Settings` are always in reach. `Quick-show pinned windows (hold)` always has a key: Left Control where it has none, also after a keymap import. Settings, Game Play has a `Keybinds` button, red buttons that are not available are grey, the small ones and `Split` too (the blue ones on Game Play turn a darker blue), and Fellowship bars, Map, Atlas and Keybinds rows are easier to read.
 
 ## Changes in v185
@@ -36,6 +41,11 @@ Screenshots of each change, on and off: [Comparisons.md](Comparisons.md)
 - Loading from the character: what is loaded, lit, heard and casts a shadow is measured from the character, not the camera, so nothing comes or goes when the camera zooms or turns. Always on.
 - Far buildings: far buildings come from the world pack's building index, so towns are there with the far terrain and no longer wait for their landblock. Buildings are drawn out to 24 landblocks, as far as their size shows, and a building's rooms never appear before the building.
 - Far terrain in pieces: the full-detail ground reaches 24 landblocks and is kept in pieces between landblock crossings, so a crossing no longer rebuilds it. Running across landblocks hitches less than before.
+
+  ![Game thread time of one landblock crossing, before and after, at three places](comparisons/far-buildings_performance.png)
+
+  Measured in a test that draws offscreen at 1920x1080 on an RTX 5080, not in the packaged client, each value the middle of three runs: a run moves across a landblock every 0.4 s, and the time is that of the far terrain's work on the game thread for one crossing.
+
 
 ## Changes in v179
 
