@@ -675,7 +675,7 @@ bool FPersonalUIThemeStyleTest::RunTest(const FString& Parameters)
 	ON_SCOPE_EXIT { FPersonalUIStyle::SetDataDirForTests(FString()); };
 	Style.ResetErrors();
 
-	TestEqual(TEXT("42 baked pieces"), FPersonalUIStyle::BakedPieces().Num(), 42);
+	TestEqual(TEXT("44 baked pieces"), FPersonalUIStyle::BakedPieces().Num(), 44);
 	for (const TCHAR* Name : FPersonalUIStyle::BakedPieces())
 	{
 		const FPersonalUIStyle::FPiece* Piece = Style.FindPiece(Name);

@@ -109,10 +109,11 @@ FName SPersonalUIButton::BrushName(EPersonalUIButtonColor Color, bool bLow, EPer
 	switch (Color)
 	{
 	case EPersonalUIButtonColor::Grey:
-		// Black while clicked and while disabled or waiting. The bake has no low-profile disabled face: the low clicked one.
+		// Black while clicked; dimmed while disabled or waiting.
 		if (bLow)
 		{
-			return State == S::Hover ? TEXT("button_grey_low_hover") : State == S::Ready ? TEXT("button_grey_low") : TEXT("button_grey_low_pressed");
+			return State == S::Hover ? TEXT("button_grey_low_hover") : State == S::Pressed ? TEXT("button_grey_low_pressed")
+				: State == S::Ready ? TEXT("button_grey_low") : TEXT("button_grey_low_disabled");
 		}
 		return State == S::Hover ? TEXT("button_grey_hover") : State == S::Pressed ? TEXT("button_grey_pressed")
 			: State == S::Ready ? TEXT("button_grey") : TEXT("button_grey_disabled");
@@ -122,7 +123,8 @@ FName SPersonalUIButton::BrushName(EPersonalUIButtonColor Color, bool bLow, EPer
 	default:
 		if (bLow)
 		{
-			return State == S::Hover ? TEXT("button_red_low_hover") : State == S::Ready ? TEXT("button_red_low") : TEXT("button_red_low_pressed");
+			return State == S::Hover ? TEXT("button_red_low_hover") : State == S::Pressed ? TEXT("button_red_low_pressed")
+				: State == S::Ready ? TEXT("button_red_low") : TEXT("button_red_low_disabled");
 		}
 		return State == S::Hover ? TEXT("button_red_hover") : State == S::Pressed ? TEXT("button_red_pressed")
 			: State == S::Ready ? TEXT("button_red") : TEXT("button_red_disabled");

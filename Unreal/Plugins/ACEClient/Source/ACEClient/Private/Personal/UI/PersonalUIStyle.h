@@ -61,7 +61,7 @@ public:
 	static FString DataDir();
 
 	/**
-	 * The 42 pieces of stage B1, by name: loaded with every step. The other pieces in manifest.json (stage B2 on) load the
+	 * The 44 pieces of stage B1, by name: loaded with every step. The other pieces in manifest.json (stage B2 on) load the
 	 * first time a piece asks for them, and from then on with every step.
 	 */
 	static TConstArrayView<const TCHAR*> BakedPieces();

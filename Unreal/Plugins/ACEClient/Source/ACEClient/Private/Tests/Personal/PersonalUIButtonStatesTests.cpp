@@ -174,7 +174,11 @@ bool FPersonalUIButtonStatesTest::RunTest(const FString& Parameters)
 	// Disabled and waiting looks (no hover).
 	TestEqual(TEXT("Red disabled texture"), SPersonalUIButton::BrushName(EPersonalUIButtonColor::Red, false, EPersonalUIButtonState::Disabled), FName(TEXT("button_red_disabled")));
 	TestEqual(TEXT("Grey disabled texture"), SPersonalUIButton::BrushName(EPersonalUIButtonColor::Grey, false, EPersonalUIButtonState::Disabled), FName(TEXT("button_grey_disabled")));
-	TestEqual(TEXT("Grey low-profile waiting texture"), SPersonalUIButton::BrushName(EPersonalUIButtonColor::Grey, true, EPersonalUIButtonState::Waiting), FName(TEXT("button_grey_low_pressed")));
+	for (const EPersonalUIButtonState State : {EPersonalUIButtonState::Disabled, EPersonalUIButtonState::Waiting})
+	{
+		TestEqual(TEXT("Red low-profile not-available texture"), SPersonalUIButton::BrushName(EPersonalUIButtonColor::Red, true, State), FName(TEXT("button_red_low_disabled")));
+		TestEqual(TEXT("Grey low-profile not-available texture"), SPersonalUIButton::BrushName(EPersonalUIButtonColor::Grey, true, State), FName(TEXT("button_grey_low_disabled")));
+	}
 
 	for (FCase& Case : Cases)
 	{
