@@ -24,7 +24,7 @@ static FDelayedAutoRegisterHelper GConfigureClientLogs(EDelayedRegisterRunPhase:
     FCoreDelegates::OnOutputDevicesInit.AddLambda([]
     {
         constexpr bool bNoDefaultLog = false; // personal: client-log - AC++ keeps writing ACUnreal.log
-        if (bNoDefaultLog && ShouldSuppressClientLog(FCommandLine::Get()))
+        if (bNoDefaultLog && ShouldSuppressClientLog(FCommandLine::Get())) // personal: client-log
             FCommandLine::Append(TEXT(" -NoDefaultLog"));
     });
 });
